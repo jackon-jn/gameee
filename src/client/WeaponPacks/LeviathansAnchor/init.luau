@@ -64,8 +64,19 @@ local function count(n: number, scale: number): number
 end
 
 -- Plays a sound so that its loudest moment, `peak` seconds after its start, falls on `at`.
-local function sound(role: string, on: Vector3 | BasePart, at: number, peak: number, pitch: number?, volume: number?)
+local function sound(
+	role: string,
+	on: Vector3 | BasePart,
+	at: number,
+	peak: number,
+	pitch: number?,
+	volume: number?,
+	still: (() -> boolean)?
+)
 	task.delay(math.max(at - peak, 0), function()
+		if still and not still() then
+			return
+		end
 		Kit.play("leviathansanchor_" .. role, on, { pitch = pitch, volume = volume })
 	end)
 end
@@ -115,7 +126,7 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 	local function alive(): boolean
 		return state.token == token and root.Parent ~= nil
 	end
-	local size = ((if clip.slam then 1.15 else 1) + 0.2 * state.power)
+	local size = ((if clip.slam then 0.85 else 1) + 0.2 * state.power)
 		* (if close then 0.75 elseif round then 0.9 else 1)
 	local way = 0
 	local function moved(at: Vector3, move: Vector3, out: Vector3)
@@ -139,7 +150,7 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 		Worn.cast(state, {
 			from = let,
 			land = hit + 0.02,
-			pull = hit + 0.2 / speed,
+			pull = hit + 0.24 / speed,
 			back = hit + 0.55 / speed,
 			aim = function()
 				local now = around(held.char) or place or root.CFrame
@@ -213,8 +224,8 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, _stab: 
 	if step == 3 then -- the anchor hooks them and hauls them back
 		out = (Vector3.yAxis - away * 0.8).Unit
 	end
-	local size = (if heavy then 0.62 else 0.5) * (if close then 0.5 else 1)
-	Water.splash(Kit.facing(at + out * size, out), size, 0, 0.36)
+	local size = (if heavy then 0.85 else 0.68) * (if close then 0.5 else 1)
+	Water.splash(Kit.facing(at + out * size, out), size, 0, 0.42)
 	Water.throw({
 		at = at,
 		way = out * 28 + Vector3.yAxis * 6,
@@ -239,7 +250,7 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, _stab: 
 end
 
 -- { second, studs, studs a second }: the head of the beast on its way
-local SWIM = { { 0, 0, 30 }, { 0.3, 11, 34 }, { 0.95, 32, 30 }, { 1.3, 49, 62 }, { 2.3, 112, 62 } }
+local SWIM = { { 0, 0, 30 }, { 0.3, 11, 32 }, { 0.85, 27, 22 }, { 1.3, 44, 62 }, { 2.3, 106, 62 } }
 local RISES = 0.18 -- seconds before it starts
 
 local function travelled(age: number): number
@@ -268,12 +279,13 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 			tall = math.max(tall, shown:GetExtentsSize().Y)
 		end
 	end
-	local wide = math.min(tall / 5.5, 4) ^ 0.25 -- a giant gets a bigger wave
+	local wide = math.min(tall / 5.5, 4) ^ 0.6 -- a giant gets a wave that closes over its head
 	local open = (held.root.Position - middle) * FLAT -- toward the owner: this side stays free
 	open = if open.Magnitude > 0.5 then open.Unit else Vector3.zAxis
 	local right = -open:Cross(Vector3.yAxis)
-	-- it rises behind the enemy at the left and falls toward the owner: its hollow face is seen from behind and from the side
-	local way = (right * 0.5 + open * 0.87).Unit
+	-- it rises at the left behind the enemy and runs across the picture, only a little toward the owner: so the beast is
+	-- seen from the side, beside its owner and not behind them
+	local way = (right * 0.83 + open * 0.56).Unit
 	local flat = CFrame.lookAlong(middle, way)
 	local frame = Water.frame(floor, 0)
 	local player = held.char == Players.LocalPlayer.Character
@@ -294,12 +306,12 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 		return flat * CFrame.new(0, 0, far - 3 * wide * fall),
 			up,
 			0.35 + 0.35 * math.min(age / 0.85, 1) + 1.7 * fall * fall
-	end)
+	end, 0.32) -- like glass: the beast is seen in it before it breaks out
 
 	-- the beast in it
 	local points = {}
 	for _, p in
-		{ { -26, -10 }, { -22, 4 }, { -15, 13.5 }, { -8, 15 }, { -2.5, 8.5 }, { -0.4, -2 }, { 0, -13 }, { 0, -26 } }
+		{ { -26, -10 }, { -22, 2 }, { -15, 8.5 }, { -8, 10.5 }, { -2.5, 6.5 }, { -0.4, -2 }, { 0, -13 }, { 0, -26 } }
 	do
 		table.insert(points, (flat * CFrame.new(0, p[2] * wide, -p[1] * wide)).Position)
 	end
@@ -317,7 +329,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 			end,
 			mouth = function(head)
 				local s = head / wide
-				return 0.15 + 0.75 * Water.smooth((s - 14) / 16) * (1 - Water.smooth((s - 47) / 5))
+				return 0.15 + 0.75 * Water.smooth((s - 12) / 12) * (1 - Water.smooth((s - 42) / 5))
 			end,
 		})
 	end)
@@ -412,9 +424,9 @@ local function raise(held: Held)
 			end
 			return nil, 0, 0
 		end
-		local up = Water.spring(age / 0.16) * (1 - 0.14 * wall.shock) + 0.03 * math.sin(age * 3.1)
-		local roll = 0.95 + 0.12 * math.sin(age * 2.3) - 0.55 * wall.shock
-		local ahead = WALL
+		local up = Water.spring(age / 0.16) * (1 - 0.3 * wall.shock) + 0.03 * math.sin(age * 3.1)
+		local roll = 0.95 + 0.12 * math.sin(age * 2.3) - 0.9 * wall.shock
+		local ahead = WALL - 0.6 * wall.shock
 		if ended then
 			local k = since / (if parry then 0.42 else 0.28)
 			if parry then -- it breaks over the enemy
@@ -431,6 +443,13 @@ local function raise(held: Held)
 		end
 		return place * CFrame.new(0, 0, -ahead), up, roll
 	end)
+	local state = Worn.of(held.root)
+	if close and state then
+		Worn.brace(state, function(age)
+			local up = walls[char] == wall and not ended and (age < 0.5 or char:GetAttribute("Blocking") == true)
+			return if up and mine(held) then wall.shock else nil
+		end)
+	end
 	if place then
 		local foot = place * CFrame.new(0, 0, -WALL)
 		for side = -1, 1, 2 do
@@ -491,7 +510,11 @@ local function block(held: Held, kind: string, _mine: boolean)
 	sound("thump", at.Position, 0, 0, 1.1, 0.8)
 	sound("hit", at.Position, 0, 0, if parry then 0.85 else 1)
 	if parry then
-		Water.splash(out, 0.9)
+		if not mine(held) then -- the wave breaks outward with a crown at both ends
+			for side = -1, 1, 2 do
+				Water.splash(place * CFrame.new(side * 3.6, 0, -WALL - 2.5), 0.62, 0.04)
+			end
+		end
 		Kit.burst(STAR, at, GLOW, 1.1, 1)
 		sound("slam", at.Position, 0, 0, 1.15, 0.7)
 	end
@@ -555,14 +578,22 @@ return {
 		swing = function(held: Held, step: number, clip: WeaponAnims.Clip, heavy: boolean, speed: number)
 			local at = (clip.hit or 0.3) / speed
 			local slow = math.clamp(0.9 + 0.1 * speed, 0.85, 1.12) -- a slow anchor sounds bigger
-			sound("swing", held.root, at, 0.2, slow * (if heavy then 0.88 else 1), if heavy then 1.15 else 1)
-			sound("wave", held.root, at + 0.03, 0.2, slow, if heavy then 1 else 0.75)
-			sound("chain", held.root, at - 0.1, 0.05, slow, 0.5)
+			-- a blow that is broken off, or passed by the next one, falls silent
+			local state, token = Worn.of(held.root), nil :: number?
+			task.defer(function()
+				token = if state then state.token else nil
+			end)
+			local function still(): boolean
+				return state == nil or token == nil or state.token == token
+			end
+			sound("swing", held.root, at, 0.2, slow * (if heavy then 0.88 else 1), if heavy then 1.15 else 1, still)
+			sound("wave", held.root, at + 0.03, 0.2, slow, if heavy then 1 else 0.75, still)
+			sound("chain", held.root, at - 0.1, 0.05, slow, 0.5, still)
 			if step == 3 then
-				sound("slam", held.root, at, 0, 1.2, 0.5)
-				sound("haul", held.root, at + 0.2 / speed, 0, slow)
+				sound("slam", held.root, at, 0, 1.2, 0.5, still)
+				sound("haul", held.root, at + 0.24 / speed, 0, slow, 1, still)
 			elseif clip.slam and (Worn.of(held.root) or { power = 0 }).power < 0.95 then
-				sound("slam", held.root, at, 0, slow, 0.8)
+				sound("slam", held.root, at, 0, slow, 0.8, still)
 			end
 		end,
 		hit = function(at: Vector3, _step: number, heavy: boolean, _last: boolean)

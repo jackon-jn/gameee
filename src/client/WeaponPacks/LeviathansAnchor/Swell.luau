@@ -15,7 +15,8 @@ function Swell.show(
 	scale: number,
 	wait: number,
 	life: number,
-	move: (age: number, dt: number) -> (CFrame?, number, number)
+	move: (age: number, dt: number) -> (CFrame?, number, number),
+	glass: number? -- how far it is seen through
 ): Water.Job?
 	local part = if Water.room(1) then Water.piece("Wall") else nil
 	if not part then
@@ -40,7 +41,7 @@ function Swell.show(
 		end
 		local here = place * CFrame.new(shape.middle * scale)
 		part.CFrame = here
-		local veil = 0.06
+		local veil = glass or 0.06
 		if scale > 0.5 then -- the great wave makes room right before the camera
 			local eye = here:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
 			local past = (eye:Abs() - part.Size / 2):Max(Vector3.zero).Magnitude

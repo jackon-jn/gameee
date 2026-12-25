@@ -11,7 +11,10 @@ local LONG = 19 -- longest strip in studs
 local FINE = 0.35 -- studs between two points of the way
 local AHEAD = 0.9 -- studs that the strip lies outside the edge: a longer bow, not a wider one
 local ROLL = 4.2 -- studs a second that the strip goes on outward
-local SETTLE = 0.5 -- seconds from the end of the cut to nothing
+local SETTLE = 0.42 -- seconds from the end of the cut to nothing
+local HURRY = 0.16 -- the same once the next blow has begun: two waves never lie over each other
+local SOFTEN = 10 -- how often the way is evened out: a few pictures a second must not leave corners in the wave
+local FOLD = 0.75 -- in a bend the strip is at most this share of the bend's radius wide, or it would fold
 local EYE = 5.4 -- in first person the strip is never nearer than this
 local POINT = 0.45 -- in first person: how fast the strip widens from its point, in studs of half width per stud
 local LOW = math.rad(27) -- in first person it stays inside this height of the view
@@ -74,7 +77,7 @@ function Crest.cut(cut: Cut)
 	local rings = bones(part)
 	local points: { Point } = {}
 	local before = cut.at()
-	local ended, way, flip = nil :: number?, 0, 1
+	local ended, way, flip, gone = nil :: number?, 0, 1, 0
 	local job: Water.Job
 	job = Water.run(part, 0, cut.to + SETTLE + 0.1, function(_, age, dt)
 		local now = cut.at()
@@ -100,7 +103,9 @@ function Crest.cut(cut: Cut)
 			ended = age
 			job.life = math.min(job.life, age + SETTLE)
 		end
-		local gone = if ended then math.clamp((age - ended) / SETTLE, 0, 1) else 0
+		if ended then
+			gone = math.min(gone + dt / (if cut.alive() then SETTLE else HURRY), 1)
+		end
 		local tail = math.max(way - LONG * cut.size, 0)
 		tail += (way - tail) * gone ^ 2.5
 		if #points < 4 or way - tail < 0.6 then
@@ -124,8 +129,19 @@ function Crest.cut(cut: Cut)
 			out[i] = one.out:Lerp(two.out, k)
 			local spot = one.at:Lerp(two.at, k) + out[i] * (old * ROLL * cut.size + (if cut.close then 0 else AHEAD))
 			at[i], ahead[i] = spot, 1
+		end
+		for _ = 1, SOFTEN do
+			local last, lean = at[1], out[1]
+			for i = 2, RINGS - 1 do
+				local here, up = at[i], out[i]
+				at[i] = here * 0.5 + (last + at[i + 1]) * 0.25
+				out[i] = up * 0.5 + (lean + out[i + 1]) * 0.25
+				last, lean = here, up
+			end
+		end
+		for i = 1, RINGS do
 			if cut.close then
-				at[i], ahead[i] = seen(camera, spot)
+				at[i], ahead[i] = seen(camera, at[i])
 			end
 			middle += at[i] / RINGS
 		end
@@ -153,6 +169,25 @@ function Crest.cut(cut: Cut)
 						tip = from
 						half[i] = math.min(half[i], POINT * (at[i] - from).Magnitude)
 					end
+				end
+			end
+		else -- a point at both ends, no wider than a bend allows, and thin where it would fill the view
+			for i = 1, RINGS do
+				local k = (i - 1) / (RINGS - 1)
+				local near = math.clamp(((at[i] - camera.Position).Magnitude - 5) / 7, 0, 1)
+				half[i] *= math.min(k / 0.2, (1 - k) / 0.14, 1) ^ 0.7 * near
+				if i > 1 and i < RINGS then
+					local one, two = at[i] - at[i - 1], at[i + 1] - at[i]
+					local angle = one:Angle(two)
+					half[i] = math.min(half[i], FOLD * (one.Magnitude + two.Magnitude) / 2 / math.max(angle, 0.01))
+				end
+			end
+			for _ = 1, 3 do -- the width changes softly
+				local last = half[1]
+				for i = 2, RINGS - 1 do
+					local here = half[i]
+					half[i] = math.min(here, (last + here * 2 + half[i + 1]) / 4)
+					last = here
 				end
 			end
 		end

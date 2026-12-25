@@ -199,7 +199,8 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				if first then -- a wind-up carries it past the eyes: what comes too close is gone, never half see-through
 					local at, half = part.CFrame:PointToObjectSpace(eye), part.Size / 2
 					local away = (at - at:Max(-half):Min(half)).Magnitude
-					near[part] = away < (if near[part] then 1.15 else 0.85)
+					local least = if part.Name == "Hilt" then 2.6 else 0.85 -- a grip that large would stand before the foe
+					near[part] = away < (if near[part] then least + 0.3 else least)
 					hide = hide or near[part]
 				end
 				if hide then
@@ -219,7 +220,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			drip.Rate = if off then 0 else level * eyes * (7 + 16 * shown + 50 * state.flush)
 
 			-- the chain: round the arm, and a loose piece from the pommel to it
-			local cover = if arm and arm:IsA("BasePart") then arm.LocalTransparencyModifier else 0
+			local cover = if first then 1 elseif arm and arm:IsA("BasePart") then arm.LocalTransparencyModifier else 0
 			for _, one in coils do
 				one.LocalTransparencyModifier = cover
 			end
@@ -273,7 +274,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 					frames[i] = root.CFrame * CFrame.lookAlong(at, ahead - at, out)
 					a -= Beast.SPACING * SMALL * scale / ((ahead - at).Magnitude / 0.06)
 				end
-				local seen = if off then 0 else level * eyes * (0.45 + 0.45 * shown + 0.1 * state.flush)
+				local seen = if off or first then 0 else level * eyes * (0.45 + 0.45 * shown + 0.1 * state.flush)
 				beast.lay(frames, 0.25 + 0.2 * math.sin(t * 2), seen, math.sin(t * 9) * 0.4)
 			end
 		end,
@@ -364,6 +365,52 @@ local function loose(state: State, wait: number, life: number, hand: () -> CFram
 	end
 end
 
+-- The block through the own eyes: the pose of the body would show the hilt from below, so a copy is held in the lower
+-- right with its relief to the eye. It is small and near, so that it stands before the wave. `going` gives how hard the
+-- last blow still shakes it, and nil at the end.
+local NEAR = 0.3
+local BRACE = Vector3.new(3.7, -5.3, -6)
+local LEAN = Vector3.new(-0.3, 0.72, -0.62).Unit
+
+function Worn.brace(state: State, going: (age: number) -> number?)
+	local root = state.root
+	local face = Vector3.new(-0.22, 0.17, 0.96)
+	local pose = CFrame.fromMatrix(BRACE * NEAR, LEAN:Cross(face).Unit, LEAN)
+	for _, name in { "Hilt", "Blade", "Gem" } do
+		local piece = state.model:FindFirstChild(name)
+		if not piece or not piece:IsA("MeshPart") then
+			continue
+		end
+		local copy = piece:Clone()
+		for _, child in copy:GetChildren() do
+			if not child:IsA("SurfaceAppearance") then
+				child:Destroy()
+			end
+		end
+		copy.Anchored, copy.CastShadow, copy.LocalTransparencyModifier, copy.Transparency = true, false, 0, 0
+		copy.Size *= NEAR
+		local seat = root.CFrame:ToObjectSpace(piece.CFrame)
+		seat = CFrame.new(seat.Position * NEAR) * seat.Rotation
+		local job: Water.Job
+		job = Water.run(copy, 0, 600, function(part, age)
+			local shock = going(age)
+			if not shock then
+				state.hidden = 0
+				job.life = 0
+				part.LocalTransparencyModifier = 1
+				return
+			end
+			state.hidden = os.clock() + 0.1
+			local low = 1 - Water.smooth(age / 0.14)
+			part.CFrame = workspace.CurrentCamera.CFrame
+				* CFrame.new(0.1 * shock, -1.1 * low - 0.12 * shock, 0.3 * shock)
+				* pose
+				* CFrame.Angles(0.16 * shock, 0, -0.22 * shock)
+				* seat
+		end)
+	end
+end
+
 export type Cast = {
 	from: number, -- seconds from now until the blade leaves the hilt
 	land: number,
@@ -392,8 +439,10 @@ function Worn.cast(state: State, cast: Cast)
 			far = math.max(wall.Distance - 1, 3)
 		end
 		-- the hand of the weapon at the far end: the tip is `far` studs away
-		local goal = aim.Position + way * (far - 6.4 * scale) - Vector3.yAxis * 0.6
-		local flat = CFrame.fromMatrix(goal, way:Cross(Vector3.yAxis).Unit, way)
+		-- and lower: it comes down out of the air like an anchor on the sea bed
+		local down = (way - Vector3.yAxis * 0.42).Unit
+		local goal = aim.Position + way * far - down * 6.4 * scale - Vector3.yAxis * 0.6
+		local flat = CFrame.fromMatrix(goal, way:Cross(Vector3.yAxis).Unit, down)
 		local right = way:Cross(Vector3.yAxis).Unit
 		local out, stay, home = cast.land - cast.from, cast.pull - cast.from, cast.back - cast.from
 		local now = start
@@ -403,7 +452,7 @@ function Worn.cast(state: State, cast: Cast)
 				now = start:Lerp(flat, 1 - (1 - k) ^ 1.6)
 				-- out in a high arc past the shoulder: from behind the thrower's own head would hide a straight throw
 				local arc = math.sin(math.pi * k) * math.min(far / 20, 1)
-				now = CFrame.new(now.Position + Vector3.yAxis * (3.6 * arc) + right * (6 * arc))
+				now = CFrame.new(now.Position + Vector3.yAxis * (6.5 * arc) + right * (5 * arc))
 					* start.Rotation:Lerp(flat.Rotation, math.min(k * 2.2, 1))
 					* CFrame.Angles(0, 2 * math.pi * k, 0)
 			elseif age < stay then
@@ -411,8 +460,8 @@ function Worn.cast(state: State, cast: Cast)
 			else
 				local k = math.clamp((age - stay) / (home - stay), 0, 1)
 				local pulled = k ^ 1.5
-				local bow = Vector3.yAxis * (math.sin(math.min(pulled, 1) * math.pi) * 2.6)
-					+ right * (math.sin(pulled * math.pi) * 5)
+				local bow = Vector3.yAxis * (math.sin(math.min(pulled, 1) * math.pi) * 4)
+					+ right * (math.sin(pulled * math.pi) * 5.5)
 				now = flat:Lerp(root.CFrame, pulled) + bow
 			end
 			return now
@@ -425,7 +474,7 @@ function Worn.cast(state: State, cast: Cast)
 			return CFrame.fromMatrix(now * Vector3.new(0, 5 * scale, 0), way:Cross(Vector3.yAxis).Unit, Vector3.yAxis)
 		end, way)
 		task.delay(out, function()
-			cast.landed(goal + way * 5.4 * scale, way)
+			cast.landed(flat * Vector3.new(0, 5.4 * scale, 0), way)
 		end)
 		task.delay(home, function()
 			if root.Parent and states[root] == state then

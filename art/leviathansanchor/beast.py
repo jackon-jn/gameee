@@ -17,6 +17,17 @@ def print_lines(across, bold=1., foam=0.):
     return blend(c, ICE*.8, sat((.15*bold - g)/.05)*.9)
 
 
+def soft(shape, r=.035):
+    """Round fingers and filled corners: foam, not torn paper."""
+    return shape.buffer(r).buffer(-2*r).buffer(r).buffer(0)
+
+
+def froth(P, shape, far=.24):
+    """Foam as a print shows it: white at its rim, a blue line that follows the rim, blue shade inside."""
+    d = shapely.distance(shapely.points(P[:, 0], P[:, 2]), shape.boundary); c = blend(np.tile(FOAM, (len(P), 1)), ICE*.55 + FOAM*.25, sat((d - .05)/far)*.75)
+    return blend(c, SEA + ICE*.35, np.maximum(sat((.013 - abs(d - .085))/.008), sat((.011 - abs(d - .17))/.008)*.8)*.85)
+
+
 if SET == "beast":
     import openvdb
     HIDE = material("hide", None, None, (.002, .01, .018), 0., .44, grain=.12, scale=9)
@@ -159,44 +170,55 @@ else:
     OUTER = curve([(-.1, 0), (.12, .5), (.5, 1.6), (.86, 3.0), (1.0, 4.6), (.86, 5.9), (.35, 6.7), (-.15, 7.0), (-.15, 7.0)], .05)
     INNER = curve([(-.15, 7.0), (-.15, 7.0), (-.55, 6.2), (-.85, 4.9), (-.8, 3.2), (-.5, 1.5), (-.1, 0), (-.1, 0)], .05)
     outer = LineString(OUTER[::-1])
-    foam = claws(LineString(OUTER), 1, .16, 11, .95, .2, (.1, .5), (.75, .62))  # hooks that lean to the front
-    foam = unary_union([shapely.affinity.scale(claws(LineString([(z, x) for x, z in OUTER]), .16, .96, 11, .95, .2, (.1, .5), (.75, .62)), 1, 1)])
-    foam = shapely.ops.transform(lambda x, z: (z, x), foam)
-    cuts = unary_union([Polygon([*curve([(x, a), (x + w, (a*2 + b)/3), (x*1.25, b)], .08), *curve([(x*1.25, b), (x - w, (a*2 + b)/3), (x, a)], .08)]).buffer(0) for x, a, b, w in ((.12, .9, 3.4, .055), (-.3, .8, 2.7, .05), (.42, 2.0, 4.0, .045), (-.5, 2.3, 4.3, .04))])
-    body = Polygon([*OUTER, *INNER]).buffer(0); STRIP = body.union(foam).difference(cuts)
+    side = LineString([(z, x) for x, z in OUTER]); foam = shapely.ops.transform(lambda x, z: (z, x), claws(side, .14, .97, 9, 1.05, .27, (.1, .5), (.75, .62)).union(claws(side, .2, .95, 15, .5, .17, (.1, .5), (.75, .6))))
+    body = Polygon([*OUTER, *INNER]).buffer(0); STRIP = body.union(soft(body.union(foam)).difference(shapely.box(-2, -1, 2, .4))).buffer(0)
     def strip(P):
         x, z = P[:, 0], P[:, 2]; Q = shapely.points(x, z); d = shapely.distance(Q, outer); a = np.interp(z, [p[1] for p in OUTER], [p[0] for p in OUTER]); b = np.interp(z, [p[1] for p in INNER[::-1]], [p[0] for p in INNER[::-1]])
         c = print_lines(sat((a - x)/np.maximum(a - b, .05))*6.2 + .35); c = blend(c, DEEP, sat((x*-1 + .05)/.8)*.5)
-        jag = .13 + .07*np.sin(z*6.3) + .04*np.sin(z*14.1); return blend(c, FOAM, np.where(shapely.distance(Q, body) < .012, sat((jag - d)/.03), 1))
+        jag = (.13 + .07*np.sin(z*6.3) + .04*np.sin(z*14.1))*sat(z/1.2)*sat((7 - z)/.8); return blend(c, froth(P, STRIP), np.where(shapely.distance(Q, body) < .012, sat((jag - d)/.03), 1))
     def flow(shape, thick, lines, wide=.05):
         rim = shape.boundary; return lambda x, z: .012 + thick*sat(shapely.distance(shapely.points(x, z), rim)/wide)**.6 + .012*lines(x, z)
     slab("Crest", STRIP, flow(STRIP, .05, lambda x, z: np.cos(x*22)), SEAS, .022, strip, loops=(.012, .03), sharp=70)
 
-    # ------------------------------------------------------------ Wall: a sheet, 6.6 wide and 4 high, that its bones roll over
-    top = curve([(-3.3, .1), (-2.9, 1.0), (-2.1, 2.1), (-1.0, 2.85), (.3, 3.1), (1.5, 2.75), (2.4, 1.95), (3.0, .95), (3.3, .1)], .05)
+    # ------------------------------------------------------------ Wall: a hollow sheet, 6.6 wide, that its bones roll over to the front (+Y); its lip carries foam before and behind
+    top = curve([(-3.3, .1), (-3.0, .95), (-2.3, 2.0), (-1.3, 2.75), (-.1, 3.1), (1.2, 2.95), (2.2, 2.25), (2.9, 1.15), (3.3, .1)], .05)
     ridge = LineString(top); sheet = Polygon([*top, (3.3, 0), (-3.3, 0)]).buffer(0)
-    hooks = claws(ridge, .03, .93, 6, 1.25, .3, (.1, .5), (.85, .62)).union(claws(ridge, .05, .97, 11, .6, .15, (.1, .5), (.85, .6)))
-    WALL = sheet.union(hooks)
+    low = lambda k: LineString([(x*(1 - .06*k), z - .42*k*sat(z/1.2)) for x, z in top])
+    lump = lambda line, a, b, n, r: unary_union([line.interpolate(a + (b - a)*i/(n - 1), True).buffer(r*(.75 + .5*((i*5) % 7)/6)) for i in range(n)])
+    LIP = soft(sheet.union(claws(ridge, .05, .93, 7, 1.15, .36, (.1, .5), (.85, .5))).union(claws(ridge, .07, .97, 13, .55, .2, (.1, .5), (.85, .5))).union(lump(ridge, .12, .92, 15, .2)), .05).union(sheet)
+    WALL = LIP.difference(shapely.box(-9, -3, 9, 0)).buffer(0)
+    BANKS = [(soft(claws(low(k), a, b, n, long, .34, (.1, .5), (.95, .3)).union(lump(low(k), a, b, n*2, .24)), .05), off) for k, a, b, n, long, off in ((1., .16, .9, 7, .95, .34), (2.1, .26, .82, 5, .8, .62), (.7, .12, .94, 8, .9, -.34))]
     def wall(P):
-        x, z = P[:, 0], P[:, 2]; Q = shapely.points(x, z); d = shapely.distance(Q, ridge); fan = x/(1.25 - .22*z/3)
-        c = print_lines(fan*3.1 + .25*np.sin(z*1.3 + x) + .2); c = blend(c, DEEP, sat((1.2 - z)/1.2)*.7)
-        jag = .26 + .14*np.sin(x*5.2) + .08*np.sin(x*11.7 + 1); c = blend(c, FOAM, np.where(shapely.distance(Q, sheet) < .012, sat((jag - d)/.04), 1))
-        return c
-    slab("Wall", WALL, flow(WALL, .06, lambda x, z: np.cos(x*17)), SEAS, .025, wall, loops=(.015, .04), sharp=70)
+        x, z = P[:, 0], P[:, 2]; Q = shapely.points(x, z); d = shapely.distance(Q, ridge); u = (x + .75*np.sin(z*.95 - .2))/(1.35 - .24*z)
+        c = print_lines(u*2.5 + .35*np.sin(z*2.1 + x*1.3) + .2, .55 + .55*sat(z/2.2)); c = blend(c, DEEP, sat((1.1 - z)/1.1)*.75); c = blend(c, ICE*.42 + SEA*.5, sat(1 - abs(d - .95)/.7)*.4)
+        jag = .3 + .13*np.sin(x*4.6) + .07*np.sin(x*10.7 + 1); return blend(c, froth(P, WALL, .3), np.where(shapely.distance(Q, sheet) < .012, sat((jag - d)/.03), 1))
+    bank = lambda shape: lambda x, z: .015 + .13*sat(shapely.distance(shapely.points(x, z), shape.boundary)/.2)**.6
+    def hollow(obs):
+        for o in obs:
+            for v in o.data.vertices:
+                v.co.y += .13*v.co.x**2 - .02*v.co.z
+    def banks(step, loops, rim=None, paint=True):
+        for shape, off in BANKS:
+            n = len(PIECE.get("Wall", [])); slab("Wall", shape, bank(shape), SEAS, step, (lambda P, shape=shape: froth(P, shape)) if paint else None, loops=loops, sharp=70, rim=rim)
+            for o in PIECE["Wall"][n:]:
+                for v in o.data.vertices:
+                    v.co.y += off
+    slab("Wall", WALL, flow(WALL, .09, lambda x, z: 0*x, .12), SEAS, .025, wall, loops=(.015, .04), sharp=70); banks(.025, (.015, .04, .08)); hollow(PIECE["Wall"])
 
     # ------------------------------------------------------------ Splash and Spout: sheets of hooks rolled into a ring
     def ring(piece, W, H, count, base, long, wide, bend, hook=((.02, .55), (.42, .95)), step=.024):
-        one = claws(LineString([(0, base), (W, base)]), 0, 1, count, long, wide, *hook)
+        line = LineString([(0, base), (W, base)]); one = soft(claws(line, 0, 1, count, long, wide, *hook).union(claws(line, .04, 1.04, count, long*.5, wide*.9, *hook)).union(shapely.box(0, base - .3, W, base + .02)), .06)
         shape = shapely.box(0, 0, W, base + .01).union(one)
         rim = shape.boundary
         def paint(P):
             x, z = P[:, 0], P[:, 2]; Q = shapely.points(x, z); d = np.minimum(shapely.distance(Q, rim), np.where(z < .3, .3, 9)); c = print_lines(x/W*count*3 + .4)
-            c = blend(c, DEEP, sat((base*.5 - z)/base)*.6); return blend(c, FOAM, np.maximum(sat((.09 + .05*np.sin(z*9) - d)/.02)*(z > .12)*(x > .15)*(x < W - .15), sat((z - base - long*(.55 + .08*np.sin(x*9)))/.05)))
-        slab(piece, shape, flow(shape, .05, lambda x, z: np.cos(x/W*count*3*2*np.pi)), SEAS, step, paint, loops=(.012, .03), sharp=70)
-        for o in PIECE[piece]:
+            c = blend(c, DEEP, sat((base*.5 - z)/base)*.6); return blend(c, froth(P, shape), np.maximum(sat((.09 + .05*np.sin(z*9) - d)/.02)*(z > .12)*(x > .15)*(x < W - .15), sat((z - base - long*(.22 + .1*np.sin(x*5)))/.06)))
+        first = len(PIECE.get(piece, [])); slab(piece, shape, flow(shape, .1, lambda x, z: np.cos(x/W*count*3*2*np.pi), .2), SEAS, step, paint, loops=(.012, .03), sharp=70)
+        for o in PIECE[piece][first:]:
             me = o.data; P = np.empty(len(me.vertices)*3); me.vertices.foreach_get("co", P); P = P.reshape(-1, 3); r, up, turn = bend(np.maximum(P[:, 2], 0)); a = P[:, 0]/W*2*np.pi + turn; r = r + P[:, 1]
             me.vertices.foreach_set("co", np.column_stack([r*np.cos(a), r*np.sin(a), up]).ravel()); me.update()
     ring("Splash", 9., 3., 9, .55, 1.75, .5, lambda z: (1.35 + .3*z**1.5, z*(1 - .06*z), z*.12), ((.0, .5), (.62, 1.)))
+    ring("Splash", 5.4, 3., 5, .8, 2.2, .5, lambda z: (.55 + .13*z**1.5, z*1.05, .6 - z*.1), ((.0, .5), (.5, 1.)))  # a crown inside, so that it is no bare ring
     ring("Spout", 6.6, 6., 6, 2.2, 3.6, .55, lambda z: (.72 + .33*(1 - z/3)**2*(z < 3) + .11*np.maximum(z - 3, 0)**1.8, z, z*.42), ((.0, .5), (.3, 1.)), .03)
 
     # ------------------------------------------------------------ Whirl: a flat eddy of radius 3, five arms that run in
@@ -220,6 +242,8 @@ else:
     for name, shape, step, rim in (("Crest", STRIP, .3, .13), ("Wall", WALL, .34, .16)):
         keep = PIECE.pop(name); before = set(PIECE)
         slab(name, shape, lambda x, z: .02 + .045*sat(shapely.distance(shapely.points(x, z), shape.boundary)/.1), SEAS, step, None, loops=(.1,), sharp=60, rim=rim)
+        if name == "Wall":
+            banks(.3, (.09,), .17, False); hollow(PIECE["Wall"])
         LIGHT[name] = PIECE.pop(name); PIECE[name] = keep
         for o in LIGHT[name]:
             o.hide_render = True
@@ -245,8 +269,8 @@ if SET == "beast":
             o.matrix_world = Matrix.Translation((0, -12, -9))
         pictures(CAM)
 else:
-    CAM = {"all": ((0, -30, 2.4), (6.4, 0, 2.4), 21, 1900, 950), "rings": ((14, -26, 18), (11.5, 0, 3), 13, 1300, 900)}
-    MOST = {"Splash": 2600, "Spout": 2600, "Whirl": 2400, "Drop": 120}
+    CAM = {"wall": ((14, 26, 6), (2.2, .6, 1.5), 8.6, 1100, 800), "back": ((-10, -26, 6), (2.2, .6, 1.5), 8.6, 1100, 800), "all": ((0, -30, 2.4), (6.4, 0, 2.4), 21, 1900, 950), "rings": ((14, -26, 18), (11.5, 0, 3), 13, 1300, 900)}
+    MOST = {"Splash": 4200, "Spout": 3000, "Whirl": 2400, "Drop": 120}
     if VIEWS == "game":
         game("water.glb", MOST, 4096, lambda o: (chain(o["Crest"], [7*i/21 for i in range(22)], 2, (-1., 1.)), chain(o["Wall"], [16*i/8 for i in range(9)])), .05, .16, 1.)
     elif VIEWS == "check":
@@ -256,4 +280,10 @@ else:
         for name, x, z in (("Crest", -2.6, 0), ("Wall", 2.2, 0), ("Whirl", 9, 3), ("Splash", 13, -.5), ("Spout", 13, 3), ("Drop", 6.8, 5)):
             for o in PIECE[name]:
                 o.matrix_world = Matrix.Translation((x, 0, z))
+        for o in PIECE["Wall"]:  # rolled over as the game does it
+            for v in o.data.vertices:
+                k = max(v.co.z, 0)/.5; at = [0., 0.]; turn = 0.
+                for i in range(int(k) + 1):
+                    turn = 1.5*(min(k, 8)/8)**1.5 if i == int(k) else 1.5*(i/8)**1.5; w = min(k - i, 1); at[0] += math.sin(turn)*.5*w; at[1] += math.cos(turn)*.5*w
+                y = v.co.y; v.co.y = at[0] + y*math.cos(turn); v.co.z = at[1] - y*math.sin(turn)
         pictures(CAM)
