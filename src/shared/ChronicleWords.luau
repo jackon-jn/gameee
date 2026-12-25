@@ -318,6 +318,67 @@ local LINES: { [string]: { self: ByTone?, other: ByTone? } } = {
 			},
 		},
 	},
+	-- {hint} is the sign's own sentence (ChronicleHunt), up to 50 letters.
+	huntSign = {
+		self = {
+			neutral = {
+				{
+					text = "The tracks are fresh and about the size of a door. {hint}",
+					foot = "It doesn't knock.",
+					when = "tracks",
+				},
+				{ text = "Somebody's cart, in more pieces than it had this morning. {hint}", when = "cart" },
+				{ text = "You found its trail. {hint}" },
+			},
+			order = {
+				{ text = "Good eyes. Its tracks are still fresh. {hint}", when = "tracks" },
+				{ text = "The carter got away. So did the thing that chased the cart. {hint}", when = "cart" },
+				{ text = "The captain will want to hear about this one. {hint}" },
+			},
+			chaos = {
+				{ text = "Its feet are bigger than your plans. {hint}", when = "tracks" },
+				{ text = "That was a turnip cart. Now it is soup. {hint}", foot = "Cold soup.", when = "cart" },
+				{ text = "I could tell you to turn around, but you have that look. {hint}" },
+			},
+		},
+	},
+	huntLost = {
+		self = {
+			neutral = {
+				{
+					text = "There is no beast {at}, and you have seen none of its tracks. The captain said which way it went.",
+				},
+				{
+					text = "Nothing {at}. Its tracks start closer to town.",
+					foot = "I would have said so. You were running.",
+				},
+			},
+			order = {
+				{ text = "Nothing is here yet. Go back to the road the captain named and look for its tracks." },
+				{ text = "You skipped the tracks. Find one on the way here and the beast will not be far." },
+			},
+			chaos = {
+				{ text = "You walked past every track it left. The beast would like you to try again." },
+				{ text = "An empty lair and no tracks behind you. I have seen better hunts from geese." },
+			},
+		},
+	},
+	huntEarly = {
+		self = {
+			neutral = {
+				{ text = "Nothing {at} yet. Give it a few minutes.", foot = "It was never on time." },
+				{ text = "The tracks end {at} and the beast is still out. It comes back here to sleep." },
+			},
+			order = {
+				{ text = "You got here before the beast did. Stay close and rest a little." },
+				{ text = "It is out hunting too. Wait {at}, and stand where you can see all the ways in." },
+			},
+			chaos = {
+				{ text = "You are early, and the beast doesn't know it has an appointment." },
+				{ text = "Nobody home {at}. You could tidy up while you wait." },
+			},
+		},
+	},
 	debtPaid = {
 		self = {
 			neutral = {

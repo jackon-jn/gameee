@@ -30,6 +30,7 @@ local FULL: { [string]: string | number } = {
 	to = "Hero",
 	title = "The Beginning",
 	fish = "Moon Carp",
+	hint = "It went on due east, where the road turns south.",
 }
 
 -- A note with only what its kind must carry.
@@ -86,6 +87,7 @@ return function()
 			return name
 		end)
 		values.share, values.struckLast, values.didMost = "100%", "yes", "yes"
+		values.tracks, values.cart = "yes", "yes"
 		values.boss, values.fish, values.title = "The Shard of Oryndal", "Fallen Star Koi", "Shard of Oryndal"
 		values.place, values.at = place, `near {place}`
 		return values

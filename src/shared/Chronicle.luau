@@ -130,6 +130,17 @@ local kinds: { [string]: Kind } = {
 		range = 300,
 		soft = "others",
 	},
+	-- The hunt (Journal/Hunt), for the hunter alone: a sign found, with the way on from it; an empty lair when they passed
+	-- every sign; and an empty lair they have to wait at.
+	huntSign = {
+		needs = { who = "number", hint = "string" },
+		may = { tracks = "string", cart = "string" } :: Keys,
+		same = { "who", "hint" },
+		again = 10,
+		range = 0,
+	},
+	huntLost = { needs = { who = "number", place = "string" }, same = { "who", "place" }, again = 120, range = 0 },
+	huntEarly = { needs = { who = "number", place = "string" }, same = { "who", "place" }, again = 120, range = 0 },
 	debtPaid = { needs = { who = "number", gold = "number" }, same = { "who" }, again = 10, range = 0 },
 	standing = { needs = { who = "number", to = "string" }, same = { "who", "to" }, again = 10, range = 0 },
 	chapterDone = { needs = { who = "number", title = "string" }, same = { "who", "title" }, again = 10, soft = "all" },
