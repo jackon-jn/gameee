@@ -8,30 +8,31 @@ local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 
--- { id, volume, lowest pitch, highest pitch, length, quiet lead-in }
+-- { id, volume, lowest pitch, highest pitch, length, quiet lead-in }. Volumes level the files, which were measured in
+-- Studio: light cuts at -18 dB, hits at -15, the end of the storm loudest. Lead-ins put the loudest point 0.1 s in.
 local ROLES: { [string]: { { number } } } = {
 	ink_swing = { -- the air of a light cut
-		{ 136133613173391, 0.4, 0.86, 0.92, 0.6, 0 },
-		{ 106835229871188, 0.4, 0.86, 0.92, 0.6, 0 },
-		{ 140553108821312, 0.4, 0.86, 0.92, 0.6, 0 },
+		{ 86393053197337, 0.27, 1.02, 1.1, 0.6, 0.12 },
+		{ 76601439170962, 0.3, 0.84, 0.9, 0.7, 0.13 },
+		{ 71623268794847, 0.42, 0.86, 0.92, 0.6, 0 },
 	},
-	ink_sweep = { { 112688122823094, 0.6, 0.84, 0.9, 1.6, 0 } }, -- the air of a heavy one
+	ink_sweep = { { 112688122823094, 1, 0.94, 1, 1.9, 0.66 } }, -- the air of a heavy one
 	ink_brush = { -- the wet stroke over it
-		{ 71623268794847, 0.25, 0.94, 1.04, 0.8, 0 },
-		{ 120255813105306, 0.25, 0.94, 1.04, 0.8, 0 },
-		{ 120754047680463, 0.25, 0.94, 1.04, 0.8, 0 },
+		{ 120255813105306, 0.45, 0.94, 1.04, 0.8, 0.1 },
+		{ 120754047680463, 0.4, 0.86, 0.94, 0.6, 0 },
+		{ 133869098832193, 0.48, 0.86, 0.94, 0.6, 0 },
 	},
 	ink_hit = {
 		{ 9113520514, 0.5, 0.86, 0.94, 0.7, 0 },
-		{ 96026354956904, 0.5, 0.86, 0.94, 0.7, 0 },
-		{ 75621804779623, 0.5, 0.86, 0.94, 0.7, 0 },
+		{ 96026354956904, 0.47, 0.8, 0.86, 0.6, 0.05 },
+		{ 133332131449806, 0.45, 0.8, 0.86, 0.9, 0.05 },
 	},
-	ink_heavy = { { 9120318095, 0.6, 0.94, 1.02, 1.8, 0 } }, -- the low body of a heavy hit
-	ink_rise = { { 105830065218185, 0.5, 0.8, 0.84, 2, 0 } }, -- ink climbs
-	ink_dragon = { { 118898560719890, 0.7, 0.86, 0.92, 2, 0 } },
-	ink_wave = { { 92008007713196, 0.6, 0.8, 0.86, 3, 0 } },
-	ink_burst = { { 9119477732, 0.9, 0.84, 0.9, 3, 0 } },
-	ink_boom = { { 9113551598, 0.6, 1, 1.06, 2.4, 0 } },
+	ink_heavy = { { 131536112820967, 0.5, 0.8, 0.86, 1, 0.42 } }, -- the low body of a heavy hit
+	ink_rise = { { 105830065218185, 0.7, 0.8, 0.84, 2, 0.18 } }, -- ink climbs
+	ink_dragon = { { 106585333588241, 0.75, 0.8, 0.86, 2.4, 0.4 } },
+	ink_wave = { { 92008007713196, 0.9, 0.8, 0.86, 3, 0.15 } },
+	ink_burst = { { 9119477732, 1.3, 0.84, 0.9, 3, 0.36 } },
+	ink_boom = { { 9113551598, 2.6, 1, 1.06, 2.6, 0.55 } },
 }
 for role, variants in ROLES do
 	Kit.SOUNDS[role] = variants :: any

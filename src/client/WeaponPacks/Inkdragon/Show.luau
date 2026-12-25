@@ -52,28 +52,24 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	-- the floor under them turns to ink
 	for i = 1, 6 do
 		local a = i * 2.4
-		task.delay(
-			0.04 * i,
-			Ink.blot,
-			at + Vector3.new(math.cos(a), 0, math.sin(a)) * (3 + i),
-			5 + i % 3 * 1.5,
-			1.9,
-			i == 1
-		)
+		task.delay(0.04 * i, Ink.blot, at + Vector3.new(math.cos(a), 0, math.sin(a)) * (3 + i), 5 + i % 3 * 1.5, 1.9)
 	end
-	Ink.stroke({
-		path = function(s)
-			local a = s * rad(330)
-			local r = 9.6 - s * 0.9
-			return at + Vector3.new(math.cos(a) * r, 0.5, math.sin(a) * r)
-		end,
-		count = 6,
-		width = 2.2,
-		draw = 0.32,
-		wet = BLOW - 0.4,
-		dry = 0.5,
-		inner = at,
-	})
+	-- two strokes swirl in on them, like the halves of a whirlpool
+	for i = 0, 1 do
+		Ink.stroke({
+			path = function(s)
+				local a = i * math.pi + s * rad(200)
+				local r = 11 - s * 7
+				return at + Vector3.new(math.cos(a) * r, 0.5 + s * 0.6, math.sin(a) * r)
+			end,
+			count = 4,
+			width = 2.4,
+			draw = 0.3,
+			wet = BLOW - 0.4,
+			dry = 0.5,
+			inner = at,
+		})
+	end
 
 	-- every stroke of the combo comes back, and they run together beside the fighter
 	local spring = here * Vector3.new(-6.5, 0.4, 2)
@@ -91,7 +87,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 			drops = 3,
 		})
 	end
-	Ink.blot(spring, 9, 1.8, true)
+	Ink.blot(spring, 9, 1.8)
 
 	local r = 5.5 * big
 	local curve = Dragon.curve({
@@ -171,7 +167,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 			})
 		end
 		Ink.splash(mid, UP, 1.7 * big, 40)
-		Ink.blot(at, 13, 2.2, true)
+		Ink.blot(at, 13, 2.2)
 		Kit.flash(mid, Ink.JADE, 26)
 		Feel.shake(0.7, at, 80)
 		Cinema.lens(char, 3, 0.05, 6)
@@ -186,7 +182,7 @@ function Show.reveal(root: BasePart, hand: BasePart)
 	local function grip(): CFrame
 		return hand.CFrame
 	end
-	Ink.blot(root.Position, 10, 2.2, true)
+	Ink.blot(root.Position, 10, 2.2)
 	for i = 1, 5 do
 		local first = rad(i * 72 * 2)
 		task.delay((i - 1) * 0.11, Ink.stroke, {

@@ -154,7 +154,7 @@ end
 
 -- Cuts ----------------------------------------------------------------------------------------------------------------------
 
-local WIDTH = { 1.7, 1.8, 2.3, 2, 1.9, 3.2 } -- by blow
+local WIDTH = { 1.9, 2, 2.6, 2.2, 1.7, 3.4 } -- by blow
 local WET = { 0.26, 0.26, 0.32, 0.26, 0.34, 0.4 }
 local AHEAD = rad(8)
 local VIEW = Vector3.new(0, -0.3, -0.95).Unit
@@ -182,12 +182,12 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	local draw = math.clamp((path.to - path.from) / speed, 0.07, 0.15)
 	if path.thrust or step == 5 then
 		-- one long line straight through the enemy; it stays where it was pulled
-		local from = root.CFrame * CFrame.new(1.2, 0.1, 1.5)
-		local long = 15
+		local from = root.CFrame * CFrame.new(1.1, -0.5, -2) -- ahead of the body, so that it never covers the fighter
+		local long = 12
 		Ink.stroke({
 			path = function(s)
 				return from
-					* Vector3.new(-1.4 * s + math.sin(s * math.pi) * 0.7, math.sin(s * math.pi) * 0.5, -long * s)
+					* Vector3.new(-1.2 * s + math.sin(s * math.pi) * 0.9, math.sin(s * math.pi) * 0.8, -long * s)
 			end,
 			count = 3,
 			width = width,
@@ -224,6 +224,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		draw = draw,
 		wet = wet,
 		dry = if step == 6 then 0.55 else 0.4,
+		texture = if step == 6 or step == 3 then Ink.WET else Ink.DRY,
 		frame = function()
 			return root.CFrame * aim
 		end,

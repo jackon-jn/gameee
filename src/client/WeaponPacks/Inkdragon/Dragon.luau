@@ -108,7 +108,28 @@ function Dragon.load()
 	loading = false
 	if not ok then
 		warn("[Inkdragon] dragon: " .. tostring(problem))
+		return
 	end
+	-- its pictures load only when it is drawn, and until then it is white: a tiny one, as good as invisible, goes first
+	local made: Model? = template
+	if not made then
+		return
+	end
+	local first = made:Clone()
+	for _, part in first:GetChildren() do
+		if part:IsA("BasePart") then
+			part.Transparency = 0.98
+		end
+	end
+	first:ScaleTo(0.1)
+	first.Parent = workspace.CurrentCamera
+	local link = RunService.PreRender:Connect(function()
+		first:PivotTo(workspace.CurrentCamera.CFrame * CFrame.new(0, 1, -9))
+	end)
+	task.delay(20, function()
+		link:Disconnect()
+		first:Destroy()
+	end)
 end
 
 function Dragon.ready(): boolean

@@ -226,13 +226,13 @@ The same rule as above for the uploads of other users. The ones marked PSE are f
 
 | Sounds | Asset ids |
 |---|---|
-| Light cut (`ink_swing`) | 136133613173391, 106835229871188, 140553108821312 |
+| Light cut (`ink_swing`) | 86393053197337, 76601439170962, 71623268794847 |
 | Heavy cut (`ink_sweep`) | 112688122823094 |
-| Wet stroke (`ink_brush`) | 71623268794847, 120255813105306, 120754047680463 |
-| Hit (`ink_hit`) | PSE 9113520514, 96026354956904, 75621804779623 |
-| Heavy hit (`ink_heavy`) | PSE 9120318095 |
+| Wet stroke (`ink_brush`) | 120255813105306, 120754047680463, 133869098832193 |
+| Hit (`ink_hit`) | PSE 9113520514, 96026354956904, 133332131449806 |
+| Heavy hit (`ink_heavy`) | 131536112820967 |
 | Ink climbs in the first draw (`ink_rise`) | 105830065218185 |
-| Breath of the dragon (`ink_dragon`), its wave (`ink_wave`) | 118898560719890, 92008007713196 |
+| Breath of the dragon (`ink_dragon`), its wave (`ink_wave`) | 106585333588241, 92008007713196 |
 | The dragon bursts (`ink_burst`, `ink_boom`) | PSE 9119477732, PSE 9113551598 |
 
 ## Design
