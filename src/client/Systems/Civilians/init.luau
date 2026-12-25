@@ -420,7 +420,11 @@ local function onNews(kind: any, gold: any)
 			Theme.EMBER
 		)
 	elseif kind == "Paid" then
-		Banners.toast("Fine paid", `{gold} gold. The Watch lets it rest.`, Theme.GOLD)
+		Banners.toast(
+			"Fine paid",
+			if debt() > 0 then `{gold} gold. You still owe {debt()}.` else `{gold} gold. The Watch lets it rest.`,
+			Theme.GOLD
+		)
 	elseif kind == "Rescued" then
 		Sounds.play("QuestChime")
 		Banners.toast(

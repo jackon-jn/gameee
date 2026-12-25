@@ -107,7 +107,7 @@ local function stroll(t: Townsperson, now: number)
 		return
 	end
 	t.talker = nil
-	if t.heading and t.body.speed > 0 then
+	if t.heading and t.body.speed > 0 and t.body.state ~= "Back" then
 		arrive(t)
 		Body.stand(t.body, "Idle", now)
 		t.nextAt = now + rng:NextNumber(Config.PAUSE.min, Config.PAUSE.max)
@@ -230,7 +230,8 @@ local function answer(t: Townsperson, reaction: Races.Reaction, player: Player, 
 		local ground = Body.ground(goal.X, goal.Y, goal.Z)
 		if far > 1 and ground then
 			Body.go(t.body, ground, Config.WALK, "Back", now)
-			t.heading, t.nextAt = nil, now + far / Config.WALK + STARE
+			-- from where they end up they walk on to their corner, never off to the next one across country
+			t.heading, t.nextAt = t.heading or t.node, now + far / Config.WALK + STARE
 			return
 		end
 	end
@@ -291,7 +292,7 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 	}
 	table.insert(people, t)
 	PartBreaks.watch(t.body.model, function(from)
-		local player = struck(from)
+		local player = struck(from, t.body)
 		if player then
 			local hitAt = workspace:GetServerTimeNow()
 			t.threat, t.threatAt = player, from - FEET
@@ -395,7 +396,7 @@ function Civilians.start()
 		end,
 	}, function(player)
 		local w = walkerOf(player)
-		if w and Guards.near(w.feet, workspace:GetServerTimeNow()) then
+		if w and not Guards.holds(player) and Guards.near(w.feet, workspace:GetServerTimeNow()) then
 			local gold = Reputation.payFine(player)
 			if gold then
 				Net.fire("Civilians.News", player, "Paid", gold)

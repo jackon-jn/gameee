@@ -179,7 +179,15 @@ local function canGrab(w: Body.Walker): boolean
 	if w.player:GetAttribute("Riding") and Vector3.new(velocity.X, 0, velocity.Z).Magnitude > Config.GRAB_SPEED then
 		return false
 	end
-	local under = workspace:Raycast(w.root.Position, FALL, Body.mapRays())
+	local humanoid = w.character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid:GetState() == Enum.HumanoidStateType.Swimming then
+		return false
+	end
+	local params = RaycastParams.new() -- anything one can stand on, not only the map
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { w.character }
+	params.RespectCanCollide = true
+	local under = workspace:Raycast(w.root.Position, FALL, params)
 	return under ~= nil and under.Material ~= Enum.Material.Water and not bossNear(w.root.Position)
 end
 
@@ -191,7 +199,11 @@ local function grab(w: Body.Walker)
 	held[player] = true
 	root.Anchored = true
 	root.AssemblyLinearVelocity = Vector3.zero
+	player:SetAttribute("Riding", nil) -- off the saddle; Mount ends the ride on this
 	player:SetAttribute("Kneeling", true)
+	local shield = Instance.new("ForceField") -- nobody cuts down someone who cannot move
+	shield.Visible = false
+	shield.Parent = character
 	local function there(): boolean
 		return player.Parent ~= nil and player.Character == character and humanoid ~= nil and humanoid.Health > 0
 	end
@@ -212,12 +224,17 @@ local function grab(w: Body.Walker)
 			warn(`Civilians: arrest of {player.Name}: {err}`)
 		end
 		held[player] = nil
-		calmUntil[player] = os.clock() + Config.CALM_AFTER_ARREST
+		shield:Destroy()
+		calmUntil[player] = if player.Parent then os.clock() + Config.CALM_AFTER_ARREST else nil
 		player:SetAttribute("Kneeling", nil)
 		if root.Parent then
 			root.Anchored = false
 		end
 	end)
+end
+
+function Guards.holds(player: Player): boolean
+	return held[player] == true
 end
 
 -- Whether any living player could see someone standing at `at`.
