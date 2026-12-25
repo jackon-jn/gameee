@@ -539,6 +539,11 @@ end
 
 return {
 	form = Ink.BLACK, -- it takes shape out of wet ink
+	rest = CFrame.fromMatrix(
+		Vector3.new(3.4, -2.9, -3.6),
+		Vector3.new(0.929, 0.368, -0.044),
+		Vector3.new(-0.281, 0.621, -0.732)
+	),
 	voice = Voice,
 	wear = wear,
 	back = back,
