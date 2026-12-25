@@ -12,9 +12,9 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local HEAD, FOOT, GAP = 48, 52, 8
 local RING_WIDTH, MEDAL = 420, 52
-local TOUCH_SLOT = 7 -- Theme.touchRowPosition: 0-6 are Map, Book, Guide, Beacon, Dash, Surf, Stag
 
 local Map = {}
+Map.inMenu = true -- no button of its own on the screen
 
 local player = Players.LocalPlayer
 local loadout: { string } = Abilities.loadout(nil)
@@ -432,29 +432,12 @@ local function inputContext(name: string, codes: { Enum.KeyCode }, pressed: () -
 	return context
 end
 
--- Touch only: keyboard has K, and every screen has the Powers button in the CombatHud menu.
-local function makeButton()
-	local screen = Theme.screen("PowersButton", 4)
-	local button = Theme.button(screen, "Powers", 16)
-	button.AnchorPoint = Vector2.new(1, 1)
-	button.Size = UDim2.fromOffset(56, 56)
-	button.Activated:Connect(function()
-		Map.setOpen(not open)
-	end)
-	local function show()
-		button.Position = Theme.touchRowPosition(TOUCH_SLOT)
-		screen.Enabled = player:GetAttribute("IntroDone") == true
-			and UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	end
-	show()
-	player:GetAttributeChangedSignal("IntroDone"):Connect(show)
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		show()
-		rebuild()
-	end)
+-- The window is laid out for one input and one screen size: build it again when either changes. Phones open it from
+-- the CombatHud "..." menu (`inMenu`), the keyboard with K.
+local function watchScreen()
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(rebuild)
 	local sized = 0
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		show()
 		sized += 1
 		local mine = sized
 		task.delay(0.2, function()
@@ -484,7 +467,7 @@ function Map.start(equip: (names: { string }) -> ())
 			Map.setOpen(false)
 		end
 	end)
-	makeButton()
+	watchScreen()
 end
 
 return Map
