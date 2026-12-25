@@ -261,24 +261,31 @@ local function openCut(held: Shards.Held, at: Vector3, caught: { Model }, late: 
 	if not root then
 		return
 	end
-	local size = 1
+	local size, deep = 1, 0
 	for _, body in caught do
 		size = math.max(size, sizeOf(body))
+		if sizeOf(body) > 1.6 then
+			local box = body:GetExtentsSize()
+			deep = math.max(deep, math.min(box.X, box.Z) / 2)
+		end
 	end
 	local flat = (at - root.Position) * Vector3.new(1, 0, 1)
 	local away = if flat.Magnitude > 1 then flat.Unit else root.CFrame.LookVector
-	-- on a giant the cut opens on the side of whoever struck it, no higher than they can see
-	at -= away * math.clamp(6 * (size - 1), 0, math.max(flat.Magnitude - 4.5, 0))
+	-- a giant's body would hide it all: there the cut opens before its skin, over the head of whoever struck it
+	local giant = deep > 0
+	if giant then
+		at -= away * math.clamp(deep + 1, 0, math.max(flat.Magnitude - 2, 0))
+	end
 	-- through the eyes it is smaller and further out, so that whoever it holds can still be seen
 	local first = ViewAngle.first()
 	local small = if first then 0.65 else 1
-	at += away * (if first then 2.5 else 0)
+	at += away * (if first and not giant then 2.5 else 0)
 	size = math.min(size, 1.5) * small
 	local dawns = DAWNS - late
 	local eyes = if first then 0.35 else 1
 	-- seen from the player: X to the right, Y up, the cut stands across the way
 	local ground = CFrame.lookAt(at, at + away)
-	local heart = at + Vector3.new(0, 3 * size, 0)
+	local heart = at + Vector3.new(0, 3 * size + (if giant then 4 else 0), 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 
 	-- the cut stays open, slanted as it was struck, and is torn a little wider at each beat
@@ -330,10 +337,11 @@ local function openCut(held: Shards.Held, at: Vector3, caught: { Model }, late: 
 				local round = i * 1.05 + t * (2 + 5 * k)
 				local far = (3.4 - 1.9 * k * k) * tall
 				local high = ((i % 3 - 1) * 1.5 + 0.3) * tall
-				return CFrame.new(prey.Position)
-					* CFrame.Angles(0, round, 0)
-					* CFrame.new(0, high, far)
-					* CFrame.Angles(0.3, 0, 1.2 + k * 2),
+				return CFrame.new(if giant then heart else prey.Position) * CFrame.Angles(0, round, 0) * CFrame.new(
+					0,
+					high,
+					far
+				) * CFrame.Angles(0.3, 0, 1.2 + k * 2),
 					Vector3.new(2.2, 2.2, 0.8) * tall * math.min(t / 0.2, 1)
 			end)
 		end
