@@ -603,6 +603,14 @@ function HeldPaper.new(name: string, onLost: () -> (), rolls: Color3?): Paper
 	surface.ResetOnSpawn = false
 	surface.Enabled = false
 	surface.Parent = player:WaitForChild("PlayerGui")
+	local backing = Instance.new("TextButton") -- keeps a click on bare paper from swinging what is in hand
+	backing.Name = "Backing" -- a button, since on a SurfaceGui an Active frame lets the click through
+	backing.Size = UDim2.fromScale(1, 1)
+	backing.BackgroundTransparency = 1
+	backing.Text = ""
+	backing.Selectable = false
+	backing.ZIndex = -1
+	backing.Parent = surface
 
 	local hand: Hand = { palm = block("Palm", part), thumb = block("Thumb", part), arm = block("Arm", part) }
 	local strips: { BoxHandleAdornment } = {}

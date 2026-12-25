@@ -15,6 +15,7 @@ local TICK = 1
 
 local rng = Random.new()
 local lastRare = 0
+local lastWeather: string? = nil
 local nextLightningAt = 0
 
 local function roll(): number
@@ -28,7 +29,7 @@ end
 -- Picks the next weather and when it begins, `from` being the moment the previous one ended.
 local function scheduleNext(from: number)
 	local beginAt = from + rng:NextNumber(Clock.GAP_MIN, Clock.GAP_MAX)
-	workspace:SetAttribute("NextWeather", Clock.pickNext(roll, beginAt - lastRare, Omen.starGapScale()))
+	workspace:SetAttribute("NextWeather", Clock.pickNext(roll, beginAt - lastRare, Omen.starGapScale(), lastWeather))
 	workspace:SetAttribute("NextWeatherAt", beginAt)
 end
 
@@ -43,6 +44,7 @@ local function startWeather(id: string, at: number)
 	if weather.rare then
 		lastRare = at
 	end
+	lastWeather = id
 	workspace:SetAttribute("Weather", id)
 	workspace:SetAttribute("WeatherEndsAt", at + weather.duration)
 	workspace:SetAttribute("NextWeather", "")

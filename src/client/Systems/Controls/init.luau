@@ -12,7 +12,7 @@ Controls.KEYBOARD = {
 	{ "C", "Crouch, or slide while running" },
 	{ "X", "Crawl" },
 	{ "V", "Surf" },
-	{ "Y", "Call or send away the stag" },
+	{ "Y", "Call or send away your mount" },
 	{ "U", "First aid" },
 	{ "Z", "Use item, hold to zoom the minimap" },
 	{ "L", "Lantern" },

@@ -1,6 +1,6 @@
 --!strict
 -- Matte stone looks for walkways, plazas, pads and trims (pure data): the MaterialVariants the world tool makes in
--- MaterialService (CC0 photo maps, tiling, pattern), the part looks built on them, and which old rune part takes which
+-- MaterialService (CC0 photo maps or our own painted ones, tiling, pattern), the part looks built on them, and which old rune part takes which
 -- look. Change a value here, then run tools/world/matte_stone.luau again in Studio to retune the place. MapBuilder
 -- (Kit, aev_materials) and the kit assemblers read their stone, rune and lantern looks from here too. No requires, so
 -- the Edit tools can require a parentless clone of it.
@@ -69,6 +69,80 @@ PBRMaterialRegistry.VARIANTS = {
 		studsPerTile = 4,
 		organic = true,
 	},
+	-- Royal capital set, painted by tools/pbr/paint_materials.py (our own drawings). The maps carry their own colour, so
+	-- the looks below tint them close to white.
+	-- walls between the beams
+	Cap_CreamPlaster = {
+		base = "Plaster",
+		color = 78741658602664,
+		normal = 130036925030509,
+		roughness = 109799726080154,
+		studsPerTile = 16,
+		organic = true,
+	},
+	-- half-timber beams and door frames; the grain runs along the part's Y
+	Cap_DarkTimber = {
+		base = "Wood",
+		color = 128197402848163,
+		normal = 131767150335675,
+		roughness = 73515527893811,
+		studsPerTile = 6,
+		organic = false,
+	},
+	-- slate-blue tiles for the castle, towers and halls; courses fall along Z
+	Cap_SlateRoof = {
+		base = "RoofShingles",
+		color = 77218919198663,
+		normal = 113250668302893,
+		roughness = 83700285383128,
+		studsPerTile = 8,
+		organic = false,
+	},
+	-- terracotta tiles for houses and shops
+	Cap_TerracottaRoof = {
+		base = "ClayRoofTiles",
+		color = 130112826175118,
+		normal = 87914131464236,
+		roughness = 91527787300501,
+		studsPerTile = 8,
+		organic = false,
+	},
+	-- dressed stone for castle walls, plinths and corner stones
+	Cap_CastleAshlar = {
+		base = "Limestone",
+		color = 118007603291601,
+		normal = 109033034815914,
+		roughness = 93721460362088,
+		studsPerTile = 12,
+		organic = false,
+	},
+	-- the plaza and the shop streets
+	Cap_PlazaPaving = {
+		base = "Pavement",
+		color = 123484161214005,
+		normal = 82758251306146,
+		roughness = 97501394104465,
+		studsPerTile = 16,
+		organic = false,
+	},
+	-- bridges, decks and indoor floors
+	Cap_WoodPlanks = {
+		base = "WoodPlanks",
+		color = 126069250787285,
+		normal = 127980768775596,
+		roughness = 138291600797651,
+		studsPerTile = 7,
+		organic = false,
+	},
+	-- cliff rock with moss
+	Cap_MossyCliff = {
+		base = "Rock",
+		color = 89831144939851,
+		normal = 108553622063554,
+		roughness = 112138916651554,
+		studsPerTile = 20,
+		organic = true,
+	},
 } :: { [string]: Variant }
 
 -- Part.Color multiplies the variant's colour map: these tints keep the stone dry, dark and desaturated.
@@ -80,6 +154,15 @@ PBRMaterialRegistry.LOOKS = {
 	InlayGold = { material = "Metal", variant = "Pbr_InlayGold", color = rgb(200, 184, 150) }, -- the map is gold already
 	InlayTeal = { material = "Slate", color = rgb(86, 116, 112) }, -- soft carved patina, never lit
 	Firelight = { material = "Neon", color = rgb(255, 176, 96) }, -- lantern cores only
+	-- Royal capital set: painted in the maps, so the tint only pulls the two palest ones off white at noon
+	CreamPlaster = { material = "Plaster", variant = "Cap_CreamPlaster", color = rgb(244, 240, 232) },
+	DarkTimber = { material = "Wood", variant = "Cap_DarkTimber", color = rgb(255, 255, 255) },
+	SlateRoof = { material = "RoofShingles", variant = "Cap_SlateRoof", color = rgb(255, 255, 255) },
+	TerracottaRoof = { material = "ClayRoofTiles", variant = "Cap_TerracottaRoof", color = rgb(255, 255, 255) },
+	CastleAshlar = { material = "Limestone", variant = "Cap_CastleAshlar", color = rgb(255, 255, 255) },
+	PlazaPaving = { material = "Pavement", variant = "Cap_PlazaPaving", color = rgb(222, 220, 216) },
+	WoodPlanks = { material = "WoodPlanks", variant = "Cap_WoodPlanks", color = rgb(255, 255, 255) },
+	MossyCliff = { material = "Rock", variant = "Cap_MossyCliff", color = rgb(255, 255, 255) },
 } :: { [string]: Look }
 
 -- The only looks allowed to glow: real flame sources, never floors or trims.

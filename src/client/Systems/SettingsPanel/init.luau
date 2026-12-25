@@ -37,7 +37,6 @@ local GROUPS: { { title: string, words: { string } } } = {
 			"camera",
 			"dash",
 			"sprint",
-			"glide",
 			"crouch",
 			"crawl",
 			"stag",

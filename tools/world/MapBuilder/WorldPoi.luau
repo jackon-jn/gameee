@@ -454,9 +454,9 @@ return function(Kit: any, mode: string, flag: number?): string
 			s:Destroy()
 		end
 		m.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
-		pcall(function()
+		if m:GetExtentsSize().Y >= 24 then -- lower pieces cost a draw call each in the far view (#148)
 			m.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM
-		end)
+		end
 		for _, p in m:GetDescendants() do
 			if p:IsA("BasePart") then
 				p.Anchored = true

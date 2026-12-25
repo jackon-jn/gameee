@@ -73,6 +73,7 @@ end
 return function(Kit: any): any
 	local W = Kit.shared("WorldLayout")
 	local HL = Kit.shared("HubLayout")
+	local Caves = Kit.shared("CaveLayout")
 	local Vale = Kit.shared("GoldenValeConfig")
 	local map = workspace:FindFirstChild("Map")
 	local valeFlat = map ~= nil and map:GetAttribute("ValeFlat") == true -- set by GoldenVale "flat"
@@ -700,6 +701,12 @@ return function(Kit: any): any
 		end
 		for _, f in W.LANDMARKS do
 			if (x - f.c.X) ^ 2 + (z - f.c.Y) ^ 2 < (f.r + margin) ^ 2 then
+				return false
+			end
+		end
+		for _, cave in Caves.CAVES do
+			local mouth = Caves.mouth(cave)
+			if (x - mouth.X) ^ 2 + (z - mouth.Z) ^ 2 < (50 + margin) ^ 2 then -- the open cut of WorldCaves
 				return false
 			end
 		end

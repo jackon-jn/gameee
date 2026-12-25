@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -39,15 +40,16 @@ local function floorColor(c: Color3): Color3
 	return Color3.new(math.max(c.R * k, FLOOR.R), math.max(c.G * k, FLOOR.G), math.max(c.B * k, FLOOR.B))
 end
 
--- How much of the open sky's weather reaches a camera: none over the clouds, under water or in the underground layer.
-local function openAir(y: number): number
-	if y < WorldLayout.UNDER_Y / 2 then
+-- How much of the open sky's weather reaches a camera: none over the clouds, under water or under the ground.
+local function openAir(at: Vector3): number
+	if at.Y < WorldLayout.UNDER_Y / 2 then
 		return 0
 	end
-	return CloudAtmosphereConfig.groundShare(y) * (1 - Underwater.share())
+	return CloudAtmosphereConfig.groundShare(at.Y) * (1 - Underwater.share()) * (1 - CaveLayout.gloomAt(at))
 end
 
-local BLEND_SECONDS = 6
+local BLEND_SECONDS = 6 -- weather
+local ZONE_BLEND_SECONDS = 4 -- a region's mood
 local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
 -- the tome menu's character stage: always the same clear moonlit night, whatever the world's hour and weather
 local STAGE = { clock = 18.8, ambient = Color3.fromRGB(46, 54, 74), density = 0.42, haze = 2 }
@@ -339,6 +341,7 @@ function Ambience.start()
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
 	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
 	local seaWeight = 0 -- the same, for the coast
+	local capitalWeight, townWeight = 0, 0 -- the same, for the capital and for every lantern town (Moods.capital)
 	local realmFx: { [string]: ParticleEmitter } = {}
 	local realmParts: { Part } = {}
 	for id, kingdom in Kingdoms.BY_ID do
@@ -462,7 +465,7 @@ function Ambience.start()
 		local look = Palettes.at(clockTime)
 
 		local active = currentWeather()
-		local step = dt / BLEND_SECONDS
+		local step, zoneStep = dt / BLEND_SECONDS, dt / ZONE_BLEND_SECONDS
 		for id, weight in weights do
 			local target = if id == active then 1 else 0
 			weights[id] = weight + math.clamp(target - weight, -step, step)
@@ -498,14 +501,14 @@ function Ambience.start()
 		for id in Moods.BY_ZONE do
 			local w = moodWeights[id] or 0
 			local target = if id == zoneId then 1 else 0
-			w += math.clamp(target - w, -step, step)
+			w += math.clamp(target - w, -zoneStep, zoneStep)
 			moodWeights[id] = w
 			if w > 0.001 then
 				look = Moods.apply(look, id, w)
 			end
 		end
 		local sea = math.clamp((math.max(camPos.X, camPos.Z) - SEA_FROM) / (SEA_FULL - SEA_FROM), 0, 1)
-		seaWeight += math.clamp(sea - seaWeight, -step, step)
+		seaWeight += math.clamp(sea - seaWeight, -zoneStep, zoneStep)
 		if seaWeight > 0.001 then
 			look = Moods.apply(look, "Sea", seaWeight)
 		end
@@ -517,9 +520,18 @@ function Ambience.start()
 				lair = math.max(lair, math.clamp((LAIR_FAR - d) / (LAIR_FAR - LAIR_NEAR), 0, 1))
 			end
 		end
-		lairWeight += math.clamp(lair - lairWeight, -step, step)
+		lairWeight += math.clamp(lair - lairWeight, -zoneStep, zoneStep)
 		if lairWeight > 0.001 then
 			look = Moods.apply(look, "Lair", lairWeight)
+		end
+		local inCapital = if zone and zone.id == "Hub" and not onStage then 1 else 0
+		local inTown = if zone and LightingPresetConfig.LANTERN_TOWNS[zone.id] and not onStage then 1 else 0
+		capitalWeight += math.clamp(inCapital - capitalWeight, -zoneStep, zoneStep)
+		townWeight += math.clamp(inTown - townWeight, -zoneStep, zoneStep)
+		-- a storm, fog and starfall look the same in town as outside
+		local calm = math.max(0, 1 - weights.Storm - weights.Fog - weights.Starfall)
+		if townWeight > 0.001 then -- the capital is a lantern town too
+			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, weights.Rain * (1 - snow))
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
@@ -549,13 +561,14 @@ function Ambience.start()
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
 		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
 		local wet = math.min(1, weights.Rain + weights.Storm + weights.Fog) -- rain, storm and fog show in every realm
-		local keep = if night then 1 - starlit * (1 - wet) else weights.Fog
+		local keep = if night then 1 - math.max(starlit * (1 - wet), townWeight * calm) else weights.Fog
 		look.density += math.max(0, fogDensity - look.density) * keep
 		look.haze += math.max(0, fogHaze - look.haze) * keep
 		look.cover += math.max(0, weatherCover - look.cover) * wet
 		look.cloudDensity += math.max(0, weatherClouds - look.cloudDensity) * wet
 		-- a cloud sheet hides the hazy sky but not the far towers, which then stand out as cut-outs: fog thins the clouds
-		look.cover += (weatherCover - look.cover) * weights.Fog
+		-- (and Starfall keeps its clear sky under a realm's clouds)
+		look.cover += (weatherCover - look.cover) * math.min(1, weights.Fog + weights.Starfall)
 		look.cloudDensity += (weatherClouds - look.cloudDensity) * weights.Fog
 		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
 		look.saturation += Moods.BASE_SATURATION
@@ -570,7 +583,7 @@ function Ambience.start()
 		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
 		look, waterFill = Underwater.step(look, camPos)
 		local skyFill = caveFill * waterFill
-		local open = openAir(camPos.Y)
+		local open = openAir(camPos)
 
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)
 		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor), skyFill)
@@ -638,7 +651,7 @@ function Ambience.start()
 	end)
 
 	Net.onClient("World.Lightning", function(position: any)
-		if typeof(position) ~= "Vector3" or openAir(camera.CFrame.Position.Y) < 0.5 then
+		if typeof(position) ~= "Vector3" or openAir(camera.CFrame.Position) < 0.5 then
 			return -- the storm stays under the clouds and out of the water and the caves
 		end
 		colorGrade.Brightness = 0.35

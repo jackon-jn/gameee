@@ -18,12 +18,13 @@ Limbs.PARTS = {
 
 Limbs.HEALTH = 60 -- per limb; half or less is Sprained, 0 is Broken
 Limbs.SPRAIN_HEALTH = 20 -- what a limb that becomes Sprained is left with; less than any full boss blow or hard landing
-Limbs.RECOVER_DELAY = 10 -- seconds without a limb hit before a Normal or Splinted limb recovers
+Limbs.RECOVER_DELAY = 10 -- seconds without a limb hit before a Normal or Splinted limb recovers, or a sprain beside a fire heals
 Limbs.RECOVER_RATE = 6 -- limb health per second
 
 Limbs.TREAT_TIME = 2 -- seconds standing still to put a splint on
 Limbs.TREAT_MOVE = 2 -- studs the player may drift before it is interrupted
 Limbs.SPLINT_TIME = 60 -- seconds from splinted to healed
+Limbs.FIRE_SPLINT_TIME = 20 -- the same beside a campfire (Shared.Crafting)
 Limbs.STARTER_SPLINTS = 2 -- free per session
 Limbs.TREAT_ORDER = { "LeftLeg", "RightLeg", "RightArm", "LeftArm" } :: { Limb } -- what slows you down most first
 Limbs.HELP_PROMPT = "SplintPrompt" -- the ProximityPrompt on a hurt player's root
@@ -50,7 +51,7 @@ Limbs.ONE_LEG_SPEED = 0.7
 Limbs.TWO_LEG_SPEED = 0.5
 Limbs.SPLINT_SPEED = 0.9
 Limbs.LEG_JUMP = 0.6 -- jump multiplier with a broken leg
-Limbs.ARM_DAMAGE = 0.7 -- weapon damage multiplier with a broken right arm
+Limbs.ARM_DAMAGE = 0.7 -- weapon, pickaxe and axe damage multiplier with a broken right arm
 Limbs.ARM_COOLDOWN = 2 -- potion and food cooldown multiplier with a broken left arm
 Limbs.REDRAW_TIME = 2 -- seconds before a weapon knocked out of the hand can be drawn again
 
@@ -69,6 +70,7 @@ Limbs.SOURCES = {
 	Bite = { group = "Leg", label = "A wolf's bite" },
 	Blade = { group = "Arm", label = "A knight's blade" },
 	Fall = { group = "Leg", damage = Limbs.HEALTH / 2, label = "A hard landing" }, -- the first sprains, the second breaks
+	Rockfall = { group = "Leg", damage = Limbs.HEALTH / 2, label = "A falling rock" },
 } :: { [string]: { group: "Arm" | "Leg", damage: number?, label: string } }
 
 -- What a broken right arm does to the damage of the weapon in it.
@@ -104,7 +106,8 @@ function Limbs.hardLanding(drop: number, speed: number): boolean
 	return speed >= Limbs.HARD_LANDING_SPEED and drop >= Limbs.HARD_LANDING_DROP
 end
 
--- The body part a hard landing hurts: the unbroken leg that is already worse off, so a second landing breaks the sprain.
+-- The body part a hard landing or a falling rock hurts: the unbroken leg that is already worse off, so a second one
+-- breaks the sprain.
 function Limbs.landingLeg(left: number, right: number): string
 	return if left > 0 and (left <= right or right <= 0) then "Left Leg" else "Right Leg"
 end

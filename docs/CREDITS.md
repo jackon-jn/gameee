@@ -75,6 +75,7 @@ Icons from https://game-icons.net (https://github.com/game-icons/icons), licence
 Attribution text: "Icons made by Lorc and Delapouite. Available on https://game-icons.net"
 
 The HUD line icons (`Icons.luau`, sheet from `tools/ui/make_hud_icons.py`) are our own drawings and need no credit.
+The eight `Cap_*` building materials of the royal capital (`tools/pbr/paint_materials.py`) are our own drawings too.
 
 | Icon | Author | Source |
 |---|---|---|

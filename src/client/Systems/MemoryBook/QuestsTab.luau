@@ -101,15 +101,17 @@ end
 local function mainItems(ctx: Ui.Ctx): { Item }
 	local items: { Item } = {}
 	local step = StoryQuest.clamp(player:GetAttribute("StoryStep"))
+	local hits = player:GetAttribute("StoryHits")
 	for i, s in StoryQuest.STEPS do
 		if i <= step then
+			local goal = s.goal or 1
 			table.insert(items, {
 				key = "main",
 				title = s.title,
 				sub = `Main · {s.hint}`,
 				section = "main",
-				n = if i < step then 1 else 0,
-				goal = 1,
+				n = if i < step then goal elseif s.goal and type(hits) == "number" then math.min(hits, goal) else 0,
+				goal = goal,
 				gold = s.gold,
 				done = i < step,
 				ready = false,

@@ -10,7 +10,10 @@ FunnelConfig.STEPS = {
 	{ id = "IntroDone", name = "IntroFinished" }, -- title screen and cinematic over (client says so)
 	{ id = "WindSlash", name = "WindSlashLearned" },
 	{ id = "Dummies", name = "DummiesHit" },
-	{ id = "Mount", name = "MountClaimed" }, -- last: the chapter 1 reward
+	{ id = "Mount", name = "MountClaimed" }, -- the chapter 1 reward
+	{ id = "Wood", name = "TimberGathered" },
+	{ id = "Ore", name = "IronOreGathered" },
+	{ id = "Tool", name = "IronToolForged" },
 } :: { { id: string, name: string } }
 
 return FunnelConfig

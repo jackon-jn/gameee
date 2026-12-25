@@ -107,8 +107,9 @@ end
 local function target(n: number, from: Vector2): Vector2?
 	local entries = MemoryBook.entries()
 	local points: { Vector2 } = {}
-	if n == 1 then
-		return HubLayout.STORY[Quest.clamp(player:GetAttribute("StoryStep"))]
+	local story = HubLayout.STORY[Quest.clamp(player:GetAttribute("StoryStep"))]
+	if story then -- the errand on the tracker comes before the chapter's own goal
+		return story
 	elseif n == 2 then
 		for _, stone in WorldLayout.WAYSTONES do
 			if stone.layer == "Overworld" and stone.id ~= "Hub" and not Book.has(entries, "way:" .. stone.id) then

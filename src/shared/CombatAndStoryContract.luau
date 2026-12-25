@@ -40,6 +40,8 @@ Contract.REMOTES = {
 	{ name = "Combat.Shot", direction = "toAll", payload = { "Instance", "string", "number", "Vector3", "boolean" } }, -- thrower, weapon, step, way (unit), full power
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
+	{ name = "Crafting.Made", direction = "toClient", payload = { "string", "string" } }, -- recipe id, "made", "materials", "full", "hub" or "ground"
+	{ name = "Crafting.Make", direction = "toServer", payload = { "string" } }, -- Shared.Crafting recipe id
 	{ name = "DevTools.Clock", direction = "toServer", payload = { "number" } }, -- hour 0..24; developers only
 	{ name = "DevTools.Weapon", direction = "toServer", payload = { "string" } }, -- WeaponStyles id ("" = put away); developers only
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
@@ -56,7 +58,7 @@ Contract.REMOTES = {
 	{ name = "Fishing.Shake", direction = "toServer", payload = {} }, -- brings the floating line's bite sooner
 	{ name = "Fishing.State", direction = "toClient", payload = { "string", "table?" } }, -- phase, detail (MVP-SPEC "Fishing")
 	{ name = "FogPaths.Blessed", direction = "toClient", payload = { "boolean", "string" } },
-	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn}
+	{ name = "Forge.Begin", direction = "toClient", payload = { "Instance", "table" } }, -- anvil, {base,tempered,keeps,resetIn,tool?}
 	{ name = "Forge.Cancel", direction = "toClient", payload = { "Instance" } },
 	{ name = "Forge.Hit", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {value,rarity,heat,hotFor,risk,riskAfter,warded}
 	{ name = "Forge.Offer", direction = "toServer", payload = { "string" } }, -- boost id
@@ -65,9 +67,13 @@ Contract.REMOTES = {
 	{ name = "Forge.Shatter", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {name,rarity,base}
 	{ name = "Forge.Stop", direction = "toServer", payload = {} },
 	{ name = "Forge.Strike", direction = "toServer", payload = {} },
+	{ name = "Forge.Tooled", direction = "toAll", payload = { "Instance", "table" } }, -- anvil, {name,userId,tool,tier}
+	{ name = "Gathering.Got", direction = "toClient", payload = { "string", "number", "string" } }, -- item id, amount, "" | "new" | "full" | "rest" (then the amount is the minutes to wait)
 	{ name = "Frontier.Blocked", direction = "toClient", payload = { "string" } }, -- region id
 	{ name = "Funnel.IntroDone", direction = "toServer", payload = {} }, -- the tome menu is over
 	{ name = "HeldPaper.Show", direction = "toServer", payload = { "string" } }, -- "WorldMap" | "MemoryBook" | "" (put away)
+	{ name = "Herbs.Examine", direction = "toServer", payload = { "string" } }, -- item id of an unidentified herb
+	{ name = "Herbs.Known", direction = "toClient", payload = { "string", "string" } }, -- species id, "lantern" | "taste"
 	{ name = "Hotbar.Set", direction = "toServer", payload = { "number", "string" } }, -- slot 1..6, QuickSlots value
 	{ name = "Inventory.Drop", direction = "toServer", payload = { "string" } }, -- item id; one piece
 	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
@@ -103,10 +109,9 @@ Contract.REMOTES = {
 	{ name = "MemoryBook.Added", direction = "toClient", payload = { "string", "number", "string" } }, -- id, at, note
 	{ name = "MemoryBook.Data", direction = "toClient", payload = { "table" } }, -- rows of {id, at, note}
 	{ name = "MemoryBook.Open", direction = "toServer", payload = {} },
-	{ name = "Mining.Got", direction = "toClient", payload = { "string", "number" } }, -- item id, amount (0: no room)
-	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "boolean" } }, -- rock, point, critical
+	{ name = "Mining.Struck", direction = "toAll", payload = { "Instance", "Vector3", "string", "number" } }, -- node, point, "hit" | "critical" | "hard", striker's UserId
 	{ name = "Mining.Swing", direction = "toServer", payload = {} },
-	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the stag, or sends away one that waits close by
+	{ name = "Mount.Call", direction = "toServer", payload = {} }, -- calls the mount, or sends away one that waits close by
 	{ name = "Mount.Ride", direction = "toServer", payload = { "boolean" } }, -- on or off (Riding attribute)
 	{ name = "Playground.Bell", direction = "toAll", payload = { "Instance", "string" } }, -- bell, display name
 	{ name = "Playground.Vine", direction = "toServer", payload = { "Instance?" } }, -- the Anchor caught, nil on letting go (cosmetic OnVine attribute)
@@ -131,6 +136,7 @@ Contract.REMOTES = {
 	{ name = "PlayerIsland.Visit", direction = "toServer", payload = { "number" } }, -- user id
 	{ name = "Referral.Paid", direction = "toClient", payload = { "string", "number" } }, -- "Invited" | "Inviter", gold
 	{ name = "RoamingBoss.Stomp", direction = "toAll", payload = { "Vector3", "number" } }, -- centre, radius
+	{ name = "Rockfall.Warn", direction = "toClient", payload = { "Vector3", "number", "number" } }, -- floor, roof's height over it, lands at (server time)
 	{ name = "Secrets.Hint", direction = "toClient", payload = { "string" } },
 	{ name = "Secrets.Rune", direction = "toClient", payload = { "number", "number", "number" } }, -- index, found, total
 	{ name = "Starfall.Fall", direction = "toAll", payload = { "Vector3", "number", "string" } }, -- position, lands at, label
@@ -187,6 +193,12 @@ Contract.SAVE = {
 	},
 	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
 	{
+		key = "Gathering",
+		owner = "Gathering",
+		fields = { Pickaxe = "number", Axe = "number", Found = "{ [itemId]: true }" },
+	},
+	{ key = "Herbs", owner = "Herbs", fields = { Known = "{ [speciesId]: true }" } },
+	{
 		key = "Fishing",
 		owner = "Fishing",
 		fields = {
@@ -229,6 +241,11 @@ Contract.SAVE = {
 		fields = { List = "{ {x: number, z: number, c: number, i: number?, n: string?} }" },
 	},
 	{ key = "MemoryBook", owner = "MemoryBook", fields = { entries = "{ {id: string, at: number, note: string} }" } },
+	{
+		key = "Mounts",
+		owner = "Mount",
+		fields = { owned = "{ [mountId]: true }", selected = "string", skins = "{ [mountId]: string }" },
+	},
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
 	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number" } },

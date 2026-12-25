@@ -12,6 +12,7 @@ local Drops = require(script.Drops)
 local MAX_GOLD = 1e9
 
 local Inventory = {}
+local listeners: { (Player) -> () } = {}
 
 Inventory.MAX_STACK = 9999
 
@@ -30,6 +31,14 @@ end
 local function sync(player: Player, state: any)
 	player:SetAttribute("Gold", state.Gold)
 	Net.fire("Inventory.Sync", player, table.clone(state.Items))
+	for _, fn in listeners do
+		task.defer(fn, player) -- after the change that is under way: a payment is often followed by what it buys
+	end
+end
+
+-- Runs fn after every change of a player's gold or items.
+function Inventory.onChanged(fn: (Player) -> ())
+	table.insert(listeners, fn)
 end
 
 function Inventory.gold(player: Player): number

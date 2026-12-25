@@ -21,7 +21,8 @@ export type Hit = {
 	riskAfter: number, -- the shatter chance once White-hot ends
 	warded: boolean,
 }
-export type Info = { base: string, tempered: boolean, keeps: boolean, resetIn: number }
+-- goal: the value that finishes a tool job; nil for a blade
+export type Info = { base: string, tempered: boolean, keeps: boolean, resetIn: number, goal: number? }
 
 local WARD_SECONDS = 0.8 -- how long "Ward!" replaces the shatter chance
 
@@ -44,6 +45,7 @@ type Panel = {
 	heat: number,
 	hotUntil: number,
 	riskAfter: number,
+	goal: number?,
 	hitCount: number, -- bumped by every Forge.Hit; a delayed label restore checks it
 	lastAt: number,
 	ended: boolean,
@@ -171,7 +173,7 @@ local function paintChips(current: Panel)
 		local chip = current.chips[boost.id]
 		local count = charges(boost.attribute)
 		if chip then
-			chip.Visible = count > 0
+			chip.Visible = count > 0 and not current.goal
 			chip.Text = `{boost.name} x{count}`
 		end
 	end
@@ -184,10 +186,10 @@ local function setRisk(current: Panel, risk: number)
 end
 
 local function setRarity(current: Panel, rarity: ForgeRules.Rarity, value: number)
-	current.rarityLabel.Text = `{rarity.id}  {value}`
+	current.rarityLabel.Text = if current.goal then `{value} / {current.goal}` else `{rarity.id}  {value}`
 	current.rarityLabel.TextColor3 = rarity.color
 	current.fill.BackgroundColor3 = rarity.color
-	local size = UDim2.fromScale(math.clamp(value / ForgeRules.MAX_VALUE, 0, 1), 1)
+	local size = UDim2.fromScale(math.clamp(value / (current.goal or ForgeRules.MAX_VALUE), 0, 1), 1)
 	TweenService:Create(current.fill, TweenInfo.new(0.12), { Size = size }):Play()
 end
 
@@ -260,7 +262,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	fill.Size = UDim2.fromScale(0, 1)
 	fill.Parent = bar
 	for _, rarity in ForgeRules.RARITIES do
-		if rarity.value > 0 then
+		if rarity.value > 0 and not info.goal then
 			local tick = Instance.new("Frame")
 			tick.Name = `Tick{rarity.id}`
 			tick.AnchorPoint = Vector2.new(0.5, 0)
@@ -326,7 +328,8 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	local strikeButton = Theme.button(buttons, "STRIKE  [F]", 24)
 	strikeButton.Name = "Strike"
 	strikeButton.Size = UDim2.new(0.6, -4, 1, 0)
-	local stopButton = Theme.button(buttons, if info.keeps then "Stop & keep  [X]" else "Stop  [X]", 16)
+	local stopButton =
+		Theme.button(buttons, if info.keeps and not info.goal then "Stop & keep  [X]" else "Stop  [X]", 16)
 	stopButton.Name = "Stop"
 	stopButton.Size = UDim2.new(0.4, -4, 1, 0)
 	strikeButton.Activated:Connect(strike)
@@ -348,16 +351,18 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		hotUntil = 0,
 		riskAfter = 0,
 		hitCount = 0,
+		goal = info.goal,
 		lastAt = os.clock(),
 		ended = false,
 	}
 	panel = current
 
+	local boosted = info.keeps and not info.goal
 	-- the first strike's chance, worked out like the server does (Tempered and Steady Hand)
 	local blade = ForgeRules.newBlade(
 		info.tempered,
-		info.keeps and charges("ForgeSteady") > 0,
-		info.keeps and charges("ForgeLongHeat") > 0
+		boosted and charges("ForgeSteady") > 0,
+		boosted and charges("ForgeLongHeat") > 0
 	)
 	setRisk(current, ForgeRules.risk(blade, 0))
 	setRarity(current, ForgeRules.RARITIES[1], 0)

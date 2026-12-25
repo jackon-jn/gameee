@@ -15,7 +15,9 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Fog = require(ReplicatedStorage.Shared.MapFog)
+local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapPan = require(ReplicatedStorage.Shared.MapPan)
@@ -71,6 +73,21 @@ local FILTERS = {
 	{ "site", "Landmark", "castle" },
 	{ "boss", "Boss", "boss" },
 } -- category, name in the legend, MapArt icon (a pin is drawn as an ink cross)
+-- Where to take what was gathered. On the map from the start, by name; switched with the landmarks.
+local SHOPS = {
+	{
+		name = "Forge",
+		icon = "Blade",
+		at = HubLayout.FORGE,
+		about = "The Blacksmith's anvil: forge a blade or a better tool.",
+	},
+	{
+		name = "Fish merchant",
+		icon = "Fish",
+		at = HubLayout.FISH_STALL,
+		about = "Tobin the Fishmonger buys your catch.",
+	},
+}
 local HEARTLANDS = "The open land between the realms."
 local UNDERWORLD = "The deep roads under the realms."
 local PULSE = TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.Out, -1)
@@ -174,6 +191,11 @@ local closeContext: InputContext
 local function rootPart(): BasePart?
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	return if root and root:IsA("BasePart") then root else nil
+end
+
+-- Whether a point belongs on the underground map: in the great caverns, or inside a cave under the hills.
+local function isUnder(at: Vector3): boolean
+	return at.Y < WorldLayout.UNDER_Y / 2 or CaveLayout.gloomAt(at) > 0
 end
 
 local function commas(n: number): string
@@ -481,7 +503,7 @@ local function setOpen(want: boolean)
 			GuiService.SelectedObject = closeButton
 		end
 		local root = rootPart()
-		setLayer(if root and root.Position.Y < WorldLayout.UNDER_Y / 2 then UNDER else OVER)
+		setLayer(if root and isUnder(root.Position) then UNDER else OVER)
 		scale = 0
 		zoomTarget = nil
 		center = if root and layer == OVER then Vector2.new(root.Position.X, root.Position.Z) else Vector2.zero
@@ -489,7 +511,7 @@ local function setOpen(want: boolean)
 		showFog(INK_AFTER)
 		layout()
 		if layer == OVER then
-			scale = minScale * OPEN_ZOOM
+			scale = math.max(minScale * OPEN_ZOOM, REALM_ZOOM) -- on a phone too, place names and shops show at once
 			local limit = limits()
 			center = Vector2.new(math.clamp(center.X, -limit.X, limit.X), math.clamp(center.Y, -limit.Y, limit.Y))
 			layout()
@@ -746,7 +768,13 @@ local function buildWorld()
 			near = near or (stone.layer == OVER and (stone.at - at).Magnitude < 80)
 		end
 		if not near then
+			-- written down with the zone of its own name, else with the zone it stands in
 			local zone = ZoneRules.zoneAt(boxes, Vector3.new(at.X, 0, at.Y))
+			for _, box in boxes do
+				if box.id:lower() == key:lower() then
+					zone = box
+				end
+			end
 			local button, art = iconButton(MapArt.poiGlyph(key), 44, 30)
 			local query = plate("?", 28)
 			query.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -810,6 +838,33 @@ local function buildWorld()
 			show = function()
 				return MemoryBookRules.has(MemoryBook.entries(), "delve:" .. id)
 			end,
+		})
+	end
+
+	for _, shop in SHOPS do
+		local button, art = iconButton("blank", 34, 30)
+		button.Name = shop.name
+		Icons.setBag(art, shop.icon)
+		art.ImageColor3 = Theme.INK_TEXT
+		local name = plate(shop.name, 14)
+		name.AnchorPoint = Vector2.new(0.5, 0)
+		name.Position = UDim2.new(0.5, 0, 1, -4)
+		name.Parent = button
+		button.Activated:Connect(function()
+			openCard({
+				title = shop.name,
+				sub = regionOf(shop.at.X, shop.at.Y),
+				at = shop.at,
+				about = shop.about,
+			})
+		end)
+		addItem({
+			frame = button,
+			wx = shop.at.X,
+			wz = shop.at.Y,
+			layer = OVER,
+			cat = "site",
+			zoomMin = REALM_ZOOM,
 		})
 	end
 
@@ -1648,8 +1703,7 @@ end
 local function live()
 	local root = rootPart()
 	if root then
-		local under = root.Position.Y < WorldLayout.UNDER_Y / 2
-		you.Visible = filters.you and (layer == UNDER) == under
+		you.Visible = filters.you and (layer == UNDER) == isUnder(root.Position)
 		if you.Visible then
 			local at = toScreen(root.Position.X, root.Position.Z)
 			you.Position = UDim2.fromOffset(at.X, at.Y)

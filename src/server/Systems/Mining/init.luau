@@ -1,24 +1,54 @@
 --!strict
--- Mining, the server half (docs/MVP-SPEC.md "Mining"): makes the ore rocks, hands out pickaxes, picks the rock a swing
--- hits, rolls criticals and ore, and brings broken rocks back. The client only says that it swung.
+-- Mining, the server half (docs/MVP-SPEC.md "Gathering"): every node broken with a tool, the ore rocks it makes and the
+-- trees the world builder tagged. Hands out pickaxe and axe, picks the node a swing hits, moves the sweet spot, pays
+-- out a broken node and brings it back. The client only says that it swung.
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPack = game:GetService("StarterPack")
 
+local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
+local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
+local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
-local Inventory = require(script.Parent.Inventory)
-local Pickaxe = require(script.Pickaxe)
+local Gathering = require(script.Parent.Gathering)
+local WorldClock = require(script.Parent.WorldClock)
 local Rocks = require(script.Rocks)
+local Tools = require(script.Tools)
 
-local RAY = 1000 -- studs down from a spot's `from`
-local BODY_ROOM = 2 -- studs a player's middle must be from a rock that comes back
-local RETRY = 3 -- seconds until the next try when somebody stands in its place
+local BODY_ROOM = 1 -- studs of a node that comes back within which a player's middle is in its place
+local RETRY = 3 -- seconds until a tree tries again to come back where somebody stands
+local TRUNK_HEIGHT = 8 -- studs above a tree's foot that a swing can reach
+local TREE_NEAR = 60 -- studs from a tree's foot outside which no swing reaches: thousands of trees are ruled out by it
+local CHEST = 3 -- studs above a node's foot where someone striking it has their chest
+local CLEAR = 5 -- studs in front of a node's surface that must be free on the side of its sweet spot
+local STAND = 2.5 -- studs from the surface where the ground is looked for
+local DROP = 4 -- studs that ground may lie below the node's foot
+local FLAT = Vector3.new(1, 0, 1)
 
-type Rock = { model: Model, body: BasePart, kind: MiningConfig.Kind, health: number, dealt: { [Player]: number } }
+-- What has happened to a node since it was last whole.
+type State = {
+	health: number,
+	sweet: number?, -- degrees around the node, MiningConfig.around
+	plain: number, -- blows in a row that missed the sweet spot
+	dealt: { [Player]: number },
+	crits: number, -- of everyone together: they share the one sweet spot
+}
+type Node = {
+	model: Model,
+	kind: MiningConfig.Kind,
+	position: Vector3, -- the foot: the model's pivot
+	radius: number,
+	body: BasePart?, -- rocks only; a tree is its trunk's axis and radius
+	state: State?, -- none while whole
+}
 
 local rng = Random.new()
-local rocks: { Rock } = {}
+local rocks: { Node } = {}
+local trees: { [Instance]: Node } = {}
+local worked: { [Node]: boolean } = {} -- the nodes that have a state
 local nextSwing: { [Player]: number } = {} -- os.clock at which a player's next swing is due
 
 local function aliveRoot(player: Player): BasePart?
@@ -28,96 +58,212 @@ local function aliveRoot(player: Player): BasePart?
 	return if humanoid and humanoid.Health > 0 and root and root:IsA("BasePart") then root else nil
 end
 
-local function holding(player: Player): boolean
-	local tool = player.Character and player.Character:FindFirstChild(MiningConfig.TOOL_NAME)
-	return tool ~= nil and tool:IsA("Tool")
+-- The name of the gathering tool in the player's hand.
+local function held(player: Player): string?
+	local character = player.Character
+	local tool = character and character:FindFirstChildOfClass("Tool")
+	return if tool and table.find(GatheringConfig.TOOLS, tool.Name) then tool.Name else nil
 end
 
--- The point of the rock's surface nearest to `from`, and how far that is.
-local function surface(body: BasePart, from: Vector3): (Vector3, number)
-	local p, half = body.CFrame:PointToObjectSpace(from), body.Size / 2
-	local point = body.CFrame:PointToWorldSpace(p:Max(-half):Min(half))
-	return point, (from - point).Magnitude
+-- The point of the node's surface nearest to `from`, and how far that is.
+local function surface(node: Node, from: Vector3): (Vector3, number)
+	local body = node.body
+	if body then
+		local p, half = body.CFrame:PointToObjectSpace(from), body.Size / 2
+		local point = body.CFrame:PointToWorldSpace(p:Max(-half):Min(half))
+		return point, (from - point).Magnitude
+	end
+	local foot = node.position
+	local axis = Vector3.new(foot.X, math.clamp(from.Y, foot.Y, foot.Y + TRUNK_HEIGHT), foot.Z)
+	local out = (from - axis) * FLAT
+	local point = if out.Magnitude > 0.01 then axis + out.Unit * node.radius else axis
+	return point, (from - axis).Magnitude - node.radius
 end
 
--- The nearest standing rock in reach that the player faces.
-local function target(root: BasePart): (Rock?, Vector3)
-	local best: Rock?, bestPoint, bestDistance = nil, Vector3.zero, MiningConfig.SERVER_RANGE
-	local flat = Vector3.new(1, 0, 1)
-	local look = root.CFrame.LookVector * flat
-	for _, rock in rocks do
-		if rock.health <= 0 then
-			continue
+local function standing(node: Node): boolean
+	return (node.body ~= nil or trees[node.model] == node) and (node.state == nil or node.state.health > 0)
+end
+
+-- The nearest standing node for `tool` in reach. Facing is not checked: the client turns its player to the node with
+-- the swing, and the server sees that turn only some tenths of a second later.
+local function target(root: BasePart, tool: string): Node?
+	local best: Node?, bestDistance = nil, MiningConfig.SERVER_RANGE
+	local function consider(node: Node)
+		if node.kind.tool ~= tool or not standing(node) then
+			return
 		end
-		local point, distance = surface(rock.body, root.Position)
-		local toward = (rock.body.Position - root.Position) * flat
-		local faced = toward.Magnitude < 0.1
-			or (look.Magnitude > 0.1 and look.Unit:Dot(toward.Unit) >= MiningConfig.FACING)
-		if faced and distance <= bestDistance then
-			best, bestPoint, bestDistance = rock, point, distance
+		local _, distance = surface(node, root.Position)
+		if distance <= bestDistance then
+			best, bestDistance = node, distance
 		end
 	end
-	return best, bestPoint
+	for _, node in rocks do
+		consider(node)
+	end
+	if tool == "Axe" then
+		local at = root.Position
+		for _, node in trees do
+			if (node.position - at).Magnitude < TREE_NEAR then
+				consider(node)
+			end
+		end
+	end
+	return best
 end
 
-local function show(rock: Rock, shown: boolean)
-	for _, thing in rock.model:GetDescendants() do
-		if thing:IsA("BasePart") then
+-- Whether someone could strike from this side: nothing solid in front of the node and ground to stand on.
+local function open(node: Node, angle: number): boolean
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.IgnoreWater = true
+	params.RespectCanCollide = true
+	local ignored: { Instance } = { node.model }
+	for _, player in Players:GetPlayers() do
+		table.insert(ignored, player.Character)
+	end
+	params.FilterDescendantsInstances = ignored
+	local direction = Vector3.new(math.cos(math.rad(angle)), 0, math.sin(math.rad(angle)))
+	local middle = node.position + Vector3.new(0, CHEST, 0)
+	-- from the middle, so that a wall touching the node is not missed
+	if workspace:Raycast(middle, direction * (node.radius + CLEAR), params) then
+		return false
+	end
+	local stand = middle + direction * (node.radius + STAND)
+	return workspace:Raycast(stand, Vector3.new(0, -(CHEST + DROP), 0), params) ~= nil
+end
+
+-- A new side for the sweet spot, a jump away from `from`; `fallback` when no side tried is open.
+local function place(node: Node, from: number, fallback: number): number
+	local sweet = MiningConfig.SWEET
+	local step = rng:NextNumber(sweet.jumpMin, sweet.jumpMax) * (if rng:NextInteger(0, 1) == 0 then -1 else 1)
+	for _, offset in { step, -step, step * 2, -step * 2 } do
+		if open(node, from + offset) then
+			return (from + offset) % 360
+		end
+	end
+	return fallback % 360
+end
+
+-- A broken rock leaves its lumps behind, so that a mined-out place does not look bare.
+local function show(node: Node, shown: boolean)
+	for _, thing in node.model:GetDescendants() do
+		if thing:IsA("BasePart") and thing.Name ~= "Lump" then
 			thing.Transparency = if shown then 0 else 1
 		elseif thing:IsA("Light") then
 			thing.Enabled = shown
 		end
 	end
-	rock.body.CanCollide, rock.body.CanQuery = shown, shown
+	local body = node.body :: BasePart
+	body.CanCollide, body.CanQuery = shown, shown
 end
 
-local function restore(rock: Rock)
-	for _, player in Players:GetPlayers() do
-		local root = aliveRoot(player)
-		if root and select(2, surface(rock.body, root.Position)) < BODY_ROOM then
-			task.delay(RETRY, restore, rock) -- it would close around them
-			return
-		end
-	end
-	table.clear(rock.dealt)
-	rock.health = rock.kind.hp
-	rock.model:SetAttribute("Health", rock.health)
-	show(rock, true)
-end
-
-local function broke(rock: Rock)
-	show(rock, false)
-	local kind = rock.kind
-	for player, dealt in rock.dealt do
-		if player.Parent and MiningConfig.paid(dealt, kind.hp) then
-			local n = rng:NextInteger(kind.min, kind.max)
-			Net.fire("Mining.Got", player, kind.item, if Inventory.add(player, kind.item, n) then n else 0)
-		end
-	end
-	table.clear(rock.dealt)
-	task.delay(kind.respawn, restore, rock)
-end
-
-local function land(player: Player, rock: Rock, point: Vector3)
-	if rock.health <= 0 or not aliveRoot(player) or not holding(player) then
+local function restore(node: Node)
+	if not node.body and trees[node.model] ~= node then
 		return
 	end
-	local critical = rng:NextNumber() < MiningConfig.CRIT_CHANCE
-	local damage = MiningConfig.DAMAGE * (if critical then MiningConfig.CRIT_MULTIPLIER else 1)
-	damage = math.min(damage, rock.health)
-	rock.health -= damage
-	rock.dealt[player] = (rock.dealt[player] or 0) + damage
-	rock.model:SetAttribute("Health", rock.health)
-	Net.fireAll("Mining.Struck", rock.model, point, critical)
-	if rock.health <= 0 then
-		broke(rock)
+	local body = node.body
+	for _, player in Players:GetPlayers() do
+		local root = aliveRoot(player)
+		if root and select(2, surface(node, root.Position)) < BODY_ROOM then
+			if not body then
+				task.delay(RETRY, restore, node) -- it would close around them
+				return
+			end
+			-- A rock lifts them onto its top: waiting would let anyone keep it from coming back.
+			local top = body.Position.Y + body.Size.Y / 2 + CHEST
+			root.CFrame += Vector3.new(0, math.max(top - root.Position.Y, 0), 0)
+		end
 	end
+	node.state = nil
+	worked[node] = nil
+	node.model:SetAttribute("Sweet", nil)
+	if not body then
+		node.model:SetAttribute("Health", nil)
+		return
+	end
+	local mutation = Mutations.roll(function()
+		return rng:NextNumber()
+	end, WorldClock.conditions())
+	Rocks.mutate(node.model, node.kind, mutation)
+	node.model:SetAttribute("Health", node.kind.hp)
+	show(node, true)
+end
+
+local function broke(node: Node, state: State)
+	if node.body then
+		show(node, false)
+	end
+	node.model:SetAttribute("Sweet", nil)
+	local kind = node.kind
+	local times = if node.model:GetAttribute("Mutation") then GatheringConfig.MUTATION_YIELD else 1
+	local bonus = if state.crits >= MiningConfig.SWEET.bonusAt then MiningConfig.SWEET.bonus else 0
+	for player, dealt in state.dealt do
+		if player.Parent and MiningConfig.paid(dealt, kind.hp) then
+			Gathering.give(player, kind.item, (rng:NextInteger(kind.min, kind.max) + bonus) * times)
+		end
+	end
+	table.clear(state.dealt)
+	task.delay(kind.respawn, restore, node)
+end
+
+local function land(player: Player, tool: string)
+	local root = aliveRoot(player)
+	if player.Parent ~= Players or not root or held(player) ~= tool then
+		return
+	end
+	local node = target(root, tool)
+	if not node then
+		return
+	end
+	local point = surface(node, root.Position)
+	local tier = Gathering.tier(player, tool)
+	if tier < node.kind.tier then
+		Net.fireAll("Mining.Struck", node.model, point, "hard", player.UserId)
+		return
+	end
+	local state: State = node.state or { health = node.kind.hp, sweet = nil, plain = 0, dealt = {}, crits = 0 }
+	node.state = state
+	worked[node] = true
+
+	local angle = MiningConfig.around(node.position, root.Position)
+	local sweet = state.sweet
+	local critical = sweet ~= nil and MiningConfig.isSweet(sweet, angle)
+	local damage = GatheringConfig.TIERS[tier].damage * (if critical then MiningConfig.SWEET.multiplier else 1)
+	damage = math.round(damage * Limbs.weaponMultiplier(player.Character)) -- a broken right arm
+	damage = math.min(damage, state.health)
+	state.health -= damage
+	state.dealt[player] = (state.dealt[player] or 0) + damage
+	if critical then
+		state.crits += 1
+	end
+	node.model:SetAttribute("Health", state.health)
+	Net.fireAll("Mining.Struck", node.model, point, if critical then "critical" else "hit", player.UserId)
+	if state.health <= 0 then
+		broke(node, state)
+		return
+	end
+
+	if sweet == nil then
+		state.sweet = place(node, angle, angle)
+	elseif critical then
+		state.plain = 0
+		state.sweet = place(node, sweet, angle)
+	else
+		state.plain += 1
+		if state.plain < MiningConfig.SWEET.patience then
+			return
+		end
+		state.plain = 0
+		state.sweet = angle % 360
+	end
+	node.model:SetAttribute("Sweet", state.sweet)
 end
 
 local function swing(player: Player)
 	local root = aliveRoot(player)
+	local tool = held(player)
 	local now = os.clock()
-	if not root or not holding(player) then
+	if not root or not tool then
 		return
 	end
 	local due = nextSwing[player] or 0
@@ -127,9 +273,31 @@ local function swing(player: Player)
 	nextSwing[player] = math.max(now, due) + MiningConfig.SWING_TIME -- a swing let in early does not speed up the next
 	local character = player.Character :: Model
 	character:SetAttribute("MineSwingAt", workspace:GetServerTimeNow()) -- other clients pose this swing from it
-	local rock, point = target(root)
-	if rock then
-		task.delay(MiningConfig.HIT_AT, land, player, rock, point) -- the blow lands with the pick
+	task.delay(MiningConfig.HIT_AT, land, player, tool) -- the blow lands with the tool
+end
+
+local function addTree(model: Instance)
+	local id, radius = model:GetAttribute("Kind"), model:GetAttribute("Radius")
+	local kind = if type(id) == "string" then MiningConfig.KINDS[id] else nil
+	if not model:IsA("Model") or not kind or kind.tool ~= "Axe" then
+		return
+	end
+	if type(radius) ~= "number" or not (radius >= 0 and radius < math.huge) then
+		return
+	end
+	trees[model] = { model = model, kind = kind, position = model:GetPivot().Position, radius = radius }
+end
+
+local function removeTree(model: Instance)
+	local node = trees[model]
+	if not node then
+		return
+	end
+	trees[model] = nil
+	if node.state then
+		worked[node] = nil
+		node.model:SetAttribute("Health", nil)
+		node.model:SetAttribute("Sweet", nil)
 	end
 end
 
@@ -147,7 +315,8 @@ local function build()
 	end
 	params.FilterDescendantsInstances = characters
 	for i, spot in MiningConfig.SPOTS do
-		local hit = workspace:Raycast(Vector3.new(spot.at.X, spot.from, spot.at.Y), Vector3.new(0, -RAY, 0), params)
+		local from = Vector3.new(spot.at.X, spot.from, spot.at.Y)
+		local hit = workspace:Raycast(from, Vector3.new(0, -CaveLayout.reach(from), 0), params)
 		if not hit then
 			warn(`[Mining] no ground under spot {i} ({spot.kind})`)
 			continue
@@ -156,7 +325,10 @@ local function build()
 		local model = Rocks.build(kind, hit.Position, i)
 		model.Parent = folder
 		local body = model.PrimaryPart :: BasePart
-		table.insert(rocks, { model = model, body = body, kind = kind, health = kind.hp, dealt = {} })
+		table.insert(
+			rocks,
+			{ model = model, body = body, kind = kind, position = model:GetPivot().Position, radius = body.Size.X / 2 }
+		)
 	end
 end
 
@@ -164,31 +336,39 @@ local Mining = {}
 
 function Mining.start()
 	Net.declare("Mining.Struck")
-	Net.declare("Mining.Got")
 	Net.on("Mining.Swing", {
 		perSecond = 3,
 		check = function()
 			return true
 		end,
 	}, swing)
-	build()
+	CollectionService:GetInstanceAddedSignal(MiningConfig.TREE_TAG):Connect(addTree)
+	CollectionService:GetInstanceRemovedSignal(MiningConfig.TREE_TAG):Connect(removeTree)
+	for _, model in CollectionService:GetTagged(MiningConfig.TREE_TAG) do
+		addTree(model)
+	end
 
 	Players.PlayerRemoving:Connect(function(player)
 		nextSwing[player] = nil
-		for _, rock in rocks do
-			rock.dealt[player] = nil
+		for node in worked do
+			local state = node.state :: State
+			state.dealt[player] = nil
 		end
 	end)
 
-	-- StarterPack gives it on every later spawn; anyone already in gets theirs now.
-	local tool = Pickaxe.tool()
-	tool.Parent = StarterPack
-	for _, player in Players:GetPlayers() do
-		local backpack = player:FindFirstChildOfClass("Backpack")
-		if player.Character and backpack and not backpack:FindFirstChild(tool.Name) and not holding(player) then
-			tool:Clone().Parent = backpack
+	-- StarterPack gives them on every later spawn; anyone already in gets theirs now.
+	for _, name in GatheringConfig.TOOLS do
+		local tool = Tools.tool(name)
+		tool.Parent = StarterPack
+		for _, player in Players:GetPlayers() do
+			local backpack = player:FindFirstChildOfClass("Backpack")
+			if player.Character and backpack and not backpack:FindFirstChild(name) and held(player) ~= name then
+				tool:Clone().Parent = backpack
+			end
 		end
 	end
+
+	build() -- last: it waits for a mesh
 end
 
 return Mining

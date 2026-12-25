@@ -22,6 +22,7 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `PhotoSpot` | BasePart at a viewpoint | `Label` string (caption) | PhotoSpot (client) |
 | `Skyline` | Model, a far landmark (must be ModelStreamingMode Persistent) | `SkylineBrightness` number, optional (default 1): brightness of its flat copy, so a glowing landmark reads through the haze | Ambience (client: a flat copy behind it built from one Frame per part, plus a stepped hill from a landmark above eye level down to sea level, for low graphics quality that stops drawing far parts and far terrain) |
 | `NightGlow` | BasePart window or lantern; PointLights/SpotLights under it switch with it | `GlowColor` Color3 (night, Neon); its day Material and Color are kept from the build | Ambience (client) |
+| `ArrivalPad` | SpawnLocation in the capital gatehouse; joins and respawns use them in turn | none | Arrivals (server) |
 | `FarGlow` | BasePart of a far landmark (the World Tree crown), Persistent | `GlowColor` Color3; `FarGlowAt` number, optional (default 1500; the World Tree crowns use 400, since their leaf material reads dark brown from below); Neon in `GlowColor` only while the camera is over `FarGlowAt` studs away, its own Material and Color up close | Ambience (client) |
 | `TorchFlicker` | PointLight under a fire part (brazier, hearth) | none; its build Brightness is the base | TorchFlicker (client: flickers within 260 studs of the camera) |
 | `FogBridge` | BasePart or Model (every part in it) of the ghost bridge | `RevealTransparency` number (default 0.4) | FogPaths (server: collision; client: fade) |
@@ -50,9 +51,10 @@ Owner of every system in this file: **jackon-jn**, except where a line names omi
 | `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |
-| `OreRock` | Model the Mining server makes, `PrimaryPart` = the rock | `Kind` (a `MiningConfig.KINDS` id), `Health`, `MaxHealth`; server writes all | Mining (client) |
+| `Campfire` | Model the Crafting server makes, its pivot on the ground | none | Herbs (client: a light to read herbs by) |
+| `OreRock`, `ChopTree`, `HerbPlant` | see "Gathering", Tags and attributes | | Mining, Herbs, Rockfall (server) |
 | `Skiff` | Model the OceanSwim server makes, with a `Seat` (VehicleSeat) | none | OceanSwim (client) |
-| `Mount` | invisible anchored Part the Mount server makes where a called stag waits, with a `ProximityPrompt` | `Owner` (UserId); server writes | Mount (client) |
+| `Mount` | invisible anchored Part the Mount server makes where a called mount waits, with a `ProximityPrompt` | `Owner` (UserId), `MountId`, `MountSkin`; server writes | Mount (client) |
 | `Civilian` | Model the Civilians server makes, with a hidden anchored `Root`, a Humanoid and an invisible ForceField | `Id`, `Role` ("Townsperson", "Guard", "Lost"), `Look` (index), `State`, `From`, `To`, `T0`, `Speed`, `Yaw`, and on lost travellers `Leader` and `Carrier` (UserIds); server writes all | Civilians (client), `Weapons.targetOf` |
 | (workspace) | the workspace itself | `EventState` ("Idle", "Gathering", "Active", "Won", "Lost"), `EventSite` (a `WorldLayout.WILD_SITES` id), `EventAt` (server time the boss comes); Studio only: `EventForce` (a beacon site id, starts one now) | WorldEvent (server writes; client reads) |
 
@@ -64,7 +66,7 @@ Numbers live in `src/shared/WorldClock.luau`.
 
 - **Day/night:** one cycle is 1200 s: day 780 s (ClockTime 6:00 to 18:30, slowest from 16.2 to 16.8), night 420 s (18:30 to 6:00). `WorldClock.phaseAt(elapsed)` returns `clockTime, isNight` (two values) for `elapsed = now - CycleStart`.
 - **Weather:** common `Rain`, `Storm`, `Fog` last 300 s each, with 1200 to 1800 s of `Clear` between them. Rare `Starfall` lasts 480 s; a slot rolls it with chance 0.25 once 2 h have passed since the last rare (or server start), and always once 4 h have passed.
-- Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead).
+- Workspace attributes the server writes: `CycleStart` (server time of cycle 0), `Weather`, `WeatherEndsAt` (0 while Clear), `NextWeather`, `NextWeatherAt` (chosen as soon as the previous weather ends, so a rare one is announced up to 30 min ahead). The same common weather never comes twice in a row (`WorldClock.pickNext`).
 - `World.Lightning` (server to all): `(position: Vector3)`, every 8 to 16 s during Storm, within 200 studs of the `WeatherCentre` (world origin if none); half the strikes hit a random `LightningRod` tip and set its `ChargedUntil = now + 20`.
 - Server API for other systems: `WorldClock.conditions(): { string }`: the active conditions, from `"Night"` and the current non-Clear weather.
 - A new server starts as the golden hour begins: `CycleStart` is set so the clock reads `WorldClock.START_CLOCK` (16.2) at start.
@@ -72,7 +74,7 @@ Numbers live in `src/shared/WorldClock.luau`.
 - **Weather around the camera** (`Ambience/Weather`, numbers in `src/shared/WeatherConfig.luau`): rain and storm drops, ground splashes and storm mist follow the camera, tilt with the wind and stop under a roof (they move ahead of the camera, so you see rain outside). On high cold ground (from about 290 to 330 studs up, below 1,500, never in Draconic) the same `Rain` and `Storm` show as snow and a blizzard; this is a client look only, so gameplay still sees `Rain` and `Storm`. All weather particles together stay under 400 a second on Ultra and under 100 on Performance and on touch devices (checked by the spec). Rain and storms raise this client's `workspace.GlobalWind` in gusts, and `WindSway`, terrain grass and drifting leaves follow it.
 - **Sun colour and layered fog** (client, visual only): `LightingPresetConfig.SUN` tints what the sun lights (warm by day, gold at sunset, cold at night and in Noctis) through `Lighting.ColorShift_Top`; Ambience writes it. `Volumetrics` keeps rings of soft beams round the camera (`VolumetricConfig`: count, spread, colour, strength per hour and weather; `TIERS[].fogRings` 3 / 2 / 0; none on touch). `VolumetricConfig.ENABLED` turns it off for all, the LocalPlayer attribute `VolumetricFog = false` for one player.
 - **Weather sound** (client): a rain bed (louder in a storm, silent as snow, muffled under a roof) and a wind bed that swells and rises in pitch with storms and most in a blizzard (`WeatherConfig.rainSound` / `windSound`, played by `Soundscape` on the Beds bus). `tools/world/foliage_check.luau` is a read-only report of leaves that collide, missing Box collision, small shadows and Precise meshes.
-- Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Banners shows a toast when night falls, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
+- Clients: Ambience works out the clock locally every frame from `CycleStart` and blends Lighting, Atmosphere, Clouds and weather effects (rain, storm flashes, fog, falling stars) from its palettes. Over the palette it lays, in this order: weather, snow on high ground, the zone moods, the sea, a boss lair, the royal capital and lantern towns, then the realms. Banners shows a toast when night falls, a weather starts, and when a rare weather is announced, plus a small chip with the time of day, the weather and the countdown to the next one.
 
 ## Forge (v2, 2026-12-18): strike or stop
 
@@ -243,15 +245,17 @@ The four "everyone sees it" moments the owner chose for the hub. All session-onl
 
 `src/client/Sounds.luau`: `Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?)` plays one sound with the Audio API (AudioPlayer to an AudioEmitter in 3D, or to an AudioDeviceOutput in 2D) and cleans up. Names: `Anvil`, `AnvilMiss`, `Reveal`, `Bell`, `StarFall`, `StarImpact`, `ShardTake`, `Shutter`, `Rumble`, `Boing`, `Splash`. A name with no id plays nothing.
 
-`src/client/Systems/Soundscape`: one looping AudioPlayer per loop (`FountainLoop`, `FireLoop`, `CrowdLoop`, `BirdsLoop`, ids in `Sounds.IDS`) feeds an AudioEmitter on every `AmbientLoop` part, full volume within 30% of the range, then fading to silence at the range. `BirdsLoop` fades out at night (silent from 20:00 to 05:00, by `Lighting.ClockTime`). The hub's dress tool tags the plaza and rill basins, the forge chimney, the campfire and braziers, the Provisioner's counter and every other tree trunk.
+`src/client/Systems/Soundscape`: one looping AudioPlayer per loop (`FountainLoop`, `FireLoop`, `CrowdLoop`, `BirdsLoop`, ids in `AudioMix.IDS`, which `Sounds.IDS` aliases) feeds an AudioEmitter on every `AmbientLoop` part, full volume within 30% of the range, then fading to silence at the range. `BirdsLoop` fades out at night (silent from 20:00 to 05:00, by `Lighting.ClockTime`). The hub's dress tool tags the plaza and rill basins, the forge chimney, the campfire and braziers, the Provisioner's counter and every other tree trunk.
 
 ### Audio mix
 
-`src/shared/AudioMix.luau` (checked by `AudioMix.spec.luau`) holds the mix as data. `BUSES` (Master, Sfx, Ui, Ambience, Beds; gains 0..1) and `CUES` (sound name -> bus, base volume, +/- PlaybackSpeed `jitter` up to 0.15). `Sounds.play` volume = (explicit `volume` argument, else cue volume, else 1) x bus x Master; PlaybackSpeed = 1 +/- random jitter. New cues with no asset id yet play nothing: `UiClick` (every `Theme.button` press), `QuestChime` (StoryQuest chapter banner), `Thunder` (storm lightning flash, random 0.4-2.5 s later), `Whoosh` (dash and double jump, 3D at the character), `Hit`.
+`src/shared/AudioMix.luau` (checked by `AudioMix.spec.luau`) holds the mix as data. `IDS` (every sound name -> asset id, so replacing a sound is one edit), `BUSES` (Master, Sfx, Ui, Ambience, Beds, Music; gains 0..1) and `CUES` (sound name -> bus, base volume, +/- PlaybackSpeed `jitter` up to 0.15). `Sounds.play` volume = (explicit `volume` argument, else cue volume, else 1) x bus x Master; PlaybackSpeed = 1 +/- random jitter. New cues with no asset id yet play nothing: `UiClick` (every `Theme.button` press), `QuestChime` (StoryQuest chapter banner), `Thunder` (storm lightning flash, random 0.4-2.5 s later), `Whoosh` (dash and double jump, 3D at the character), `Hit`.
 
 Ducking: `Sounds.duck(seconds)` dips ambience to `DUCK.level` (0.5, about -6 dB) over `DUCK.attack`, holds, then releases over `DUCK.release`; overlapping calls extend the hold. `Sounds.ambienceGain()` returns Master x the current duck for loops and beds, which also apply their own bus. Fired on the waystone ascent and on the Chronicler's `ChronicleBell`.
 
 Soundscape additions: a `WindLoop` bed outdoors (scaled by `WIND.townScale` in town zones) and a `NightLoop` bed weighted by 1 - daylight, both on the Beds bus and inert while their id is empty. `ONESHOTS`: one task picks a day or night pool sound every `minGap`..`maxGap` seconds and plays it in 3D `minDist`..`maxDist` studs from the camera with a linear rolloff to silence at `range` (the emitter's default inverse-square curve would mute it), never one of the last `noRepeat` picks (`Raven`, `Owl`, `WindGust`, `StoneCreak`, `DistantHowl`); none underground and none above the clouds. `REALM_BEDS`: the sky isles and the underworld each have a bed of their own (`HalcyonLoop`, `EmberLoop`), weighted by `Realms.halcyonShare` / `underworldShare` at the camera and eased over `BED_BLEND`; crickets fade with `CloudAtmosphereConfig.groundShare`, so none are heard up there. Base volumes level each asset by its RMS measured in Studio.
+
+Voices, loading and space (client): `Sounds.play` keeps at most `VOICES.max` one-shots (`VOICES.touch` when `UserInputService.PreferredInput` is Touch); when full an Ambience-bus sound is not started and any other stops the oldest Ambience one-shot, else the oldest (`AudioMix.voiceAction`). The list is pruned by `IsDescendantOf(game)`, and Debris destroys a one-shot that never fired `Ended` after `VOICES.fallback` seconds (15, past a 12 s tail). A 3D one-shot with a `range` that starts farther than `range` from the camera is not started. Soundscape plays a loop only while an emitter is within its range + 10 studs of the camera (checked once a second; parts that streamed out leave the list) and its volume is above 0, and a bed only while its volume is above 0. `Sounds.preload()` (`AudioMix.PRELOAD`) creates and keeps an AudioPlayer per first-minute sound, which loads its Asset (AutoLoad). `Soundscape/Space.luau` puts an AudioEqualizer and AudioReverb between the camera's default AudioListener and its AudioDeviceOutput (untouched when either is missing) and blends over `SPACE_BLEND` seconds to `AudioMix.SPACES` (`Open` bypassed, `Plaza` in the Hub zone within 150 studs of the origin, `Cave` when the zone's layer is not Overworld, `Water` when `Underwater.share()` > 0.5; `Hall` waits for interiors).
 
 ## Map secrets and play (2026-12-13)
 
@@ -366,11 +370,11 @@ The open world is split into regions; regular players can only be in regions ope
 - Southern Sea (2026-12-21, #45, owner's answers from the surfing reference: sea about 2,000 studs past the old edge, V to surf, a page board, islands with zones, a waystone and treasure). `src/shared/SeaLayout.luau` (spec `SeaLayout.spec`) holds the sea's bounds (`SOUTH` = `HALF` + 2048, the whole width), its islands (Gullstone Cay, Driftwood Key, Inkwell Atoll, Farshore), the Quill Stacks and lone stacks, the rock arch, the Sunken Tome on Farshore and the sea chests, plus the pure `groundAt(x, z)` that the Edit-mode builder `WorldSea` writes as terrain: deep floor (about -56) with lighter shoals round islands and a reef along the outer edges, where the client ocean (Seascape) takes over. Each island has a discovery zone in `WorldLayout.ZONES` (and the Quill Stacks one), and Waystone `Farshore` ((0, 5480), by the Tome) brings surfers home. A broken pier east of the Southern Shore waystone runs from the beach out to surfable water. A surfer stopped by an `EdgeWall` at the sea's outer edge gets a toast ("Unwritten waters"). The south `EdgeWall` moves to `SOUTH`, and the east and west ones run to it. Seascape draws no ocean tiles over the playable sea, and no far islands or mountain mass to the south: the sea's horizon stays open sky. The terrain water runs on one chunk past the sea's edges under the ocean tiles, over a reef 24 studs down (shallower, the far terrain drew it as a dark line across the horizon). Client `SeaLife` (local only, no remotes) swims dark-blue fish schools and whale-like giants just under the surface and floats planks and leaves near the camera while it is over the sea, fewer on lower quality tiers.
 - Edge sea (2026-12-21, #53, the owner's answers): the sea runs round the whole map, so the land leads into it instead of ending in mountain walls and the ocean seems to go on to the horizon. `WorldHeight` drops every side into the sea just past `PLAY_HALF`. Only the Draconic and Solarian shores (the north side, and the west and east sides north of their realm borders, about z -1,900 to -1,300) are sea cliffs with a beach at their foot, the seal mountains behind them. Every other shore is a beach (coast polish, the owner's answer, 2026-12-21: from 400 studs inland the seal mountains hid the sea on 99% of the edge). There the land stays under a slope that rises from the sand, gently at first and steeper inland (`COAST_RAMP` 0.08 plus `COAST_CURVE` 0.00012 per stud squared, up to `COAST_BAND` 1,300 studs in, rolling up to 18 studs up and down so the band keeps a shape), a hill above it pressed to at most 20 studs over it: from the outer slope the shore below is in view (offline, terrain only with no trees counted, at camera height 400 studs in, the sea shows on 84% of the south, 60% of the east, whose rest is its cliff stretch, and 39% of the west, where the Mossrun valley runs along the shore). No marsh pool forms where the slope pressed the ground down (a pool at the low layer's level hung over it). The last 250 studs ease to the sand (100 within 220 studs of a river). A lake that a river ends in takes the river's level (the MossMouth lake stood 11 studs above Mossrun's end, SilverMouth above Silver's). The sand meets the water about 100 studs past `PLAY_HALF`, on a line that wanders up to 70 studs. Play heights change only in that coastal band; `WorldReground` moves the props there onto the new ground. `WorldCoast` puts lighthouses on the cliff tops (on a beach shore at the top of the sand, 86 studs taller, so the lantern shows over the slope) and broken piers on the beaches of every side, solid where a swimmer can stand. Below each cliff lighthouse a sea-wind column (`Updraft`, Power 80) runs from under the water at the cliff foot to above the cliff top, so a swimmer under any cliff can ride back up; a pulsing ring on the water marks its foot and mist rises up it, seen from well out on the water. Coast discovery zones (the owner's answer: zones and a waystone, no gold): Mossmouth Strand (west beach), Lantern Sands (the south beach lighthouse), Sylvan Strand (south-east beach) and Stormwatch Light (the north cliff-top lighthouse, from y 100, reached by its sea wind); Waystone `Mossmouth` ((-3620, 950)) stands on the west beach. Rebuild order for an edge band: `WorldReground mark`, `WorldTerrain`, `WorldSea rows`, `WorldSea apron`; then, in a later call, `WorldSea dress`, `WorldReground apply`, `WorldCoast`. Near `HALF` the floor sinks to a reef 24 studs down, and `WorldSea "apron"` carries the water 2,176 studs on past the north, west and east edges (beside the Southern Sea rows too), as far out as the Southern Sea runs (128 studs under the second tile ring), so the client ocean tiles start only in their second ring on every side; a 128-stud apron left a ruler-straight seam about 420 studs off the shore. Every tile ring has one colour: a paler step per ring drew thin lines across the horizon from the cliff tops. Seascape draws no far land masses, so the horizon is open sea and sky on every side. The whirlpool rift and the sunken ruins stay, and the terrain water near any coast blends to the sea colour. The Sea sky mood stays on the south and east, so the regions' own skies stay elsewhere. Swimmers and surfers can reach the `EdgeWall` on every side. A surfer stopped there, or a swimmer within 60 studs of it (once, until they are 200 studs back), gets a toast ("Unwritten waters"); nothing marks the wall from afar, so the sea still seems to go on (the owner's answer). The `FrontierSeal` walls round the sealed cyber region reach the east `EdgeWall`, from y -100 to 800, so no one swims round them.
 - Surfing (client `Surf`, server `Surf`, numbers in `src/shared/SurfConfig.luau` with a spec). V, ButtonX or the touch button "Surf" (shown only while it can start) toggles the page board. Start needs `IntroDone`, a live character whose root is within `START_TOLERANCE` of the ride height over sea-level water (`SEA_Y`), and at least `MIN_DEPTH` of water under it. While surfing the humanoid is PlatformStanding and a LinearVelocity plus an AlignOrientation on the root drive it: the heading turns toward the move direction at up to `TURN_RATE`, speed eases up to `SPEED` while moving and coasts down without input; Jump hops (`HOP_SPEED`) and lands with a splash; no stamina is used and Movement's dash, sprint and glide do nothing meanwhile. It ends on V or the button again, when the water ahead or under is shallower than `MIN_DEPTH` (the player steps off and runs up the beach), on death or respawn, or when the root jumps far in one step (a waystone or teleport). A rock ahead stops the board with a bump and keeps the player on it. The board pushes with at most `FORCE_G` (6) body weights, so a surfer bumps another player instead of flinging them. Notes (Banners toasts): the first time a ride could start this session, "Surf the sea / Press V" (X on a gamepad, "the Surf button" on touch); a refused V press, "Wade out into deeper water to surf"; a ride ended by shallow water, "Too shallow to surf" (at most one note every 3 s).
-  - `Surf.Set` (client to server): `(on: boolean, mode: "Page" | "Sword" | nil)`; a missing mode is `"Page"`. The server checks the types (Net rate limit 4 per second), and accepts `true` only while the character is alive and, for `"Page"`, its root is between `SEA_Y - 8` and `SEA_Y + 12`; for `"Sword"`, outside the hub square (`SurfConfig.inHub`, the HubSafeZone box) and not `Ragdolled`. It sets the Player attribute `Surfing` (`"Page"` or `"Sword"`, or nil when off), and clears it on death, respawn and leave. The attribute is cosmetic: every client draws the page board, round bow spray (scaled by the `QualityTier`, as the wake; the wake drops its own spray under a surfer), foam trails that fan out and, above half speed, sparkling droplets bright enough to bloom, under any surfing character within `LOOK_RANGE`. For the rider only, the field of view widens with speed (up to `FOV_ADD` at full speed) and the camera rolls a few degrees into carved turns. A cheater can only show a board on themselves; speed stays client-side as in Movement. No saved data.
+  - `Surf.Set` (client to server): `(on: boolean, mode: "Page" | "Sword" | nil)`; a missing mode is `"Page"`. The server checks the types (Net rate limit 4 per second), and accepts `true` only while the character is alive and, for `"Page"`, its root is between `SEA_Y - 8` and `SEA_Y + 12`; for `"Sword"`, where `SurfConfig.noSword` allows it (outside the hub square, the HubSafeZone box, and the dark of the caves) and not `Ragdolled`. It sets the Player attribute `Surfing` (`"Page"` or `"Sword"`, or nil when off), and clears it on death, respawn and leave. The attribute is cosmetic: every client draws the page board, round bow spray (scaled by the `QualityTier`, as the swim wake; the wake drops its own spray under a surfer), foam trails that fan out and, above half speed, sparkling droplets bright enough to bloom, under any surfing character within `LOOK_RANGE`. For the rider only, the field of view widens with speed (up to `FOV_ADD` at full speed) and the camera rolls a few degrees into carved turns. A cheater can only show a board on themselves; speed stays client-side as in Movement. No saved data.
   - Local only: field of view widens by `FOV_ADD` above half speed, wind specks stream past, and the ride sound follows speed (`WindLoop` plus the sea `FountainLoop` until a surf loop is chosen); start plays `Whoosh` and `Splash`.
 - Sword surfing (2026-12-21, owner's sword-surf reference and answers: one V key, anywhere outside the hub, no stamina, speed only from slopes, a fast crash ragdolls and costs a little health worked out on the server). The same Surf systems; numbers in `SurfConfig.SWORD` with the pure `slopeAccel`, `nextSwordSpeed`, `crashDamage` and `inHub` (spec `SurfConfig.spec`).
-  - Start: V, ButtonX or the touch "Surf" button. Where the page board can start (deep sea) it rides the page; otherwise it rides the sword when the character is alive, past the intro, standing on dry ground within `GROUND_REACH` under its feet, not swimming, outside the hub, and past the crash cooldown. In the hub the note says "The hub is no place for sword riding". The first time the player stands on a slope of about 12 degrees or more outside the hub, a toast says "Ride your sword: press V on a grassy slope and let it carry you down". The ride starts with the run's own speed, so a sprint carries into it.
-  - Ride: PlatformStanding, the same LinearVelocity and AlignOrientation as the page. The board follows the ground (a spring onto it plus its rise along the heading), tilts with the slope and leans into turns, and leaves the ground over a crest and falls under gravity until it lands. Speed comes only from the slope: `slopeAccel` (`PULL` 0.35 of gravity along the slope, about 18 studs/s² on 15 degrees) minus `FRICTION` 6 and `DRAG` speed² x 0.0012, up to `MAX_SPEED` 96; flat ground slows it, uphill stops it. The move keys steer at `TURN_RATE` 1.8 rad/s; without input the heading drifts downhill at `FALL_LINE_TURN` 0.5. Jump hops. It ends on V again, below `STOP_SPEED` 4 for `STOP_SECONDS` 1, on water under the board ("Swords sink: press V out at sea for a page"), on entering the hub, on death, respawn or a teleport.
+  - Start: V, ButtonX or the touch "Surf" button. Where the page board can start (deep sea) it rides the page; otherwise it rides the sword when the character is alive, past the intro, standing on dry ground within `GROUND_REACH` under its feet, not swimming, outside the hub and the caves (`SurfConfig.noSword`), and past the crash cooldown. In the hub the note says "The hub is no place for sword riding". The first time the player stands on a slope of about 12 degrees or more outside the hub, a toast says "Ride your sword: press V on a grassy slope and let it carry you down". The ride starts with the run's own speed, so a sprint carries into it.
+  - Ride: PlatformStanding, the same LinearVelocity and AlignOrientation as the page. The board follows the ground (a spring onto it plus its rise along the heading), tilts with the slope and leans into turns, and leaves the ground over a crest and falls under gravity until it lands. Speed comes only from the slope: `slopeAccel` (`PULL` 0.35 of gravity along the slope, about 18 studs/s² on 15 degrees) minus `FRICTION` 6 and `DRAG` speed² x 0.0012, up to `MAX_SPEED` 96; flat ground slows it, uphill stops it. The move keys steer at `TURN_RATE` 1.8 rad/s; without input the heading drifts downhill at `FALL_LINE_TURN` 0.5. Jump hops. It ends on V again, below `STOP_SPEED` 4 for `STOP_SECONDS` 1, on water under the board ("Swords sink: press V out at sea for a page"), on entering the hub or the dark of a cave, on death, respawn or a teleport.
   - Walls: a ray ahead at chest height and just above the board. A steep hit (normal Y under 0.5) at `speed x into` (the head-on part) of `CRASH_SPEED` 40 or more crashes; slower head-on it stops (above 12 studs/s with a light shake and the `Hit` sound); glancing (into under 0.7) it slides along the wall at 70% speed.
   - Crash, client: fires `Surf.Crash(impact)`, ends the ride, puts the humanoid in the Physics state with a bounce off the wall and a tumble, `Feel.hit("large")` (shake, hitstop, `Hit`), `StarImpact`, and a local burst of dust, grass bits and sparks at the hit. After `RAGDOLL_SECONDS` 1.8 it gets up; no ride starts for another `CRASH_COOLDOWN` 1.5 s.
   - `Surf.Crash` (client to server): `(speed: number)`, a finite number 0 to 1000 (Net rate limit 2 per second). Accepted only while `Surfing` is `"Sword"`, the character is alive and the player's last crash was more than `RAGDOLL_SECONDS + CRASH_COOLDOWN` ago. Damage is `crashDamage(speed)`: 0 below `CRASH_SPEED`, else `DAMAGE_MIN` 6 plus 0.4 per stud/s above it, at most `DAMAGE_MAX` 25, with the claimed speed capped at `MAX_SPEED`; `Humanoid:TakeDamage`, so a ForceField protects. The server clears `Surfing` and, if the character lives, ragdolls it (`Surf/Ragdoll.luau`): every limb Motor6D but `RootJoint` is disabled for `RAGDOLL_SECONDS` and replaced by a limited BallSocketConstraint (70 degree cone, 40 degree twist), with a hidden collider (70% of the limb, no collision with the torso) so the limbs land on the ground; the character attribute `Ragdolled` is true meanwhile and blocks a new sword start. Abuse: a cheater can only hurt themselves, at most 25 health every 3.3 s, or skip the crash and its damage, which only their own client could enforce anyway. Movement stays client-side as for the page.
@@ -517,8 +521,8 @@ Gate (2026-12-20): every circuit point lies in `meadows` under the current seeds
 Owner: jackon-jn. Server `src/server/Systems/PlayerData` on ProfileStore (`src/server/Packages`, vendored).
 - Store `PlayerData_<PlaceId>`; Studio uses `PlayerData_Studio_<PlaceId>` (Rojo serves into the live place, so a playtest has its PlaceId). A test copy of the place has its own PlaceId, so it never touches live saves.
 - One top-level key per system, named after it (`Waystones`, `ZoneDiscovery`, `MemoryBook`, ...), registered with `PlayerData.register(key, default)` at require time and written only by that system. The exception is a migration step (below).
-- The key `PlayerData` holds `version`, the schema version (now 3; step 2 to 3 locks an Epic or better bloodline rolled before the lock existed). On load, `Shared.SaveMigrations` brings an older save up to date on a copy before `Reconcile` and before any system sees it; a save it cannot read (newer than the server, or a step that errors) is released unchanged and the player is kicked with a message. The loaded version is shown as the player attribute `SaveVersion`.
-- A schema change appends a step to `SaveMigrations` (never edits an old one) with a case in `SaveMigrations.spec.luau`. Step 1 (v1 to v2) renames the id `VolcanicManor` to `Cinderhold` in waystone unlocks, found zones and Memory Book pages, without duplicates.
+- The key `PlayerData` holds `version`, the schema version (now 5; step 2 to 3 locks an Epic or better bloodline rolled before the lock existed). On load, `Shared.SaveMigrations` brings an older save up to date on a copy before `Reconcile` and before any system sees it; a save it cannot read (newer than the server, or a step that errors) is released unchanged and the player is kicked with a message. The loaded version is shown as the player attribute `SaveVersion`.
+- A schema change appends a step to `SaveMigrations` (never edits an old one) with a case in `SaveMigrations.spec.luau`. Step 1 (v1 to v2) renames the id `VolcanicManor` to `Cinderhold` in waystone unlocks, found zones and Memory Book pages, without duplicates. Step 4 (v4 to v5) changes nothing in the save: it only makes a server from before the wood, ore and tool steps refuse a save that has them.
 - Release: publish a schema change with "restart servers for updates", so no older server writes an old id back into a new save.
 
 ## Lava (2026-12-16)
@@ -543,14 +547,14 @@ Owner: jackon-jn. The living world of the 8,192 stud overworld (`WorldLayout.HAL
 - Terrain (`WorldHeight`): Dawn Meadow is low rolling hills; past it ridges, crags and terraces shaped per realm, blended over about 150 studs at a border. Roads, the golem's road, pads and rivers keep only the gentle low layer, so every road grades under 18 degrees. New `WorldLayout` tables: `RAVINES` (SunderGorge, Mistfall, Hollowmere), `FALLS`, `LAVA_RIVERS` (Emberflow, Cinderrun).
 - Islands: `IslandCatalog.SLOT` moved to x0 -3300, z0 900 (y 4000), so every slot lies inside the play square. Slots are given per server and not saved, so the move changes no player data. Since 2026-12-20 the grid skips every cell within `TOWER_CLEAR` (1150 flat studs) of the Book Tower's centre, because the CloudCrown fills y 4,386 to 5,691 out to about 1,120; The grid has 5 rows (7 x 5 = 35, 31 after the skip; it had 28 before): `C.SLOTS` is what is left (the spec checks it). A server has `MaxPlayers` 60, so past 31 players the rest get no island (a warning, as before past 28).
 - Cheats: there is no remote. A client can only change what it draws.
-- Density (Edit-mode builders, nothing reads these at run time): `WorldFoliage` places one Atomic Model per 256 stud cell (`Cluster_<col>_<row>`, about 7,300 clusters in all) by Poisson-disk sampling, so trunks never overlap (attribute `TR`, trunk radius, on each tree; `Clusters` on each cell). `WorldPoi` builds about 240 micro-POIs (camps, graveyards, colonnades, ember vents and more; attributes `MicroPoi` = kind and `Kingdom`) and the Week 1 props of each kingdom (`WkProp`). `WorldKitDress "ruins"` adds a well and up to six cottages (kit `HouseA` to `HouseD`, an invisible collision box each) to every village pad. `WorldPoi "sight"` checks that every 150 studs of every road sees at least 3 landmarks, POIs, props or village buildings within 200 studs. `WorldUntangle "trees" a b` (cells a..b, after the foliage and POIs) removes the smaller of two trees whose trunk outlines cut into each other more than 0.5 studs (24-direction outlines at 1 and 2.5 studs up), any tree whose trunk stands inside a built part, and any cluster rock more than 1 stud into a trunk; `"scan" a b` only counts, `"props"` checks roadside props against built parts.
+- Density (Edit-mode builders, nothing reads these at run time): `WorldFoliage` places one Atomic Model per 256 stud cell (`Cluster_<col>_<row>`, about 7,300 clusters in all; don't join cells to save draw calls: a far SLIM model keeps about 1,000 triangles whatever it holds, so most of the trees vanish, #148) by Poisson-disk sampling, so trunks never overlap (attribute `TR`, trunk radius, on each tree; `Clusters` on each cell). `WorldPoi` builds about 240 micro-POIs (camps, graveyards, colonnades, ember vents and more; attributes `MicroPoi` = kind and `Kingdom`) and the Week 1 props of each kingdom (`WkProp`). `WorldKitDress "ruins"` adds a well and up to six cottages (kit `HouseA` to `HouseD`, an invisible collision box each) to every village pad. `WorldPoi "sight"` checks that every 150 studs of every road sees at least 3 landmarks, POIs, props or village buildings within 200 studs. `WorldUntangle "trees" a b` (cells a..b, after the foliage and POIs) removes the smaller of two trees whose trunk outlines cut into each other more than 0.5 studs (24-direction outlines at 1 and 2.5 studs up), any tree whose trunk stands inside a built part, and any cluster rock more than 1 stud into a trunk; `"scan" a b` only counts, `"props"` checks roadside props against built parts.
 
 ## Chronicle: chapters, Memory Shards and ink-stains (2026-12-17)
 
 Owner: jackon-jn. The origin tome stays a relic on the Sanctuary gazebo (`Map.SpawnHub.CenterSpawn.Grimoire`); nothing follows the player. Its voice, the Chronicler, speaks in ink prose lines and Fable banners.
 
 - Data (pure, checked by specs): `src/shared/Chronicle.luau` (line id, style `prose` or `fable`, text with one `{arg}`), `src/shared/Chapters.luau` (the six Week 1 chapters, worked out from Memory Book entries, and the prophecy line), `src/shared/Exploration.luau` (shards per entry kind, ink share 25%, ranges, board timing). The golem is renamed in `Bosses.GOLEM.name`: the Shard of Oryndal, "the Dawn Giant".
-- Chapters (never saved; counted from the `MemoryBook` entries): 1 The Beginning (`story:` x4), 2 Waking Stones (`way:` x4), 3 Living Meadow (`zone:` x6), 4 Shard of Oryndal (`boss:` x1), 5 Wardens (`mini:` x3, only the three land mini-bosses in `Chapters.WARDENS`: the Blotwyrm has its entry but is no warden), 6 The Unwritten Edge (`seal:cyber` x1, "Find where the story stops, in the east": `Chapters.SEALS`; the Objective arrow points at the first cyber point on the line from the hub to its seed, (2150, 0)). Then the prophecy page (Week 2, the Cyber Zone).
+- Chapters (never saved; counted from the `MemoryBook` entries): 1 The Beginning (`story:` x4, though the story has seven steps), 2 Waking Stones (`way:` x4), 3 Living Meadow (`zone:` x6), 4 Shard of Oryndal (`boss:` x1), 5 Wardens (`mini:` x3, only the three land mini-bosses in `Chapters.WARDENS`: the Blotwyrm has its entry but is no warden), 6 The Unwritten Edge (`seal:cyber` x1, "Find where the story stops, in the east": `Chapters.SEALS`; the Objective arrow points at the first cyber point on the line from the hub to its seed, (2150, 0)). Then the prophecy page (Week 2, the Cyber Zone).
 - Server `MemoryBook`: the single funnel for first-time events. It exposes `MemoryBook.note(player, id, note)` for other server systems. On every new entry it (1) calls `Exploration.grant(player, id)`, (2) fires `Chronicle.Line` with the entry's line (`zone`, `way`, `seal`; a boss gives `golemFell`, a mini-boss `wardenFell`), (3) when the entry finishes a chapter, fires `Chronicle.Line("chapter", title)`. New kind `seal:<regionId>`, written by the `Frontier` server when it blocks a player at a locked border (the same moment it fires `Frontier.Blocked`).
 - Server `Exploration`: save key `Exploration = { shards = 0, ink = nil }` (`ink = { x, y, z, n }`). `Exploration.grant(player, id)` adds `Exploration.forEntry(id)`. On death it spills `Exploration.spill(shards)` into an ink-stain at the last grounded spot (a server part tagged `InkStain`, attribute `OwnerId`); an older unrecovered stain is lost first (`inkLost`). The owner within `INK_RANGE` (server distance check every `INK_TICK`) takes it back (`inkRecovered`). The stain is saved, so it is still there after a rejoin. Fires `Exploration.Shards(shards, inkPosition?)` to the owner on load and on change. Score: `leaderstats.Shards`, and an OrderedDataStore `MemoryShards_<PlaceId>` (Studio: `MemoryShards_Studio_<PlaceId>`) written at most every `SAVE_SCORE_EVERY` and on leave. Leaderboard tablets (tag `Leaderboard`): `Board = "Shards"` shows the global top 10 (falls back to this server when the store is unavailable), `Board = "ShardsHere"` this server's players.
 - Remotes: `Chronicle.Line` (server to client: `lineId: string, arg: string?`), `Exploration.Shards` (server to client: `shards: number, ink: Vector3?`). No new client-to-server remote: chapters, shards and stains are decided by the server; the client only draws. Waystone travel keeps its server checks (range, cooldown, combat lock).
@@ -568,14 +572,14 @@ Owner: jackon-jn. `src/shared/VisualDirection.luau` holds the numbers (`docs/ROB
 
 ## Vista hook, movement, combat HUD and world era (2026-12-17)
 
-Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, look south-south-east over the Central Meadows to the first waystone, the stone viaduct and the World Tree on the horizon; sprint, dash and double jump down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
+Owner: jackon-jn. The first 30 seconds from a cold join: arrive in the dark passage of the capital's south gatehouse and look north through it over the bright plaza to the Book Tower (`src/shared/CapitalLayout.luau`, greybox since 2026-12-25; it replaces the south-south-east view from the gazebo pads); walk out into the plaza with the shop street on the left; sprint, dash and double jump down the terrace; wake the Meadowgate waystone, which reveals three landmarks. No floating book follows the player: the book stays at the gazebo, and the Narrator speaks only through Chronicler prose, Chronicle banners and the Memory Book.
 
 ### Shared configs (pure, each checked by its `.spec`)
 
 | Module | Holds | Read by |
 |---|---|---|
 | `ColorPaletteConfig` | The 60-30-10 palette: `PRIMARY` (60: limestone, mossy granite, emerald and olive ground), `SECONDARY` (30: patina teal and copper roofs, walnut timber, gilded trim, marble), `ACCENT` (10: Aether Gold, Arcane Cyan glow). Each entry `{ color: Color3, material: Enum.Material }`; `SHARES` sums to 100. | world build scripts (`tools/world/vista_hook.luau`), CombatHud (accent colours) |
-| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.22, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
+| `LightingPresetConfig` | `HERO_CLOCK` 16.5, `GOLDEN_FROM`/`GOLDEN_TO` 16.2 to 17.2, `GOLDEN` look (Atmosphere density 0.22, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). `CAPITAL` {day, night, rain}: the royal capital's own looks, blended by `Moods.capital` in the `Hub` zone (day from 07:30, full 09:30 to 15:12, gone by the golden hour). `LANTERN_TOWNS`: the zones, hub and the four villages, whose nights use `CAPITAL.night` instead of the horror night; storm, fog and Starfall look the same everywhere | Ambience palettes (the golden-afternoon keys), `Moods.capital` |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
 | `CombatUIConfig` | slot list with its keys, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
@@ -689,7 +693,7 @@ North = -Z. As built (sections run in order: Clear, Stone, Gully, Viaduct, Cathe
 - `VistaLandmark`s revealed by Meadowgate: Cathedral Ruins (861, 809), Colossal Stone Golem (`RoamingBoss_Arena` GolemArena at (1092, 490), `FactionId` "Wild"), Crystal Falls (400, 662). Measured: the three pillars and labels appear 0.8 s after the unlock and the Chronicler speaks the reveal line.
 - Two rift silhouettes in the eastern mist, Persistent and tagged `Skyline`; distant models use SLIM.
 - Decoration is CanCollide, CanTouch and CanQuery false; parts under 4 studs cast no shadow; only the World Tree, the Book Tower, the rift silhouettes, the markers folder and existing Persistent models (waystones, intro cameras, forge anvil) stream as Persistent.
-- Streaming: `StreamingMinRadius` 256, `StreamingTargetRadius` 1200 (was 2500 from the living-world pass, then 1024; the Aevrathos overhaul asked for 1200-2000 and took the low end: at the spawn pad 15.8k client parts and 28-30 ms against 15.2k and 27 ms at 1024), `StreamOutBehavior` Opportunistic. Measured in Studio Play at graphics level 21, the same two views (spawn pad, Meadowgate toward the cathedral): 40-45 ms a frame with 40-48k client parts at 2500, 23 ms with 13-15k at 1024; Studio with no map at all runs 21.6 ms, so Studio itself is the floor and 60 FPS is checked on a real client only. The whole vista build costs about 2 ms of that. Landmarks, World Tree, mountains and sky islands still show; trees past about 1000 studs fade into the haze.
+- Streaming: `StreamingMinRadius` 256, `StreamingTargetRadius` 600 since 2026-12-24 (#148; the budget table is in `ROBLOX_VISUAL_AND_FPS_SPEC.md`). Before that 1200 (was 2500 from the living-world pass, then 1024; the Aevrathos overhaul asked for 1200-2000 and took the low end: at the spawn pad 15.8k client parts and 28-30 ms against 15.2k and 27 ms at 1024), `StreamOutBehavior` Opportunistic. Measured in Studio Play at graphics level 21, the same two views (spawn pad, Meadowgate toward the cathedral): 40-45 ms a frame with 40-48k client parts at 2500, 23 ms with 13-15k at 1024; Studio with no map at all runs 21.6 ms, so Studio itself is the floor and 60 FPS is checked on a real client only. The whole vista build costs about 2 ms of that. Landmarks, World Tree, mountains and sky islands still show; trees past about 1000 studs fade into the haze.
 
 ### The spawn grove (place, built by `tools/world/spawn_grove.luau` in `Workspace.Map.SpawnHub.SpawnGrove`)
 
@@ -729,7 +733,7 @@ Replaces the cream parchment theme (2026-12-21) on every screen: a grimoire's go
 - Slots, always 6: what the player placed there, and in the slots that fill themselves the tools (Backpack and the held one, in the order they arrived), then the potions and food they carry in `Consumables.ORDER`; a slot with nothing left is empty glass. Items show their count. A placed item that is not carried stays, dim, and works again when one arrives. A tool slot shows the tool's `TextureId` or its Bag icon, and a gold 3 px frame while held. Keys 1 to 6 (an `InputContext` "Hotbar"; ignored while typing in a TextBox and before `IntroDone`) or a click or tap: a tool equips (`Humanoid:EquipTool`) or puts away (`UnequipTools`); an item fires `Consumables.Use`. The client checks first what the server checks (alive, has one, cooldown, heal-only at full health) and flashes "Wait" or "Full" on the slot instead of sending. On `Consumables.Used` every item slot sweeps the shared cooldown and `ShardTake` plays.
 - Bag (issue #79; numbers and list rules in `Shared.InventoryConfig`): I (bound through ContextActionService above the default camera, whose zoom key I otherwise takes it before any InputContext) or the menu's Bag button (B). Tab opens Settings. One full-screen panel at a time (`Theme.claimPanel`).
   - **Camera** (`InventoryCameraController`): about 0.55 s from the player's view to a level view 9.5 studs in front of the character, slid sideways so they stand in the middle of the space left of the panel; the character turns to face it, the camera does not circle them. The background softens through Quality's `QualityDof` (nothing on tiers without it). A wall behind the camera pulls it in. Seated, in the air or with the camera in other hands, the panel opens without the camera move and without the equipment slots.
-  - **Closes** (0.35 s, everything back together) with I, X, B on a gamepad, a click or tap beside the panel, the stats bar and the card, walking off, or losing health; at once on death or when another panel or system takes over. Opening it ends an open dialogue; it does not open in photo mode. Keys still held from before opening do not close it until they are let go and pressed again.
+  - **Closes** (0.35 s, everything back together) with I, X, B on a gamepad, a click or tap beside the panel, the stats bar and the card, walking off, or losing health (the small bites of a poison do not count, a hit while poisoned does); at once on death or when another panel or system takes over. Opening it ends an open dialogue; it does not open in photo mode. Keys still held from before opening do not close it until they are let go and pressed again.
   - **Panel** (dark glass, slides in from the right): gold, a sort button (Type, Rarity, Quantity, Value; the most first), underlined tabs (`Theme.tab`) All, Equipment (tools and forged blades), Consumables (potions, food), Materials (materials, fish, trophies), and a scrolling grid 6 cells wide with up to 5 rows in view. No capacity limit. A cell has the border of its rarity and, above Common, a glow in that colour. A thing first carried after the game began (`IntroDone`) has a "New" mark until it is pointed at, selected or tapped. Counts come from `Inventory.Sync`, tools from the hotbar's list.
   - **Item card**: name, rarity and kind, description (`Items.rarity`, `Items.desc`), effect, sell price, and for a weapon or a piece of gear what it would change compared with what is worn or in hand (`▲ +5 Attack` green, `▼ -3% Defense` red). It stands left of the panel, never over the grid. Pointing at a cell or selecting it shows the card; a click, tap or A pins it with its buttons: Equip, Put away, Drink or Eat; Quick slot (keeps it in the slot that already shows it, else in the first slot that fills itself) or Unpin (the slot fills itself again, so the item can still show there); Drop. Another click on the cell, or B, lets it go. A double-click or double-tap acts at once. Drink and Eat are the exception, so nothing is used by accident: their button takes a hold of 0.6 s (a gold fill shows it; letting go or closing the card stops it) and a double-click does nothing. On a gamepad one A on that button is enough: the A before it only opened the card.
   - **Quick slots from the Bag**: with an item on the card, 1-6 or a press on a slot keeps it there; or drag it from the grid onto a slot (`InventoryDrag`: a mouse lifts it after 8 px, a finger after 0.3 s, a quicker swipe scrolls).
@@ -778,7 +782,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 ### Moments and the onboarding funnel (client `Moments`, `MomentsConfig`; server `Funnel`, steps in `FunnelConfig`)
 
 - Moments: after the local player's boss or warden kill (`MemoryBook.Added` with a `boss:` or `mini:` id, so the first kill of each) or their own forge at `Forge.ANNOUNCE_RANK` or better (`Forge.Result` whose `userId` is theirs), a card shows for `DISPLAY_SECONDS` with Share (a screenshot through `CaptureService`, hidden card; gallery save if sharing fails) and Invite friends (`SocialService:PromptGameInvite`, only when `CanSendGameInviteAsync` says yes). One card at a time, `COOLDOWN` seconds apart, at most `MAX_PER_SESSION` a session; it sits bottom centre, `BOTTOM_OFFSET` px above the safe edge, clear of the minimap column, the thumbstick and the touch buttons. No new remotes.
-- Funnel (server, `AnalyticsService:LogOnboardingFunnelStepEvent`, once per player per session, pcall'd): 1 Joined (save loaded), 2 BloodlineRolled, 3 IntroFinished (the client fires `Funnel.IntroDone`, no payload, 1 a second; a step logs once, so a lying client gains nothing), 4 WindSlashLearned, 5 DummiesHit, 6 MountClaimed (the chapter 1 reward). Analytics calls do nothing in Studio.
+- Funnel (server, `AnalyticsService:LogOnboardingFunnelStepEvent`, once per player per session, pcall'd): 1 Joined (save loaded), 2 BloodlineRolled, 3 IntroFinished (the client fires `Funnel.IntroDone`, no payload, 1 a second; a step logs once, so a lying client gains nothing), 4 WindSlashLearned, 5 DummiesHit, 6 MountClaimed (the chapter 1 reward), 7 TimberGathered, 8 IronOreGathered, 9 IronToolForged. Analytics calls do nothing in Studio.
 
 ### Feel (client `Feel`, numbers in `src/shared/FeelConfig.luau`, checked by `FeelConfig.spec`)
 
@@ -939,7 +943,7 @@ The owner's held-map reference clip (another creator's game): the same way of ho
 Owner's answers (2026-12-22): one hand, as in the clip; the view stays sharp, with the world visible above and beside a large sheet that stays put; dragging the paper moves the map and dragging beside it (or the right mouse button) turns the view; all four animations (paper bend, hand weight, smooth drag, paper sounds) and all four extras (legend and controls printed on the map, quill and ink pins, ink reveal of new land, others see you holding it). From #46: walk at half speed while a sheet is out, no sprint, dash, double jump or glide.
 
 - **Holding.** The camera eases into the head, the character is hidden locally, and one blocky right hand in the character's arm colour lifts the sheet from below by its bottom-right corner. The sheet covers up to 84% of the width and 74% of the height below Roblox's top bar (88% and 82% on a screen under 500 px high). If a wall is closer than the sheet, the whole rig shrinks toward the eye. No blur. The map leans by at most 5 degrees and the book by 3, and either lies flat while the pointer is on it or a finger last landed on it, so the labels at its edges read straight (2026-12-25, #157).
-- **Looking round.** Right mouse button anywhere, left button or a finger beside the sheet, or the right stick turns the view, limited up and down. WASD or the thumbstick walks. The sheet and hand trail a turn by up to 3 degrees and spring back, and sway with walking.
+- **Looking round.** Right mouse button anywhere, left button or a finger beside the sheet, or the right stick turns the view, limited up and down. A press on the open paper never reaches the tool in hand, and one beside it never works the pickaxe, axe or rod (the sword and the spells still answer it). WASD or the thumbstick walks. The sheet and hand trail a turn by up to 3 degrees and spring back, and sway with walking.
 - **Unroll (map only).** The paper comes up rolled, flattens, then the ink fades in; closing fades the ink and rolls it up. A SurfaceGui cannot bend, so blank strips stand in for the bent paper.
 - **Movement and HUD.** The local player's attribute `Reading` is true while a sheet is out (`Movement` reads it). Our HUD screens below display order 16 (development buttons too) fade out and fade back on close, or return at once on death (`src/client/HudFade.luau`); banners and toasts stay. The thumbstick and jump button stay with the map, which is read while walking, and are hidden while the book is open, because they draw over its bottom corners (#175).
 - **Never stuck.** If another system takes the camera or the character is removed, the sheets close at once. Reduced Motion skips the unroll, the trailing and the sway, and keeps the sheet flat.
@@ -947,8 +951,9 @@ Owner's answers (2026-12-22): one hand, as in the clip; the view stays sharp, wi
 - **Map: pins.** A short click or tap on empty paper draws an ink cross there in the current colour; clicking a pin opens its card (colour, icon, note, Track, Remove). The icons are cross, flag, boss, mine and town (`src/shared/MapPinData.luau`). `MapPins.Edit` (`number` x, `number` z, then only what changes: `number?` colour, `number?` icon, `string?` note; 5 per second) and `MapPins.Remove` (`number` x, `number` z) name a pin by its spot, never by its place in the list. The server checks that the pin exists, the ranges and the length, cuts the note to 24 characters and filters it with TextService. If the filter fails, the old note stays; of two quick notes, the last one wins. The card shows what the server saved. Old saved pins read as a cross without a note, so there is no `SaveMigrations` step. The pointer is a quill.
 - **Map: tracking.** One spot at a time. It pulses on the map, shows on the minimap, and has a marker in the world with its icon, note and distance in metres along the ground, or an arrow at the screen edge when it is out of view. Client only, not saved.
 - **Map: waystone card.** Name, region, distance, the region's motto and share explored, and Fast Travel, which is locked until this player has attuned the stone. The server checks that again (`Waystones.Travel`).
-- **Map: colour (2026-12-23, #99).** Found land is painted: green grass with tufts and trees, brown roads, grey rock, blue water with an ink outline (`tools/map/render_worldmap.py`; the frame and icons come from `tools/map/render_map_ui.py`). The sheet opens 4 times closer than the whole world, centred on the player, and sits in the middle of the view. Since 2026-12-25 (#157) `MapArt.tiles` ages that paint to olive and sage with a tint and a wash, on the held map and the minimap, so waystones and red boss marks stand out; ink wave marks fill the open sea round the coast.
+- **Map: colour (2026-12-23, #99).** Found land is painted: green grass with tufts and trees, brown roads, grey rock, blue water with an ink outline (`tools/map/render_worldmap.py`; the frame and icons come from `tools/map/render_map_ui.py`). The sheet opens 4 times closer than the whole world (on a small screen closer still, so that place names, the forge and the merchant show at once), centred on the player, and sits in the middle of the view. Since 2026-12-25 (#157) `MapArt.tiles` ages that paint to olive and sage with a tint and a wash, on the held map and the minimap, so waystones and red boss marks stand out; ink wave marks fill the open sea round the coast.
 - **Map: printed on the paper.** Patterned frame with a bead line, folds, compass, scale bar in metres, a row of dark-glass badges with the controls of the input in use, two zoom buttons, and a legend whose rows switch marks on and off (Underground switches the layer) and whose title, marked + or –, folds it; its last row turns to the explored list and the art credit. It starts folded on a phone. The wax seal in the corner closes the map.
+- **Map: forge and merchant (2026-12-25, #181).** The forge (sword) and the fish merchant (fish) are marked by name from the start, found land or not, so a player with a full bag knows where to go. Their cards offer Track. They switch with the landmarks.
 - **Map: new land.** Unexplored land is tan paper with hatching, the painted land faint beneath it, and its water in full colour. A landmark not found yet shows as "?" once the painted land comes within one cell of it (`MapFog.near`, checked by `MapFog.spec`); its card gives no name, only the distance and Track. Land found since the map was last open bleeds in as ink a moment after it opens.
 - **Others see it.** The client sends `HeldPaper.Show` with `"WorldMap"`, `"MemoryBook"` or `""`; the server accepts only those three (5 per second) and sets the character attribute `Holding`. Other clients raise that character's right arm and put a parchment sheet with a seal, or the book, in front of it (within 150 studs). It changes no rule of play.
 - **Sounds.** `MapOpen`, `MapClose`, `PaperRustle` while dragging, `PenScratch` for a pin.
@@ -1191,7 +1196,7 @@ All colours from `Theme`; nothing overlaps the hotbar or the touch buttons at ph
 | 4 | water | terrain water at the camera | `Underwater.step` |
 | 5 | the tome menu's study, and its moonlit stage | `InTome`, `InStage` on the player | `Ambience` |
 
-Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300).
+Layers 2 to 4 cannot overlap in place, so leaving one always shows the layer under it: nothing is saved and put back. The clock never stops. Rain, lightning and falling stars use one share, `openAir`: 0 over the clouds, under water and in the underground layer (y under -300), and falling to 0 on the way into a cave of `CaveLayout`.
 
 - Numbers: `src/shared/DepthConfig.luau`. Depth is studs under the surface that is over the eye, so lakes work and an air pocket under the sea stays dry (`ReadVoxelChannels`, one 4-stud column, 10 times a second).
 - Bands: Sunlit Shallows (0), Blue Water (40), The Dim (120), The Abyss (220). Looks blend between rows; the ambient floor and the sky's fill light fade with depth, else the abyss could not go dark. Night dims the shallows only.
@@ -1224,25 +1229,25 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 
 - Each limb has `HEALTH` 60. Half or less is **Sprained** (seen, no penalty), 0 is **Broken**. There are no dice.
 - **One hit on a whole limb never breaks it**, whatever its damage: a limb that becomes Sprained is left with exactly `SPRAIN_HEALTH` 20. Any single full boss blow or hard landing on a bare Sprained limb then breaks it. Weaker hits add up instead: a wolf's bite, a knight's blade, a blow that gear took a share of, or most blows of a boss with a broken arm (`PartBreaks` scales them). A Splinted limb is not whole: a stomp breaks it again.
-- A sprain does not heal by itself: a bandage, a teammate or the hub heals it. A Normal or Splinted limb that has lost some health (not shown) recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit.
-- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp does a whole leg's damage; the hammer combo, the mini-boss swipes (the roaming wardens' and the world-event boss's) and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. A hard landing hurts a leg (below). Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
+- A sprain does not heal by itself: a bandage, a teammate, a campfire (see [Crafting and campfire](#crafting-and-campfire-159-contract-2026-12-24)) or the hub heals it. A Normal or Splinted limb that has lost some health (not shown) recovers `RECOVER_RATE` 6/s after `RECOVER_DELAY` 10 s without a limb hit.
+- Which limb: the body part if the attack knows it, else the attack's group (`Limbs.SOURCES`) on the side nearer to the blow. A golem stomp does a whole leg's damage; the hammer combo, the mini-boss swipes (the roaming wardens' and the world-event boss's) and a knight's blade deal their HP damage to an arm, a wolf's bite to a leg. A hard landing hurts a leg (below), and so does a rock from the roof of a mine ([Falling rocks](#falling-rocks-159-contract-2026-12-25)). Lava, the surf crash and the Training Yard never injure. A hit that kills injures nothing.
 
 | Broken | Effect until splinted |
 |---|---|
 | one leg | walk speed x0.7, jump x0.6, no sprint, no double jump |
 | both legs | walk speed x0.5, same limits |
-| right arm | the held Tool is put away once and can be drawn again after 2 s; weapon damage x0.7 (direct hits; burns and burning ground keep full damage) |
+| right arm | the held Tool is put away once and can be drawn again after 2 s; weapon, pickaxe and axe damage x0.7 (direct hits; burns and burning ground keep full damage) |
 | left arm | potion and food cooldown x2 |
 
 - **The dash is never taken away or slowed**: it is how a hurt player leaves a ring.
-- Splint: stand still for `TREAT_TIME` 2 s. Moving more than 2 studs, any lost health or death stops it, and the splint is not used up. The limb is then **Splinted** (a leg walks at x0.9, nothing else is limited) and healed after 60 s.
+- Splint: stand still for `TREAT_TIME` 2 s. Moving more than 2 studs, any lost health or death stops it, and the splint is not used up. The limb is then **Splinted** (a leg walks at x0.9, nothing else is limited) and healed after 60 s, or 20 s by a campfire.
 - Bandage: the same 2 s and the same rules on a **Sprained** limb; it is Normal with full health at once.
 - Everybody gets `STARTER_SPLINTS` 2 per session, spent before the ones in the bag. Standing in the hub heals every limb in 20 s, and a respawn clears injuries. Injuries and starter splints are never saved.
 
 ### First aid
 
 - Items `Splint` and `Bandage` (kind Remedy, saved in the bag like any item, never bought by a merchant). One key uses the right one: the worst broken limb takes a splint; with no splint or no break, the worst sprain takes a bandage (`Limbs.nextTreatment`).
-- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden and the world-event boss 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold.
+- Sources: every player a boss pays gets `Limbs.DROPS` (golem 2 splints and 1 bandage, each warden and the world-event boss 1 and 1); the apothecary on the `NPC_Anchor` with `Role = "Potions"` sells the kit (1 and 1) for `KIT_PRICE` 60 gold with one held prompt. The server checks range, bag room and gold, in that order, before it takes gold. Both can also be made from gathered herbs and wood (see [Crafting and campfire](#crafting-and-campfire-159-contract-2026-12-24)).
 
 ### Helping
 
@@ -1277,6 +1282,91 @@ Boss hits can hurt one of the four R6 limbs. The server owns every injury; a cli
 - A landing at `HARD_LANDING_SPEED` 100 studs/s or more, after a drop of at least `HARD_LANDING_DROP` 20 studs, deals half a limb's health to one leg and no HP: the first sprains, a second before it is treated breaks the same leg. With one leg broken the other takes the next one. Leg gear softens it. At normal gravity that is a fall of about 25 studs.
 - Safe: the hub, water, surfing, riding the stag, seats, being carried or ragdolled, a ForceField, a glide or a second jump that slows the fall before the ground, and every teleport (a step longer than the speed explains ends the fall, and new falls wait 0.5 s).
 - Server `Limbs/Falls` watches the replicated position and speed; there is no remote. There is no landing roll in the game yet, so none is exempt.
+
+## Crafting and campfire (#159, contract 2026-12-24)
+
+Turns gathered herbs and wood into first aid and a small fire, anywhere outside the hub. Costs and rules: `src/shared/Crafting.luau`; what a fire does to a limb: `src/shared/Limbs.luau`. There is no crafting screen: each recipe is the first button on the Bag card of the item it starts from; a double-click never crafts. The costs are starting values, to be tuned by playtest.
+
+### Recipes
+
+| Recipe | Cost | Button on the card of |
+|---|---|---|
+| `Bandage` | 2 Wild Herb | Wild Herb |
+| `Splint` | 2 Timber, 1 Bandage | Bandage |
+| `Campfire` | 5 Timber | Timber |
+
+- Only the named Wild Herb counts (an unidentified one may be its poison twin), and only plain Timber.
+- A card lists every recipe its item is part of, with the cost. A recipe takes everything or nothing.
+
+### Campfire
+
+- Stands about 5 studs in front of whoever builds it, on flat (`normal.Y` 0.8 or more), dry, anchored ground, at most 4 studs below their feet and lower than their chest, with nothing at chest height in between. Not in the hub, which heals already.
+- Burns 180 s. One per player: a new one replaces the old one, and it goes when its owner leaves. Everybody can use it.
+- Nothing about it collides, touches or answers a raycast, so it can never block a door, a path or a swing. Its one light has no shadow.
+- Within `FIRE_RANGE` 12 studs of any campfire a player built (player attribute `ByFire`; the map's own fires are decoration):
+  - a **Sprained** limb heals at once, if it was not hit in the last `RECOVER_DELAY` 10 s, so a fire beside a boss does not undo every sprain of the fight;
+  - a **Splinted** limb heals in `FIRE_SPLINT_TIME` 20 s instead of 60; time already served counts;
+  - a **Broken** limb without a splint does not heal;
+  - "Examine" works as with a lit lantern. The clues of a wild herb show within 16 studs of a fire too.
+
+### Broken right arm and tools
+
+A broken right arm takes the same x0.7 off a pickaxe's or an axe's blow (`Limbs.weaponMultiplier`, rounded) as off a weapon's. Swing speed, sweet spots and yield do not change.
+
+### Remotes
+
+| Remote | Direction | Payload | Server checks |
+|---|---|---|---|
+| `Crafting.Make` | to server | `string` recipe id | a known id, 2 per second; alive, every material in the bag, then room for the item or ground for the fire; then takes and gives without yielding |
+| `Crafting.Made` | to client | `string` recipe id, `string` result | "made", "materials", "full" (the stack), "hub" or "ground" |
+
+### Abuse
+
+- The client names a recipe only. Costs, counts, place and time are the server's; a refused recipe takes nothing.
+- One fire per player and nothing solid: fires cannot be spammed to block, trap or lag others.
+- `ByFire` is written by the server from its own positions; a client that sets it for itself changes nothing on the server.
+
+### Proving checks
+
+1. Each recipe takes exactly its cost and gives one; one material short takes nothing and says what is missing; a full stack takes nothing.
+2. Dead, unknown id, wrong type: nothing happens.
+3. A fire is refused in the hub, on water, on a slope, over a drop and through a wall, and takes no Timber.
+4. One fire per player; gone after 180 s and when the owner leaves.
+5. By the fire: a sprain heals only after 10 s without a limb hit; a splint takes about 20 s; an unsplinted break stays; a second player at the same fire heals too.
+6. By the fire with the lantern off: Examine works and a wild herb shows its clue.
+7. A broken right arm: a tier 1 blow does 14 instead of 20.
+8. The Bag card fits and works at phone size.
+9. No errors in the server and client consoles.
+
+## Falling rocks (#159, contract 2026-12-25)
+
+Mining the deepest ore shakes the roof. Numbers and rules: `src/shared/Rockfall.luau`; what a rock does to a leg: `Limbs.SOURCES.Rockfall`. There is no luck in it: the same blow always brings the rock, so a miner can learn it.
+
+- The blow that brings a **starglass** vein (`OreRock`, `Kind` "Starglass") down to half its health loosens one rock over the player nearest to the vein, within 24 studs. One rock for each time the vein is mined; a blow too weak to hurt the vein loosens none.
+- **Warning, 2 s**: a rumble at the spot, dust from the roof and the golem's orange ring on the ground, full when the rock lands. The last blows on the vein take about as long, so staying to finish it is a gamble. A player with two broken legs can still get out (`Limbs.spec`).
+- Whoever is within 5 studs of the spot when it lands hurts the leg that is already worse off, as a hard landing does: the first rock sprains a whole leg, the next breaks that sprained one, gear takes its share. It never takes HP and never breaks a whole leg in one hit.
+- No roof within 120 studs overhead, or no ground under the player: no rock. A vein in the open is safe.
+- The rock is looks only: it does not collide and is gone on landing. Reduced Motion drops the camera shake.
+- Not built: unstable ledges.
+
+| Remote | Direction | Payload | Server checks |
+|---|---|---|---|
+| `Rockfall.Warn` | to client, players within 150 studs | `Vector3` floor, `number` roof's height over it, `number` server time it lands | none: the client sends nothing |
+
+### Abuse
+
+- No remote asks for a rock or reports a hit. The server reads the vein's health, picks the spot and measures who is under it from its own positions, so ignoring the warning in a modified client changes nothing.
+- A miner can bring a rock down on a friend who stands nearer to the vein. It costs a leg at most a sprain, everybody near sees and hears it for 2 s, and a vein gives one rock in 20 minutes.
+
+### Proving checks
+
+1. Under a roof: the blow to half health warns, and standing still sprains one leg with no HP lost; the next rock on that leg breaks it.
+2. Stepping out of the ring in time: nothing.
+3. No roof: no warning, no injury. Iron and amethyst: none either.
+4. A vein mined to the end gives one rock; mined again after it came back, one more.
+5. Dead, or 30 studs from the vein: untouched. Two players in the ring both hurt a leg.
+6. Ring, dust and rock can be seen on a cave floor, at phone size too; all of it is gone after the landing.
+7. No errors in the server and client consoles.
 
 ## Part breaks
 
@@ -1322,63 +1412,173 @@ Six systems for life outside the fight: mining, better casting (in "Fishing" abo
 - **Animations are placeholders.** `Shared.AssetIds` holds one empty id for each motion. While an id is empty, the code moves the R6 joints itself (`Motor6D.Transform`, on every client, for every nearby character). Fill an id in and that animation plays instead.
 - **Nothing here writes `WalkSpeed`,** which `HubSafeZone` and `Movement` own. The mount, the spin dash and the boat move with a `LinearVelocity` of their own.
 
-## Mining (#138)
+## Gathering (#158, 2026-12-24)
 
-Swing a pickaxe at an ore rock, chip it away, and get its ore.
+Break ore and trees with a tool, pick herbs that may be poison, and forge better tools from what you find. It replaces the first mining contract (#138). Three systems, all jackon-jn's: `Gathering` (tool tiers, what a player has found, the hourly cap), `Mining` (every node broken with a tool: ore rocks and trees) and `Herbs`. Players dig no terrain: nodes stand still, break and come back.
 
 ### Numbers and where they live
 
-- `Shared.MiningConfig`: swing time, damage, the critical chance (15%, double damage), ranges, the three kinds of rock and where they stand. Iron: 100 health, 1 to 2 Iron Ore, back after 5 minutes. Amethyst: 160, 1, 10 minutes. Starglass: 240, 1, 20 minutes.
-- Nine iron rocks along the Pilgrim Road, five amethyst and two starglass in the Amethyst Hollow, whose ore gives off a faint light of its own (`glow`) until the rock breaks. Every rock on the map, mined the moment it is back, pays under 1,500 gold an hour (`MiningConfig.spec`).
+- `Shared.GatheringConfig`: the tool tiers and the hourly cap.
+
+| Tier | Name | Damage | Cost | Gold | Forge value to reach |
+|---|---|---|---|---|---|
+| 1 | Worn | 20 | free, everyone starts here | | |
+| 2 | Iron | 28 | 12 Iron Ore, 10 Timber | 150 | 20 (Uncommon) |
+| 3 | Amethyst | 40 | 8 Amethyst, 12 Heartwood | 600 | 50 (Rare) |
+
+  The pickaxe and the axe are raised one by one. No durability.
+- `Shared.MiningConfig`: swing time, ranges, the sweet spot, the six kinds of node, where the ore rocks stand and which tree models are which kind (`TREES`). `tier` is the lowest tool tier that can hurt the node.
+
+| Kind | Tool | Tier | Health | Gives | Back after |
+|---|---|---|---|---|---|
+| Iron | Pickaxe | 1 | 100 | 1 to 2 Iron Ore | 2 min |
+| Amethyst | Pickaxe | 2 | 160 | 1 Amethyst | 3 min |
+| Starglass | Pickaxe | 3 | 240 | 1 Starglass | 4 min |
+| Greenwood (pines, young oaks, autumn trees) | Axe | 1 | 100 | 2 to 3 Timber | 4 min |
+| Elderwood (gnarled oaks, golden maples) | Axe | 2 | 160 | 2 Heartwood | 8 min |
+| Blackwood (dead and charred trees) | Axe | 3 | 240 | 1 to 2 Blackwood | 15 min |
+
+- `Shared.HerbData`: eight plants in four look-alike pairs, the patches they grow in, the poison share (35%), the regrow time (4 min) and the Collections tips.
+
+| Herb | Poison twin | Where | How to tell them apart (never colour alone) |
+|---|---|---|---|
+| Wild Herb | Widowleaf | meadows | smooth paired leaves, plain stem / notched leaves, spotted stem |
+| Moonpetal | Palebane | Noctis, night side | five open petals held up / four petals that hang down |
+| Emberroot | Cinderthorn | Draconic ash | round bare root / root with thorns |
+| Glowcap | Rotcap | caves | domed cap, spores rise / sunken cap, spores fall |
+
+- Poison: about 35% of maximum health over 15 seconds (it takes 50%, and Roblox's own healing gives 15% back) and 20% slower. It stops at 1 health, so it never kills by itself. A Healing Draught ends it. Losing health to it counts as damage for travel, so waystones and Return wait until it is over. The slow and a drink's speed share the attribute `SpeedBuff`, so the later one wins.
+- Hourly cap: gathered goods worth `MAX_GOLD_AN_HOUR` (1,500, the same as fishing) in a rolling hour, per player, for ore, wood and herbs together. Trees are endless, so the supply cannot be the limit. Over the cap a node still breaks but gives nothing, a herb stays standing, and the toast says when there is room again. The last find before the cap may go past it. Kept by UserId in server memory, like the forge's: another server starts at zero.
+
+### Tags and attributes
+
+| Tag | On | Attributes | Read by |
+|---|---|---|---|
+| `OreRock` | Model the Mining server makes, `PrimaryPart` = the rock | `Kind`, `Health`, `MaxHealth`, `Sweet`, `Mutation`; server writes all | Mining (client) |
+| `ChopTree` | a tree Model of the open world, pivot at the foot of the trunk | `Kind`, `Radius` (trunk, studs) from the world builder; `Health` (none = whole, 0 = felled) and `Sweet`, server writes | Mining (both) |
+| `HerbPlant` | Model the Herbs server makes | `Species` (a `HerbData.SPECIES` id), `Mutation`; server writes | Herbs (client) |
+
+Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUntil` (server time, none when well). Character attribute, server writes: `MineSwingAt` (server time of the last swing; other clients pose the swing from it).
 
 ### Remotes
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mining.Swing` | toServer | none | alive, pickaxe in hand, 0.5 s since the last swing. The server picks the rock itself: the nearest standing one within 14 studs of its surface that the player faces |
-| `Mining.Struck` | toAll | rock, point, critical | |
-| `Mining.Got` | toClient | item id, amount | |
+| `Mining.Swing` | toServer | none | alive, pickaxe or axe in hand, 0.5 s since the last swing. The server picks the node itself when the blow lands (`HIT_AT`, 0.25 s in): the nearest standing one of that tool within 14 studs of its surface. It does not check facing: the client turns the player to the node with the swing, and the server sees that turn 0.24 to 0.4 s later (measured 2026-12-25) |
+| `Mining.Struck` | toAll | node, point, result ("hit", "critical" or "hard"), the striker's UserId | |
+| `Gathering.Got` | toClient | item id, amount, note ("", "new", "full" or "rest"; with "rest" the amount is the minutes until it gives again) | |
+| `Herbs.Examine` | toServer | item id of an unidentified herb | known id, one a second, one in the Bag, lantern lit (`IsLightOn`) or beside a campfire (`ByFire`) |
+| `Herbs.Known` | toClient | species id, how ("lantern" or "taste") | |
+| `Forge.Tooled` | toAll | anvil, `{ name, userId, tool, tier }` | |
 
-### Rules
+`Forge.Begin` gains `tool: string?` in its info. Herbs are picked with a ProximityPrompt (0.4 s hold), which works with mouse, touch and gamepad; the server checks distance and that the plant still stands.
 
-- The pickaxe is a normal hotbar tool, given to everyone through StarterPack like the rod.
-- Everyone who dealt at least a tenth of a rock's health gets their own roll of its ore when it breaks, so nobody can steal a rock with the last blow. Damage is forgotten when the player leaves or the rock comes back.
-- A rock shrinks to 55% as it is chipped, then vanishes and comes back whole after its time.
-- Not saved: ore goes into the Bag through `Inventory.add`; rocks are whole in a new server.
-- Abuse: the client never names a rock, damage or item. A script that swings without pause does so at the same speed as a held button.
+### Save
 
-### Screens (client `Mining`)
+| Key | Fields | Owner |
+|---|---|---|
+| `Gathering` | `Pickaxe`, `Axe` (tier numbers), `Found` (item id to true) | `Gathering` server |
+| `Herbs` | `Known` (species id to true) | `Herbs` server |
 
-- Hold to keep swinging (mouse, touch on the world, gamepad R2). Within 40 studs a rock shows its name and a thin ember health bar.
-- A blow throws chips in the ore's colour with a dull ring; a critical blow adds "Critical", a brighter ring and a small shake. A toast names the ore won.
+### Rules: ore and trees
 
-## Mount (#138)
+- **Sweet spot.** After the first blow a glowing mark stands on one side of the node (`Sweet`, an angle around it that the server picks). Strike while standing within 29 degrees of it: double damage, `CRITICAL!`, and the mark jumps 50 to 80 degrees to one side. Two critical blows on one node, whoever strikes them, add 1 to the yield of everyone it pays: people working together share the one mark. There is no random critical any more. The server measures the angle from where it sees the character, so there is no aim to fake. A side with a wall in front of it is not picked: the server also tries twice the jump, and with no open side the mark goes to where the striker stands. After three plain blows the mark moves close to whoever is striking.
+- **Tier.** A tool below the node's tier does no damage: a dull ring, and the bar names the tool it needs.
+- Everyone who dealt at least a tenth of a node's health gets their own roll when it breaks. Damage is forgotten when the player leaves or the node comes back. A broken rock leaves its small lumps, a felled tree its stump. A rock that comes back where somebody stands lifts them onto its top, so nobody can hold a spot empty; a tree waits until they step away.
+- **Trees are the ones already on the map.** The server only changes attributes on them. Each client hides a felled tree, turns off its collision, tips a copy over and leaves a stump, so the foliage clusters stay SLIM.
+- **Rare variants.** When an ore rock or a herb comes back at night or in rain, storm, fog or starfall, `Mutations.roll` may make it Moonlit, Storm-touched and so on: it glows in that colour and gives three times as much. Horror Night joins later as one more condition of `WorldClock.conditions()` and one row in `Mutations.LIST`.
 
-The Spirit Stag, earned at the stable (Player attribute `MountUnlocked`, step 4 of the story), carries its rider across the land.
+### Rules: herbs
+
+- A plant is rolled each time it grows, at a new place in its patch, so its spot tells nothing.
+- **Reading a plant.** Leaves, petals, root and stem always show. The veins, the spores and a faint sound show within 16 studs of a player with a lit lantern or of a campfire.
+- **Unidentified.** Until a player knows the species, it goes into the Bag as "Unidentified Herb" (one item id per species, `Raw<id>`, whose text gives the clue seen on the plant). It sells for 1.
+- **Identify** in the Bag: "Examine" with the lantern lit or beside a campfire is safe; "Eat" always works, and heals a little or poisons. Both name the species, turn every one of them in the Bag into the real item and add its tip to Collections. From then on it is picked by name. Named herbs are ingredients and cannot be eaten.
+- Unidentified herbs never fill a quick slot by themselves.
+- Poison herbs carry `poison = true` in `HerbData` for later weapon coatings.
+
+### Caves
+
+- Two places to mine, three levels each, from the table `Shared.CaveLayout`: **Whisperdeep Cave**, a natural cave whose mouth is in the cliff west of the hub mountain (-292, -790), and the abandoned **Sablevein Mine** in the ridge above Riverbend (128, 1604). `tools/world/MapBuilder/WorldCaves.luau` carves both from that table; running it again gives the same place.
+- Deeper is rarer: iron only on level 1, amethyst from level 2 down, starglass only on level 3. In the open land iron stands along the Pilgrim Road and in the hills round the hub, 11 amethyst rocks stand in the far hills and 6 starglass rocks near the land's edge (`MiningConfig.SPOTS`). One iron rock stands outside each mouth. Glowcaps and rotcaps grow on the two lower levels of both, so a poison look-alike is met where the lantern is needed.
+- The daylight goes over the first 60 studs from the mouth (`CaveLayout.gloomAt`). Inside it is dim but never black, and a lit lantern shines at full strength there at any hour. No cloud light or god rays reach inside. Each place has its own sound bed (`Soundscape`, `REALM_BEDS`), as loud as the place is dark: a low hollow rumble in the cave, creaking wood in the mine.
+- Each level has its own colour of light and one landmark (`CaveLayout` `landmarks`), clear of the ore and the ways in. Whisperdeep: a moss chimney whose moss and faint shaft glow by themselves, the same by day and night (the roof is not open); a giant mushroom; a still pool with violet crystals. Sablevein: an ore cart on the rails under a lamp; a collapsed gallery of broken timbers; cold blue crystals in a natural vault, taller and rougher than the cut rooms above. The cave's wide teal-capped mushrooms are decor, not the harvestable Glowcaps.
+- At the foot of every tunnel that climbs away from a room, a warm lamp on a post stands beside the way: warm light down there means the way out. The mine's first tunnel is level and has its lanterns instead. The mine's timber lanterns hang on level 1 only. The cave's mouth is a black arch of rock. At most 8 lights stand in or beside any room, counting the ore's glow and 2 for a player's lantern but not the small glow of a rare variant.
+- Both are map zones of the underground layer and landmarks of the overworld map. A landmark is written down when its own zone is found, not the land round it. Inside, the world map opens on the underground layer and no fog is uncovered on the land above. The cave lies inside the Dawn Meadow's safe zone; the mine does not.
+- Two tall braziers, a low light that reaches the ground before them, and a sign with the place's name stand at each mouth. A player whose lantern is unlit is told about it in the first dark place of a session, and the Return button shows everywhere inside, from where the daylight of the mouth starts to fade.
+- The first time in a session that a rock or tree is too hard, a toast names what the next tool upgrade costs.
+- Every way down is a ramp a player can walk back up, and no drop inside is high enough to injure a leg. The rock over a mouth is a cliff like any other.
+
+### Rules: forging a tool
+
+- Hold the pickaxe or the axe and use the anvil: the Forge prompt becomes "Upgrade" with the tier and its cost. The strikes are the forge's own (gain, heat, shatter).
+- Materials and gold are checked at the start and taken only at the end, all or nothing, in one step with the new tier. Reaching the tier's forge value finishes it at once. Stopping early costs nothing and changes nothing. A shatter costs a quarter of each material, rounded up, and no gold.
+- A tool forge leaves the blade side alone: no blade, hourly keep, pity, altar charge, mutation or Finest entry.
+
+### First errands: wood, ore, a tool (2026-12-25, #181)
+
+Nothing in the hub told a new player that wood and ore can be gathered. The user's answer: quest steps early on, and the forge and the merchant on the map from the start.
+
+- The story quest (`src/shared/StoryQuest.luau`) goes on after the rune stag with three steps, in this order: **Cut your first timber** (75 gold), **Mine iron ore** (75 gold), **Forge an Iron tool** (100 gold). The two gathering goals are read from the first tool upgrade's cost in `GatheringConfig.TIERS`, so finishing them pays for the tool in materials.
+- The server decides: a gathering step is done when the player owns that much of the material, wherever it came from, and all three are done at once for a player whose pickaxe or axe is already above Worn. It checks on load and whenever the inventory changes (`Inventory.onChanged`). There is no new remote.
+- Saves: the key and its shape stay (`step` is now 1..8). A player who had finished the four old steps gets the new ones at their next join. Step 5 meant "all done" before, so the schema version goes up: an older server would cut a finished 8 back to 5 and the steps would pay again.
+- While the new steps are open they lead: the tracker card and the objective key show them in place of the chapter card, also for a player who is already past chapter 1.
+- Each finished step is a story entry in the Memory Book, worth 2 Memory Shards like the older ones.
+- Abuse: each step pays once per account. Materials handed over by a friend count, which is worth 250 gold at most, once per account.
+- Chapter 1 still asks for the first four story entries, so a finished chapter stays finished.
+- The light, the tracker and the Memory Book's Quests tab show the steps and the count like the older ones.
+
+### Collections
+
+The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save keys. A found entry shows its name, and pressing it shows its tip. An unfound herb shows "?" and gives nothing away. Unfound ore and wood say "Where to look?", and pressing one shows its tip without its name.
+
+### Screens (clients `Gathering`, `Mining`, `Herbs`)
+
+- Hold to keep swinging (mouse, touch on the world, gamepad R2); the character turns to the node. Within 40 studs the nearest node of the tool in hand (rocks when it is not the axe) shows its name and a thin ember health bar, above the node or, on a phone, in the right end of the top strip (the HUD covers the middle of a phone screen). With another tool or none in hand the bar of a vein says "Equip your Pickaxe"; with the axe that needs the vein in reach and no tree.
+- While both tools are still Worn, the first plain blow of a session says what the glowing mark is for.
+- A blow flashes the node white (not the one that breaks it) and throws chips and dust; a critical blow flashes warm, throws more, shows a large `CRITICAL!` (on a phone also under the bar in the top strip) and shakes the camera a little. The striker's own swing halts for 0.06 s. Reduced Motion drops the shake and the halt.
+- Poison: a dark violet edge that pulses, and the seconds left.
+
+### Abuse
+
+- No remote names a node, damage, amount, tier or position. A script that swings without pause does so at the speed of a held button, and the hourly cap holds for it too.
+- A modified client can read a plant's species. It gains nothing but not being poisoned.
+- The server ignores a pick from outside the prompt's distance, a second pick of the same plant, an examine without a lit lantern or a campfire, and a tool forge whose materials are gone at the end.
+
+## Mount (#138, #184)
+
+A mount carries its rider across the world. Each one is a row of data; how it moves is one client file per kind: `Land` today, `Water` and `Air` with their own stages of #184. The first mount is the rune stag, earned at the stable (Player attribute `MountUnlocked`, step 4 of the story).
 
 ### Numbers and where they live
 
-`Shared.MountConfig`: trot 30, gallop 52, turning, the jump, the slope it climbs, ranges.
+`Shared.MountConfig`: `MOUNTS`, one row per mount (kind, what unlocks it, trot, gallop, turning, jump, seat height, sounds, skins), and what every mount shares (the slope it climbs, ranges, the wait). The stag trots at 30 and gallops at 52. `Shared.MountGuard`: how the server judges a ride.
+
+A new mount of a kind that exists is one row in `MOUNTS` and a look for each of its skins (an `Ecosystem.LOOK` recipe, which an EcoKit model of the same name replaces). No land mount reaches the surfing sword's 58 (spec).
 
 ### Remotes
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mount.Call` | toServer | none | `MountUnlocked`, alive, not surfing, swimming, seated or ragdolled, 3 s since the last call. Calls the stag to the player's side, or sends away one that waits within 16 studs |
-| `Mount.Ride` | toServer | boolean | true: the player's own stag is called and within 16 studs, and the checks above. false: always |
+| `Mount.Call` | toServer | none | owns a mount (the row's unlock attribute, or `Mounts.owned`), alive, not surfing, swimming, seated or ragdolled, 3 s since the last call, 10 s after a mount was taken away. Calls the selected mount to the player's side, or sends away one that waits within 16 studs |
+| `Mount.Ride` | toServer | boolean | true: the player's own mount is called and within 16 studs, and the checks above. false: always |
+
+### Saved data
+
+`Mounts` = `{ owned: {[id]: true}, selected: id, skins: {[id]: skin} }`, written only by the Mount server. An id or skin that no longer exists falls back to an owned mount and to the row's own default skin. There is no remote to choose one yet: it comes with the second mount.
 
 ### Rules
 
-- `Y` calls the stag to the player's side; a prompt only its owner sees ("Ride", T) mounts; Y again gets off (Q E R F stay ability keys). It waits 60 s, or until its owner is 120 studs away.
-- While riding, Player attribute `Riding` is true; every client draws a stag under that player and seats the figure. Shift gallops, Space jumps, holding Tab looks back. Y and Tab do their usual jobs again after getting off.
+- `Y` calls the mount to the player's side; a prompt only its owner sees ("Ride", T) mounts; Y again gets off (Q E R F stay ability keys). It waits 60 s, or until its owner is 120 studs away.
+- While riding, Player attribute `Riding` is true. `MountId` and `MountSkin` say on what and, on foot, what a call would bring (absent while the player owns no mount). The server writes all three, `Riding` last. Every client draws that mount under the player, hung from the rider's root by a `Motor6D`, and seats the figure. Systems that only care whether someone rides read `Riding` alone.
+- Shift gallops, Space jumps, holding Tab looks back. Y and Tab do their usual jobs again after getting off.
 - Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. One ride at a time: nobody gets on while surfing, and starting to surf ends the ride.
-- Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon. Not saved.
-- Abuse: position is the client's, as it is on foot and when surfing; riding adds no damage, drop or reward.
+- Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon.
+- Abuse: position is the client's, so four times a second the server compares it with the mount's own row. Ground covered may not outrun the gallop (15% slack, and up to 2 s of it saved up for a network stall), and a land mount may not be higher above its last footing than its jump, or the crest of the steepest ground it climbs, can throw it; the realms' lifts and the wind columns count as footing. A rider who breaks either is put back where they last were in order, and that is a strike; at the third the mount is taken away for 10 s. 30 s of riding in order clear the strikes; getting off and on does not. A jump too far to be a stall is a teleport and only ends the ride; within 30 s of being put back it costs the 10 s too. Not caught: gliding level through the air, stepping up onto a roof (it is ground), a Blink of up to 60 studs, and anything done on foot. Riding adds no damage, drop or reward.
 
 ### Screens (client `Mount`)
 
-- On touch, a "Stag" button in the touch row calls the stag and reads "Ride" while it waits; it then gets on.
-- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and Stag stand on foot: gallop (tap on, tap off), look back (held) and get off; Roblox's jump button jumps. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
+- On touch, a button with the mount's name in the touch row calls it and reads "Ride" while it waits; it then gets on.
+- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and the mount's button stand on foot: gallop (tap on, tap off), look back (held) and get off; Roblox's jump button jumps. Wind streaks from 85% of full speed, none with reduced motion. The camera widens a little at a gallop.
 
 ## Ocean swim (#138)
 

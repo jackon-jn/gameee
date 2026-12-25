@@ -7,6 +7,8 @@ degrees, plus an interior cutaway panel for enterable buildings), prints the tri
 origin table for tools/world/MapBuilder/HubHeroKit.luau, and merges tools/world/MapBuilder/VillageCollision.json.
 VILLAGE_LIGHT=1 (opt-in light build): finish() skips the Bevel modifier (the modelled chamfers stay) and Decimates
 (ratio >= LIGHT_MIN_RATIO, UVs kept) any mesh still above LIGHT_TRIS. Without it the output is unchanged.
+VILLAGE_LIGHT=2 (the phone build, village_<group>_phone.glb): no chamfers at all (stone blocks taper to a smaller front
+face instead), half the roof segments and no Decimate. Same silhouette, origins and collision.
 A second argument (an asset name) builds and renders only that asset and skips the GLB and JSON (for iteration).
 
 village_collision.json = { "<Asset>": [ {name, cx, cy, cz, sx, sy, sz, yawDeg, pitchDeg}, ... ] }: boxes in
@@ -32,6 +34,13 @@ TMP = os.path.join(os.environ.get("TEMP", ROOT), "village_kit_views")
 ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ONLY = ARGS[1] if len(ARGS) > 1 else None
 GROUPS, COLS, SHOTS, WALKS = {}, {}, [], []
+PREFIX, VIEWS = "village", "sanct_village"  # file names; art/capital/build.py sets its own
+LIGHT = os.environ.get("VILLAGE_LIGHT") == "1"
+PHONE = os.environ.get("VILLAGE_LIGHT") == "2"
+if PHONE:
+    geo._bevel = lambda *_: None
+    _box = Asset.box
+    Asset.box = lambda s, suf, c, size, bevel=0.0, **kw: _box(s, suf, c, size, 0.0, **kw)
 
 
 # ------------------------------------------------------------------ core helpers
@@ -156,14 +165,14 @@ def free(L0, L1, cuts, minlen=0.3):
 
 def block(F, suf, u0, u1, z0, z1, v0, depth, ch=0.35, jit=0.1, rng=random):
     """Chamfered wall block: back face at v0, front face at v0 + depth (chamfer ch), front corners jittered."""
-    ch = max(0.05, min(ch, (u1 - u0) * 0.3, (z1 - z0) * 0.3, depth * 0.6))
+    ch = max(0.05, min(ch, (u1 - u0) * 0.3, (z1 - z0) * 0.3, depth * 0.6)) * (0.6 if PHONE else 1.0)
     jt = min(jit, ch * 0.45)
     j = lambda: rng.uniform(-jt, jt)
     fv, mv = v0 + depth, v0 + depth - ch
     rect = lambda v: [(u0, v, z0), (u1, v, z0), (u1, v, z1), (u0, v, z1)]
     front = [(u0 + ch + j(), fv + j(), z0 + ch + j()), (u1 - ch + j(), fv + j(), z0 + ch + j()),
              (u1 - ch + j(), fv + j(), z1 - ch + j()), (u0 + ch + j(), fv + j(), z1 - ch + j())]
-    F.loft(suf, [rect(v0), rect(mv), front])
+    F.loft(suf, [rect(v0), front] if PHONE else [rect(v0), rect(mv), front])
 
 
 def tile(F, suf, x0, x1, y0, y1, z0, z1, ch=0.3, jit=0.08, rng=random):
@@ -174,7 +183,7 @@ def tile(F, suf, x0, x1, y0, y1, z0, z1, ch=0.3, jit=0.08, rng=random):
     rect = lambda z: [(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)]
     top = [(x0 + ch + j(), y0 + ch + j(), z1 + j()), (x1 - ch + j(), y0 + ch + j(), z1 + j()),
            (x1 - ch + j(), y1 - ch + j(), z1 + j()), (x0 + ch + j(), y1 - ch + j(), z1 + j())]
-    F.loft(suf, [rect(z0), rect(z1 - ch), top])
+    F.loft(suf, [rect(z0), top] if PHONE else [rect(z0), rect(z1 - ch), top])
 
 
 def row(F, suf, a, b, z0, z1, rng, bw, depth=(0.65, 1.05), gap=0.12):
@@ -194,6 +203,9 @@ def bar(F, suf, p0, p1, th, depth, bev=0.12, v=None, both=False):
     instead of the 44 of a fully bevelled box."""
     du, dz = p1[0] - p0[0], p1[1] - p0[1]
     L = math.hypot(du, dz)
+    if PHONE:  # a plain box: 12 tris
+        return F.box(suf, ((p0[0] + p1[0]) / 2, depth / 2 if v is None else v, (p0[1] + p1[1]) / 2), (L, depth, th),
+                     ry=-math.atan2(dz, du))
     tu, tz = du / L, dz / L
     mu, mz = (p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2
     vc = depth / 2 if v is None else v
@@ -219,7 +231,6 @@ def spandrel(F, suf, uc, zs, R, ua, ub, ztop, v0, v1, segs=8):
 
 
 CAP = 10000  # tris per exported mesh (lead's gate)
-LIGHT = os.environ.get("VILLAGE_LIGHT") == "1"
 LIGHT_TRIS, LIGHT_MIN_RATIO = 2500, 0.6
 ROUGH = {"Stone": 0.14, "DarkStone": 0.1, "Cobble": 0.12, "Paving": 0.08, "Rock": 0.25, "WhiteStone": 0.12,
          "Brick": 0.06}
@@ -243,11 +254,19 @@ def finish(a, seed=0):
     for suf, bm in a.parts.items():
         if suf in ROUGH:
             geo.jitter(bm.verts, ROUGH[suf], seed=seed + len(suf))
+        if PHONE:  # the roughness pushes a square foot lower than a chamfered one
+            for v in bm.verts:
+                if -0.1 < v.co.z < -0.045:
+                    v.co.z = -0.045
+            # without bevels, two boxes that meet exactly keep the wall between them
+            bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
+            walls = [f for f in bm.faces if all(len(e.link_faces) > 2 for e in f.edges)]
+            bmesh.ops.delete(bm, geom=walls, context='FACES_ONLY')
     objs = a.finish(shade_flat=False)
     for o in objs:
         suf = o.name.rsplit("_", 1)[1]
         o.data.set_sharp_from_angle(angle=RAD(35))
-        if suf not in NOBEV and not LIGHT:
+        if suf not in NOBEV and not LIGHT and not PHONE:
             b = o.modifiers.new("Bevel", 'BEVEL')
             b.limit_method, b.angle_limit, b.width, b.segments = 'ANGLE', RAD(60), 0.06, 1
             if etris(o) > CAP:
@@ -337,7 +356,7 @@ def save_collision():
         with open(COLLISION) as f:
             old = json.load(f)
     old.update(COLS)
-    with open(COLLISION + ".tmp", "w") as f:  # replaced in one step, so a failed write never leaves half a file
+    with open(COLLISION + ".tmp", "w", newline="\n") as f:  # replaced in one step, so a failed write never leaves half a file
         f.write("{\n" + ",\n".join(f' "{k}": [\n' + ",\n".join("  " + json.dumps(b) for b in v) + "\n ]"
                                     for k, v in sorted(old.items())) + "\n}\n")
     os.replace(COLLISION + ".tmp", COLLISION)
@@ -603,6 +622,7 @@ def roof(F, col, suf, w, d, rise, ov=2.0, rows=9, th=0.8, rs=0.15, sag=0.5, n=10
     s, X, ye = rise / (d / 2), w / 2 + ov, d / 2 + ov
     ze = -s * ov
     ua, ub = span or (-X, X)
+    n = (n + 1) // 2 if PHONE else n
     xs = [ua + (ub - ua) * i / n for i in range(n + 1)]
     sg = lambda x: sag * (1 - (x / X) ** 2)
     for sy in sides:
@@ -2610,7 +2630,7 @@ def strip(objs, name, x, size, cut_y, zc):
     bpy.context.scene.collection.objects.link(ground)
     arrs = []
     for k, (az, el) in enumerate(((180, 8), (90, 8), (135, 28))):
-        f = f"sanct_village__tmp_{k}.png"
+        f = f"{VIEWS}__tmp_{k}.png"
         render(f, target=c, distance=r * 2.95, elev_deg=el, azim_deg=az, size=VIEW)
         arrs.append(_grab(os.path.join(RENDERS, f)))
     if cut_y is not None:
@@ -2632,7 +2652,7 @@ def strip(objs, name, x, size, cut_y, zc):
             oc.location = o.location
             cuts.append(oc)
             o.hide_render = True
-        f = "sanct_village__tmp_cut.png"
+        f = f"{VIEWS}__tmp_cut.png"
         render(f, target=(c.x, c.y, mn.z + (mx.z - mn.z) * 0.4), distance=r * 2.6, elev_deg=14, azim_deg=180,
                size=VIEW)
         arrs.append(_grab(os.path.join(RENDERS, f)))
@@ -2645,7 +2665,7 @@ def strip(objs, name, x, size, cut_y, zc):
     out = np.concatenate(arrs, axis=1)
     im = bpy.data.images.new(f"strip_{name}", out.shape[1], out.shape[0], alpha=True)
     im.pixels.foreach_set(out.ravel())
-    path = os.path.join(RENDERS, f"sanct_village_{name}.png")
+    path = os.path.join(RENDERS, f"{VIEWS}_{name}.png")
     im.filepath_raw, im.file_format = path, 'PNG'
     im.save()
     bpy.data.images.remove(im)
@@ -2672,11 +2692,12 @@ def main():
             strip(objs, *s)
         bad += failed
         if ONLY is None and not failed:  # renders first; a group that fails a check is not exported
-            export_glb(objs, f"village_{g}.glb")
+            export_glb(objs, f"{PREFIX}_{g}{'_phone' if PHONE else ''}.glb")
     if ONLY is None and COLS and not bad:
         save_collision()
     print("RESULT", "FAIL" if bad else "OK", bad)
     sys.exit(1 if bad else 0)
 
 
-main()
+if __name__ == "__main__":
+    main()

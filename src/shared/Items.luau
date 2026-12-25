@@ -32,14 +32,14 @@ local Items: { [string]: Item } = {
 		kind = "Material",
 		sell = 5,
 		rarity = "Common",
-		desc = "Heavy red stone. The smiths never have enough.",
+		desc = "Heavy red stone. An anvil turns it into Iron tools.",
 	},
 	Amethyst = {
 		name = "Amethyst Shard",
 		kind = "Material",
 		sell = 12,
 		rarity = "Rare",
-		desc = "A violet shard with a clean edge.",
+		desc = "A violet shard with a clean edge, for Amethyst tools.",
 	},
 	Starglass = {
 		name = "Starglass",
@@ -75,6 +75,113 @@ local Items: { [string]: Item } = {
 		sell = 2,
 		rarity = "Common",
 		desc = "A sheaf from the village fields.",
+	},
+	Timber = {
+		name = "Timber",
+		kind = "Material",
+		sell = 2,
+		rarity = "Common",
+		desc = "Straight grain. Iron tools need it for their handles.",
+	},
+	Heartwood = {
+		name = "Heartwood",
+		kind = "Material",
+		sell = 4,
+		rarity = "Uncommon",
+		desc = "The dense red core of an old tree, for Amethyst tools.",
+	},
+	Blackwood = {
+		name = "Blackwood",
+		kind = "Material",
+		sell = 8,
+		rarity = "Rare",
+		desc = "Dead for an age, and harder for it.",
+	},
+	-- The poison twins of the four herbs (Shared.HerbData).
+	Widowleaf = {
+		name = "Widowleaf",
+		kind = "Material",
+		sell = 4,
+		rarity = "Common",
+		desc = "Poison. Looks like Wild Herb until you see the stem.",
+	},
+	Palebane = {
+		name = "Palebane",
+		kind = "Material",
+		sell = 5,
+		rarity = "Uncommon",
+		desc = "Poison. A Moonpetal that never looks up.",
+	},
+	Cinderthorn = {
+		name = "Cinderthorn",
+		kind = "Material",
+		sell = 6,
+		rarity = "Common",
+		desc = "Poison. The ash country grows it beside Emberroot.",
+	},
+	Rotcap = {
+		name = "Rotcap",
+		kind = "Material",
+		sell = 7,
+		rarity = "Uncommon",
+		desc = "Poison. Its cap has fallen in on itself.",
+	},
+	-- Picked before the player knows the plant; the text is the clue anyone can see on it (Shared.HerbData).
+	RawWildHerb = {
+		name = "Unidentified Herb",
+		kind = "Food",
+		sell = 1,
+		rarity = "Common",
+		desc = "Smooth leaves in pairs on a plain stem.",
+	},
+	RawWidowleaf = {
+		name = "Unidentified Herb",
+		kind = "Food",
+		sell = 1,
+		rarity = "Common",
+		desc = "Notched leaves on a spotted stem.",
+	},
+	RawMoonpetal = {
+		name = "Unidentified Herb",
+		kind = "Food",
+		sell = 1,
+		rarity = "Common",
+		desc = "Five open petals, held up.",
+	},
+	RawPalebane = {
+		name = "Unidentified Herb",
+		kind = "Food",
+		sell = 1,
+		rarity = "Common",
+		desc = "Four petals that hang down like a bell.",
+	},
+	RawEmberroot = {
+		name = "Unidentified Herb",
+		kind = "Food",
+		sell = 1,
+		rarity = "Common",
+		desc = "A round, bare root.",
+	},
+	RawCinderthorn = {
+		name = "Unidentified Herb",
+		kind = "Food",
+		sell = 1,
+		rarity = "Common",
+		desc = "A root with small thorns.",
+	},
+	RawGlowcap = {
+		name = "Unidentified Herb",
+		kind = "Food",
+		sell = 1,
+		rarity = "Common",
+		desc = "A mushroom with a domed cap.",
+	},
+	RawRotcap = {
+		name = "Unidentified Herb",
+		kind = "Food",
+		sell = 1,
+		rarity = "Common",
+		desc = "A mushroom whose cap sinks in the middle.",
 	},
 	-- Brewed at the Alchemy Cauldron.
 	HealingDraught = {
@@ -248,7 +355,8 @@ local Items: { [string]: Item } = {
 		rarity = "Rare",
 		desc = "Someone else's lucky coin. It pulls towards other coins.",
 	},
-	-- First aid for limb injuries (Shared.Limbs): boss drops and the apothecary's kit. Never bought back.
+	-- First aid for limb injuries (Shared.Limbs): crafted (Shared.Crafting), boss drops and the apothecary's kit. Never
+	-- bought back.
 	Splint = {
 		name = "Splint",
 		kind = "Remedy",
