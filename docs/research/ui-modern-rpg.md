@@ -156,7 +156,7 @@ An axe (drawn as a blade, tinted brown) and a pickaxe (drawn as gold nuggets, ti
 
 ### Still breaking the rules, by file (Phase 2)
 
-Sizes are the ones set directly, past Theme's helpers. `Chronicler`'s prose line waits for #192.
+Sizes are the ones set directly, past Theme's helpers.
 
 | File | Gold lines | Black outlines | Under 44 px | Sizes outside the five |
 |---|---|---|---|---|

@@ -69,6 +69,15 @@ local function covered(): boolean
 	return false
 end
 
+local function urgentWaits(): boolean
+	for _, waiting in queue do
+		if URGENT[waiting.id] then
+			return true
+		end
+	end
+	return false
+end
+
 local function build()
 	local screen = Theme.screen("Chronicler", 7)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
@@ -172,13 +181,18 @@ local function showProse(text: string, urgent: boolean)
 	page.Visible = true
 	Sounds.play("PenScratch")
 	for i = 1, utf8.len(text) or #text do
-		while not urgent and covered() do
+		while not urgent and covered() and not urgentWaits() do
 			task.wait(0.25)
+		end
+		if not urgent and urgentWaits() then
+			break -- the boss line does not wait for this one to end
 		end
 		label.MaxVisibleGraphemes = i
 		task.wait(1 / LETTERS_PER_SECOND)
 	end
-	task.wait(HOLD)
+	if urgent or not urgentWaits() then
+		task.wait(HOLD)
+	end
 	Sounds.play("PageTurn")
 	TweenService:Create(page, TweenInfo.new(FADE), { BackgroundTransparency = 1 }):Play()
 	local fade = TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1 })
