@@ -1,11 +1,12 @@
 --!strict
--- The summon of the Moth Queen. The dust on the enemy lights up, moths spiral in and settle until the body is hidden, it
--- goes quiet, the queen unfolds behind it and closes her wings round it, and the dive tears both open.
+-- The summon of the Moth Queen. The dust on the enemy lights up, moths spiral in and close over the whole body in
+-- three shells, it goes quiet, the queen unfolds behind it and closes her wings round it, and the dive tears both open.
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 
 local Cut = require(script.Parent.Cut)
 local Dust = require(script.Parent.Dust)
+local Shroud = require(script.Parent.Shroud)
 local Stage = require(script.Parent.Stage)
 local Swarm = require(script.Parent.Swarm)
 local Voice = require(script.Parent.Voice)
@@ -15,8 +16,9 @@ local Worn = require(script.Parent.Worn)
 local Storm = {}
 
 local BLOW = 1.3 -- `delay` of the storm in Shared.WeaponPacks.MothQueen
-local ENDS = 2.6
-local UNFOLDS = 0.78 -- the queen appears
+local ENDS = 2
+local UNFOLDS = 0.84 -- the queen appears
+local SHELLS = { 0.24, 0.32, 0.4 } -- when the shells close; from 0.52 on nothing of the body is seen
 local rng = Random.new()
 local ease = Stage.ease
 
@@ -94,26 +96,31 @@ end
 
 -- The queen: behind the enemy, facing the wielder over it.
 local function queen(middle: () -> Vector3, ahead: Vector3, height: number, scale: number)
-	local body = Stage.take("Queen")
-	local set = Wings.make()
+	local body, set = Stage.take("RoyalQueen"), Wings.make("Royal")
 	if not (body and set) then
+		if body then
+			Stage.give(body)
+		end
+		if set then
+			Wings.drop(set)
+		end
 		return
 	end
 	body.part.Transparency = 1
-	local big = math.clamp(height / 5, 0.9, 3) * 1.6
+	local big = math.clamp(height / 5, 0.9, 3) * 2.15
 	local born = UNFOLDS
 	local poured = 0
-	Stage.run(ENDS - born, function(age)
+	Stage.run(ENDS - born, function(age, dt)
 		local t = age + born
-		local unfold = ease(t, born, born + 0.24)
-		local close = ease(t, born + 0.26, BLOW - 0.04)
+		local unfold = ease(t, born, born + 0.2)
+		local close = ease(t, born + 0.24, BLOW - 0.04)
 		local torn = ease(t, BLOW, BLOW + 0.12)
 		local leave = ease(t, BLOW + 0.25, ENDS)
 		local beat = math.sin((t - BLOW) * 5) * torn
 		local size = big * (0.25 + 0.75 * unfold)
 		local lean = 0.5 * close * (1 - torn) -- she bows over it
 		local at = middle()
-			+ Vector3.new(0, height * 0.72 + leave * height * 0.9, 0)
+			+ Vector3.new(0, height * 0.72 + 1 + leave * height * 0.7, 0)
 			+ ahead * (big * (1.1 + 1.2 * torn))
 		local frame = CFrame.lookAlong(at, ahead) * CFrame.Angles(lean, 0, 0)
 		local veil = math.max(1 - unfold * 1.4, 0.12 + 0.88 * leave ^ 1.5)
@@ -127,8 +134,8 @@ local function queen(middle: () -> Vector3, ahead: Vector3, height: number, scal
 			spread = 4,
 			veil = veil,
 		})
-		if t > BLOW + 0.2 and t < ENDS - 0.25 then -- she thins out upward
-			poured += 26 * scale * math.min(1 / 30, 1) * leave
+		if t > BLOW + 0.2 and t < ENDS - 0.15 then -- she thins out upward
+			poured += 26 * scale * dt * leave
 			if poured > 1 then
 				poured -= 1
 				Wings.points(set, function(point)
@@ -169,8 +176,18 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		Dust.coat(target, 6, scale)
 	end
 	Dust.star(middle(), height / 5 * 1.2, ahead, math.ceil(16 * scale))
-	Kit.flash(place, Stage.GLOW, 16)
-	task.delay(0.1, Worn.spread, char, BLOW, 1.4)
+	task.delay(0.1, Worn.spread, char, 0.5, 1.1) -- then the wielder's own wings fold: the big pair is hers
+	for i = 1, math.min(#caught, 2) do
+		local target = caught[i]
+		local at0, box = Dust.box(target)
+		local wide = math.max(box.X, box.Z) / 2 + 0.5
+		Shroud.close(function()
+			if target.Parent then
+				at0 = Dust.box(target)
+			end
+			return at0
+		end, Vector3.new(wide, box.Y / 2 + 0.4, wide), if i == 1 then SHELLS else { 0.3 }, BLOW, 0)
+	end
 
 	-- the moths: out of the wings and out of the grass
 	task.delay(0.12, function()
@@ -180,7 +197,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 			table.insert(from, at + Vector3.new(math.cos(turn) * 7, 0.4, math.sin(turn) * 7))
 		end
 		if main then
-			cover(main, from, 63, math.clamp(height / 5, 1, 3.2), start)
+			cover(main, from, 45, math.clamp(height / 5, 1, 3.2), start)
 		end
 		for i = 2, math.min(#caught, 5) do
 			cover(caught[i], from, 9, 1, start)
@@ -205,18 +222,18 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	task.delay(BLOW, function()
 		local heart = middle()
 		local reach = math.max(height * 1.15, 6)
+		-- the dive is a cross cut out of the shroud, one arm after the other
+		local across = ahead:Cross(Vector3.yAxis)
 		for side = -1, 1, 2 do
-			local across = Vector3.new(ahead.Z, 0, -ahead.X)
-			-- both open to the sides, flat to the one who dives: the enemy bursts out of a last pair of wings
-			local out = (across * side + Vector3.new(0, 0.25, 0)).Unit
-			local frame = CFrame.fromMatrix(heart - ahead * 0.8, out, -(ahead:Cross(out)) * side)
-			Cut.wing(function()
+			local along = (across * side + Vector3.new(0, -1, 0)).Unit
+			local frame = CFrame.fromMatrix(heart - ahead * reach * 0.75, ahead, along)
+			task.delay(if side == 1 then 0.04 else 0, Cut.slash, function()
 				return frame
-			end, reach, 0, out * 7)
+			end, reach, 0.8, 2)
 		end
 		Dust.star(heart, height / 5 * 1.8, ahead, math.ceil(26 * scale))
 		Dust.burst(heart, 40, math.ceil(120 * scale), height / 5 * 1.5)
-		Kit.flash(heart, Stage.GLOW, 24)
+		Kit.flash(heart, Stage.GLOW, 14)
 		-- the beat runs out over the ground
 		local floor = Kit.ground(heart, height + 6) + Vector3.new(0, 0.3, 0)
 		local rays = math.ceil(18 * math.max(scale, 0.6))

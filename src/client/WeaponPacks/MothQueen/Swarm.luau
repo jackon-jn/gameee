@@ -10,7 +10,7 @@ local Swarm = {}
 
 local MOST = 90 -- moths at once on this screen
 local WAY = 9 -- how fast one turns into its way
-local NEAR, CLEAR = 3.5, 7 -- studs from the eye: gone, and whole again, so none ever fills the screen
+local NEAR, CLEAR = 4.5, 10 -- studs from the eye: gone, and whole again, so none ever fills the screen
 local rng = Random.new()
 
 -- Where moth should be `age` seconds after it came. `sit`: 0 flying, 1 sitting still in that frame (+Y its head, -Z its

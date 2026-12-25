@@ -30,9 +30,10 @@ Kit.SOUNDS.mothqueen_wing = { -- a small wing beats once
 }
 Kit.SOUNDS.mothqueen_dart = { { 79833203443837, 0.26, 1.02, 1.08, 0.9, 0.1 } } -- the lunge, loudest 0.2 s in
 Kit.SOUNDS.mothqueen_hit = {
-	{ 122299281938901, 0.21, 1, 1.08, 0.6, 0.06 },
-	{ 136833367092810, 0.27, 0.92, 0.98, 0.5, 0.08 },
+	{ 122299281938901, 0.34, 1, 1.08, 0.6, 0.06 },
+	{ 136833367092810, 0.43, 0.92, 0.98, 0.5, 0.08 },
 }
+Kit.SOUNDS.mothqueen_deep = { { 119699661856280, 0.3, 0.98, 1.04, 0.68, 0 } } -- the weight of a heavy blow
 Kit.SOUNDS.mothqueen_dust = { { 101037194010824, 1, 1, 1.1, 0.9, 0.03 } } -- a soft puff
 Kit.SOUNDS.mothqueen_puff = { { 112668720141878, 0.45, 0.96, 1.02, 0.9, 0 } }
 Kit.SOUNDS.mothqueen_swarm = { { 9114876115, 3.2, 1, 1.04, 2.37, 0.12 } } -- grows for 1.1 s
@@ -94,6 +95,9 @@ function Voice.hit(at: Vector3, step: number, _heavy: boolean, _last: boolean)
 		return -- sounds in `storm`
 	end
 	Kit.play("mothqueen_hit", at, { volume = if step == 5 then 1.3 else 1, pitch = if step == 5 then 0.9 else 1 })
+	if step >= 4 then
+		Kit.play("mothqueen_deep", at, { volume = if step == 5 then 1.2 else 0.8 })
+	end
 	Kit.play("mothqueen_dust", at, { volume = 0.7 })
 end
 

@@ -1,5 +1,5 @@
 --!strict
--- What the Moth Queen's show stands on: copies of the uploaded pieces that belong to no hand (wings, moths, queen, panes),
+-- What the Moth Queen's show stands on: copies of the uploaded pieces that belong to no hand (wings, moths, queen, cuts),
 -- kept for reuse, and a clock for things that last a while.
 local RunService = game:GetService("RunService")
 
@@ -13,9 +13,17 @@ Stage.GLOW = Color3.fromRGB(150, 165, 255)
 Stage.DEEP = Color3.fromRGB(52, 40, 120)
 
 local ID = "MothQueen"
-local NAMES = { "ForeRight", "ForeLeft", "HindRight", "HindLeft", "Moth", "MothWing", "Queen" }
-for i = 1, 9 do
-	table.insert(NAMES, `Pane{i}`)
+local NAMES = { "Moth", "MothWing" }
+for _, name in { "ForeRight", "ForeLeft", "HindRight", "HindLeft", "Queen" } do
+	table.insert(NAMES, name)
+	table.insert(NAMES, `Royal{name}`)
+end
+for i = 1, 8 do
+	table.insert(NAMES, `Slash{i}`)
+	table.insert(NAMES, `Dart{i}`)
+end
+for i = 1, 3 do
+	table.insert(NAMES, `Shroud{i}`)
 end
 local KEEP = 160 -- spare copies of one piece
 
@@ -87,6 +95,13 @@ function Stage.at(piece: Piece, frame: CFrame, size: number): CFrame
 	return frame * CFrame.new(piece.middle * size)
 end
 
+-- The same with another size along each of its own axes.
+function Stage.stretch(piece: Piece, frame: CFrame, by: Vector3): CFrame
+	piece.size = -1 -- so that `at` sizes it again
+	piece.part.Size = piece.full * by:Max(Vector3.one * 0.01)
+	return frame * CFrame.new(piece.middle * by)
+end
+
 -- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
 -- white for the first seconds.
 function Stage.warm()
@@ -94,7 +109,7 @@ function Stage.warm()
 		return
 	end
 	local shown: { Piece } = {}
-	for _, name in { "ForeRight", "HindRight", "Moth", "MothWing", "Queen", "Pane5" } do
+	for _, name in { "ForeRight", "Moth", "RoyalForeRight", "Slash3", "Dart3", "Shroud1" } do
 		local piece = Stage.take(name)
 		if piece then
 			piece.part.Transparency = 0.98

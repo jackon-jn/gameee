@@ -15,13 +15,16 @@ export type Shape = {
 	droop: number, -- degrees the fore wings hang down
 	veil: number, -- 0 seen, 1 gone
 	spread: number?, -- degrees the hind wings swing out
+	hind: number?, -- how far behind the fore pair (in sizes) the hind pair lies
 }
 
-function Wings.make(): Set?
+-- `kind`: "Royal" for the wings of the queen herself.
+function Wings.make(kind: string?): Set?
 	local set: Set = {}
 	for _, name in NAMES do
-		local piece = Stage.take(name)
+		local piece = Stage.take((kind or "") .. name)
 		if not piece then
+			Wings.drop(set)
 			return nil
 		end
 		table.insert(
@@ -45,7 +48,7 @@ function Wings.pose(set: Set, frame: CFrame, shape: Shape)
 		local fold = rad(shape.fold * (if wing.fore then 1 else 0.8))
 		local roll = if wing.fore then -rad(shape.droop) else rad(shape.spread or 0)
 		-- the hind pair lies a little behind the fore pair, so the two never fight for one plane
-		local root = frame * CFrame.new(0, 0, if wing.fore then 0 else -0.05 * shape.size)
+		local root = frame * CFrame.new(0, 0, if wing.fore then 0 else -(shape.hind or 0.05) * shape.size)
 		root *= CFrame.Angles(0, fold * side, 0) * CFrame.Angles(0, 0, roll * side)
 		wing.piece.part.CFrame = Stage.at(wing.piece, root, shape.size)
 		wing.piece.part.Transparency = shape.veil

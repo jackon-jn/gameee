@@ -106,7 +106,9 @@ local function step(rig: Rig, dt: number)
 	rig.shown = toward(rig.shown, if up or (rig.goal > 0 and not first) or (wide and not first) then 1 else 0, 14)
 	rig.cloak = toward(rig.cloak, if up then 1 else 0, if up then 26 else 16)
 	local before = rig.open
-	rig.open = toward(rig.open, if wide and not up then 1 else 0, if wide then 30 else 13)
+	local haste = rig.char:GetAttribute("AttackSpeed")
+	local folds = 7 * (if typeof(haste) == "number" then math.clamp(haste, 0.7, 2.5) else 1)
+	rig.open = toward(rig.open, if wide and not up then 1 else 0, if wide then 30 else folds)
 	rig.bend = toward(rig.bend, 0, 9)
 	if before > 0.75 and rig.open <= 0.75 and not wide and rig.set then -- they let go of their dust as they fold
 		Wings.points(rig.set, function(at)
@@ -133,25 +135,39 @@ local function step(rig: Rig, dt: number)
 	-- on the back: they breathe, lift with the pace, and beat when they open
 	local lift = math.min(pace / 24, 1)
 	local breath = math.sin(now * 1.7) * 3
-	local beat = math.sin(math.max(now - rig.since - 0.12, 0) / 0.36 * math.pi) ^ 2 -- and go on while they stay open
+	local since = now - rig.since - 0.1
+	local beat = if since > 0 and since < 0.36 then math.sin(since / 0.36 * math.pi) ^ 2 else 0 -- once
 	local o, c = rig.open, rig.cloak
 	local size = SMALL + (rig.size - SMALL) * o
 	size += (CLOAK * (1 + 0.3 * rig.bend) - size) * c -- a blow makes the cloak flare past the body, so its owner sees it too
 	local fold = (56 - 14 * lift + breath) * (1 - o) + (6 + 46 * beat) * o
 	local droop = (52 - 22 * lift) * (1 - o) + (-4 + 14 * beat) * o
 	local spread = -12 * (1 - o) + 6 * o
-	-- in front: closed like a bowl round the body, so its tips point back at the wielder
-	fold += (-34 + 26 * rig.bend - fold) * c
-	droop += (8 - droop) * c
-	spread += (-6 - spread) * c
-	local back = torso.CFrame * CFrame.new(0, 0.35 + 0.25 * o, 0.56) * CFrame.Angles(0, math.pi, 0)
-	local front = torso.CFrame * CFrame.new(0, 0.3, -1.9 + 0.7 * rig.bend)
+	-- in front: hung from the shoulders and closed like the wings of a resting moth, the eyes of the wings side by side
+	fold += (-18 + 26 * rig.bend - fold) * c
+	droop += (104 - 14 * rig.bend - droop) * c
+	spread += (20 - spread) * c
+	-- a lunge bends the chest forward: the open wings stay upright, so that they are seen from behind
+	local root = rig.char.PrimaryPart
+	local turned = if root then torso.CFrame.Rotation:Lerp(root.CFrame.Rotation, o) else torso.CFrame.Rotation
+	local back = CFrame.new(torso.Position)
+		* turned
+		* CFrame.new(0, 0.35 + 0.35 * o, 0.56 + 0.2 * o)
+		* CFrame.Angles(0, math.pi, 0)
+	local front = torso.CFrame * CFrame.new(0, 1.65, -1.55 + 0.5 * rig.bend)
 	local at = if c < 0.02 then back elseif c > 0.98 then front else back:Lerp(front, c)
 	local veil = 1 - rig.shown
 	if c > 0.05 and own(rig) then -- the wielder has to see who strikes
-		veil = math.max(veil, (if first then 0.6 else 0.35) * c)
+		veil = math.max(veil, (if first then 0.6 else 0.3) * c)
 	end
-	Wings.pose(set, at, { size = size, fold = fold, droop = droop, spread = spread, veil = veil })
+	Wings.pose(set, at, {
+		size = size,
+		fold = fold,
+		droop = droop,
+		spread = spread,
+		veil = veil,
+		hind = 0.05 + 0.07 * c,
+	})
 end
 
 local function rigOf(char: Model, root: BasePart, scale: number): Rig
@@ -201,7 +217,7 @@ local function sheds(root: BasePart, model: Model): ParticleEmitter
 	box.CFrame = root.CFrame * CFrame.new(-0.2, 1.5, 0)
 	local weld = Instance.new("WeldConstraint")
 	weld.Part0, weld.Part1, weld.Parent = root, box, box
-	local emitter = Kit.emitter(Dust.FALL, Stage.GLOW, 1)
+	local emitter = Dust.trickle()
 	emitter.Shape = Enum.ParticleEmitterShape.Box
 	emitter.Rate = 0
 	emitter.Enabled = true
@@ -295,10 +311,12 @@ function Worn.struck(char: Model, kind: string)
 		Kit.flash(at, Stage.GLOW, 16)
 	else
 		rig.bend = 1
-		for _, side in { -1.8, 1.8 } do -- the eyes of the wings flare
-			Dust.star(at + torso.CFrame.RightVector * side, 0.75, nil, 0)
+		if rig.set then -- the blow is beaten out of the wings as dust
+			Wings.points(rig.set, function(point)
+				Dust.spill(point, ahead * 12 + Vector3.new(0, 3, 0), math.ceil(7 * rig.scale), 70)
+			end)
 		end
-		Dust.spill(at, ahead * 14, math.ceil(16 * rig.scale), 80)
+		Dust.spill(at, ahead * 18, math.ceil(22 * rig.scale), 75)
 	end
 end
 

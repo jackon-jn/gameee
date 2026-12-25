@@ -1,5 +1,5 @@
 --!strict
--- The Moth Queen on this client (idea and beats: docs/anims/mothqueen.md). Slashes are moth wings that come apart, hits
+-- The Moth Queen on this client (idea and beats: docs/anims/mothqueen.md). Slashes are cut out of wing membrane and tear into scales, hits
 -- leave wing dust, moths come to it, and the sixth blow calls their queen.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -7,14 +7,17 @@ local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 
 local Client = script.Parent.Parent
+local Kit = require(Client.FireballFx.Kit)
 local Souls = require(Client.WeaponFx.Souls)
 
 local Cut = require(script.Cut)
 local Dust = require(script.Dust)
+local Shroud = require(script.Shroud)
 local Stage = require(script.Stage)
 local Storm = require(script.Storm)
 local Swarm = require(script.Swarm)
 local Voice = require(script.Voice)
+local Wings = require(script.Wings)
 local Worn = require(script.Worn)
 
 local REACH = 4 -- `reach` of the style in Shared.WeaponPacks.MothQueen
@@ -61,7 +64,7 @@ local function gather(held: Held, amount: number, seconds: number)
 		local start = seconds * 0.45 * (i / amount)
 		local flight = seconds * 0.55
 		task.delay(start, function()
-			Swarm.add(rng:NextNumber(0.6, 0.95), function(age)
+			Swarm.add(if i % 5 == 0 then 1.7 else rng:NextNumber(0.7, 1.1), function(age)
 				local u = age / flight
 				if u >= 1 or not hand.Parent or not body.Parent then
 					Dust.spill(hand.Position, Vector3.new(0, 4, 0), 4)
@@ -78,6 +81,39 @@ local function gather(held: Held, amount: number, seconds: number)
 	end
 end
 
+-- A large moth opens flat on the ground under `body`, stays for a breath and goes to dust.
+local function mark(body: BasePart)
+	local set = Wings.make("Royal")
+	if not set then
+		return
+	end
+	local look = Vector3.new(body.CFrame.LookVector.X, 0, body.CFrame.LookVector.Z)
+	local ahead = if look.Magnitude > 0.1 then look.Unit else -Vector3.zAxis
+	local at = Kit.ground(body.Position, 8) + Vector3.new(0, 0.15, 0)
+	local frame = CFrame.fromMatrix(at, -ahead:Cross(Vector3.yAxis), ahead, -Vector3.yAxis)
+	local shed = false
+	Stage.run(1, function(t)
+		local open = Stage.ease(t, 0, 0.2)
+		local leave = Stage.ease(t, 0.55, 1)
+		if leave > 0 and not shed then
+			shed = true
+			Wings.points(set, function(point)
+				Dust.spill(point, Vector3.new(0, 5, 0), 8, 60)
+			end)
+		end
+		Wings.pose(set, frame, {
+			size = 0.5 + 0.95 * open + 0.15 * leave,
+			fold = 0,
+			droop = 50 * (1 - open),
+			spread = 0,
+			veil = math.max(0.2 + 0.8 * leave, 1 - open * 1.5),
+			hind = 0.02,
+		})
+	end, function()
+		Wings.drop(set)
+	end)
+end
+
 local pack = {
 	left = CFrame.new(),
 	form = Stage.GLOW,
@@ -86,15 +122,23 @@ local pack = {
 		return Worn.wear(held.char, held.root, held.left, held.scale, model, second)
 	end,
 
-	-- The first draw: moths rise round the wielder, become the daggers, and the wings open and beat once.
+	-- The first draw: moths rise round the wielder and close over them in three shells; inside, the daggers
+	-- form. The shells burst as the wings open and beat once, over the mark of a large moth.
 	reveal = function(held: Held)
-		gather(held, math.ceil(26 * math.max(held.scale, 0.6)), FORMED - 0.05)
+		gather(held, math.ceil(40 * math.max(held.scale, 0.6)), FORMED - 0.05)
+		local chest = rootOf(held.char)
+		if chest then
+			Shroud.close(function()
+				return chest.Position - Vector3.new(0, 0.6, 0)
+			end, Vector3.new(2.5, 3.2, 2.3), { 0.2, 0.45, 0.7 }, FORMED, 4)
+		end
 		task.delay(FORMED, function()
 			local body = rootOf(held.char)
 			if not body or not held.root.Parent then
 				return
 			end
-			Worn.spread(held.char, 0.55, 1.2)
+			mark(body)
+			Worn.spread(held.char, 0.7, 1.3)
 			Dust.star(held.root.Position, 0.5, nil, 0)
 			if held.left then
 				Dust.star(held.left.Position, 0.5, nil, 0)
@@ -122,6 +166,7 @@ local pack = {
 		if not body then
 			return
 		end
+		local rate = math.clamp(speed, 0.75, 2)
 		for i, path in pathsOf(clip) do
 			if step == 6 and i > 1 then
 				break -- the dive belongs to the storm
@@ -131,13 +176,16 @@ local pack = {
 					return
 				end
 				if step >= 5 or path.thrust then
-					local way = body.CFrame.LookVector
 					if step == 5 then
 						Worn.spread(held.char, 0.5 / speed, 1.1)
 					end
-					Cut.stab(body.Position + way * 1.8 + Vector3.new(0, 0.3, 0), way, if step == 5 then 9 else 5, 1.05)
+					Cut.stab(body, (held.char.PrimaryPart or body).CFrame.LookVector, if step == 5 then 9 else 5, rate)
 				else
-					Cut.arc(held.char.PrimaryPart or body, body, path, 1.3 + step * 0.05, if step >= 3 then 2 else 1)
+					local root, moths = held.char.PrimaryPart or body, if step >= 3 then 2 else 1
+					Cut.arc(root, step, i, rate, moths)
+					if step == 4 then -- one stroke of both hands
+						task.delay(0.04 / speed, Cut.arc, root, step, 2, rate, moths)
+					end
 				end
 			end)
 		end
@@ -146,6 +194,8 @@ local pack = {
 	hit = function(held: Held, target: Model, at: Vector3, step: number, _stab: boolean, heavy: boolean)
 		local root = held.char.PrimaryPart
 		local way = if root then root.CFrame.LookVector else Vector3.yAxis
+		local side = if root then root.CFrame.RightVector else Vector3.xAxis
+		Dust.flash(target, heavy or step == 6)
 		if step == 6 then -- the swarm bites: scales are torn off all over the body (the rest is the storm's)
 			local middle, size = Dust.box(target)
 			for _ = 1, 3 do
@@ -154,8 +204,12 @@ local pack = {
 			end
 			return
 		end
-		local side = Vector3.new(rng:NextNumber(-0.6, 0.6), rng:NextNumber(0, 0.6), rng:NextNumber(-0.6, 0.6))
-		Dust.star(at, if heavy then 1.1 else 0.75, way + side, math.ceil((if heavy then 14 else 9) * held.scale))
+		-- the wielder stands between the camera and the blow: the star sits beside them, the sparks leave along the cut
+		side *= if step == 1 or rng:NextNumber() < 0.5 then -1 else 1
+		local seen = at + side * 1.4 - way * 0.4 + Vector3.new(0, 0.8, 0)
+		local out = (side + way * 0.5 + Vector3.new(0, rng:NextNumber(-0.3, 0.5), 0)).Unit
+		Dust.star(seen, if heavy then 1.6 else 1.1, out, math.ceil((if heavy then 18 else 12) * held.scale))
+		Dust.spill(seen, out * (if heavy then 26 else 19), math.ceil((if heavy then 18 else 10) * held.scale), 26)
 		local _, fresh = Dust.coat(target, 1, held.scale)
 		if fresh then -- the dust calls the first two moths
 			local _, size = Dust.box(target)
