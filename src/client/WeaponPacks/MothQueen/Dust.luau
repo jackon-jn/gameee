@@ -34,7 +34,7 @@ local SCALE: Kit.Spec = { -- one scale of a wing: it turns, glitters and sinks
 	rotSpeed = { -260, 260 },
 	emission = 0.45,
 	brightness = 1.45,
-	shades = { 0.35, 0, -0.25 },
+	shades = { 0.1, -0.1, -0.35 },
 	alpha = { 0, 0, 0.1, 1 },
 }
 local FALL: Kit.Spec = { -- the same, let go by a wing or a blade
@@ -51,7 +51,7 @@ local FALL: Kit.Spec = { -- the same, let go by a wing or a blade
 	rotSpeed = { -140, 140 },
 	emission = 0.45,
 	brightness = 1.8,
-	shades = { 0.5, 0 },
+	shades = { 0.15, -0.15 },
 	alpha = { 0, 0, 0.2, 1 },
 }
 local COAT: Kit.Spec = { -- coming loose from a coated body
@@ -67,7 +67,7 @@ local COAT: Kit.Spec = { -- coming loose from a coated body
 	rotSpeed = { -90, 90 },
 	emission = 0.45,
 	brightness = 1.5,
-	shades = { 0.35, 0.05, 0 },
+	shades = { 0.1, -0.1, -0.2 },
 	alpha = { 0, 0, 0.1, 1 },
 	zOffset = 0.3,
 }

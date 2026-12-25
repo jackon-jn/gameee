@@ -103,13 +103,17 @@ local function step(rig: Rig, dt: number)
 	local function toward(value: number, goal: number, speed: number): number
 		return value + (goal - value) * (1 - math.exp(-speed * dt))
 	end
-	rig.shown = toward(rig.shown, if up or (rig.goal > 0 and not first) or (wide and not first) then 1 else 0, 14)
+	rig.shown = toward(
+		rig.shown,
+		if up or (rig.goal > 0 and not first) or wide then 1 else 0,
+		if first and not up then 8 else 14
+	)
 	rig.cloak = toward(rig.cloak, if up then 1 else 0, if up then 26 else 16)
 	local before = rig.open
 	local haste = rig.char:GetAttribute("AttackSpeed")
 	local folds = 7 * (if typeof(haste) == "number" then math.clamp(haste, 0.7, 2.5) else 1)
 	rig.open = toward(rig.open, if wide and not up then 1 else 0, if wide then 30 else folds)
-	rig.bend = toward(rig.bend, 0, 9)
+	rig.bend = toward(rig.bend, 0, 6)
 	if before > 0.75 and rig.open <= 0.75 and not wide and rig.set then -- they let go of their dust as they fold
 		Wings.points(rig.set, function(at)
 			Dust.spill(at, velocity * 0.3 + Vector3.new(0, 2, 0), math.ceil(7 * rig.scale), 120)
@@ -137,15 +141,15 @@ local function step(rig: Rig, dt: number)
 	local breath = math.sin(now * 1.7) * 3
 	local since = now - rig.since - 0.1
 	local beat = if since > 0 and since < 0.36 then math.sin(since / 0.36 * math.pi) ^ 2 else 0 -- once
-	local o, c = rig.open, rig.cloak
+	local o, c = rig.open, if first then 1 else rig.cloak -- the eyes see only what is in front of them
 	local size = SMALL + (rig.size - SMALL) * o
-	size += (CLOAK * (1 + 0.3 * rig.bend) - size) * c -- a blow makes the cloak flare past the body, so its owner sees it too
+	size += (CLOAK * (1 + 0.5 * rig.bend) - size) * c -- a blow makes the cloak flare past the body, so its owner sees it too
 	local fold = (56 - 14 * lift + breath) * (1 - o) + (6 + 46 * beat) * o
 	local droop = (52 - 22 * lift) * (1 - o) + (-4 + 14 * beat) * o
 	local spread = -12 * (1 - o) + 6 * o
 	-- in front: hung from the shoulders and closed like the wings of a resting moth, the eyes of the wings side by side
 	-- in first person: opened low before the eyes like a shield, so that the enemy stays in view above them
-	fold += ((if first then -20 else -18) + 26 * rig.bend - fold) * c
+	fold += ((if first then -20 else -18) + 44 * rig.bend - fold) * c
 	droop += ((if first then 10 else 104) - 14 * rig.bend - droop) * c
 	spread += ((if first then 0 else 20) - spread) * c
 	-- a lunge bends the chest forward: the open wings stay upright, so that they are seen from behind
@@ -157,6 +161,12 @@ local function step(rig: Rig, dt: number)
 		* CFrame.Angles(0, math.pi, 0)
 	local front = torso.CFrame
 		* (if first then CFrame.new(0, -0.9, -3.6 + 0.5 * rig.bend) else CFrame.new(0, 1.65, -1.55 + 0.5 * rig.bend))
+	if first and o > 0.02 and not up then -- a lunge: the wings stand open at both sides of the view
+		front = front:Lerp(torso.CFrame * CFrame.new(0, 0.6, -0.8), o)
+		fold += (50 - fold) * o
+		droop += (-8 - droop) * o
+		size += (1.1 - size) * o
+	end
 	local at = if c < 0.02 then back elseif c > 0.98 then front else back:Lerp(front, c)
 	local veil = 1 - rig.shown
 	if c > 0.05 and own(rig) then -- the wielder has to see who strikes
@@ -298,11 +308,17 @@ function Worn.struck(char: Model, kind: string)
 	local at = torso.Position + ahead * 2.2 + Vector3.new(0, 0.6, 0)
 	if kind == "guardBreak" then -- the wings come apart into moths that flee
 		rig.broken = os.clock() + 1
-		rig.shown = 0
-		for i = 1, 10 do
-			local turn = i / 10 * math.pi * 2
-			local way = torso.CFrame:VectorToWorldSpace(Vector3.new(math.cos(turn) * 10, math.sin(turn) * 7 + 2, 3))
-			Swarm.add(0.8, Swarm.away(at + way * 0.12, way, 0.7 + 0.03 * i))
+		if own(rig) and ViewAngle.first() then
+			rig.bend = 1 -- torn aside before the eyes
+		else
+			rig.shown = 0
+		end
+		for i = 1, 22 do
+			local turn = i / 22 * math.pi * 2
+			local way = torso.CFrame:VectorToWorldSpace(
+				Vector3.new(math.cos(turn) * (7 + i % 3 * 3), math.sin(turn) * 7 + 2, 3)
+			)
+			Swarm.add(0.8, Swarm.away(at + way * 0.12, way, 0.9 + 0.2 * (i % 4)))
 		end
 		Dust.burst(at, 20, math.ceil(40 * rig.scale), 1.2)
 	elseif kind == "parry" then -- they snap open and throw their light back
@@ -319,6 +335,10 @@ function Worn.struck(char: Model, kind: string)
 			end)
 		end
 		Dust.spill(at, ahead * 18, math.ceil(22 * rig.scale), 75)
+		for i = -1, 1 do
+			local way = ahead * 6 + torso.CFrame.RightVector * i * 9 + Vector3.new(0, 4, 0)
+			Swarm.add(0.7, Swarm.away(at + way * 0.1, way, 0.9))
+		end
 	end
 end
 

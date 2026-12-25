@@ -1,6 +1,8 @@
 --!strict
 -- The summon of the Moth Queen. The dust on the enemy lights up, moths spiral in and close over the whole body in
 -- three shells, it goes quiet, the queen unfolds behind it and closes her wings round it, and the dive tears both open.
+local Weapons = require(game:GetService("ReplicatedStorage").Shared.Weapons)
+
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 
@@ -21,6 +23,11 @@ local UNFOLDS = 0.84 -- the queen appears
 local SHELLS = { 0.24, 0.32, 0.4 } -- when the shells close; from 0.52 on nothing of the body is seen
 local rng = Random.new()
 local ease = Stage.ease
+
+-- Every bite of the swarm would hold the wielder's clip still for a moment, and the dive would come after its blow.
+local stops = Weapons.DATA.MothQueen.hitstop
+local STOP = stops[6]
+stops[6] = 0
 
 -- A place on the skin of `part`, for a moth to sit: head up, back outward.
 local function perch(part: BasePart): CFrame
@@ -122,7 +129,7 @@ local function queen(middle: () -> Vector3, ahead: Vector3, size: Vector3, scale
 		local span = big * (0.25 + 0.75 * unfold)
 		local lean = 0.5 * close * (1 - torn) -- she bows over it
 		local at = middle()
-			+ Vector3.new(0, height * 0.72 + 1 + leave * height * 0.7, 0)
+			+ Vector3.new(0, height * 0.8 + 1.8 + leave * height * 0.7, 0)
 			+ ahead * (math.max(big * 1.1, clear + big * 0.35) + big * 1.2 * torn)
 		local frame = CFrame.lookAlong(at, ahead) * CFrame.Angles(lean, 0, 0)
 		local veil = math.max(1 - unfold * 1.4, 0.12 + 0.88 * leave ^ 1.5)
@@ -222,6 +229,10 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	task.delay(UNFOLDS, queen, middle, ahead, size, scale)
 
 	task.delay(BLOW, function()
+		stops[6] = STOP -- the time stands still for this hit alone
+		task.delay(0.05, function()
+			stops[6] = 0
+		end)
 		local heart = middle()
 		local reach = math.max(height * 1.15, 6)
 		-- the dive is a cross cut out of the shroud, one arm after the other

@@ -79,14 +79,14 @@ end
 -- `side`, `high`: its centre from the chest. The planes follow the measured strokes of the clips (docs/anims).
 type Plane = { way: number, roll: number, pitch: number, radius: number, side: number, high: number }
 local PLANES: { { Plane } } = {
-	{ { way = -1, roll = 26, pitch = 26, radius = 4.7, side = 0.4, high = -0.9 } }, -- down to the left
+	{ { way = -1, roll = 26, pitch = 26, radius = 5.8, side = 0.4, high = -0.9 } }, -- down to the left
 	{
-		{ way = 1, roll = 6, pitch = 24, radius = 4.6, side = 0, high = -1.1 }, -- flat
-		{ way = -1, roll = -36, pitch = 28, radius = 4.9, side = -0.5, high = -0.9 }, -- up to the left
+		{ way = 1, roll = 6, pitch = 24, radius = 5.7, side = 0, high = -1.1 }, -- flat
+		{ way = -1, roll = -36, pitch = 28, radius = 6.1, side = -0.5, high = -0.9 }, -- up to the left
 	},
 	{
-		{ way = -1, roll = -42, pitch = 28, radius = 5.4, side = -0.7, high = -0.9 }, -- the whirl, rising
-		{ way = 1, roll = 14, pitch = 24, radius = 5.7, side = 0, high = -1.2 }, -- and flat, wider
+		{ way = -1, roll = -42, pitch = 28, radius = 6.6, side = -0.7, high = -0.9 }, -- the whirl, rising
+		{ way = 1, roll = 14, pitch = 24, radius = 7, side = 0, high = -1.2 }, -- and flat, wider
 	},
 	{ -- both daggers cross
 		{ way = -1, roll = 52, pitch = 34, radius = 6, side = 2.4, high = -0.6 },

@@ -7,7 +7,6 @@ local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 
 local Client = script.Parent.Parent
-local Kit = require(Client.FireballFx.Kit)
 local Souls = require(Client.WeaponFx.Souls)
 
 local Cut = require(script.Cut)
@@ -81,33 +80,33 @@ local function gather(held: Held, amount: number, seconds: number)
 	end
 end
 
--- A large moth opens flat on the ground under `body`, stays for a breath and goes to dust.
-local function mark(body: BasePart)
-	local set = Wings.make("Royal")
+-- The beat with which the daggers are whole: a pair of wings of light, far bigger than the worn ones, leaves the back of
+-- `body`, opens round the wielder and comes apart into dust and moths.
+local function beatOut(body: BasePart)
+	local set = Wings.make()
 	if not set then
 		return
 	end
 	local look = Vector3.new(body.CFrame.LookVector.X, 0, body.CFrame.LookVector.Z)
 	local ahead = if look.Magnitude > 0.1 then look.Unit else -Vector3.zAxis
-	local at = Kit.ground(body.Position, 8) + Vector3.new(0, 0.15, 0)
-	local frame = CFrame.fromMatrix(at, -ahead:Cross(Vector3.yAxis), ahead, -Vector3.yAxis)
 	local shed = false
-	Stage.run(1, function(t)
-		local open = Stage.ease(t, 0, 0.2)
-		local leave = Stage.ease(t, 0.55, 1)
+	Stage.run(0.95, function(t)
+		local open = Stage.ease(t, 0, 0.22)
+		local leave = Stage.ease(t, 0.45, 0.95)
 		if leave > 0 and not shed then
 			shed = true
 			Wings.points(set, function(point)
-				Dust.spill(point, Vector3.new(0, 5, 0), 8, 60)
+				Dust.spill(point, Vector3.new(0, 6, 0), 12, 70)
+				Swarm.add(0.8, Swarm.away(point, (point - body.Position).Unit * 9 + Vector3.new(0, 4, 0), 1))
 			end)
 		end
-		Wings.pose(set, frame, {
-			size = 0.5 + 0.95 * open + 0.15 * leave,
-			fold = 0,
-			droop = 50 * (1 - open),
-			spread = 0,
-			veil = math.max(0.2 + 0.8 * leave, 1 - open * 1.5),
-			hind = 0.02,
+		local at = body.Position - ahead * (0.9 + 0.5 * open) + Vector3.new(0, 0.5 + 0.5 * open, 0)
+		Wings.pose(set, CFrame.lookAlong(at, -ahead), {
+			size = 0.7 + 1.5 * open + 0.35 * leave,
+			fold = 60 * (1 - open) - 8 * open + 20 * leave,
+			droop = 50 * (1 - open) - 8 * open,
+			spread = 4,
+			veil = math.max(0.3 + 0.7 * leave, 1 - open * 1.6),
 		})
 	end, function()
 		Wings.drop(set)
@@ -137,7 +136,7 @@ local pack = {
 			if not body or not held.root.Parent then
 				return
 			end
-			mark(body)
+			beatOut(body)
 			Worn.spread(held.char, 0.7, 1.3)
 			Dust.star(held.root.Position, 0.5, nil, 0)
 			if held.left then
