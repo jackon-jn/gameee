@@ -17,7 +17,7 @@ return {
 			{ "dot", "Drawn to Dust", "Wing Dust", 0.25, 3 },
 			{ "haste", "Dusk Flight", 0.05, 3 },
 			{ "splash", "Hungry Swarm", 0.25 },
-		},
+		} :: { { any } },
 		burst = {
 			name = "The Queen Unfolds",
 			text = "Five blows cover the enemy in wing dust. The sixth lights it: moths settle on them until nothing else is left to see, their queen folds her wings around them, and you dive through her",
