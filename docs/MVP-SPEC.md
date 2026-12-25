@@ -1593,7 +1593,7 @@ A new mount of a kind that exists is one row in `MOUNTS` and a look for each of 
 - **Dive.** Holding `C` (gamepad X, on touch the "Dive" button) goes down at 34 studs a second, and holding Space goes up. With neither held it keeps its depth. Reaching the surface with Space held is a breach: it leaps as from the surface. It stays 3 studs over the floor, and rock, islands and wrecks stop it.
 - **Depth is the diver's risk.** The rider's 60 s of breath count under water as a swimmer's do. On the surface sea monsters leave the rider alone, as they leave a boat; a diver is bitten.
 - **Shallows.** Where less than 4 studs of water are ahead or under it, the ride ends and the rider is let off at walking speed ("Too shallow for the shark"). At the world's edge it stops, as the surfing page does.
-- **Getting off at sea** leaves the shark waiting on the surface beside the rider, also from a dive or a leap. Where there is no deep water it does not wait.
+- **Getting off at sea** leaves the shark waiting beside the rider: on the surface, also from a leap, or at the diver's depth from a dive, where the diver can reach it. Where there is no deep water it does not wait.
 - **Abuse.** The server judges the race speed and the leap as for a land mount, with water as the footing. In water there is no height limit but the surface. Out of the water for more than 2 s ends the ride, so a shark cannot be ridden over land or held in the air. Breath and monsters judge the position, not the ride.
 - **Look.** Every client draws the shark, its tail beat by its speed, its foam wake at the surface, a splash where it goes in or out, and a trail of bubbles under water. The distances of the land mounts apply: past 150 studs no effects or motion, past 350 not drawn.
 

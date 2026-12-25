@@ -305,13 +305,22 @@ local function startRide()
 	Sounds.play(row.sounds.call, root)
 end
 
+-- The player's mount that stands waiting, or nil. A swimmer cannot get on a land mount, so one on the pier is no answer.
+local function waitingMount(): BasePart?
+	if not ownMount or not ownMount.Parent then
+		return nil
+	end
+	local row = MountConfig.MOUNTS[ownMount:GetAttribute("MountId") :: any]
+	return if swimming() and not (row and row.kind == "Water") then nil else ownMount
+end
+
 local function mountNear(): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local mount = waitingMount()
 	return root ~= nil
 		and root:IsA("BasePart")
-		and ownMount ~= nil
-		and ownMount.Parent ~= nil
-		and (root.Position - ownMount.Position).Magnitude <= MountConfig.SERVER_RANGE
+		and mount ~= nil
+		and (root.Position - mount.Position).Magnitude <= MountConfig.SERVER_RANGE
 end
 
 local function call()
@@ -409,7 +418,7 @@ local function makeCallButton(): () -> ()
 	end)
 	local function place()
 		local row = calledRow()
-		button.Text = if not row or (ownMount and ownMount.Parent) then "Ride" else row.short
+		button.Text = if not row or waitingMount() then "Ride" else row.short
 		button.Position = Theme.touchRowPosition(CALL_SLOT)
 		button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 			and row ~= nil

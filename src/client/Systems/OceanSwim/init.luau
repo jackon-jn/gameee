@@ -95,6 +95,7 @@ local function push(
 			or humanoid.SeatPart
 			or not root:IsDescendantOf(workspace)
 			or player:GetAttribute("Surfing") ~= nil
+			or player:GetAttribute("Riding") == true
 			or (here - at).Magnitude > SurfConfig.TELEPORT_JUMP
 		then
 			return stop()

@@ -305,8 +305,12 @@ local function call(player: Player)
 	end
 	nextCall[player] = now + MountConfig.CALL_COOLDOWN
 	local mount = waiting[player]
-	if mount and (root.Position - mount.part.Position).Magnitude <= MountConfig.SERVER_RANGE then
-		dismiss(player) -- one further off comes to the player's side instead
+	if
+		mount
+		and mount.part:GetAttribute("MountId") == id
+		and (root.Position - mount.part.Position).Magnitude <= MountConfig.SERVER_RANGE
+	then
+		dismiss(player) -- one further off comes to the player's side instead, and another mount takes its place
 		return
 	end
 	local look = flatLook(root)

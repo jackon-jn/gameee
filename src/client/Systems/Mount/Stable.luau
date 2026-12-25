@@ -76,7 +76,7 @@ local function addRow(parent: Instance, order: number, id: string, saved: MountC
 	if owned then
 		local worn = if row.skins[saved.skins[id]] then saved.skins[id] else row.skin
 		for _, skin in sortedKeys(row.skins) do
-			choiceButton(picks, skin, id == chosen and skin == worn, function()
+			choiceButton(picks, skin, (id == chosen or row.kind == "Water") and skin == worn, function()
 				Net.fireServer("Mount.Choose", id, skin)
 			end)
 		end

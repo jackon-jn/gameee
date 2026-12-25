@@ -37,6 +37,7 @@ local WET, WET_PITCH = 0.25, 1.6 -- a hoof in water: volume, and a pitch that ke
 local OTHERS = 0.45 -- how loud the hooves of the mounts of others are
 
 local AIRBORNE, SUNK = 2.5, 1.5 -- studs the water line of a sea mount is over and under the surface to count as such
+local LOOK_UP = 16 -- studs of water read over it, whole cells: enough to tell the surface from a dive
 local SPLASH, SPLASH_EVERY = 1.8, 0.4 -- of a swimmer's splash; seconds between two
 local BUBBLES_FROM = 6 -- studs a second
 local BUBBLES = Color3.fromRGB(205, 222, 230)
@@ -187,7 +188,7 @@ end
 -- A sea mount near the camera. `line`: where its water line is now.
 local function swim(d: Drawn, shark: Shark.Body, line: Vector3, turn: number, share: number, loud: number, dt: number)
 	local low = line - Vector3.new(0, AIRBORNE, 0)
-	local over = depthAt(low)
+	local over = depthAt(low, LOOK_UP)
 	local level = if not over then "air" elseif over > AIRBORNE + SUNK then "under" else "surface"
 	if d.level and level ~= d.level and os.clock() - d.splashedAt > SPLASH_EVERY then
 		d.splashedAt = os.clock()
