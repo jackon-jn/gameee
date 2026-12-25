@@ -1,6 +1,7 @@
 --!strict
 -- What the Fate Cards' show stands on: copies of the uploaded pieces that belong to no hand (cards, chips, the great card
 -- and its shards), kept for reuse, one clock for everything that flies, and the gold it all comes apart into.
+local ContentProvider = game:GetService("ContentProvider")
 local DebrisService = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
@@ -109,6 +110,11 @@ end
 -- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
 -- white for the first seconds.
 function Stage.warm()
+	for _, skin in ((script.Parent :: any).Skins :: Instance):GetChildren() do -- one task each: in a row they take 20 s
+		task.spawn(pcall, function()
+			ContentProvider:PreloadAsync({ skin })
+		end)
+	end
 	if not WeaponModels.load(ID) then
 		return
 	end
