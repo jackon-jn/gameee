@@ -15,6 +15,7 @@ export type KitSpec = {
 	centre: Vector3, -- bounding-box centre of the reference mesh in GLB space (printed by the Blender script)
 	origins: { [string]: number }, -- asset name -> x offset of its build origin in the Blender scene
 	solid: { [string]: boolean }?, -- asset name -> keeps collision
+	looks: { [string]: string }?, -- suffix -> name in Kit.LOOKS, where the two differ
 }
 
 local function outFolder(): Folder
@@ -28,8 +29,8 @@ local function outFolder(): Folder
 	return new
 end
 
--- Returns a short report string.
-function HubHeroKit.assemble(Kit: any, src: Instance, spec: KitSpec): string
+-- Asset names are shared by every kit: a kit that reuses one gives a `prefix` for its Models. Returns a short report.
+function HubHeroKit.assemble(Kit: any, src: Instance, spec: KitSpec, prefix: string?): string
 	local out = outFolder()
 	local refPart = src:FindFirstChild(spec.ref, true) :: MeshPart
 	assert(refPart and refPart:IsA("MeshPart"), "missing reference mesh " .. spec.ref)
@@ -45,19 +46,20 @@ function HubHeroKit.assemble(Kit: any, src: Instance, spec: KitSpec): string
 		end
 		local asset, suffix = string.match(p.Name, "^(.+)_([^_]+)$")
 		local origin = asset and spec.origins[asset]
-		local look = suffix and Kit.LOOKS[suffix]
+		local look = suffix and Kit.LOOKS[spec.looks and spec.looks[suffix] or suffix]
 		if not (asset and suffix and origin and look) then
 			table.insert(missing, p.Name)
 			continue
 		end
 		local model = models[asset]
 		if not model then
-			local old = out:FindFirstChild(asset)
+			local name = (prefix or "") .. asset
+			local old = out:FindFirstChild(name)
 			if old then
 				old:Destroy()
 			end
 			local fresh = Instance.new("Model")
-			fresh.Name = asset
+			fresh.Name = name
 			models[asset] = fresh
 			model = fresh
 		end
@@ -82,13 +84,52 @@ function HubHeroKit.assemble(Kit: any, src: Instance, spec: KitSpec): string
 		built += 1
 	end
 	local names = {}
-	for name, model in models do
+	for _, model in models do
 		model.WorldPivot = CFrame.identity
 		model.Parent = out
-		table.insert(names, name)
+		table.insert(names, model.Name)
 	end
 	table.sort(names)
 	return string.format("%d meshes in %s; unmatched: %s", built, table.concat(names, ","), table.concat(missing, ","))
+end
+
+-- Assembles every group of a kit from raw/<group> and adds the invisible collision boxes of its <Kit>Collision.json.
+function HubHeroKit.assembleAll(
+	Kit: any,
+	raw: Instance,
+	kits: { [string]: KitSpec },
+	collision: { [string]: { any } },
+	prefix: string?
+): string
+	local out = {}
+	for group, spec in kits do
+		local src = raw:FindFirstChild(group)
+		assert(src, `{raw.Name}: no {group} import`)
+		table.insert(out, `{group}: {HubHeroKit.assemble(Kit, src, spec, prefix)}`)
+		Kit.flush()
+	end
+	local boxes = 0
+	for asset, list in collision do
+		local model = outFolder():FindFirstChild((prefix or "") .. asset)
+		assert(model, `{raw.Name}: collision for missing asset {asset}`)
+		for _, b in list do
+			local p = Instance.new("Part")
+			p.Name = b.name
+			p.Size = Vector3.new(b.sx, b.sy, b.sz)
+			p.CFrame = CFrame.new(b.cx, b.cy, b.cz)
+				* CFrame.Angles(0, math.rad(b.yawDeg), 0)
+				* CFrame.Angles(math.rad(b.pitchDeg), 0, 0)
+			p.Anchored = true
+			p.Transparency = 1
+			p.CastShadow = false
+			p.CanTouch = false
+			p:SetAttribute("Collision", true)
+			p.Parent = model
+			boxes += 1
+		end
+	end
+	table.insert(out, `{boxes} collision boxes`)
+	return table.concat(out, "; ")
 end
 
 -- Clone asset `name` into `parent` at `cf` (a model-space origin), scaled per axis. Returns the new Model.
