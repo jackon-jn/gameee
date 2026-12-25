@@ -53,11 +53,11 @@ Frontier.REGIONS = {
 	},
 	{
 		id = "cyber",
-		name = "The Glitch Frontier",
+		name = "The Sunscar Plateau",
 		seed = { x = 4200, z = 0 },
 		opensWeek = 2,
 		tint = Color3.fromRGB(90, 230, 255),
-		line = "Something is rewriting the east.",
+		line = "The sandstone road is not yet written.",
 	},
 	{
 		id = "noctis",

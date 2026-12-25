@@ -503,7 +503,9 @@ return function(Kit: any): any
 		local shaped, pool, onPlateau = Plateau.apply(x, z, h)
 		h = shaped
 		if onPlateau then
-			surf = H.S_PLATEAU
+			surf = if Plateau.onBed(x, z) then H.S_SAND else H.S_PLATEAU
+		elseif (surf == H.S_PLAIN or surf == H.S_FOREST) and Plateau.onShore(x, z) then
+			surf = H.S_SAND
 		end
 		if pool then
 			liq, liqKind, surf = pool, H.WATER, H.S_SAND
@@ -722,7 +724,7 @@ return function(Kit: any): any
 			end
 		end
 		local h, liq, _, surf = H.sample(x, z)
-		if surf == H.S_PLATEAU then -- the plateau grows its own few plants (Plateau builder)
+		if Plateau.weight(x, z) > 0.5 then -- the plateau grows its own few plants (Plateau builder)
 			return false
 		end
 		if liq > h - 0.5 or h > 450 or H.circuitDistance(x, z) < 30 then

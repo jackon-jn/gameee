@@ -48,6 +48,13 @@ return function()
 		end
 	end
 
+	for i, rock in Plateau.ROCKS do
+		local dir = (Plateau.WAY_TO - rock.at).Unit
+		local from, to = rock.at, rock.at + dir * (rock.r * 0.5 + (rock.y - Plateau.FLOOR) / Plateau.WAY_SLOPE)
+		local worst = steepest(from.X, from.Y, to.X, to.Y)
+		assert(worst <= 1.2, `rock {i} way down steepness {worst}`)
+	end
+
 	for i = 2, #Plateau.LANDMARKS do
 		local a, b = Plateau.LANDMARKS[i - 1], Plateau.LANDMARKS[i]
 		assert((a.at - b.at).Magnitude <= 23 * 60, `{a.id} to {b.id} is at most a minute`)

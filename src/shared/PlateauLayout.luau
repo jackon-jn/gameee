@@ -40,21 +40,25 @@ P.MESA = V2(2720, -320)
 P.MESA_R, P.MESA_Y = 80, 196
 
 -- Flat-topped rocks standing on the plateau: the needle's mesa first, then buttes of unlike size, never in a row.
+-- A player can climb any of them, so each has something on `top` and one way down (WAY_*) without a drop.
 -- shortcut: each is a noisy circle in the terrain; production adds boulder and arch meshes over them.
 P.ROCKS = {
-	{ at = P.MESA, r = P.MESA_R, y = P.MESA_Y },
-	{ at = V2(3170, -900), r = 130, y = 182 },
-	{ at = V2(2980, -760), r = 38, y = 204 },
-	{ at = V2(2470, -940), r = 62, y = 150 },
-	{ at = V2(2190, -250), r = 46, y = 122 },
-	{ at = V2(2480, 20), r = 28, y = 144 },
-	{ at = V2(3140, -260), r = 54, y = 170 },
-	{ at = V2(3060, 390), r = 95, y = 166 },
-	{ at = V2(3230, 560), r = 34, y = 188 },
-	{ at = V2(2430, 560), r = 70, y = 138 },
-	{ at = V2(2560, 760), r = 26, y = 158 },
-	{ at = V2(3300, 900), r = 110, y = 172 },
+	{ at = P.MESA, r = P.MESA_R, y = P.MESA_Y, top = "ore" },
+	{ at = V2(3170, -900), r = 130, y = 182, top = "ore" },
+	{ at = V2(2980, -760), r = 38, y = 204, top = "herb" },
+	{ at = V2(2470, -940), r = 62, y = 150, top = "ore" },
+	{ at = V2(2190, -250), r = 46, y = 122, top = "herb" },
+	{ at = V2(2480, 20), r = 28, y = 144, top = "herb" },
+	{ at = V2(3140, -260), r = 54, y = 170, top = "ore" },
+	{ at = V2(3060, 390), r = 95, y = 166, top = "herb" },
+	{ at = V2(3230, 560), r = 34, y = 188, top = "ore" },
+	{ at = V2(2430, 560), r = 70, y = 138, top = "herb" },
+	{ at = V2(2560, 760), r = 26, y = 158, top = "herb" },
+	{ at = V2(3300, 900), r = 110, y = 120, top = "chest" },
 }
+-- The way down: a ramp WAY_HALF studs to each side, cut from the middle of the rock toward WAY_TO, falling WAY_SLOPE.
+P.WAY_TO = V2(2700, 0)
+P.WAY_HALF, P.WAY_SLOPE = 12, 0.6
 
 -- Landmarks in walking order, each with its use. No two neighbours are more than 60 s of walking apart.
 export type Landmark = { id: string, at: Vector2, use: string }
@@ -120,6 +124,16 @@ local function wadi(x: number, z: number): (number, number)
 	return best, floorY
 end
 
+-- The pale sand of the dry river bed.
+function P.onBed(x: number, z: number): boolean
+	return (wadi(x, z)) < P.WADI_HALF
+end
+
+-- The old green strip between the plateau and the sea takes sand; its heights stay.
+function P.onShore(x: number, z: number): boolean
+	return x >= 3450 and x < 3900 and P.weight(3250, z) > 0.5
+end
+
 -- The ground at (x, z) given the old ground `base`: the new height, the pool's water level (nil when dry) and whether
 -- the plateau's own materials apply.
 function P.apply(x: number, z: number, base: number): (number, number?, boolean)
@@ -134,11 +148,23 @@ function P.apply(x: number, z: number, base: number): (number, number?, boolean)
 		h += P.STEP * math.clamp((x - line + half) / (2 * half), 0, 1)
 	end
 
+	local low = h -- the ground without the rocks
 	for _, rock in P.ROCKS do
 		local far = math.sqrt((x - rock.at.X) ^ 2 + (z - rock.at.Y) ^ 2)
 		if far < rock.r * 1.5 + 12 then
 			local r = rock.r * (1 + 0.45 * math.noise((x - rock.at.X) / 45, (z - rock.at.Y) / 45, rock.r / 17))
 			h = lerp(h, math.max(h, rock.y), 1 - smooth(r - 2, r + 12, far))
+		end
+	end
+	-- after every rock, so no neighbour stands in a way down
+	for _, rock in P.ROCKS do
+		local dir = (P.WAY_TO - rock.at).Unit
+		local dx, dz = x - rock.at.X, z - rock.at.Y
+		local along, side = dx * dir.X + dz * dir.Y, math.abs(dx * dir.Y - dz * dir.X)
+		if along > 0 and side < P.WAY_HALF + 10 then
+			local ramp = math.max(low, rock.y - math.max(0, along - rock.r * 0.5) * P.WAY_SLOPE)
+			-- a causeway: it also fills where the rock's ragged edge ends before the ramp does
+			h = lerp(h, ramp, 1 - smooth(P.WAY_HALF, P.WAY_HALF + 10, side))
 		end
 	end
 
@@ -168,11 +194,33 @@ P.CHESTS = {
 }
 
 -- Herbs (HerbData) and iron (MiningConfig) of the plateau. Both add these only once the region is open.
+-- The small ones are the spots along the road, so something is at hand every 8 to 15 s of walking.
 P.HERBS = {
+	{ at = V2(1950, 525), radius = 8, count = 2 }, -- road
+	{ at = V2(2561, 194), radius = 8, count = 2 }, -- road
 	{ at = V2(2500, -640), radius = 60, count = 4 }, -- the salt pan
 	{ at = V2(2930, 75), radius = 40, count = 3 }, -- the oasis bank
-	{ at = V2(3170, 900), radius = 50, count = 4 }, -- the far south-east rock
+	{ at = V2(3170, 900), radius = 50, count = 4 }, -- the far south-east
 }
-P.ORE = { V2(3080, -560), V2(3094, -548), V2(3066, -546), V2(2730, -200), V2(3170, -745) }
+P.ORE = {
+	V2(2274, 389), -- road
+	V2(2728, 149), -- road
+	V2(3080, -560), -- the iron shelf
+	V2(3094, -548),
+	V2(3066, -546),
+	V2(2730, -200), -- the needle's foot
+}
+-- what stands on the rocks
+for _, rock in P.ROCKS do
+	-- off the middle, where the needle stands
+	local at = rock.at + V2(rock.r * 0.3, rock.r * 0.25)
+	if rock.top == "ore" then
+		table.insert(P.ORE, at)
+	elseif rock.top == "herb" then
+		table.insert(P.HERBS, { at = at, radius = rock.r * 0.25, count = 2 })
+	else
+		table.insert(P.CHESTS, { id = "SouthRockChest", at = at, gold = 80 })
+	end
+end
 
 return P

@@ -45,6 +45,63 @@ return function(Kit: any): string
 		return box(name, size, CFrame.new(x, y, z) * CFrame.Angles(0, yaw, lean or 0))
 	end
 
+	-- what stood here before goes to ServerStorage, never destroyed; only what jackon-jn owns (safe to run twice)
+	local ServerStorage = game:GetService("ServerStorage")
+	local archive = ServerStorage:FindFirstChild("PlateauArchive") or Instance.new("Folder")
+	archive.Name, archive.Parent = "PlateauArchive", ServerStorage
+	local tally: { [string]: number } = {}
+	local function retire(what: string, instance: Instance)
+		local owner: any, up: Instance? = nil, instance
+		while up and owner == nil do
+			owner, up = up:GetAttribute("Owner"), up.Parent
+		end
+		local key = `{what} ({owner or "no owner"})`
+		tally[key] = (tally[key] or 0) + 1
+		if owner == "jackon-jn" then
+			instance.Parent = archive
+		end
+	end
+	local map = workspace:FindFirstChild("Map")
+	local world = map and map:FindFirstChild("OpenWorld")
+	for _, name in { "FoliageClusters", "RoadsideProps" } do
+		local root = world and world:FindFirstChild(name)
+		for _, d in if root then root:GetDescendants() else {} do
+			if d:IsA("Model") and d.Parent and d.Parent.Parent == root then
+				local p = d:GetPivot().Position
+				if P.weight(p.X, p.Z) > 0.5 then
+					retire(name, d)
+				end
+			end
+		end
+	end
+	for _, d in if world then world:GetDescendants() else {} do
+		if d.Name:match("^Seal_cyber_") then
+			retire("seal wall", d)
+		elseif d.Name:match("^RiftSilhouette") then
+			retire("rift", d)
+		end
+	end
+	local tease = map and map:FindFirstChild("Week2_CyberInfiltration")
+	if tease then
+		retire("cyber tease and spire", tease)
+	end
+	local gone = {}
+	for key, n in tally do
+		table.insert(gone, `{key} x{n}`)
+	end
+	table.sort(gone)
+
+	-- the road from Ashford to the river bed, painted over the grass
+	local from, to = P.ROAD_FROM, Vector2.new(P.WADI[1].X, P.WADI[1].Z)
+	for s = 0, (to - from).Magnitude, 6 do
+		local p = from:Lerp(to, s / (to - from).Magnitude)
+		local y = ground(p.X, p.Y)
+		local box3 = Region3.new(Vector3.new(p.X - 6, y - 8, p.Y - 6), Vector3.new(p.X + 6, y + 4, p.Y + 6))
+		for _, material in { Enum.Material.Grass, Enum.Material.LeafyGrass, Enum.Material.Ground } do
+			workspace.Terrain:ReplaceMaterial(box3:ExpandToGrid(4), 4, material, Enum.Material.Sand)
+		end
+	end
+
 	local at: { [string]: Vector2 } = {}
 	for _, landmark in P.LANDMARKS do
 		at[landmark.id] = landmark.at
@@ -72,13 +129,18 @@ return function(Kit: any): string
 	needle.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	needle:AddTag("Skyline")
 	local y = ground(n.X, n.Y)
-	for i, size in { Vector3.new(26, 46, 24), Vector3.new(17, 44, 16), Vector3.new(9, 40, 10) } do
+	for i, size in { Vector3.new(44, 61, 42), Vector3.new(30, 59, 28), Vector3.new(18, 55, 18) } do
 		box(
 			"Needle",
 			size,
-			CFrame.new(n.X + i * 2, y + (i - 1) * 40 + size.Y / 2 - 3, n.Y) * CFrame.Angles(0, i * 0.7, 0.04)
+			CFrame.new(n.X + i * 2, y + (i - 1) * 52 + size.Y / 2 - 3, n.Y) * CFrame.Angles(0, i * 0.7, 0.04)
 		)
 	end
+
+	-- a drum flush with the mesa top, so the far copy of the needle does not float
+	local drum =
+		box("NeedleDrum", Vector3.new(60, 130, 130), CFrame.new(n.X, y - 31, n.Y) * CFrame.Angles(0, 0, math.pi / 2))
+	drum.Shape = Enum.PartType.Cylinder
 
 	holder = area
 	local o = P.OASIS
@@ -132,7 +194,10 @@ return function(Kit: any): string
 		local base = CFrame.new(chest.at.X, ground(chest.at.X, chest.at.Y), chest.at.Y)
 		local wood = Color3.fromRGB(130, 95, 60)
 		local body = box("Body", Vector3.new(4, 2.4, 2.6), base * CFrame.new(0, 1.2, 0), wood)
-		box("Lid", Vector3.new(4, 0.9, 2.6), base * CFrame.new(0, 2.85, 0), wood):SetAttribute("Hinge", Vector3.new(0, 0.45, 1.3))
+		box("Lid", Vector3.new(4, 0.9, 2.6), base * CFrame.new(0, 2.85, 0), wood):SetAttribute(
+			"Hinge",
+			Vector3.new(0, 0.45, 1.3)
+		)
 		model.PrimaryPart = body
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.KeyboardKeyCode = Enum.KeyCode.T
@@ -147,6 +212,8 @@ return function(Kit: any): string
 	holder = area
 	local rim = stand("CisternRim", c.X - 19, c.Y, Vector3.new(3, 5, 6), 0)
 	Kit.tag(rim, "Readable", { Page = "PlateauCistern" })
+	local mark = stand("GateMark", g.X + 6, g.Y + 7, Vector3.new(3, 6, 2), 0.9)
+	Kit.tag(mark, "Readable", { Page = "PlateauGate" })
 
-	return `{count} grey parts`
+	return `{count} grey parts; moved to ServerStorage.PlateauArchive: {table.concat(gone, ", ")}`
 end

@@ -20,6 +20,7 @@ local ORDER = {
 	"WorldCoast",
 	"WorldSpawnFrame",
 	"GoldenVale",
+	"Plateau",
 	"SkyClouds",
 }
 
