@@ -47,7 +47,7 @@ local ROLE_MARK: { [string]: { letter: string, color: Color3 } } = {
 
 local player = Players.LocalPlayer
 local SHORT_WINDOW = 700 -- px: below this height the full-size map would reach down to the skills
-local NARROW, NARROW_SIZE = 700, 140 -- px: under this width the open tool bar starts where a full-size map ends
+local PHONE_SHARE = 0.28
 
 local Minimap = {}
 
@@ -65,7 +65,6 @@ local regionLabel: TextLabel
 local unlockedStones: { [string]: boolean } = {}
 local npcMarks: { [BasePart]: Frame } = {}
 local landmarkMarks: { [BasePart]: Frame } = {}
-local touchMode = false
 local holder: Frame
 local clip: CanvasGroup
 local rim: Frame
@@ -74,7 +73,6 @@ local arrow: ImageLabel
 local beaconDot: ImageLabel
 local pinMarks: { { mark: ImageLabel, x: number, z: number } } = {}
 local tapButton: TextButton
-local beaconButton: TextButton
 local stoneDots: { { id: string, dot: ImageLabel, x: number, z: number } } = {}
 local lairMarks: { { id: string, mark: ImageLabel, check: Frame, x: number, z: number } } = {}
 local guideRing: ImageLabel
@@ -98,7 +96,9 @@ function Minimap.size(): number
 	if view.Y < SHORT_WINDOW or touch then
 		size = math.round(size * PlayerSettings.TOUCH_SCALE)
 	end
-	return if touch and view.X < NARROW then math.min(size, NARROW_SIZE) else size
+	-- a phone gives the map at most this share of its height
+	local phone = touch and math.min(view.X, view.Y) <= 500
+	return if phone then math.min(size, math.floor(view.Y * PHONE_SHARE)) else size
 end
 
 -- Top edge of the map: MARGIN under the Roblox top bar (its screen uses CoreUISafeInsets with the top-bar inset).
@@ -174,7 +174,6 @@ local function dot(size: number, color: Color3): Frame
 end
 
 local function resize()
-	touchMode = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local size = Minimap.size()
 	if zoomed then
 		size = math.max(size, math.min(size * ZOOM, workspace.CurrentCamera.ViewportSize.Y * ZOOM_MAX))
@@ -189,8 +188,6 @@ local function resize()
 	local centre = inset + (if right then -size / 2 else size / 2)
 	regionLabel.Position = UDim2.new(side, centre, 0, MARGIN + size + (if right then Banners.CHIP_UNDER else 6))
 	Banners.placeTime(centre, if right then MARGIN + size else nil)
-	beaconButton.Visible = touchMode
-	beaconButton.Position = Theme.touchRowPosition(3)
 	resizedEvent:Fire()
 end
 
@@ -211,7 +208,7 @@ local function build()
 	clip.Size = UDim2.fromScale(1, 1)
 	clip.BackgroundColor3 = Theme.INK
 	clip.BorderSizePixel = 0
-	Theme.stroke(clip, Theme.GOLD, 3, 0)
+	Theme.stroke(clip, Theme.INK, 2, 0.2)
 	Theme.corner(clip).CornerRadius = UDim.new(0.5, 0) -- a circle at any size
 	clip.Parent = holder
 
@@ -333,9 +330,6 @@ local function build()
 	regionLabel.Size = UDim2.fromOffset(200, NAME_HEIGHT)
 	regionLabel.TextStrokeColor3 = Theme.INK -- readable over bright sky
 	regionLabel.TextStrokeTransparency = 0
-
-	local buttonScreen = Theme.screen("BeaconButton", 4)
-	beaconButton = Theme.touchButton(buttonScreen, "Beacon", "Pin")
 end
 
 local function placeBeacon(pos: Vector3, look: BeaconMark.Look?)
@@ -427,7 +421,7 @@ function Minimap.setBeacon(x: number?, z: number?, look: BeaconMark.Look?)
 	end
 end
 
-local function dropBeacon()
+function Minimap.dropBeacon()
 	local root = rootPart()
 	if not root or root.Position.Y > ISLAND_Y then
 		return
@@ -548,7 +542,7 @@ local function makeInput()
 	end)
 	action("DropBeacon", Enum.KeyCode.N, Enum.KeyCode.DPadDown).Pressed:Connect(function()
 		if UserInputService:GetFocusedTextBox() == nil then
-			dropBeacon()
+			Minimap.dropBeacon()
 		end
 	end)
 	context.Parent = ReplicatedStorage
@@ -639,7 +633,6 @@ function Minimap.start()
 	end)
 	makeInput()
 	resize()
-	beaconButton.Activated:Connect(dropBeacon)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(resize)
 	Settings.changed:Connect(function(key)
 		if key == "MinimapSize" then

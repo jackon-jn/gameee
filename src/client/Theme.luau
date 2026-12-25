@@ -552,11 +552,12 @@ function Theme.touchButton(parent: Instance, name: string, icon: string): TextBu
 end
 
 -- Touch screens: a 56 px button in the bottom row just left of Roblox's jump button (70 px on screens whose short
--- side is 500 or less, 120 px otherwise), clear of the top-right chips. Slot 0 sits next to the jump button.
+-- side is 500 or less, 120 px otherwise). Only movement stays in this row, so the callers' slot numbers 4 to 7 (dash
+-- and board, surf, mount) are places 0 to 3; place 0 sits next to the jump button.
 function Theme.touchRowPosition(slot: number): UDim2
 	local viewport = workspace.CurrentCamera.ViewportSize
 	local jumpLeft = if math.min(viewport.X, viewport.Y) <= 500 then 95 else 170
-	return UDim2.new(1, -(jumpLeft + 10 + slot * 64), 1, -20)
+	return UDim2.new(1, -(jumpLeft + 10 + (if slot >= 4 then slot - 4 else slot) * 64), 1, -20)
 end
 
 -- Room for the rows' borders in a scrolling list: a ScrollingFrame cuts what sits on its edge.

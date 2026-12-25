@@ -140,10 +140,11 @@ end
 local function refresh()
 	local input = UserInputService.PreferredInput
 	local held = player.Character ~= nil and player.Character:FindFirstChildOfClass("Tool") ~= nil
+	-- on touch only the Tools button opens it, so the screen stays free; a pad has no number keys
 	row.Visible = docked ~= nil
-		or not used
-		or os.clock() < shownUntil
-		or if input == Enum.PreferredInput.Touch then open else input == Enum.PreferredInput.Gamepad or held -- a pad has no number keys
+		or if input == Enum.PreferredInput.Touch
+			then open
+			else not used or os.clock() < shownUntil or input == Enum.PreferredInput.Gamepad or held
 end
 
 local function reveal(seconds: number)

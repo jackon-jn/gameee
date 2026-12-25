@@ -1790,25 +1790,13 @@ local function makeInput()
 	end)
 end
 
-local function makeButton()
-	local screen = Theme.screen("MapButton", 4)
-	local button = Theme.touchButton(screen, "Map", "Map")
-	button.Activated:Connect(function()
-		setOpen(not isOpen)
-	end)
-	local function placeButton()
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		button.Visible = touch -- desktop opens it from the CombatHud system menu (M), clear of the skill cluster
-		button.Position = Theme.touchRowPosition(0)
-	end
-	placeButton()
+-- A tap on the minimap opens the map on touch; the hint under it follows the input in use.
+local function watchInput()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		placeButton()
 		if hints then
 			updateHint()
 		end
 	end)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeButton)
 end
 
 local function attachKiosk(inst: Instance)
@@ -1892,7 +1880,7 @@ function WorldMap.start()
 	Minimap.openMap = WorldMap.toggle
 	build()
 	makeInput()
-	makeButton()
+	watchInput()
 	updateHint()
 	rebuildPins()
 

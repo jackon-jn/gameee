@@ -534,25 +534,8 @@ local function makeInput()
 	closeContext = shutContext
 end
 
-local function makeButton()
-	local screen = Theme.screen("MemoryBookButton", 4)
-	local button = Theme.touchButton(screen, "Book", "Scroll")
-	button.Activated:Connect(function()
-		MemoryBook.setOpen(not isOpen)
-	end)
-	local function place()
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		button.Visible = touch -- desktop opens it from the CombatHud system menu (J), clear of the skill cluster
-		button.Position = Theme.touchRowPosition(1) -- left of the Map button
-	end
-	place()
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
-end
-
 function MemoryBook.start()
 	makeInput()
-	makeButton()
 	Net.onClient("MemoryBook.Data", function(rows: any)
 		if type(rows) ~= "table" then
 			return

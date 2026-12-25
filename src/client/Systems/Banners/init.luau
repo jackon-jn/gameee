@@ -329,8 +329,6 @@ local function buildChip()
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
 	local box = Theme.panel(screen, "Chip")
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	Theme.gem(box, 0, 0.5, 8)
-	Theme.gem(box, 1, 0.5, 8)
 	local function line(parent: Instance, size: number, color: Color3?): TextLabel
 		local label =
 			Theme.label(parent, "", { size = size, bold = true, color = color, alignX = Enum.TextXAlignment.Center })

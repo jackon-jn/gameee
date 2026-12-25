@@ -11,6 +11,7 @@ local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Mana = require(ReplicatedStorage.Shared.Mana)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -23,6 +24,21 @@ local Vitals = require(script.Vitals)
 
 local ROW = { "Ability1", "Ability2", "Ability3", "Ability4", "Potion1", "Potion2" } -- the line, left to right
 local NAME_ICONS = { Attack = "Attack" } -- bag-sheet icons for slots that bring none
+-- A skill's picture by its role, from the bag sheet; the slot tints it with the element's colour.
+local ROLE_ICONS = {
+	Projectile = "Fireball",
+	Dash = "Blink",
+	Melee = "Attack",
+	Defence = "Defense",
+	Heal = "Health",
+	Buff = "Speed",
+	Control = "Starglass",
+	Zone = "Amethyst",
+	Trap = "WardenSigil",
+	Summon = "Head",
+	Transformation = "GolemCore",
+	Counter = "OffHand",
+}
 local player = Players.LocalPlayer
 
 local quickEvent = Instance.new("BindableEvent")
@@ -142,16 +158,19 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	-- Small text on the circle's top or bottom edge.
 	local function edgeLabel(text: string, color: Color3, y: UDim): TextLabel
 		local label =
-			Theme.label(frame, text, { size = 11, bold = true, color = color, alignX = Enum.TextXAlignment.Center })
+			Theme.label(frame, text, { size = 14, bold = true, color = color, alignX = Enum.TextXAlignment.Center })
 		label.Position = UDim2.new(UDim.new(), y)
-		label.Size = UDim2.new(1, 0, 0, 13)
+		label.Size = UDim2.new(1, 0, 0, 16)
 		label.TextStrokeColor3 = Theme.INK
 		label.TextStrokeTransparency = 0
 		label.ZIndex = 6
 		return label
 	end
-	local key = edgeLabel(def.key, Theme.TAN_LIGHT, UDim.new(1, -15))
+	local key = edgeLabel(def.key, Theme.TAN_LIGHT, UDim.new(1, -17))
 	local cost = edgeLabel("", Theme.MANA, UDim.new(0, 2))
+	cost.TextSize = 12
+	cost.Size = UDim2.fromScale(0.5, 0.25) -- small, up in the right corner of the circle
+	cost.Position = UDim2.fromScale(0.42, 0.08)
 
 	local overlay = Instance.new("Frame") -- shrinks from full to nothing over the cooldown
 	overlay.AnchorPoint = Vector2.new(0, 1)
@@ -232,7 +251,6 @@ local function layout()
 			view.key.Text = if gamepad then view.def.pad else view.def.key
 		end
 		view.key.Visible = not touch
-		view.cost.Position = if touch then UDim2.new(0, 0, 1, -14) else UDim2.fromOffset(0, 2) -- a small circle's name reaches the top
 		if view.touch then
 			view.touch.Visible = touch -- a mouse click on the slot is an attack like any other
 		end
@@ -340,7 +358,10 @@ function CombatHud.setSlot(slotId: string, info: SlotInfo)
 	local locked = info.locked == true
 	local icon = info.icon
 	local name = info.name or ""
-	local sheetIcon = if locked then "Lock" else NAME_ICONS[name]
+	local ability = Abilities.BY_NAME[name]
+	local sheetIcon = if locked
+		then "Lock"
+		else NAME_ICONS[name] or (if ability and not icon then ROLE_ICONS[ability.role] else nil)
 	if sheetIcon then
 		Icons.setBag(view.icon, sheetIcon)
 	else
