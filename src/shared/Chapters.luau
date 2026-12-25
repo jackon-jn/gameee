@@ -11,8 +11,9 @@ local Chapters = {}
 -- whatever happens to the east: the sealed border gives it (Frontier), and so does the spot at EDGE.
 Chapters.SEALS = { "seal:cyber" }
 
--- Where the story stops: server StoryTriggers makes this spot (x, z and ground height) unless the map has its own part
--- tagged StoryTriggerZone with Entry = SEALS[1]. `note` is the name the Memory Book writes.
+-- Where the story stops, and where the G trail of chapter 6 leads. Server StoryTriggers makes this spot (x, z and
+-- ground height) unless the map has its own part tagged StoryTriggerZone with Entry = SEALS[1]: whoever places that
+-- part moves `at` too, or the trail leads to the old spot. `note` is the name the Memory Book writes.
 Chapters.EDGE = { at = Vector3.new(1380, 79, -600), size = Vector3.new(60, 400, 60), note = "The Last Chapter" }
 
 -- The wardens that count for chapter 5: the sea's Blotwyrm is a mini-boss too, but no warden.
@@ -37,9 +38,9 @@ Chapters.LIST = {
 	},
 } :: { Chapter }
 
--- The prophecy page after chapter 6: Week 2 opens the Cyber Zone in the east.
-Chapters.PROPHECY = "In the east the ink runs cold and bright. A city of wire is learning to dream, and its chapter "
-	.. "opens with the next page."
+-- The prophecy page after chapter 6.
+Chapters.PROPHECY = "The pages after this one are empty. East of the Crystal Mine Gate somebody left a pen standing in "
+	.. "the sand, and it has not dried."
 
 -- How many entries count toward each chapter, capped at its need.
 function Chapters.tally(entries: { { id: string } }): { number }
