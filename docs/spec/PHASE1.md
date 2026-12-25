@@ -9,21 +9,26 @@ North is -Z, east is +X. Every server number stays on the server; a client sends
 
 ## Who owns which file
 
-One file, one session. A file that is not listed belongs to nobody in Phase 1: ask the lead first.
+One file, one session. A module in the table includes its folder and its `.spec`. A file that is not listed belongs to
+nobody in Phase 1: ask the lead first. "(own small PR)" means a pull request with nothing else in it.
 
 | Session (branch) | Files |
 |---|---|
-| Lead (`p1-contract`) | this file, `CombatAndStoryContract.luau`, `SaveMigrations.luau`, `PlayerSettings.luau`, `CLAUDE.md`, project files |
-| S1 admin (`p1-admin`) | new `src/server/Admins.luau`; server `DevTools`, `WeaponLab`, `Frontier`, `SparringBot` (caller only), `WorldEvent`, `RoamingBoss`, `RoamingMiniBoss` (force and reset functions only); shared `Frontier`; new client folder `AdminPanel`; both `Blink` scripts (own small PR) |
-| S2 audio (`p1-audio`) | shared `AudioMix`; client `Sounds`, `SoundData`, `Soundscape`, `FireballFx/Kit`, `AbilityFx/SoundBank`, `SettingsPanel` (one Music row only); `docs/CREDITS.md`; new `tools/audio/`; `StepSounds` and `CharacterAnims/MoveFx` (own small PR) |
+| Lead (`p1-contract`) | this file, `CombatAndStoryContract.luau`, `SaveMigrations.luau`, `PlayerSettings.luau`, `CLAUDE.md`, project files; removes the old remotes and panels once #193 is merged |
+| S1 admin (`p1-admin`) | new `src/server/Admins.luau`; server `DevTools`, `Frontier`, `WorldEvent`, `RoamingBoss`, `RoamingMiniBoss` (force and reset functions only), `Reputation` (one new function that sets the score), `Funnel` (one guard: an admin is not logged); server `WeaponLab` and `SparringBot` (only who may call their remotes; own small PR); shared `Frontier`; new client folder `AdminPanel`; both `Blink` scripts (own small PR) |
+| S2 audio (`p1-audio`) | shared `AudioMix`, `Kingdoms` (sound beds only); client `Sounds`, `SoundData`, `Soundscape`, `FireballFx/Kit`, `AbilityFx/SoundBank`, `docs/CREDITS.md`; new `tools/audio/`; `StepSounds`, `CharacterAnims/MoveFx` and `SettingsPanel` (one Music row only) (own small PR) |
 | S3 sky and frame rate (`p1-sky`) | shared `LightingPresetConfig`, `CloudAtmosphere*`, `WorldClock`, `WeatherConfig`, `VisualDirection`, `SurfConfig`; server `WorldClock`, `LightingSetup`, `Surf`; client `Ambience`, `CloudAtmosphereController`, `LightingSetup`, `Quality`, `Breeze`, `WindSway`, `Surf`, `StoryQuest` (guiding light and its ray only); `tools/world/MapBuilder/SkyClouds` |
-| S4 UI (`p1-ui`) | client `Theme`, `Icons`, `Dialogue`, `Chronicler`, `Readables`; new `docs/research/ui-modern-rpg.md`; new `tools/ui_audit.luau` |
-| S5 capital and villages (`p1-capital`) | `tools/world/**` except `SkyClouds`; `tools/pbr/**`; shared `CapitalLayout`, `HubLayout`, `GoldenValeConfig`, `PBRMaterialRegistry`, new `Villages.luau`; server `Arrivals`, `HubSafeZone`; client `VistaReveal`; `docs/spec/HUB.md`, `docs/spec/WORLD.md`, `docs/spec/MEADOW_DRESSING.md` |
+| S4 UI (`p1-ui`) | client `Theme`, `Icons`, `Dialogue`, `Chronicler`, `Readables`, `Townsfolk`, `Civilians/Talk`; new `docs/research/ui-modern-rpg.md`; new `tools/ui_audit.luau` |
+| S5 capital and villages (`p1-capital`) | `tools/world/**` except `SkyClouds`; `tools/pbr/**`; shared `CapitalLayout`, `HubLayout`, `GoldenValeConfig`, `PBRMaterialRegistry`, `WorldLayout`, `CivilianConfig`, `Townsfolk` (places only), new `Villages.luau`; server `Arrivals`, `HubSafeZone`, `Ecosystem` (its hub test only); shared `Pvp` and server `FallDamage` (the hill test only; own small PR); client `VistaReveal`; `docs/spec/HUB.md`, `docs/spec/WORLD.md`, `docs/spec/MEADOW_DRESSING.md` |
+
+S5 keeps every name that other files read: `CapitalLayout.LANES`, `CapitalLayout.ahead`, `HubLayout.FORGE`,
+`HubLayout.STORY`, `HubLayout.HALF`, `HubLayout.ARRIVAL`.
 
 **Nobody touches:**
 
 - The horse work (#192): server and client `Mount`, client `Controls`, `R6Pose`, `MountConfig`, `HorseBones`, `AssetIds`,
-  `docs/spec/SYSTEMS.md`, `art/mounts/`.
+  `docs/spec/SYSTEMS.md`, `art/mounts/`, `art/README.md`, client `CombatHud`, the stable lines of `docs/spec/HUB.md`, and
+  `showProse` in client `Chronicler` (S4 changes that one function only after #192 is merged).
 - What the open weapon PR (#193) changes: client `DevTools`, `WeaponLab`, `Combat`, `WeaponFx`, `WeaponModels`,
   `WeaponPacks`; server `Combat`; shared `Abilities/Casting`, `MoveAnims`, `StormLift`, `StyleMoves`, `Weapon*`;
   `.lune/test.luau`.
@@ -40,7 +45,8 @@ overrides. The uncommitted files in the `gameee-meadow` worktree are not to be r
 `src/server/Admins.luau`: a frozen list of UserIds and `Admins.has(player): boolean`. Server only, so a client can never
 read or change it. It replaces the group-role check in `DevTools` and the list in shared `Frontier`. In Studio the same
 list applies; the only addition is a local test account (`UserId < 0`) named in the workspace attribute `AdminTestUser`,
-and that line runs only when `RunService:IsStudio()`.
+and that line runs only when `RunService:IsStudio()`. `isBypass` in server `Frontier` keeps answering false in Studio, so
+that playtests still meet the barriers.
 
 ### Admin commands
 
@@ -50,27 +56,33 @@ One remote pair. The client half is only a screen.
 - `DevTools.Reply(command: string, ok: boolean, message: string)` to that one admin.
 
 The order in the server never changes: rate limit, `Admins.has(player)` **on every call**, known command, exact argument
-check, run, log, reply. A call from anyone else is dropped in `check`: no reply, no error, one log line per player per
+check, run, log, reply. The stub on `main` still reads the `Developer` attribute, which is set once at join: S1 replaces it
+with `Admins.has`. A call from anyone else is dropped in `check`: no reply, no error, one log line per player per
 minute. Hiding the button is not a defence and never counts as one.
 
 | Command | Arguments | Rule |
 |---|---|---|
 | `fly`, `noclip` | `{ on: boolean }` | server sets the caller's attribute `AdminFly` / `AdminNoclip`; the client moves itself; turning it off calls `FallDamage.forget` |
-| `speed` | `{ mult: 1..10 }` | attribute `AdminSpeed` |
+| `speed` | `{ mult: 1..10 }` | attribute `AdminSpeed`; `HubSafeZone` already multiplies the base speed by it |
 | `goto` | `{ x, y, z }` or `{ place: id }` or `{ player: UserId }` | finite numbers inside the world box; `place` from a server table (landmarks, waystones, villages, `SkyRealm`, `Underworld`, `CyberIsland` once it exists); preloads the area, then moves only the caller |
 | `weapon` | `{ id }` | a known `WeaponStyles` / Weapon Lab id, `""` puts it away |
-| `give`, `take` | `{ item, n: 1..999 }` | a known item id; only to the caller; answers "full" instead of losing items |
+| `give`, `take` | `{ item, n: 1..999 }` | a known item id; only to the caller; answers "full" instead of losing items. A story item completes its story step, as if found |
 | `gear` | `{ id }` | a known body, limb or weapon id |
-| `gold` | `{ n: whole, -1e6..1e6, not 0 }` | only the caller; never below 0; kept out of every ranking and funnel count |
+| `gold` | `{ n: whole, -1e6..1e6, not 0 }` | only the caller; a negative number takes at most what they have; kept out of every ranking and funnel count |
 | `stat` | `{ stat: "Health" \| "Mana" \| "Alignment", value }` | inside the stat's own range; alignment through `Reputation` |
 | `hour` | `{ hour: 0..24 }` | `WorldClock.forceHour` |
 | `weather` | `{ id }` | `WorldClock.forceWeather` |
 | `eclipse` | `{ on: boolean }` | `WorldClock.forceEclipse` |
 | `boss` | `{ id, action: "spawn" \| "reset" }` | new functions on the boss systems; "random" is an id |
-| `event` | `{ site, action: "start" \| "stop" }` | new functions on `WorldEvent` |
+| `event` | `{ site, action: "start" \| "stop" }` | new functions on `WorldEvent`; `start` is refused while an event runs |
 
-There are no levels in this game, so there is no level command. No command acts on another player, and none runs code
+There are no levels in this game, so there is no level command. No command targets another player. The world commands
+(`hour`, `weather`, `eclipse`, `boss`, `event`) change the server for everyone on it and are always logged. None runs code
 that was sent to it.
+
+**The old doors.** The client panels that use them are frozen until #193 is merged, so S1 keeps `DevTools.Clock`,
+`DevTools.Weapon` and `WeaponLab.Pick` registered, each with `Admins.has` in its `check`. Blink becomes admin-only and its
+raw `BlinkTo` event is removed: `goto` does the same job. After #193 the lead deletes the three remotes and the old panels.
 
 Abuse cases the review tries, each from an account that is not on the list, with two or more clients: every command with
 good arguments; NaN, infinity, huge, negative and missing numbers; a table with extra or cyclic keys; a string as the
@@ -83,14 +95,15 @@ table; 100 calls a second; a client that sets `Developer` on itself; the old rem
   boolean` (false for an unknown id), `WorldClock.forceEclipse(on: boolean)`.
 - Workspace attributes, written by the server only: `CycleStart`, `Weather`, `WeatherEndsAt`, `NextWeather`,
   `NextWeatherAt`, and new `Eclipse` (number 0..1, missing means 0; clients ease towards it).
-- `WorldEvent`, `EventState`, `EventSite`, `EventAt` and `BossId` stay as they are.
-- `Ambience` is the only client writer of Lighting, Atmosphere, Sky, Clouds and colour grading.
+- The workspace attributes `WorldEvent`, `EventState`, `EventSite`, `EventAt` and the boss models' `BossId` stay as they are.
+- `Ambience` is the only client writer of the base Lighting, Atmosphere, Sky, Clouds and its own colour grade. A short
+  effect (death, boss intro, waystone travel, border, weapon cinema) keeps its own instance and removes it afterwards.
 
 ### Quality (S3 writes; everybody reads)
 
 Tier ids stay `Ultra`, `Balanced`, `Performance`, in the LocalPlayer attribute `QualityTier`. The names on screen are
-High, Balanced and Low: `Quality.tier()` and `Quality.cycle()` keep their signatures and return that name, because only the
-settings window reads them.
+High, Balanced and Low: `Quality.tier()` and `Quality.cycle()` keep their signatures and return one of Auto,
+High, Balanced or Low (Auto is the default), because only the settings window reads them.
 Distance culling reads the tag `FarCull` or a table in `VisualDirection`, never a name or a path.
 
 ### Theme (S4 writes; everybody uses)
@@ -102,7 +115,19 @@ be added. Rules for every screen:
 - Five text sizes, in `Theme` tokens. Nothing under 12 px on a phone.
 - A gold line only on the one thing selected or most important. No black text outline: a soft backing instead.
 - A touch target is at least 44 x 44 px, with at least 8 px between two of them.
-- No choice buttons in dialogue: press T to accept, walk away to decline, hold T to carry.
+- No choice buttons in dialogue. While a line is still being written, T only finishes it, so nobody accepts by accident.
+  After that, one short line at the bottom of the banner says what T does. On a phone the banner's own touch area is T.
+
+| Who | T | Hold T | Walk away |
+|---|---|---|---|
+| Townsfolk with a request | take it | | not now |
+| Townsfolk, request done | hand in | | later |
+| Guard, a fine the player can pay | pay it (the line names the amount) | | not now |
+| Lost traveller | follow me | carry | not now |
+| Lost traveller who follows this player | wait here | carry | keep going |
+| Everybody else | close | | close |
+
+The remotes and their server checks stay as they are.
 
 ### Sound (S2 writes; S5 places)
 
@@ -118,10 +143,15 @@ Music (7462718749), Pro Sound Effects (7462895450), DistroKid (7135127272), or o
 
 ### First arrival (S5 writes; S3 and S2 read)
 
-On a player's first session only (`PlayerData.isFirstSession`), the server places them on the west hill (-985, 0) and sets
-the player attribute `FirstArrival = true`; it clears it after 60 seconds or when they reach the capital, whichever comes
-first. While it is set, Ambience shows this client a golden hour and Soundscape plays the capital day theme. The world
-clock itself does not change. The hill is a safe zone.
+The server decides in `PlayerData.onLoaded`, never earlier: `PlayerData.isFirstSession` is false until the save has loaded.
+On a first session it places the player on the west hill (-985, 0) and sets the player attribute `FirstArrival = true`. It
+clears it when they reach the capital, or 60 seconds after the server's own `IntroDone`, whichever comes first (the title
+screen does not count). While it is set, Ambience shows this client a golden hour and Soundscape plays the capital day
+theme. The world clock itself does not change.
+
+The hill is safe from players, enemies and falls. It lies outside the hub square, and a bigger `HubLayout.HALF` would ban
+sword riding there, so S5 adds `HubLayout.HILL = { at, radius }` and `Pvp.safe`, `FallDamage` and `Ecosystem` read it.
+`HALF` and `ARRIVAL` stay as they are.
 
 ### Saved data
 
@@ -130,9 +160,13 @@ No migration is needed: a save without it reads the default. Nothing else may be
 
 ## Frame budget
 
-A phone draws at most **500,000 triangles** in any view, everything counted: land 180k, houses 160k, trees 70k, landmarks
-60k, props 30k. Measured in Play mode, never in Edit mode, at the same five camera points before and after:
-the first arrival on the hill, the capital plaza, the finished street, the meadow outside the west gate, the Noctis road.
+A phone draws at most **500,000 triangles** in any view, everything counted. Ceilings by kind: land 180k, houses 160k,
+trees 70k, landmarks 60k, props 30k. They are ceilings, not shares to fill: characters, enemies, water and effects need
+about 60k, so the five together stay under 440k in any one view.
+
+S3 measures, with one script (`tools/perf/measure.luau`) that every session may run. In Play mode, never in Edit mode, at
+the same five camera points before and after: the first arrival on the hill, the capital plaza, the finished street, the
+meadow outside the west gate, the Noctis road.
 Each row states device, tier, triangles, draw calls, FPS and memory. A number from a PC in phone emulation is labelled so;
 it proves triangles, not phone FPS.
 

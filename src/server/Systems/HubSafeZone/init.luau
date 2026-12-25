@@ -25,8 +25,10 @@ end
 
 local function apply(player: Player, hum: Humanoid, root: BasePart)
 	local line = Bloodlines.get(player:GetAttribute("Bloodline")) -- the server's own attribute
+	local boost = player:GetAttribute("AdminSpeed") -- set by server DevTools for an admin only
 	local base = (if HubSafeZone.inHub(root.Position) then HUB_SPEED else OUTSIDE_SPEED)
 		* (1 + if line then line.speed else 0)
+		* (if type(boost) == "number" then boost else 1)
 	if hum:GetAttribute("BaseSpeed") ~= base then
 		hum:SetAttribute("BaseSpeed", base)
 	end
