@@ -75,9 +75,9 @@ end
 -- A small light runs from the guard to the point.
 local function run(hand: BasePart, long: number)
 	local spark: Kit.Spec = {
-		texture = Kit.T.dot,
-		size = { 0.75, 0.4, 0 },
-		life = { 0.1, 0.16 },
+		texture = "rbxassetid://13711999895", -- a twinkle; round dots would stand in a row at night
+		size = { 1.5, 0.9, 0 },
+		life = { 0.05, 0.07 },
 		speed = { 0, 0 },
 		emission = 1,
 		brightness = 2.4,
@@ -85,7 +85,7 @@ local function run(hand: BasePart, long: number)
 		alpha = { 0, 0.2, 1 },
 		zOffset = 0.4,
 	}
-	local unit = Kit.stream(spark, hand.CFrame, Stage.GLOW, 1, 90)
+	local unit = Kit.stream(spark, hand.CFrame, Stage.GLOW, 1, 45)
 	Stage.run(0.2, function(t)
 		if hand.Parent then
 			unit.attachment.WorldPosition = (hand.CFrame * CFrame.new(0, 0.4 + (long - 0.4) * t / 0.2, 0)).Position

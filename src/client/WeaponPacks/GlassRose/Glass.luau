@@ -74,15 +74,15 @@ local LOOSE: Kit.Spec = { -- lifting off an edge: they hang and slowly turn
 	alpha = { 0, 0, 0.1, 0.4 },
 }
 local GLINT: Kit.Spec = { -- the light in it
-	texture = Kit.T.dot,
-	size = { 0, 0.2, 0.08, 0 },
+	texture = "rbxassetid://13711999895",
+	size = { 0, 0.6, 0.3, 0 },
 	life = { 0.2, 0.5 },
 	speed = { 3, 12 },
 	spread = 180,
 	drag = 3,
 	accel = Vector3.new(0, -10, 0),
 	emission = 1,
-	brightness = 2.6,
+	brightness = 1.8,
 	shades = { 0.7, 0.2 },
 	alpha = { 0, 0, 0.3 },
 }
