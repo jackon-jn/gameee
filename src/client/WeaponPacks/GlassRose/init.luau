@@ -85,7 +85,8 @@ local pack = {
 
 	swing = function(held: Held, step: number, clip: WeaponAnims.Clip, speed: number, _full: boolean)
 		if step >= 7 then
-			return -- the thorns of the last blow belong to the storm
+			Opening.charge(held) -- the thorns of the last blow belong to the storm
+			return
 		end
 		local rate = math.clamp(speed, 0.75, 2)
 		if step == 5 then

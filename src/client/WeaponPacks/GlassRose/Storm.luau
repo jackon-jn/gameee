@@ -4,6 +4,7 @@
 -- (0.4 s into the clip); the blow itself is at BLOW, as in Shared.WeaponPacks.GlassRose.
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 
 local Flower = require(script.Parent.Flower)
 local Glass = require(script.Parent.Glass)
@@ -103,6 +104,8 @@ function Storm.call(
 		end
 	end)
 
+	-- from his own eyes the wielder stands so close that a full rose would hide everything else
+	local wide = if ViewAngle.first() then 2 else 2.9
 	type Hold = { target: Model, vines: { Vine.Vine }, crash: () -> (), size: number, high: number }
 	local holds: { Hold } = {}
 	for i, target in caught do
@@ -122,14 +125,14 @@ function Storm.call(
 		table.insert(holds, {
 			target = target,
 			vines = bind(stab, target, size, room, high, i == 1),
-			crash = flower(base, body.Position, size * (if high < 12 then 2.9 else 2), room, if i > 1 then 2 else 1),
+			crash = flower(base, body.Position, size * (if high < 12 then wide else 2), room, if i > 1 then 2 else 1),
 			size = size,
 			high = high,
 		})
 	end
 	if #holds == 0 then -- nobody caught: it still opens where the daggers point
 		local base = Kit.ground(at, 9)
-		local crash = flower(base, body.Position, 2.9, 0.9, 1)
+		local crash = flower(base, body.Position, wide, 0.9, 1)
 		task.delay(BLOW, function()
 			crash()
 			local heart = base + Vector3.new(0, 3, 0)

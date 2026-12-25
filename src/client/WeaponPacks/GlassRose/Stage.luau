@@ -82,6 +82,7 @@ function Stage.take(name: string): Piece?
 	end
 	local got = piece :: Piece
 	got.part.Transparency = 0
+	Stage.tint(got, Color3.new(1, 1, 1))
 	got.part.Parent = Kit.folder()
 	return got
 end
@@ -142,6 +143,14 @@ function Stage.warm()
 end
 
 -- How brightly a piece shines: 1 is its own skin.
+-- Colours the glass of a piece; white gives it its own colour back.
+function Stage.tint(piece: Piece, color: Color3)
+	local skin = piece.part:FindFirstChildOfClass("SurfaceAppearance")
+	if skin then
+		skin.Color = color
+	end
+end
+
 function Stage.shine(piece: Piece, level: number)
 	local skin = piece.part:FindFirstChildOfClass("SurfaceAppearance")
 	if skin then

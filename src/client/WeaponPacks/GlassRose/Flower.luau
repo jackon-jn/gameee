@@ -11,12 +11,13 @@ local Flower = {}
 
 local rng = Random.new()
 
--- From the inside: petals, lean outward, studs from the middle, length, when it opens (0..1 of the time until it breaks).
+-- From the inside: petals, lean outward, studs from the middle, length, when it opens (0..1 of the time until it breaks),
+-- colour: a dark heart, a light edge.
 local RINGS = {
-	{ count = 3, lean = 0.25, far = 0.1, long = 1, open = 0.2 },
-	{ count = 5, lean = 0.6, far = 0.2, long = 1.6, open = 0.3 },
-	{ count = 6, lean = 0.95, far = 0.28, long = 2.2, open = 0.4 },
-	{ count = 7, lean = 1.3, far = 0.34, long = 2.7, open = 0.5 },
+	{ count = 3, lean = 0.25, far = 0.1, long = 1, open = 0.1, color = Color3.fromRGB(128, 16, 52) },
+	{ count = 5, lean = 0.6, far = 0.2, long = 1.6, open = 0.2, color = Color3.fromRGB(176, 36, 84) },
+	{ count = 6, lean = 0.95, far = 0.28, long = 2.2, open = 0.32, color = Color3.fromRGB(228, 78, 128) },
+	{ count = 7, lean = 1.3, far = 0.34, long = 2.7, open = 0.44, color = Color3.fromRGB(255, 138, 176) },
 }
 local CHUNKS = { "PetalA", "PetalB", "PetalC" }
 
@@ -39,6 +40,7 @@ function Flower.open(base: CFrame, open: Open): () -> ()
 				local piece = Stage.take(name)
 				if piece then
 					piece.part.Transparency = 1
+					Stage.tint(piece, ring.color)
 					table.insert(chunks, {
 						piece = piece,
 						ring = r,
@@ -76,7 +78,7 @@ function Flower.open(base: CFrame, open: Open): () -> ()
 			local part = chunk.piece.part
 			part.CFrame = Stage.at(chunk.piece, frame * CFrame.new(chunk.apart * crack * size), long)
 			part.Transparency = Glass.veil(part.Position)
-			Stage.shine(chunk.piece, 1 + 1.3 * (1 - Stage.ease(u, ring.open + 0.08, ring.open + 0.32)) + crack * 26)
+			Stage.shine(chunk.piece, 0.3 + 0.9 * (1 - Stage.ease(u, ring.open + 0.08, ring.open + 0.32)) + crack * 14)
 		end
 	end)
 	return function()

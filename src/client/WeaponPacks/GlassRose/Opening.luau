@@ -199,6 +199,13 @@ function Opening.first(held: Held)
 	end
 end
 
+-- The wind-up of Full Bloom: shards rush in from all round to both daggers.
+function Opening.charge(held: Held)
+	for k, hand in hands(held) do
+		gather(hand, LONG[k], 14, 4.2, 0, 0.36)
+	end
+end
+
 function Opening.again(held: Held)
 	for k, hand in hands(held) do
 		gather(hand, LONG[k], 8, 1.9, 0, 0.27)
