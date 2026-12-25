@@ -216,8 +216,11 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 	move.Attachment0 = grip
 	move.MaxForce, move.Responsiveness = math.huge, 200
 	move.Position = spot + Vector3.new(0, 3, 0)
-	move.MaxVelocity =
-		math.max((move.Position - root.Position).Magnitude / math.min(StormLift.PULL, delay - StormLift.SLAM), 4)
+	-- never slower than DRAG: it runs on until its own machine hears of the storm, and must be in before the throw
+	move.MaxVelocity = math.max(
+		(move.Position - root.Position).Magnitude / math.min(StormLift.PULL, delay - StormLift.SLAM),
+		StormLift.DRAG
+	)
 	move.Parent = grip
 	local tumble = Instance.new("AngularVelocity")
 	tumble.Attachment0 = grip

@@ -333,6 +333,7 @@ local function carry(target: Model, spot: Vector3, high: number, delay: number)
 	local creature = target:HasTag(Eco.TAGS.creature)
 	local half = root.Size.Y / 2
 	local from = root.CFrame
+	local pivot = from:ToObjectSpace(target:GetPivot()) -- the parts of a dummy are not joined: the whole model moves
 	local rest = if creature then half else 3 -- from the floor to the middle of the body
 	local lying = if creature then math.max(root.Size.Z / 2, 1.1) else 1.1 -- and when it is on its back
 	local whole = delay + StormLift.DOWN + StormLift.UP
@@ -362,13 +363,13 @@ local function carry(target: Model, spot: Vector3, high: number, delay: number)
 		if creature then
 			target:SetAttribute("Lifted", frame * CFrame.new(0, -half, 0)) -- read by Systems/Ecosystem
 		else
-			root.CFrame = frame
+			target:PivotTo(frame * pivot)
 		end
 	end, function()
 		target:SetAttribute("Carried", nil)
 		target:SetAttribute("Lifted", nil)
 		if root.Parent and not creature then
-			root.CFrame = from
+			target:PivotTo(from * pivot)
 		end
 		for _, part in solid do
 			part.CanCollide = true
@@ -417,7 +418,7 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 		Feel.shake(0.3, ground, 60)
 	end)
 
-	-- the staff forms above, waits, and falls with the caught one on its point
+	-- once they hang in the middle the staff forms above, waits, and falls with the caught one on its point
 	local down = -Vector3.yAxis
 	local model, core, grow = SandBolt.spear(id, Kit.facing(ground + Vector3.new(0, hang, 0), down), true)
 	local wind = Kit.loop("sand_wind", core)
@@ -428,7 +429,7 @@ function Sandstorm.storm(char: Model, id: string, at: Vector3, caught: { Model }
 		local fall = math.clamp((t - (delay - FALL)) / (FALL - StormLift.SLAM), 0, 1)
 		local _, up = StormLift.pose(t, delay)
 		local top = hang + 2 * math.min(t / 0.6, 1)
-		grow(spear * math.clamp((t - 0.3) / 0.4, 0.02, 1))
+		grow(spear * math.clamp((t - StormLift.STAFF) / 0.3, 0.02, 1))
 		core.CFrame = Kit.facing(ground + Vector3.new(0, top + (high * up + point - top) * fall, 0), down)
 			* CFrame.Angles(0, 9 * (1 - k) ^ 2, 0)
 		if fall > 0 and not streak then

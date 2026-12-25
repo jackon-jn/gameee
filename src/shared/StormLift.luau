@@ -4,8 +4,10 @@
 -- (Systems/Combat); each client moves the ones without physics by `pose` (WeaponFx/Sandstorm), so both agree.
 local StormLift = {}
 
-StormLift.PULL = 0.35 -- seconds in which they are dragged to the middle
-StormLift.RISE = 0.35 -- seconds of the throw into the sky
+StormLift.PULL = 0.2 -- seconds in which they are dragged to the middle: too short to walk or dash out
+StormLift.DRAG = 80 -- studs a second, the slowest they are dragged: well above any run or dash
+StormLift.RISE = 0.3 -- seconds of the throw into the sky
+StormLift.STAFF = StormLift.PULL + StormLift.RISE -- from then on the giant staff forms: they hang in the middle first
 StormLift.HIGH = 16.5 -- studs above the floor, just out of the top of the tornado
 StormLift.TURN = 0.2 -- seconds before the slam in which the body is laid on its back
 StormLift.SLAM = 0.1 -- seconds from up there into the ground; it ends as the damage falls
@@ -57,7 +59,7 @@ function StormLift.pose(t: number, delay: number): (number, number, number)
 	local rise = math.clamp((t - StormLift.PULL) / StormLift.RISE, 0, 1)
 	local fall = math.clamp((t - delay + StormLift.SLAM) / StormLift.SLAM, 0, 1)
 	local up = math.clamp((t - delay - StormLift.DOWN) / StormLift.UP, 0, 1)
-	return pull ^ 2, (1 - (1 - rise) ^ 2) * (1 - fall), math.max(rise, fall) * (1 - up)
+	return 1 - (1 - pull) ^ 2, (1 - (1 - rise) ^ 2) * (1 - fall), math.max(rise, fall) * (1 - up)
 end
 
 return StormLift

@@ -6,6 +6,7 @@ local Weapons = require(script.Parent.Weapons)
 
 local Shots = {}
 
+Shots.CLOSE = 4 -- studs beside its way that a wide shot strikes at once
 Shots.PULL = math.cos(math.rad(5)) -- how far off the pointer a foe may be and still be aimed at
 
 -- Which of `points` (seen from `eye`) the pointer means: the one nearest to its line, not further than `far`.
@@ -19,6 +20,13 @@ function Shots.pick(eye: Vector3, way: Vector3, points: { Vector3 }, far: number
 		end
 	end
 	return best
+end
+
+-- How far beside its way a shot of `radius` still strikes after `gone` studs. A thrower aims at where the foe was half a
+-- second ago, so a wide shot needs its whole width far out; close by it stays narrow, or whoever stands next to the
+-- thrower would stop it.
+function Shots.width(radius: number, gone: number): number
+	return math.min(radius, math.max(Shots.CLOSE, gone * 0.3))
 end
 
 -- Roblox only -----------------------------------------------------------------------------------------------------------
@@ -47,7 +55,6 @@ function Shots.fly(character: Model, shot: Weapons.Shot, way: Vector3, players: 
 	local params = RaycastParams.new()
 	params.FilterDescendantsInstances = passed
 	params.RespectCanCollide = true -- not a trigger or the glow of an effect
-	local wide = shot.radius * 2
 	local connection: RBXScriptConnection
 	connection = game:GetService("RunService").Heartbeat:Connect(function(dt: number)
 		local length = math.min(shot.speed * dt, shot.range - gone)
@@ -55,8 +62,9 @@ function Shots.fly(character: Model, shot: Weapons.Shot, way: Vector3, players: 
 		local wall = workspace:Raycast(start, way * length, params)
 		local clear = if wall then wall.Distance else length
 		local middle = CFrame.lookAlong(start + way * (clear / 2), way)
+		local wide = Shots.width(shot.radius, gone + clear) * 2
 		local targets = Weapons.inBox(character, middle, Vector3.new(wide, wide, clear + 1), players)
-		if #targets > 1 then -- the first on its way
+		if #targets > 0 then -- the first on its way, and the shot ends at it: one slow frame carries it many studs past
 			local function along(model: Model): number
 				return (model:GetPivot().Position - start):Dot(way)
 			end
@@ -64,6 +72,7 @@ function Shots.fly(character: Model, shot: Weapons.Shot, way: Vector3, players: 
 				return along(a) < along(b)
 			end)
 			targets = { targets[1] }
+			clear = math.clamp(along(targets[1]), 0, clear)
 		end
 		gone += clear
 		local at = from + way * gone
