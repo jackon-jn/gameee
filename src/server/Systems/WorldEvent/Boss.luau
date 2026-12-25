@@ -6,8 +6,7 @@
 -- in reach, and leaves when its time is up. It walks on the terrain and on the site's floors and low steps, slides
 -- along taller site parts (walls) instead of passing through them, and never targets or hits a player who is anchored,
 -- travelling or shielded (a waystone arrival or a respawn). Tagged MiniBoss and Enemy with BossId = its mini-boss id
--- (MemoryBook and the Journal count the kill) and WorldEvent = true (Combat's credit hook, docs/MVP-SPEC.md "World
--- event").
+-- (MemoryBook and the Journal count the kill) and WorldEvent = true (docs/MVP-SPEC.md "World event").
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -155,14 +154,14 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 end
 
 -- Stands the boss up at `home` (a ground point) and yields until it falls or `over` says so. It chases players within
--- `reach` (flat) of home. `started` gets its model and humanoid as soon as it stands. Returns whether it fell, and where
+-- `reach` (flat) of home. `started` gets its model as soon as it stands. Returns whether it fell, and where
 -- it last stood. The body is removed however the fight ends, an error included (which is raised again after).
 function Boss.fight(
 	id: string,
 	home: Vector3,
 	reach: number,
 	over: () -> boolean,
-	started: (Model, Humanoid) -> ()
+	started: (Model) -> ()
 ): (boolean, Vector3)
 	local spec = Bosses.MINI[id]
 	assert(spec, `WorldEvent: no Bosses.MINI data for {id}`)
@@ -180,7 +179,7 @@ function Boss.fight(
 	model.Parent = workspace
 
 	local ok, err = pcall(function()
-		started(model, humanoid)
+		started(model)
 		local params = standable()
 		local heading = 0
 		local lastSwipe = -math.huge

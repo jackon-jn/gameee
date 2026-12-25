@@ -3,8 +3,8 @@
 -- player within emergeRange wakes it; it rises over emergeTime, chases inside its roam radius and swipes after a
 -- telegraphed windup. With no player within giveUpRange for giveUpTime, or beyond the roam leash, it walks home and
 -- sinks away again. A `nightOnly` boss wakes only at night and walks home at dawn; while it lurks or walks home by day
--- its wounds close at once, so it cannot be worn down in daylight. On death it pays gold and a WardenSigil to the
--- players near it and returns after `respawn` seconds.
+-- its wounds close at once, so it cannot be worn down in daylight. On death it pays gold and a WardenSigil to everyone
+-- who fought it (WorldEvent/Credit) and returns around `respawn` seconds later.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,18 +14,19 @@ local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local BossModel = require(script.BossModel)
 local BodyGear = require(script.Parent.BodyGear)
-local Frontier = require(script.Parent.Frontier)
+local Credit = require(script.Parent.WorldEvent.Credit)
 local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
 local Limbs = require(script.Parent.Limbs)
+local MemoryBook = require(script.Parent.MemoryBook)
 local Omen = require(script.Parent.Omen)
 local PartBreaks = require(script.Parent.PartBreaks)
 
 type Entry = { id: string, home: Vector2, roam: number }
 
-local LOOT_RADIUS = 120
 local RAY_UP, RAY_DOWN = 400, 1200
 local TURN_RATE = 6 -- radians per second
 local HOME_RADIUS = 6
@@ -74,15 +75,14 @@ local function nearest(p: Vector3, range: number): (BasePart?, number)
 	return best, bestDist
 end
 
-local function pay(spec: Bosses.Mini, model: Model, position: Vector3)
-	for _, player in Players:GetPlayers() do
-		local root = rootOf(player)
-		if root and (root.Position - position).Magnitude <= LOOT_RADIUS and Frontier.allows(player, root.Position) then
-			local scale = Omen.bossScale(spec.name)
-			BodyGear.winGold(player, spec.gold * scale.gold)
-			Inventory.add(player, spec.item, spec.itemCount * scale.item)
-			Limbs.bossFelled(player, "Warden", model)
-		end
+local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position: Vector3)
+	local spec = Bosses.MINI[id]
+	local scale = Omen.bossScale(spec.name)
+	for player, part in Credit.earned(ledger, position) do
+		BodyGear.winGold(player, math.round(spec.gold * scale.gold * part))
+		Inventory.add(player, spec.item, spec.itemCount * scale.item)
+		Limbs.bossFelled(player, "Warden", model)
+		MemoryBook.record(player, "mini:" .. id, spec.name)
 	end
 end
 
@@ -131,6 +131,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 	model:AddTag("MiniBoss")
 	model:AddTag("Enemy")
 	model.Parent = workspace
+	local ledger = Credit.open(model)
 
 	local died = false
 	humanoid.Died:Connect(function()
@@ -213,7 +214,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 
 	model:SetAttribute("Alive", false)
 	if died or humanoid.Health <= 0 then
-		pay(spec, model, root.Position)
+		pay(entry.id, ledger, model, root.Position)
 	end
 end
 
@@ -233,7 +234,7 @@ function RoamingMiniBoss.start()
 				end
 				model:Destroy()
 				standing[entry.id] = nil
-				local due = os.clock() + spec.respawn
+				local due = os.clock() + Bosses.away(spec.respawn, math.random())
 				while os.clock() < due and not forced[entry.id] do
 					task.wait(0.5)
 				end
