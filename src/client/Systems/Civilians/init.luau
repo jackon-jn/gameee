@@ -374,7 +374,11 @@ local function onPrompt(prompt: ProximityPrompt)
 	local figure = v.figure
 	if v.role == "Guard" and debt() > 0 and (tonumber(player:GetAttribute("Bounty")) or 0) <= 0 then
 		-- shortcut: two presses pay a debt; the dialogue box takes this over with the one T prompt
-		if os.clock() < payUntil then
+		if (tonumber(player:GetAttribute("Gold")) or 0) < 1 then
+			if figure then
+				Bubbles.say(figure.root, "Owes", true) -- the server takes nothing from an empty purse, so say so
+			end
+		elseif os.clock() < payUntil then
 			payUntil = 0
 			Net.fireServer("Civilians.PayFine")
 		elseif figure then
