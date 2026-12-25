@@ -69,8 +69,8 @@ type Variant = { number }
 local SOUNDS: { [string]: { Variant } } = {
 	-- weapon combat (Systems/Combat): kept quiet on purpose, the clicks repeat often
 	blade_swing = {
-		{ 9113454836, 0.27, 0.94, 1.06, 0.588, 0.03 },
-		{ 9113454821, 3, 0.94, 1.06, 0.683, 0.03 },
+		{ 9113454836, 1.45, 0.94, 1.06, 0.588, 0.03 },
+		{ 9113454821, 1.66, 0.94, 1.06, 0.683, 0.03 },
 	},
 	-- the soul sword (WeaponFx, Combat/Voice): anime swings and energy, not steel. Public Roblox sounds, chosen by
 	-- measurement (docs/anims/soulsword.md); volume evens out how loud each recording is.
