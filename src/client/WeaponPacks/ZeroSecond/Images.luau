@@ -10,7 +10,7 @@ local Stage = require(script.Parent.Stage)
 
 local Images = {}
 
-local BODY = Color3.fromRGB(38, 92, 190)
+local ICE = Color3.fromRGB(52, 88, 150)
 local RIM = Color3.fromRGB(190, 246, 255)
 local LUNGE = 0.11 -- seconds a moment takes through its enemy
 
@@ -51,7 +51,8 @@ local function copy(part: BasePart): BasePart
 	end
 	new.Anchored, new.CanCollide, new.CanQuery, new.CanTouch = true, false, false, false
 	new.CastShadow, new.LocalTransparencyModifier = false, 0
-	new.Material, new.Color, new.Transparency = Enum.Material.Neon, BODY, 0.25
+	-- the wielder as it was, gone cold: its own colours still tell the arms from the legs
+	new.Material, new.Color, new.Transparency = Enum.Material.SmoothPlastic, part.Color:Lerp(ICE, 0.62), 0.12
 	return new
 end
 
@@ -72,8 +73,8 @@ function Images.stand(char: Model, step: number, frame: CFrame, lands: number, g
 		end
 	end
 	local light = Instance.new("Highlight")
-	light.FillColor, light.OutlineColor = BODY, RIM
-	light.FillTransparency, light.OutlineTransparency = 0.35, 0
+	light.OutlineColor = RIM
+	light.FillTransparency, light.OutlineTransparency = 1, 0
 	light.DepthMode = Enum.HighlightDepthMode.Occluded
 	light.Adornee = model
 	light.Parent = model
@@ -101,7 +102,7 @@ function Images.stand(char: Model, step: number, frame: CFrame, lands: number, g
 		if not hot then
 			hot = true
 			light.FillColor, light.OutlineColor = Stage.LANDED, Color3.new(1, 1, 1)
-			light.FillTransparency = 0
+			light.FillTransparency = 0.25
 			Cut.puff(frame.Position - Vector3.yAxis * 2, 2, 0.9)
 		end
 		place(frame + way * far * ((t - lands) / LUNGE))
@@ -110,7 +111,7 @@ function Images.stand(char: Model, step: number, frame: CFrame, lands: number, g
 			Stage.give(blade)
 		end
 		model:Destroy()
-		Cut.dashes(frame.Position + way * far, way * 40, 7, 40)
+		Cut.dashes(frame.Position + way * far, way * 40, 5, 40)
 	end)
 end
 

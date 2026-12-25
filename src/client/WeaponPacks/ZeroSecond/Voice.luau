@@ -15,23 +15,25 @@ type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 local STORM = 6
 local CLICK = 1.13 -- the sword is back in its sheath and time starts again
 
--- id, volume, pitch from, pitch to
+-- id, volume, pitch from, pitch to, second it ends, second it starts
 Kit.SOUNDS.zerosecond_cut = {
-	{ 73092726819790, 0.34, 0.97, 1.05 },
-	{ 138197788197920, 0.3, 0.97, 1.05 },
-	{ 83608346371642, 0.36, 0.97, 1.05 },
+	{ 73092726819790, 0.34, 0.97, 1.05, 0.66, 0.06 },
+	{ 138197788197920, 0.3, 0.97, 1.05, 0.61, 0.1 },
+	{ 83608346371642, 0.36, 0.97, 1.05, 0.66, 0.12 },
 }
-Kit.SOUNDS.zerosecond_hit = { { 105869039864784, 0.22, 0.97, 1.04 }, { 132354344865638, 0.2, 0.97, 1.04 } }
-Kit.SOUNDS.zerosecond_land = { { 81987632785789, 0.22, 0.97, 1.05 }, { 102007042444066, 0.22, 0.97, 1.05 } }
-Kit.SOUNDS.zerosecond_freeze = { { 9120061266, 0.4, 1, 1 } }
-Kit.SOUNDS.zerosecond_iai = { { 99190005176058, 0.42, 1, 1 } }
-Kit.SOUNDS.zerosecond_rapid = { { 118948126704998, 0.32, 1, 1 } }
-Kit.SOUNDS.zerosecond_final = { { 122932269047953, 0.24, 1, 1 } }
-Kit.SOUNDS.zerosecond_deep = { { 123215208581793, 0.7, 1, 1 } }
-Kit.SOUNDS.zerosecond_click = { { 84520031569511, 0.34, 0.9, 0.93 } }
-Kit.SOUNDS.zerosecond_parry = { { 88860023597642, 0.4, 1, 1 } }
-Kit.SOUNDS.zerosecond_draw = { { 96135627921199, 0.26, 0.98, 1.03 } }
-Kit.SOUNDS.zerosecond_vanish = { { 86477582722910, 0.36, 1, 1.03 } }
+Kit.SOUNDS.zerosecond_hit =
+	{ { 105869039864784, 0.22, 0.97, 1.04, 0.8, 0 }, { 132354344865638, 0.2, 0.97, 1.04, 0.7, 0.01 } }
+Kit.SOUNDS.zerosecond_land =
+	{ { 81987632785789, 0.22, 0.97, 1.05, 0.8, 0.05 }, { 102007042444066, 0.22, 0.97, 1.05, 0.8, 0.05 } }
+Kit.SOUNDS.zerosecond_freeze = { { 9120061266, 0.4, 1, 1, 1.15, 0.03 } }
+Kit.SOUNDS.zerosecond_iai = { { 99190005176058, 0.42, 1, 1, 0.9, 0 } }
+Kit.SOUNDS.zerosecond_rapid = { { 118948126704998, 0.32, 1, 1, 1.6, 0 } }
+Kit.SOUNDS.zerosecond_final = { { 122932269047953, 0.24, 1, 1, 1.9, 0.04 } }
+Kit.SOUNDS.zerosecond_deep = { { 123215208581793, 0.7, 1, 1, 0.76, 0.02 } }
+Kit.SOUNDS.zerosecond_click = { { 84520031569511, 0.34, 0.9, 0.93, 0.29, 0 } }
+Kit.SOUNDS.zerosecond_parry = { { 88860023597642, 0.4, 1, 1, 1.1, 0.03 } }
+Kit.SOUNDS.zerosecond_draw = { { 96135627921199, 0.26, 0.98, 1.03, 0.8, 0.02 } }
+Kit.SOUNDS.zerosecond_vanish = { { 86477582722910, 0.36, 1, 1.03, 0.9, 0 } }
 
 local Voice = {}
 

@@ -37,11 +37,11 @@ local WAYS = {
 local STONES = 15
 -- Where the five moments of the wielder stand: degrees round the enemy from where the wielder was, studs away, studs up.
 local STANDS = {
-	{ 78, 5.6, 0 },
-	{ -72, 5.8, 0 },
+	{ 92, 6.6, 0 },
+	{ -88, 6.8, 0 },
 	{ 176, 5.4, 4.6 },
-	{ -128, 6.2, 0 },
-	{ 126, 6, 0 },
+	{ -136, 7.2, 0 },
+	{ 134, 7, 0 },
 }
 
 -- The body and the sword of `char` are not drawn from GONE to BACK.
@@ -76,7 +76,7 @@ local function stones(at: Vector3, falls: number, size: number, amount: number)
 		local high = rng:NextNumber(0.6, 4.6) * size
 		local turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
 		local spin = rng:NextUnitVector()
-		local big = rng:NextNumber(0.35, 1.05) * size
+		local big = rng:NextNumber(0.6, 1.8) * size
 		-- thrown up and out by the last cut
 		local lift, away = rng:NextNumber(12, 24), out.Unit * rng:NextNumber(8, 20)
 		local fall = (lift + math.sqrt(lift * lift + 180 * high)) / 90
@@ -112,8 +112,8 @@ local function scars(at: Vector3, size: number)
 			local shut = Stage.ease(t, 0.35, 1.3 + 0.1 * i)
 			piece.part.CFrame = Stage.stretch(
 				piece,
-				Kit.facing(at + side + Vector3.yAxis * 0.2, way),
-				Vector3.new(0.75 * (1 - shut) + 0.02, long * (1 - shut * 0.7), 0.3)
+				Kit.facing(at + side + Vector3.yAxis * 0.45, way),
+				Vector3.new(1.2 * (1 - shut) + 0.02, long * (1 - shut * 0.7), 0.7)
 			)
 		end, function()
 			Stage.give(piece)
@@ -187,7 +187,13 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 			local first = 2 * i - 1
 			local body = bodies[(i - 1) % #bodies + 1]
 			local round = CFrame.fromAxisAngle(Vector3.yAxis, math.rad(stand[1])):VectorToWorldSpace(-ahead)
-			local spot = Vector3.new(body.X, height, body.Z) + round * stand[2] * size + Vector3.yAxis * stand[3] * size
+			local far = stand[2]
+			-- nobody may stand between the eye and the enemy: such a one stands behind it instead
+			local view = workspace.CurrentCamera.CFrame.Position - body
+			if stand[3] == 0 and (view * Vector3.new(1, 0, 1)).Unit:Dot(round) > 0.8 then
+				round, far = -round, far + 3
+			end
+			local spot = Vector3.new(body.X, height, body.Z) + round * far * size + Vector3.yAxis * stand[3] * size
 			local goal = if stand[3] > 0 then body else Vector3.new(body.X, height, body.Z)
 			task.delay(PLACED[first], function()
 				Cut.puff(spot - Vector3.yAxis * 2, 2 * scale, 0.8)
@@ -198,13 +204,13 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 	task.delay(RULES.delay, function()
 		local view = workspace.CurrentCamera.CFrame
 		for i, middle in bodies do
-			Cut.star(middle, 9 * size, true, 1.7)
+			Cut.star(middle + Vector3.yAxis * 0.8, 11 * size, true, 1.9)
 			Cut.dashes(middle, Vector3.yAxis * 60 * size, 26 * scale, 180)
 			-- one great cross over the first, a single cut over the others
 			local tilts: { number } = if i == 1 then { 28, 146 } else { 28 }
 			for _, tilt in tilts do
 				local way = view:VectorToWorldSpace(Vector3.new(math.cos(math.rad(tilt)), math.sin(math.rad(tilt)), 0))
-				Cut.land(middle, way, 25 * size, 0.42 * size, 0, 10 * scale, 2)
+				Cut.land(middle + Vector3.yAxis * 0.8, way, 34 * size, 0.55 * size, 0, 10 * scale, 2.4)
 			end
 		end
 		for i = 1, 10 do

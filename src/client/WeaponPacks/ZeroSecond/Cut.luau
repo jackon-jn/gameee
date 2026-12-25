@@ -34,7 +34,7 @@ local SLIVER: Kit.Spec = {
 -- What flies off when a cut lands: nothing holds it back any more.
 local DASH: Kit.Spec = {
 	texture = Kit.T.dot,
-	size = { 0.42, 0.3, 0 },
+	size = { 0.27, 0.2, 0 },
 	life = { 0.14, 0.32 },
 	speed = { 0, 0 },
 	drag = 3,
@@ -271,6 +271,13 @@ end
 
 -- A long cut -----------------------------------------------------------------------------------------------------------
 
+-- 1 for a cut far from the camera, down to 0.12 for one that runs right past it, so that none fills the view.
+local function away(at: Vector3, way: Vector3, half: number): number
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local nearest = at + way * math.clamp((eye - at):Dot(way), -half, half)
+	return math.clamp(((nearest - eye).Magnitude - 0.8) / 7, 0.12, 1)
+end
+
 -- A cut that waits and lands: `length` studs along `way` (a unit vector), its middle at `middle()`. It shoots out, hangs
 -- until `lands` seconds from now, turns hot and breaks into dashes.
 function Cut.debt(middle: () -> Vector3, way: Vector3, length: number, width: number, lands: number, amount: number)
@@ -281,6 +288,7 @@ function Cut.debt(middle: () -> Vector3, way: Vector3, length: number, width: nu
 	local spin = rng:NextNumber(0, math.pi)
 	local at = middle()
 	local function place(piece: Stage.Piece, center: Vector3, long: number, wide: number)
+		wide *= away(center, way, long * 0.5)
 		piece.part.CFrame =
 			Stage.stretch(piece, Kit.facing(center, way) * CFrame.Angles(0, spin, 0), Vector3.new(wide, long, wide * 2))
 	end
@@ -311,10 +319,10 @@ function Cut.land(at: Vector3, way: Vector3, length: number, width: number, spin
 	Cut.dashes(at + way * length * 0.2, way * 46, amount)
 	Cut.dashes(at - way * length * 0.2, way * -46, amount)
 	local turn = Kit.facing(Vector3.zero, way) * CFrame.Angles(0, spin, 0)
-	local WHOLE, LIFE = 0.055 * (calm or 1), 0.27 * (calm or 1)
+	local WHOLE, LIFE = 0.055 * (calm or 1), 0.22 * (calm or 1)
 	Stage.run(LIFE, function(t)
 		if t < WHOLE then
-			local wide = width * (4.2 - 1.6 * t / WHOLE)
+			local wide = width * (4.2 - 1.6 * t / WHOLE) * away(at, way, length * 0.5)
 			scars[1].part.CFrame = Stage.stretch(scars[1], turn + at, Vector3.new(wide, length * 1.08, wide * 2))
 			return
 		end
@@ -323,12 +331,12 @@ function Cut.land(at: Vector3, way: Vector3, length: number, width: number, spin
 		for i, piece in scars do
 			local s = (i - 3) / 2 -- -1..1 along the cut
 			local place = at + way * length * (s * 0.4 + (if s == 0 then 0 else math.sign(s)) * 0.32 * fly)
-			local wide = width * 2.2 * (1 - u)
+			local wide = width * 1.25 * (1 - u) * away(place, way, length * 0.1)
 			piece.part.Transparency = 0
 			piece.part.CFrame = Stage.stretch(
 				piece,
 				turn + place,
-				Vector3.new(wide, length * 0.2 * (1 - u * 0.75) * (1 - 0.3 * math.abs(s)), wide * 2)
+				Vector3.new(wide, length * 0.17 * (1 - u * 0.75) * (1 - 0.3 * math.abs(s)), wide * 2)
 			)
 		end
 	end, function()
