@@ -28,7 +28,7 @@ local CUTS: { { { way: Vector3, bow: Vector3, wide: number } } } = {
 	},
 }
 
-local struck: { [Held]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a reader's card last cut something
+local struck: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a reader's card last cut something
 
 local pack = {
 	left = CFrame.new(0, 0.4, 0),
@@ -85,8 +85,8 @@ local pack = {
 			return
 		end
 		local cuts = CUTS[step] or CUTS[1]
-		local first = os.clock() - (struck[held] or 0) > 0.09 -- the others in one blow get one small cut each
-		struck[held] = os.clock()
+		local first = os.clock() - (struck[held.char] or 0) > 0.09 -- the others in one blow get one small cut each
+		struck[held.char] = os.clock()
 		local face = CFrame.lookAlong(Vector3.zero, way)
 		local middle, size = Stage.box(target)
 		local tall = size.Y > 8
