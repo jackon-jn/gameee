@@ -1,12 +1,15 @@
 --!strict
--- The sand under who holds the Sun Spear: a little creeps round the feet, and once the staff is full a turning disc
--- carries the body (CharacterAnims lifts it), wisps rise at its sides, and a trail stays behind where it glides.
+-- The sand under who holds the Sun Spear: a turning disc carries the body (CharacterAnims lifts it), sand runs down from
+-- its edge all round the feet and spreads on the ground, and a trail stays behind where it glides. A full staff has more
+-- of all of it, a column under the disc and wisps at the sides. Not carried (first person, a crouch): a little sand
+-- creeps round the feet.
 -- Cosmetic and local.
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 
 local SandFloat = {}
 
 local TAN, PALE, DEEP = Color3.fromRGB(246, 200, 128), Color3.fromRGB(255, 232, 180), Color3.fromRGB(214, 156, 88)
+local FALL = 13 -- studs a second each second: how fast the sand runs down
 local FEET = 3 -- studs from the root down to the soles of an R6 body
 local SIDE = 1.75 -- studs from the middle to the wisps
 local TRAIL = 2.6 -- studs of the way that get sand in one frame: shorter breaks into single puffs when the game runs slowly
@@ -19,6 +22,7 @@ type Sand = {
 	ring: Piece,
 	disc: Piece,
 	neck: Piece,
+	fall: Piece,
 	base: Piece,
 	wisps: { Piece },
 	trail: Piece,
@@ -103,6 +107,17 @@ local function build(): Sand
 	flow(top, grain(-7), PALE, 1, 50, true, false)
 	local neck = disc(all, 0.7, 0.35, 12, 0.6, 40, 0.08, { TAN, DEEP })
 	local base = disc(all, 1.8, 0.2, 4, 0.75, 16, 0.45, { TAN, PALE })
+	local fall = piece(all, Vector3.new(2.7, 0.15, 2.7), 3) -- the hem of the disc
+	local sheet = cloud(0.1, false, { 0.36, 0.5 }, { 0, 0.3 })
+	sheet.size, sheet.accel = { 0.4, 0.55, 0.7 }, Vector3.new(0, -FALL, 0)
+	for i, color in { TAN, DEEP } do
+		flow(fall, sheet, color, 0.7, 60, true, true)
+		fall.flows[i].emitter.Squash = NumberSequence.new(0.5) -- higher than wide
+	end
+	local grains = grain(-FALL)
+	grains.speed, grains.life, grains.stretch = { 0, 0.5 }, { 0.4, 0.6 }, 1.2 -- threads of sand, longer than wide
+	flow(fall, grains, PALE, 1.1, 170, true, true)
+	flow(fall, grains, DEEP, 0.9, 110, true, true)
 	local wisps = {}
 	for _ = 1, 2 do
 		local wisp = piece(all, Vector3.new(0.5, 0.2, 1.5), 0)
@@ -122,6 +137,7 @@ local function build(): Sand
 		ring = ring,
 		disc = top,
 		neck = neck,
+		fall = fall,
 		base = base,
 		wisps = wisps,
 		trail = trail,
@@ -141,12 +157,14 @@ local function clear(char: Model)
 end
 
 -- Every frame for every character. `calm` and `carried` (0..1): how much sand creeps round the feet and how much carries
--- the body, `lift`: how many studs it is up, `move` (0..1): how much it glides.
+-- the body, `full` (0..1): the staff holds a Sandstorm, `lift`: how many studs the body is up, `move` (0..1): how much it
+-- glides.
 function SandFloat.step(
 	char: Model,
 	root: BasePart,
 	calm: number,
 	carried: number,
+	full: number,
 	lift: number,
 	move: number,
 	dt: number,
@@ -188,12 +206,17 @@ function SandFloat.step(
 	end
 	local sole = Vector3.new(at.X, feet + lift, at.Z)
 	put(sand.ring, CFrame.new(ground + 0.3 * normal) * flat, calm)
-	put(sand.disc, CFrame.new(sole - Vector3.new(0, 0.15, 0)), carried, 1) -- what carries the body shows in full on every machine
-	put(sand.neck, CFrame.new(sole:Lerp(ground, 0.45)), carried, 1)
+	put(sand.disc, CFrame.new(sole - Vector3.new(0, 0.15, 0)), carried * (0.6 + 0.4 * full), 1) -- what carries the body shows in full on every machine
+	put(sand.neck, CFrame.new(sole:Lerp(ground, 0.45)), carried * (0.25 + 0.75 * full), 1)
+	put(sand.fall, CFrame.new(sole - Vector3.new(0, 0.1, 0)), carried * (0.7 + 0.3 * full) * (1 - 0.5 * move), 1)
 	put(sand.base, CFrame.new(ground + 0.35 * normal) * flat, carried * (1 - 0.6 * move))
 	for i, wisp in sand.wisps do
 		local side = if i == 1 then -SIDE else SIDE
-		put(wisp, CFrame.new(sole) * facing * CFrame.new(side, -0.5, 0.2), carried * (1 - 0.5 * move))
+		put(
+			wisp,
+			CFrame.new(sole) * facing * CFrame.new(side, -0.5, 0.2),
+			carried * (0.25 + 0.75 * full) * (1 - 0.5 * move)
+		)
 	end
 	local way = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
 	local along = if way.Magnitude > 1 then CFrame.lookAlong(Vector3.zero, way) else facing

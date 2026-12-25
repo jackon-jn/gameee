@@ -129,7 +129,8 @@ type State = {
 	crawlTime: number, -- seconds since crawling started or ended
 	feetL: number,
 	feetR: number,
-	hover: number, -- 0..1, carried by the sand of a full Sun Spear
+	hover: number, -- 0..1, carried by the sand of a Sun Spear
+	charge: number, -- 0..1, that Sun Spear is full
 	room: number, -- studs the sand may lift it under this roof
 }
 
@@ -240,6 +241,7 @@ local function stateOf(char: Model): State
 			feetL = 0,
 			feetR = 0,
 			hover = 0,
+			charge = 0,
 			room = 0,
 		}
 		states[char] = s
@@ -449,11 +451,12 @@ local function stepHover(char: Model, rig: Rig, s: State, onGround: boolean, mov
 	local sand = Combat.sand(char)
 	local mine = char == player.Character and ViewAngle.first() -- the eye stays down, so the arms must too
 	local busy = s.crouch > 0 or s.crawl > 0 or s.pk > 0 or s.dash > 0 or s.flip >= 0 or s.special > 0
-	local on = sand == "full" and onGround and not busy and not mine and s.landTime > HOVER_AFTER
+	local on = sand ~= nil and onGround and not busy and not mine and s.landTime > HOVER_AFTER
 	s.hover = fade(s.hover, on, HOVER_IN, HOVER_OUT, dt)
-	local w = smooth(s.hover)
+	s.charge = fade(s.charge, sand == "full", HOVER_IN, HOVER_IN, dt)
+	local w, full = smooth(s.hover), smooth(s.charge)
 	if w > 0 then
-		local high = AnimSets.HOVER.lift
+		local high = AnimSets.HOVER.low + (AnimSets.HOVER.lift - AnimSets.HOVER.low) * full
 		local up = Vector3.new(0, HEAD_ROOM + high, 0)
 		local roof = workspace:Raycast(rig.root.Position, up, rig.params)
 		local room = if roof then math.clamp(roof.Distance - HEAD_ROOM, 0, high) else high
@@ -461,7 +464,7 @@ local function stepHover(char: Model, rig: Rig, s: State, onGround: boolean, mov
 	end
 	local lift = w * s.room
 	local calm = if sand and onGround then (1 - w) * (1 - 0.75 * move) else 0
-	SandFloat.step(char, rig.root, calm, w, lift, move, dt, Combat.quality())
+	SandFloat.step(char, rig.root, calm, w, full, lift, move, dt, Combat.quality())
 	return w, lift
 end
 

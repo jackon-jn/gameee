@@ -233,16 +233,22 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 			tumble.Enabled = true
 		end)
 	end
-	task.delay(delay - StormLift.SLAM, function()
+	-- laid on its back first, still up there: falling flat its limbs trail above it and do not end up under it
+	task.delay(math.max(delay - StormLift.SLAM - StormLift.TURN, 0), function()
 		tumble:Destroy()
-		local flat = Instance.new("AlignOrientation") -- onto its back
+		local flat = Instance.new("AlignOrientation")
 		flat.Mode = Enum.OrientationAlignmentMode.OneAttachment
 		flat.Attachment0 = grip
-		flat.MaxTorque, flat.Responsiveness = math.huge, 100
+		flat.MaxTorque, flat.Responsiveness = math.huge, 60
 		flat.CFrame = CFrame.Angles(math.pi / 2, 0, 0)
 		flat.Parent = grip
+	end)
+	task.delay(delay - StormLift.SLAM, function()
 		move.Position = spot + Vector3.new(0, 1.1, 0)
 		move.MaxVelocity = high / StormLift.SLAM
+	end)
+	task.delay(delay + 0.05, function()
+		move.MaxForce = root.AssemblyMass * workspace.Gravity * 4 -- held down, but not pressed into the floor
 	end)
 	task.delay(whole, function()
 		grip:Destroy()

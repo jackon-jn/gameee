@@ -7,6 +7,7 @@ local StormLift = {}
 StormLift.PULL = 0.35 -- seconds in which they are dragged to the middle
 StormLift.RISE = 0.35 -- seconds of the throw into the sky
 StormLift.HIGH = 16.5 -- studs above the floor, just out of the top of the tornado
+StormLift.TURN = 0.2 -- seconds before the slam in which the body is laid on its back
 StormLift.SLAM = 0.1 -- seconds from up there into the ground; it ends as the damage falls
 StormLift.DOWN = 0.55 -- seconds they stay pinned
 StormLift.UP = 0.3 -- seconds to stand up again, for a body without physics

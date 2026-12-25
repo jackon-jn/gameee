@@ -179,10 +179,11 @@ function AnimSets.wallRun(phase: number, side: number): (Limbs, number, number)
 		-side * c.tilt
 end
 
--- Carried by the sand of a full Sun Spear (docs/anims/sunspear.md): upright and calm over a disc of sand while it stands,
+-- Carried by the sand of a Sun Spear (docs/anims/sunspear.md): upright and calm over a disc of sand while it stands,
 -- leaning into its way with trailing legs while it glides. Degrees, studs, seconds.
 AnimSets.HOVER = {
-	lift = 1.4, -- how high the sand holds the body
+	low = 1.3, -- how high the sand holds the body
+	lift = 1.9, -- and once the staff is full
 	bob = 0.07,
 	breath = 3.4, -- seconds of one rise and fall
 	lean = 14, -- into the way it glides
