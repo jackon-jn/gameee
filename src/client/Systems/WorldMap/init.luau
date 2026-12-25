@@ -25,6 +25,7 @@ local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local MemoryBookRules = require(ReplicatedStorage.Shared.MemoryBook)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OpenWorld = require(ReplicatedStorage.Shared.OpenWorld)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Icons = require(script.Parent.Parent.Icons)
@@ -657,7 +658,9 @@ local function buildWorld()
 			for _ = 1, turn do
 				at = Vector2.new(-at.Y, at.X)
 			end
-			waves(at, Vector2.new(WAVE_WIDE, WAVE_WIDE), "~ ~ ~\n~ ~")
+			if Islands.shore(at.X, at.Y) <= 0 then -- no sea mark on an island
+				waves(at, Vector2.new(WAVE_WIDE, WAVE_WIDE), "~ ~ ~\n~ ~")
+			end
 		end
 	end
 
