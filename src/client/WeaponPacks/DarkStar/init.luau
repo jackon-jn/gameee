@@ -62,7 +62,7 @@ local function slam(held: Worn.Held, whole: boolean)
 	Kit.mark(floor, Kit.T.crack, 9 * size, 1.6, GOLD, 0.1)
 	Kit.flash(at + Vector3.new(0, 1.5, 0), Color3.fromRGB(84, 70, 255), 9) -- violet turns pink on earth
 	Gravity.fling(floor, 14, 32, 0.6)
-	Gravity.lift(floor, 9, 6.5 * size, 0.95 * size, function()
+	Gravity.lift(floor, 9, 6.5 * size, 0.7 * size, function()
 		return held.root.CFrame * Gravity.HEAD
 	end)
 	Gravity.rays(at + Vector3.new(0, 0.4, 0), 12, 11 * size, 1.4, 0.34)

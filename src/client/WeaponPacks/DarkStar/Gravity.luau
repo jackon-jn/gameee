@@ -3,6 +3,8 @@
 -- them, star dust that falls inward, and the burst when a hole gives way. init.luau, Worn.luau and Storm.luau use them.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Players = game:GetService("Players")
+local AssetService = game:GetService("AssetService")
 
 local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 
@@ -25,6 +27,7 @@ local GOLD, PALE, VIOLET, MAGENTA, DEEP = Gravity.GOLD, Gravity.PALE, Gravity.VI
 
 local AXIS = Vector3.new(-0.242, 0.395, -0.886).Unit -- the ring of fire in the head turns about it
 local STRIP = Kit.T.flameStrip
+local BOULDER = "rbxassetid://77540803402899" -- the mesh of Boulder_C, the rock of the map (Systems/Mining/Rocks)
 local G4 = Enum.ParticleFlipbookLayout.Grid4x4
 local ALONG = Enum.ParticleOrientation.VelocityParallel
 
@@ -610,33 +613,66 @@ function Gravity.spark(handle: BasePart, color: Color3, size: number, spot: Vect
 	task.delay(0.5, at.Destroy, at)
 end
 
--- Fades out a flying piece that comes close to the eye, where it would fill the screen.
+-- Fades out a flying piece that hides something: close to the eye, between the camera and the wearer's back, or, in first
+-- person, at the height of the eyes this side of the enemy.
 function Gravity.clear(part: BasePart)
 	local camera = workspace.CurrentCamera
-	if camera then
-		local gap = (part.Position - camera.CFrame.Position).Magnitude - part.Size.Magnitude / 2
-		local near = if ViewAngle.first() then 3 else 7
-		part.LocalTransparencyModifier = 1 - math.clamp((gap - near) / 2, 0, 1)
+	if not camera then
+		return
 	end
+	local eye, wide = camera.CFrame.Position, part.Size.Magnitude / 2
+	local off = part.Position - eye
+	local first = ViewAngle.first()
+	local seen = (off.Magnitude - wide - (if first then 3 else 7)) / 2
+	local char = Players.LocalPlayer.Character
+	if first and off.Magnitude < 14 then
+		seen = math.min(seen, -1 - off.Y - wide)
+	elseif not first and char then
+		local back = char:GetPivot().Position - eye
+		local along = off:Dot(back.Unit)
+		if along < back.Magnitude + 1 then
+			seen = math.min(seen, (off - back.Unit * along).Magnitude - wide - 2.6)
+		end
+	end
+	part.LocalTransparencyModifier = 1 - math.clamp(seen, 0, 1)
 end
 
--- Broken stone, not bricks: only split corners and wedges.
-local SHAPES = { Enum.PartType.CornerWedge, Enum.PartType.Wedge, Enum.PartType.CornerWedge }
-function Gravity.stone(floor: Kit.Floor?): Part
-	local part = Kit.part("Stone")
-	part.Shape = SHAPES[math.random(#SHAPES)]
+-- Broken stone: the boulder of the map, squeezed into uneven lumps. Until its mesh is here, a split corner.
+local corner = Instance.new("Part")
+corner.Shape = Enum.PartType.CornerWedge
+local rock: BasePart = corner
+task.spawn(function()
+	local ok, made = pcall(function()
+		return AssetService:CreateMeshPartAsync(
+			Content.fromUri(BOULDER),
+			{ CollisionFidelity = Enum.CollisionFidelity.Box }
+		)
+	end)
+	if ok then
+		rock = made
+	end
+end)
+
+-- `wide` is its longest side in studs.
+function Gravity.stone(floor: Kit.Floor?, wide: number): BasePart
+	local part = rock:Clone()
+	part.Name = "Stone"
+	part.Anchored, part.CastShadow = true, false
+	part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
+	part.Size = Vector3.new(0.6 + 0.25 * math.random(), 0.4 + 0.3 * math.random(), 1) * wide
 	part.Color = if floor then floor.color:Lerp(DEEP, 0.35 * math.random()) else DEEP
 	part.Material = if floor then floor.material else Enum.Material.Slate
+	part.Transparency, part.Parent = 1, Kit.folder()
 	return part
 end
 
 -- Stones that break out of the ground round `floor`, hang for a moment and are drawn into the head.
 function Gravity.lift(floor: Kit.Floor, amount: number, radius: number, size: number, head: () -> Vector3)
 	for i = 1, amount do
-		local part = Gravity.stone(floor)
 		local wide = size * (0.45 + 0.85 * math.random())
-		part.Size = Vector3.new(wide, wide * 0.7, wide * 1.2)
-		part.Transparency, part.Parent = 0, Kit.folder()
+		local part = Gravity.stone(floor, wide)
+		local whole = part.Size
+		part.Transparency = 0
 		local turn = i / amount * 2 * math.pi + math.random()
 		local far = radius * (0.5 + 0.5 * math.random())
 		local start = floor.position + Vector3.new(math.cos(turn) * far, -wide / 2, math.sin(turn) * far)
@@ -645,7 +681,7 @@ function Gravity.lift(floor: Kit.Floor, amount: number, radius: number, size: nu
 			local up = start + Vector3.new(0, high * Gravity.ease(k * 1.8), 0)
 			local fall = math.clamp((k - 0.55) / 0.45, 0, 1) ^ 2
 			part.CFrame = CFrame.new(up:Lerp(head(), fall)) * CFrame.Angles(4 * k + i, 3 * k, i)
-			part.Size = Vector3.new(wide, wide * 0.7, wide * 1.2) * (1 - 0.75 * fall)
+			part.Size = whole * (1 - 0.75 * fall)
 			Gravity.clear(part)
 		end, function()
 			part:Destroy()
@@ -656,10 +692,9 @@ end
 -- Broken stones thrown up out of the ground, which tumble, fall back and shrink away.
 function Gravity.fling(floor: Kit.Floor, amount: number, speed: number, size: number)
 	for i = 1, amount do
-		local part = Gravity.stone(floor)
-		local wide = size * (0.35 + 0.65 * math.random() ^ 2)
-		local whole = Vector3.new(wide, wide * (0.35 + 0.4 * math.random()), wide * (1 + 0.8 * math.random()))
-		part.Size, part.Transparency, part.Parent = whole, 0, Kit.folder()
+		local part = Gravity.stone(floor, size * (0.5 + 0.8 * math.random() ^ 2))
+		local whole = part.Size
+		part.Transparency = 0
 		local turn = (i + math.random()) / amount * 2 * math.pi
 		local out = Vector3.new(math.cos(turn), 0, math.sin(turn)) * (0.35 + 0.5 * math.random())
 		local go = (out + Vector3.new(0, 0.6 + 0.4 * math.random(), 0)) * speed

@@ -65,6 +65,15 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 	Sounds.play("star_glitter", heart, 0.6)
 end
 
+-- How far a ball at `at` has to come down so that it is whole in the picture of this client.
+local function overEdge(at: Vector3, radius: number): number
+	local camera = workspace.CurrentCamera
+	local view = camera.CFrame
+	local spot = view:PointToObjectSpace(at)
+	local edge = 0.92 * math.tan(math.rad(camera.FieldOfView / 2))
+	return (spot.Y + radius * 1.15 + spot.Z * edge) / math.max(view.UpVector.Y - edge * view.LookVector.Y, 0.3)
+end
+
 -- `from` is the head of the hammer, `at` the ground in the middle, `size` how much larger than a person the caught are,
 -- `lift` how much higher the hole hangs so that it clears a giant.
 return function(char: Model, from: Vector3, at: Vector3, size: number, lift: number, scale: number, caught: { Model })
@@ -73,21 +82,17 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, lift: num
 	local camera = workspace.CurrentCamera
 	local beyond = if near and camera then (at - camera.CFrame.Position) * Vector3.new(1, 0, 1) else Vector3.zero
 	beyond = if beyond.Magnitude > 0.1 then beyond.Unit * 13 * size else Vector3.zero
-	local high = at + beyond + Vector3.new(0, if near then 8 * size else 10 * size + lift, 0)
+	local high = at + beyond + Vector3.new(0, if near then 8 * size else 8.5 * size + lift, 0)
 	local low = at + Vector3.new(0, 5 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
 	local fall = Gravity.fall(11 * size, 0.5, VIOLET)
 
-	type Stone = { part: Part, angle: number, far: number, late: number, rise: number }
+	type Stone = { part: BasePart, angle: number, far: number, late: number, rise: number }
 	local stones: { Stone } = {}
 	for i = 1, STONES do
-		local part = Gravity.stone(floor)
-		local wide = (0.35 + math.random()) * 0.75 * size
-		part.Size = Vector3.new(wide, wide * 0.7, wide * 1.2)
-		part.Parent = Kit.folder()
 		table.insert(stones, {
-			part = part,
+			part = Gravity.stone(floor, (0.35 + math.random()) * 0.7 * size),
 			angle = i * 2.4,
 			far = (6 + 7 * math.random()) * size,
 			late = (i % 4) * 0.22 + 0.1 * math.random(),
@@ -95,7 +100,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, lift: num
 		})
 	end
 
-	local angle, beat, now, due, arm = 0, 0, 1, 0, 0
+	local angle, beat, now, due, arm, sunk = 0, 0, 1, 0, 0, 0
 	Sounds.play("star_open", from, 1)
 	if floor then
 		Kit.crater(floor, 5 * size, 8, 1.4, false)
@@ -121,7 +126,11 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, lift: num
 			* size
 			* (1 + 0.22 * math.exp(-since * 11))
 		now += (want - now) * (1 - math.exp(-dt * 14))
-		local there = from:Lerp(high, Gravity.ease(t / 0.32)):Lerp(low, gone ^ 2)
+		-- it grows in the picture, never out of its top edge
+		local over = overEdge(high, 0.6 * math.max(now, SIZES[1] * size))
+		sunk += (math.clamp(over, 0, high.Y - low.Y) - sunk) * (1 - math.exp(-dt * 10))
+		local hang = high - Vector3.new(0, sunk, 0)
+		local there = from:Lerp(hang, Gravity.ease(t / 0.32)):Lerp(low, gone ^ 2)
 		local wide = now * (1 - gone ^ 2)
 		angle += dt * (5 + 7 * t + 30 * gone)
 		hole.place(there, math.max(wide, 0.05), angle, if gone < 1 then 1 else 0)

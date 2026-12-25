@@ -123,7 +123,15 @@ local function heave(joints: { [string]: Motor6D }, up: number)
 	add(joints["Right Shoulder"], CFrame.Angles(up, 0, 0))
 end
 
-local function knock(joints: { [string]: Motor6D }, reel: Reel, now: number): boolean
+-- First person: the head stands low at the left of the view, so the wielder sees who strikes.
+local function duck(joints: { [string]: Motor6D }, low: number)
+	add(joints.RootJoint, CFrame.new(0, -0.8 * low, 0) * CFrame.Angles(0, 0.8 * low, 0))
+	heave(joints, -0.62 * low)
+end
+
+-- `ducked`: only in first person, how low the guard stands. There a blow drives the hammer further down and to the left,
+-- away from the eye; from outside it is thrown up.
+local function knock(joints: { [string]: Motor6D }, reel: Reel, now: number, ducked: number?): boolean
 	local t = now - reel.from
 	local seconds = if reel.broken then BROKEN_SECONDS else BLOCK_SECONDS
 	if t >= seconds or now >= reel.stop + 0.12 then
@@ -133,7 +141,9 @@ local function knock(joints: { [string]: Motor6D }, reel: Reel, now: number): bo
 	local hold = if reel.broken then 0.5 else 0.08
 	local hit = Gravity.ease(t / rise) * (1 - Gravity.ease((t - hold) / (seconds - hold)))
 	hit *= 1 - math.clamp((now - reel.stop) / 0.12, 0, 1)
-	if reel.broken then
+	if ducked then
+		duck(joints, if reel.broken then math.max(1.35 * hit - ducked, 0) else 0.35 * hit)
+	elseif reel.broken then
 		lend(joints, "guardBreak", t / seconds * MoveAnims.length("guardBreak"), hit)
 		add(joints.RootJoint, CFrame.Angles(0, -0.75 * hit, 0))
 		heave(joints, 0.95 * hit)
@@ -222,14 +232,15 @@ local RIVER: Kit.Spec = { -- star dust the head leaves behind in a swing
 
 local GRAIN: Kit.Spec = { -- comes loose from a claw of the head and falls into the hole
 	texture = Kit.T.dot,
-	size = { 0.08, 0.3, 0.2, 0.04 },
-	life = { 0.6, 1 },
-	speed = { 1.1, 2 },
-	spread = 24,
-	emission = 0.9,
-	brightness = 2.4,
-	shades = { 0, 0.4 },
-	alpha = { 0.3, 0, 0.2 },
+	size = { 0.12, 0.34, 0.26, 0.05 },
+	life = { 1, 1.4 },
+	speed = { 1.3, 1.9 },
+	spread = 14,
+	emission = 0.55, -- not all light: by day it has to stand out from pale grass
+	brightness = 2.6,
+	shades = { 0, 0.3 },
+	alpha = { 0.3, 0, 0, 0.3 },
+	zOffset = 0.9, -- on the plate, not inside it
 	locked = true,
 }
 local VEIL: Kit.Spec = { -- a torn shred of violet gas drawn along with it
@@ -274,11 +285,12 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	for i, plate in plates do
 		local at = Instance.new("Attachment")
 		local spot = plate.home.Position
-		at.CFrame = Kit.facing(spot, (HEAD - spot).Unit)
+		local way = (HEAD - spot).Unit
+		at.CFrame = Kit.facing(spot - way * 0.5, way) -- from the tip of the claw
 		at.Parent = handle
 		table.insert(loose, at)
 		for list, spec in { [grains] = GRAIN, [veils] = VEIL } :: { [{ ParticleEmitter }]: Kit.Spec } do
-			local e = Kit.emitter(spec, if spec == VEIL then VIOLET elseif i % 2 == 0 then GOLD else MAGENTA, 1)
+			local e = Kit.emitter(spec, if spec == VEIL then VIOLET elseif i % 2 == 0 then GOLD else VIOLET, 1)
 			e.Rate, e.Enabled, e.Parent = 0, true, at
 			table.insert(list, e)
 		end
@@ -330,14 +342,14 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		shield += ((if holding and goal > 0 then 1 else 0) - shield) * (1 - math.exp(-dt * 16))
 
 		local steel = if pose then pose.at else handle.CFrame
-		local low = if shield > 0.01 and char == Players.LocalPlayer.Character and ViewAngle.first() then shield else 0
+		local eyes = char == Players.LocalPlayer.Character and ViewAngle.first()
+		local low = if eyes and shield > 0.01 then shield else 0
 		if pose and root and (s.reel or low > 0) then
 			local was = armOf(joints)
-			if low > 0 then -- the head stands low at the side of the view, so the wielder sees who strikes
-				add(joints.RootJoint, CFrame.new(0, -0.8 * low, 0) * CFrame.Angles(0, 0.8 * low, 0))
-				heave(joints, -0.62 * low)
+			if low > 0 then
+				duck(joints, low)
 			end
-			if s.reel and not knock(joints, s.reel, now) then
+			if s.reel and not knock(joints, s.reel, now, if eyes then low else nil) then
 				s.reel = nil
 			end
 			local base = (root :: BasePart).CFrame
@@ -359,7 +371,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		fall.dust.Rate = level * (16 + 34 * full + 50 * shield)
 		fall.lines.Rate = level * (2 + 12 * full + 34 * shield) * held.scale
 		for i, e in grains do
-			e.Rate = level * (9 + 9 * full + 26 * shield + 30 * s.kick)
+			e.Rate = level * ((if eyes then 7 else 15) + 9 * full + (if eyes then 14 else 26) * shield + 30 * s.kick)
 			veils[i].Rate = level * (2.2 + 2.5 * full + 4 * shield)
 		end
 		if trickle then
@@ -370,7 +382,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		local joint = joints.RootJoint
 		if joint and root and #shards > 0 then
 			local back = (root :: BasePart).CFrame * joint.C0 * joint.Transform * joint.C1:Inverse()
-			local hide = char == Players.LocalPlayer.Character and ViewAngle.first()
+			local hide = eyes
 			for i, shard in shards do
 				local sway = Vector3.new(0, 0.14 * math.sin(clock * 1.5 + i * 2.1), 0.08 * math.cos(clock * 1.1 + i))
 				local spot = back * (shard.home + sway)
