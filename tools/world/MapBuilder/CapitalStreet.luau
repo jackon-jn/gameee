@@ -362,6 +362,7 @@ local function arrival(Kit: any, parent: Instance, HL: any, CL: any)
 	for _, at in s.pads do
 		local pad = Instance.new("SpawnLocation")
 		pad.Name = "ArrivalPad"
+		pad:AddTag("ArrivalPad")
 		pad.Size = V3(s.padSize, 1, s.padSize)
 		pad.Anchored = true
 		pad.Neutral = true
