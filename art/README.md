@@ -62,3 +62,7 @@ The kit sets only a preview colour; the Studio placement script sets `Material` 
 | Hay | Fabric | 214,178,96 |
 | ClothGreen | Fabric | 60,120,70 |
 | Canvas | Fabric | 124,100,72 |
+
+## Mounts
+
+`mounts/horse.py` builds the horse: one skinned mesh of 5,996 triangles, 26 bones, four coat pictures, and `src/shared/HorseBones.luau`. Run `Blender -b -P art/mounts/horse.py -- <picture folder> [quick] [out=<export folder>]`. Uploaded to the game's group: mesh `114415891775125`; the coats' picture ids are in `Shared.MountConfig`.
