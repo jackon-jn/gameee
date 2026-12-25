@@ -244,3 +244,26 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Zero Second
+
+**To be changed before a public release:** the sword (`art/zerosecond/`, our own Blender models) follows a picture of Riot Games' Master Yi from League of Legends.
+
+Motion (`src/shared/WeaponPacks/ZeroSecond/Motion.luau`, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/zerosecond.md`): Mesh2Motion animation library, CC0 1.0 (https://github.com/Mesh2Motion/mesh2motion-app); Quaternius, Universal Animation Library 1, CC0 1.0 (https://quaternius.itch.io); blows 3 to 6 were made for this weapon with NVIDIA's motion model Kimodo (NVIDIA Open Model License, not CC0).
+
+Sounds that other users uploaded to Roblox and made public, used by asset id (`zerosecond_freeze` is from Roblox's licensed library, Pro Sound Effects). **The pages of the others state no licence, and some may be ripped from games or anime. Settle or replace them before a public release.**
+
+| Sounds | Asset ids |
+|---|---|
+| Cut (`zerosecond_cut`) | 73092726819790, 138197788197920, 83608346371642 |
+| Hit (`zerosecond_hit`) | 105869039864784, 132354344865638 |
+| A hanging cut lands (`zerosecond_land`) | 81987632785789, 102007042444066 |
+| The stopped second (`zerosecond_freeze`) | 9120061266 |
+| Drawn cut of the summon (`zerosecond_iai`) | 99190005176058 |
+| Ten cuts land (`zerosecond_rapid`) | 118948126704998 |
+| Last cut (`zerosecond_final`) | 122932269047953 |
+| Weight of the last cut (`zerosecond_deep`) | 123215208581793 |
+| Sheath (`zerosecond_click`) | 84520031569511 |
+| Perfect block (`zerosecond_parry`) | 88860023597642 |
+| Draw (`zerosecond_draw`) | 96135627921199 |
+| Step out of time (`zerosecond_vanish`) | 86477582722910 |
