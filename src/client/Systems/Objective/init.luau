@@ -124,6 +124,7 @@ local function target(n: number, from: Vector2): Vector2?
 	return nearest(from, points)
 end
 
+-- G, D-pad up and the phone's "..." menu: pages fly toward the current goal.
 local function guide()
 	local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
 	if not root or not root:IsA("BasePart") or os.clock() - lastGuide < COOLDOWN then
@@ -191,18 +192,7 @@ local function makeInput()
 	end)
 end
 
-local function makeButton(screen: ScreenGui)
-	local button = Theme.touchButton(screen, "Guide", "Compass")
-	button.Activated:Connect(guide)
-	local function show()
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		button.Visible = touch
-		button.Position = Theme.touchRowPosition(2)
-	end
-	show()
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(show)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(show)
-end
+Objective.guide = guide
 
 function Objective.start()
 	local screen = Theme.screen("Objective", 5)
@@ -216,7 +206,6 @@ function Objective.start()
 	Minimap.resized:Connect(refresh)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(refresh)
 	player:GetAttributeChangedSignal("StoryStep"):Connect(refresh)
-	makeButton(Theme.screen("GuideButton", 4)) -- the touch row is laid out on a full screen, like MapButton
 	makeInput()
 	MemoryBook.onChanged(refresh)
 	player:GetAttributeChangedSignal("TrackedQuest"):Connect(refresh)
