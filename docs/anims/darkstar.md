@@ -25,9 +25,9 @@ Seconds are at attack speed 1. The plates of the head open wider and the ring tu
 | 4 | `DarkStarLeap` | leap of 7 studs and a slam that breaks the ground | 0.43 to 0.57 s | 0.54 s | 0.86 s |
 | 5 | `DarkStarCollapse` | hammer held high while the head breathes in, then the greatest slam; with a full weapon the summon | 0.86 to 1.02 s | 0.99 s | 1.50 s |
 
-- Every hit has two beats: for 0.07 s lines of light run into the struck place, then a star, short rays, violet dust and crystal splinters burst out of it. The big ones add one coloured ring.
+- Every hit has two beats: for 0.07 s lines of light run into the struck place, then a star, short rays, violet dust and crystal splinters burst out of it. The big ones add dust that rolls out low over the ground.
 - Every hit drags its target up to 3 studs nearer (`pull = 30`).
-- One long crescent runs along the way the head took, pointed at both ends: dark violet under torn magenta streaks under a thin gold rim. Loose dust falls after the head.
+- One long crescent runs along the way the head took, pointed at both ends: dark violet under torn magenta streaks under a thin gold rim. Loose dust falls after the head. In first person the hammer swings round the eye, so the same cut is drawn whole before the eye, running the way the hammer runs.
 - The slam of the fourth blow opens a wide violet crack with light from below; stones break out of the ground, hang for a moment and are drawn into the head.
 
 ## The full weapon: Stellar Collapse
@@ -37,7 +37,7 @@ Four hits fill it, the fifth blow lets the hole out. Radius 16, everyone near is
 2. 0.35, 0.70, 1.05 s: three beats. With each the hole grows a step, light rushes in from all round, and stones of the real ground are torn up and swallowed.
 3. 1.20 s: it falls in on itself, faster and faster.
 4. 1.35 s: one small star is left. A tenth of a second of quiet.
-5. 1.45 s: it explodes. White-gold star, long rays, a torn shell of crystal and violet gas in all directions, a gold ring over the ground and a tilted magenta one, crater. The marks on the ground fade within about a second and a half.
+5. 1.45 s: it explodes. White-gold star, long rays, a torn shell of crystal and violet gas in all directions, violet dust rolling out over the ground, crater. The marks on the ground fade within about a second and a half.
 
 The screen never goes black, grey or white: only a short violet tint and a pull of the lens for the wielder.
 
@@ -49,10 +49,10 @@ Passives: **Tidal Force** (30 % of the damage to those beside the target), **Acc
 - **On the back:** visible and quiet; only the ring of fire turns, slowly.
 
 ## Worn while it is held
-The plates breathe. Dust and thin lines of light fall into the hole. One to four crystal splinters are caught in its orbit, one for each quarter it has eaten. After 6 s without a blow it forgets them. Grains and shreds of violet gas come loose from every plate and fall into the hole, and a few gold grains run down the arm that carries it.
+The plates breathe. Dust and thin lines of light fall into the hole. One to four crystal splinters are caught in its orbit, one for each quarter it has eaten. After 6 s without a blow it forgets them. Grains and shreds of violet gas come loose from every plate and fall into the hole, and a few gold grains run down the arm that carries it. Three crystal shards hover over the free shoulder, point at the hole, and lose a thread of dust to it.
 
 ## Holding and block
-Right mouse button. The head is held out in front, the ring turns to face the enemy and widens: the blow stops as light before the hole, bends into it and is gone, the wielder slides back a little (**Horizon**, 5 % gets through, 24 stamina). Met within 0.18 s it gives the blow back as a flat ring and a burst of splinters. Broken, the plates are thrown apart and everything it had caught is lost.
+Right mouse button. The head is held out in front, the ring turns to face the enemy and widens: the blow stops as light before the hole, bends into it and is gone, the wielder slides back a little and both arms give way (the recoil is a share of the sourced clip `hurt1`) (**Horizon**, 5 % gets through, 24 stamina). Met within 0.18 s it gives the blow back as a flat ring and a burst of splinters. Broken, the plates are thrown apart, everything it had caught is lost, and the hammer is knocked aside with the whole body behind it (the sourced clip `guardBreak`). In first person the head stands to one side, so the attacker stays in view.
 
 ## Sound
 Low, slow anime swings, a sucked-in breath before the blow lands, then a deep boom. No steel and no bells. Ids and roles: `Client.WeaponPacks.DarkStar.Sounds`.
