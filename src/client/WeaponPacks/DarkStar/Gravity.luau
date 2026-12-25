@@ -12,7 +12,7 @@ local Gravity = {}
 
 Gravity.ID = "DarkStar"
 Gravity.HEAD = Vector3.new(0, 3.05, 0) -- the hole, seen from the hand
-Gravity.GOLD = Color3.fromRGB(255, 158, 40)
+Gravity.GOLD = Color3.fromRGB(255, 134, 34)
 Gravity.PALE = Color3.fromRGB(255, 214, 140)
 Gravity.VIOLET = Color3.fromRGB(150, 58, 255)
 Gravity.MAGENTA = Color3.fromRGB(240, 52, 190)
@@ -250,6 +250,10 @@ function Gravity.hole(): Hole
 				table.insert(parts, { part = part, size = part.Size, disc = if part.Name == "Disc" then 1 else 0 })
 				if part.Name == "Disc" then -- a second, wider and thinner ring, a little behind the first
 					local outer = part:Clone()
+					local skin = outer:FindFirstChildWhichIsA("SurfaceAppearance")
+					if skin then -- the far ring is cooler
+						skin.EmissiveTint, skin.Color = MAGENTA, VIOLET
+					end
 					outer.Parent = model
 					table.insert(parts, { part = outer, size = part.Size, disc = 1.55 })
 				end
@@ -265,7 +269,7 @@ function Gravity.hole(): Hole
 				p.part.CFrame = CFrame.new(at) * Gravity.turned(if p.disc > 1 then angle * 0.6 + 1 else angle)
 				p.part.Transparency = 1 - level
 			end
-			rim.place(Gravity.toEye(at), 0.47 * size, angle * 0.8, level, 0.2 * size)
+			rim.place(Gravity.toEye(at), 0.47 * size, angle * 0.8, level, 0.09 * size)
 		end,
 		drop = function()
 			if model then

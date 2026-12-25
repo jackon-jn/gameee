@@ -131,15 +131,15 @@ local function river(handle: BasePart, width: number, colors: ColorSequence, lif
 	trail.Attachment0, trail.Attachment1, trail.FaceCamera = a, b, true
 	trail.Texture, trail.TextureMode = Kit.T.flameStrip, Enum.TextureMode.Stretch
 	trail.Color, trail.Lifetime, trail.MinLength = colors, life, 0.05
-	trail.LightEmission, trail.LightInfluence, trail.Brightness = light, 0, if light > 0 then 2 else 1
+	trail.LightEmission, trail.LightInfluence, trail.Brightness = light, 0, if light > 0 then 2.4 else 1
 	trail.WidthScale = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 0.7),
 		NumberSequenceKeypoint.new(0.2, 1),
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	trail.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.1),
-		NumberSequenceKeypoint.new(0.6, 0.2),
+		NumberSequenceKeypoint.new(0, if light > 0 then 0 else 0.5), -- the dark layer must not hide the bright ones
+		NumberSequenceKeypoint.new(0.6, if light > 0 then 0.15 else 0.6),
 		NumberSequenceKeypoint.new(1, 0.9),
 	})
 	trail.Enabled = false
@@ -163,9 +163,9 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		end
 	end
 	local rivers = {
-		river(handle, 4.4, ColorSequence.new(DEEP), 0.5, 0),
-		river(handle, 3.4, ColorSequence.new(MAGENTA, VIOLET), 0.44, 0.6),
-		river(handle, 1.3, ColorSequence.new(PALE, GOLD), 0.32, 0.8),
+		river(handle, 4.4, ColorSequence.new(DEEP, VIOLET), 0.5, 0),
+		river(handle, 3.4, ColorSequence.new(MAGENTA, VIOLET), 0.46, 0.8),
+		river(handle, 1.3, ColorSequence.new(PALE, GOLD), 0.38, 0.9),
 	}
 	local mouth = Instance.new("Attachment")
 	mouth.Position, mouth.Parent = HEAD, handle

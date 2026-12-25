@@ -18,23 +18,15 @@ local STONES = 16
 
 local function burst(char: Model, heart: Vector3, ground: Vector3, size: number, scale: number)
 	local up = CFrame.new(heart)
-	Gravity.star(heart, PALE, 7 * size)
+	Gravity.star(heart, GOLD, 5 * size)
 	Gravity.rays(heart, 16, 17 * size, 2.6, 0.5)
 	Kit.shape("ball", {
 		cframe = up,
 		from = Vector3.one * 2,
-		to = Vector3.one * 15 * size,
+		to = Vector3.one * 13 * size,
 		color = VIOLET,
-		life = 0.34,
-		alpha = { 0.35, 0.75, 1 },
-	})
-	Kit.shape("ball", {
-		cframe = up,
-		from = Vector3.one,
-		to = Vector3.one * 7 * size,
-		color = PALE,
-		life = 0.2,
-		alpha = { 0, 0.4, 1 },
+		life = 0.3,
+		alpha = { 0.6, 0.85, 1 },
 	})
 	Gravity.wave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 15 * size, 3, 0.55, GOLD, MAGENTA)
 	task.delay(0.07, Gravity.wave, up * CFrame.Angles(0.5, 0, 0.35), 12 * size, 2, 0.6, MAGENTA, VIOLET)
@@ -114,10 +106,10 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		hole.place(there, math.max(wide, 0.05), angle, if gone < 1 then 1 else 0)
 		belt.place(
 			CFrame.new(there) * CFrame.Angles(0.42, 0, 0.3),
-			wide * 1.25,
+			wide * 1.15,
 			angle * 0.6,
 			0.9 * (1 - gone),
-			0.24 * wide,
+			0.1 * wide,
 			0.25
 		)
 

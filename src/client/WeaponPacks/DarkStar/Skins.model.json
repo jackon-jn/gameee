@@ -146,16 +146,16 @@
     "RoughnessMapContent": "rbxassetid://129645584198160",
     "NormalMapContent": "rbxassetid://123384575928458",
     "EmissiveMaskContent": "rbxassetid://131146194348245",
-    "EmissiveStrength": 0.7,
+    "EmissiveStrength": 0.4,
     "Color": [
      1,
-     0.72,
-     0.34
+     0.5,
+     0.16
     ],
     "EmissiveTint": [
      1,
-     0.55,
-     0.16
+     0.36,
+     0.05
     ]
    }
   },
