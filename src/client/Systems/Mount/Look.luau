@@ -2,8 +2,8 @@
 -- Draws the mounts on this client: one under every player whose attribute "Riding" is on, and one at every waiting
 -- anchor given to add(), each of the kind and skin its MountId and MountSkin name. It hangs from the rider's root by a
 -- Motor6D, so it is never a frame behind. Riders are also seated (R6Pose). Near the camera hooves also beat on the floor
--- they meet and raise dust on dry ground, and a mount rears when its rider's attribute "MountRear" is stamped. Nothing
--- runs without a mount.
+-- they meet and raise dust on dry ground, a mount rears when its rider's attribute "MountRear" is stamped, and a sea
+-- mount splashes in and out of the water and trails bubbles under it. Nothing runs without a mount.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -13,9 +13,12 @@ local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local Horse = require(script.Parent.Horse)
 local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local R6Pose = require(script.Parent.Parent.Parent.R6Pose)
+local Shark = require(script.Parent.Shark)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local StepSounds = require(ReplicatedStorage.Shared.StepSounds)
+local SwimFx = require(script.Parent.Parent.OceanSwim.Fx)
 local Visuals = require(script.Parent.Parent.Ecosystem.Visuals)
+local depthAt = require(ReplicatedStorage.Shared.WaterDepth)
 
 local STILL = 1 -- studs a second below which the mount stands
 local DUST_FROM = 8
@@ -33,6 +36,11 @@ local HOOF_PITCH = 0.72 -- of a person's step: heavier
 local WET, WET_PITCH = 0.25, 1.6 -- a hoof in water: volume, and a pitch that keeps the splash short
 local OTHERS = 0.45 -- how loud the hooves of the mounts of others are
 
+local AIRBORNE, SUNK = 2.5, 1.5 -- studs the water line of a sea mount is over and under the surface to count as such
+local SPLASH, SPLASH_EVERY = 1.8, 0.4 -- of a swimmer's splash; seconds between two
+local BUBBLES_FROM = 6 -- studs a second
+local BUBBLES = Color3.fromRGB(205, 222, 230)
+
 local BEATS = 2 -- bobs a second at full speed, as the rider's motions in R6Pose
 
 type Gait = { pose: string, lift: number, pitch: number }
@@ -45,8 +53,9 @@ type Drawn = {
 	row: MountConfig.Mount,
 	model: Model,
 	horse: Horse.Body?, -- a skinned one, which moves its own legs; the others are only rocked
+	shark: Shark.Body?,
 	motor: Motor6D, -- from the root it hangs from to the mount's body
-	dust: ParticleEmitter,
+	dust: ParticleEmitter, -- a sea mount's are bubbles
 	speed: number,
 	phase: number,
 	rearedAt: number, -- os.clock
@@ -54,6 +63,8 @@ type Drawn = {
 	aloft: boolean, -- off the ground long enough for its landing to be heard
 	far: boolean, -- past the detail range, already put to stand
 	heavy: boolean, -- whether the last hoof had the bass under it
+	level: string?, -- where a sea mount was a frame ago: "air", "surface" or "under"
+	splashedAt: number, -- os.clock
 	posed: Model?, -- the rider figure now seated, and in which motion
 	pose: string,
 }
@@ -86,6 +97,24 @@ local function makeDust(model: Model): ParticleEmitter
 	at.Parent = model.PrimaryPart
 	e.Parent = at
 	at.WorldCFrame = CFrame.new(0, 0.2, 0)
+	return e
+end
+
+local function makeBubbles(model: Model): ParticleEmitter
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled = false
+	e.Texture = "rbxasset://textures/whiteCircle.png"
+	e.Color = ColorSequence.new(BUBBLES)
+	e.Rate = 40
+	e.Lifetime = NumberRange.new(0.8, 1.8)
+	e.Speed = NumberRange.new(0.5, 2)
+	e.SpreadAngle = Vector2.new(180, 180)
+	e.Acceleration = Vector3.new(0, 3, 0)
+	e.Size = NumberSequence.new(0.25, 0.6)
+	e.Transparency = NumberSequence.new(0.45, 1)
+	e.LightInfluence = 1
+	e.Shape = Enum.ParticleEmitterShape.Box
+	e.Parent = model.PrimaryPart -- all along the body
 	return e
 end
 
@@ -155,6 +184,21 @@ local function beat(kind: StepSounds.Kind, hit: RaycastResult, speed: number, lo
 	end
 end
 
+-- A sea mount near the camera. `line`: where its water line is now.
+local function swim(d: Drawn, shark: Shark.Body, line: Vector3, turn: number, share: number, loud: number, dt: number)
+	local low = line - Vector3.new(0, AIRBORNE, 0)
+	local over = depthAt(low)
+	local level = if not over then "air" elseif over > AIRBORNE + SUNK then "under" else "surface"
+	if d.level and level ~= d.level and os.clock() - d.splashedAt > SPLASH_EVERY then
+		d.splashedAt = os.clock()
+		SwimFx.splash(low + Vector3.new(0, over or 0, 0), SPLASH, loud * AudioMix.CUES.Splash.volume)
+	end
+	d.level = level
+	d.leap += ((if level == "air" then 1 else 0) - d.leap) * (1 - math.exp(-AIR * dt))
+	d.dust.Enabled = level == "under" and d.speed > BUBBLES_FROM
+	Shark.pose(shark, d.speed, share, turn, d.leap, dt)
+end
+
 local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
 	local figure = if source:IsA("Player") then source.Character else nil
 	local part = if source:IsA("Player") then figure and figure:FindFirstChild("HumanoidRootPart") else source
@@ -184,6 +228,8 @@ local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
 	if away > MountConfig.DETAIL_RANGE then -- only a shape from here
 		if d.horse and not d.far then
 			Horse.pose(d.horse, row, 0, 0, 0, dt) -- on four legs, not stopped in mid-stride
+		elseif d.shark and not d.far then
+			Shark.pose(d.shark, 0, 0, 0, 0, dt)
 		end
 		d.far = true
 		d.motor.Transform = CFrame.identity
@@ -192,7 +238,11 @@ local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
 	end
 	d.far = false
 
+	local loud = if source == Players.LocalPlayer then 1 else OTHERS
 	local hooves = (part.CFrame * d.motor.C0).Position
+	if d.shark then
+		return swim(d, d.shark, hooves, part.AssemblyAngularVelocity.Y, share, loud, dt)
+	end
 	local hit = workspace:Raycast(hooves + Vector3.yAxis, Vector3.new(0, -3, 0), ground)
 	local landed = hit ~= nil and d.aloft
 	d.leap += ((if hit then 0 else 1) - d.leap) * (1 - math.exp(-AIR * dt))
@@ -219,7 +269,6 @@ local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
 	d.dust.Enabled = hit ~= nil and d.speed > DUST_FROM and hit.Material ~= Enum.Material.Water
 	if hit and (landed or steps > 0) then
 		local own = source == Players.LocalPlayer
-		local loud = if own then 1 else OTHERS
 		d.heavy = own and not d.heavy -- a gallop with bass under every hoof fills a phone's voices and cuts other sounds
 		if landed then
 			beat(StepSounds.land, hit, math.max(d.speed, row.trot), loud, true) -- a jump on the spot comes down too
@@ -251,9 +300,11 @@ function Look.add(source: Instance)
 		return
 	end
 	local skin = row.skins[source:GetAttribute("MountSkin") :: any] or row.skins[row.skin]
-	local horse = if skin.coat then Horse.build(skin.coat) else nil
-	if skin.coat and not horse then
-		if not Horse.load() then
+	local body = if row.kind == "Water" then Shark else Horse
+	local horse = if skin.coat and body == Horse then Horse.build(skin.coat) else nil
+	local shark = if skin.coat and body == Shark then Shark.build(skin.coat) else nil
+	if skin.coat and not horse and not shark then
+		if not body.load() then
 			task.wait(RETRY)
 		end
 		if wanted(source) then
@@ -264,6 +315,8 @@ function Look.add(source: Instance)
 	local model: Model
 	if horse then
 		model = horse.model
+	elseif shark then
+		model = shark.model
 	else
 		local look = Visuals.build(skin.look :: string)
 		Visuals.pose(look, CFrame.identity, 0)
@@ -273,8 +326,9 @@ function Look.add(source: Instance)
 		row = row,
 		model = model,
 		horse = horse,
+		shark = shark,
 		motor = hang(model, row.seat),
-		dust = makeDust(model),
+		dust = if row.kind == "Water" then makeBubbles(model) else makeDust(model),
 		speed = 0,
 		phase = 0,
 		rearedAt = -math.huge,
@@ -282,11 +336,16 @@ function Look.add(source: Instance)
 		aloft = false,
 		far = false,
 		heavy = false,
+		level = nil,
+		splashedAt = 0,
 		posed = nil,
 		pose = "",
 	}
 	if not conn then
 		conn = RunService.PreRender:Connect(frame)
+	end
+	if row.kind == "Water" and source:IsA("BasePart") then -- up from below, at a call that has its own sound
+		SwimFx.splash(source.Position - Vector3.new(0, row.seat, 0), SPLASH, 0)
 	end
 end
 
@@ -295,12 +354,12 @@ function Look.rear(player: Player)
 	local d = herd[player]
 	local figure = player.Character
 	local root = figure and figure:FindFirstChild("HumanoidRootPart")
-	if not d or not figure or not root or not root:IsA("BasePart") then
+	local cry = d and d.row.sounds.rear
+	if not d or not cry or not figure or not root or not root:IsA("BasePart") then
 		return
 	end
 	d.rearedAt = os.clock()
 	R6Pose.play(figure, "RideRear", 1)
-	local cry = d.row.sounds.rear
 	local loud = AudioMix.CUES[cry].volume * (if player == Players.LocalPlayer then 1 else OTHERS)
 	Sounds.play(cry, root, loud, MountConfig.DETAIL_RANGE)
 end
