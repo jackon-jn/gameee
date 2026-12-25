@@ -11,7 +11,7 @@ local ViewAngle = require(Client.ViewAngle)
 local Gravity = require(script.Parent.Gravity)
 local Sounds = require(script.Parent.Sounds)
 
-local GOLD, PALE, VIOLET, MAGENTA, DEEP = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, Gravity.MAGENTA, Gravity.DEEP
+local GOLD, PALE, VIOLET, MAGENTA = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, Gravity.MAGENTA
 local BEATS, BURST = { 0.35, 0.7, 1.05 }, 1.45
 local SHRINK, QUIET = 1.2, 1.35 -- it begins to fall in, it is gone
 local SIZES = { 4, 5.2, 6.4, 7.6 } -- of the hole, before and after each beat
@@ -40,7 +40,7 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 	Kit.burst(Gravity.NEBULA, up, MAGENTA, 1.7 * size, 9)
 	Kit.burst(Gravity.TWINKLE, up, GOLD, 1.5 * size, math.ceil(22 * scale))
 	task.delay(0.35, Kit.burst, Gravity.TWINKLE, up, PALE, 1.7 * size, math.ceil(16 * scale))
-	Kit.flash(heart, VIOLET, 40)
+	Kit.flash(heart, VIOLET, 18)
 	Cinema.flash(char, VIOLET, 0.22)
 	Feel.shake(1.1, heart, 70)
 	local floor = Kit.floor(ground + Vector3.new(0, 2, 0))
@@ -58,7 +58,7 @@ end
 return function(char: Model, from: Vector3, at: Vector3, size: number, scale: number, caught: { Model })
 	-- a wearer who looks out of their own head stands under the rings: there the hole is smaller and hangs higher
 	local near = ViewAngle.first()
-	local high = at + Vector3.new(0, (if near then 9.5 else 11) * size, 0)
+	local high = at + Vector3.new(0, (if near then 9.5 else 10) * size, 0)
 	local low = at + Vector3.new(0, 5 * size, 0)
 	local floor = Kit.floor(at + Vector3.new(0, 2, 0))
 	local hole = Gravity.hole()
@@ -67,11 +67,9 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 	type Stone = { part: Part, angle: number, far: number, late: number, rise: number }
 	local stones: { Stone } = {}
 	for i = 1, STONES do
-		local part = Kit.part("Stone")
-		local wide = (0.5 + math.random()) * 0.8 * size
+		local part = Gravity.stone(floor)
+		local wide = (0.35 + math.random()) * 0.75 * size
 		part.Size = Vector3.new(wide, wide * 0.7, wide * 1.2)
-		part.Color = if floor then floor.color else DEEP
-		part.Material = if floor then floor.material else Enum.Material.Slate
 		part.Parent = Kit.folder()
 		table.insert(stones, {
 			part = part,
@@ -104,7 +102,7 @@ return function(char: Model, from: Vector3, at: Vector3, size: number, scale: nu
 		local gone = math.clamp((t - SHRINK) / (QUIET - SHRINK), 0, 1)
 		local since = if beat > 0 then t - BEATS[math.min(beat, #BEATS)] else 9
 		local want = SIZES[math.min(beat + 1, #SIZES)]
-			* (if near then 0.55 else 1)
+			* (if near then 0.55 else 0.85)
 			* size
 			* (1 + 0.22 * math.exp(-since * 11))
 		now += (want - now) * (1 - math.exp(-dt * 14))

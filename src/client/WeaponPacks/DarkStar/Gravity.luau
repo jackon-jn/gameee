@@ -256,6 +256,7 @@ local LAYERS: { Layer } = {
 }
 local JOINTS = 8 -- a layer is this many short beams on one circle: one smooth outline, pointed at both ends
 local WIDEST = math.rad(230) -- longer cuts would come round behind the wielder, before the camera
+local LEAST = math.rad(165) -- shorter ones look like a leaf, not like a cut
 local OPEN = 0.55 -- how much of its face a cut shows to the one who fights, at least (0 edge-on, 1 all)
 local LINGER = 0.34 -- seconds a cut lives on after the swing
 
@@ -285,7 +286,7 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 	if path.thrust then
 		return
 	end
-	local sweep = math.min(path.sweep, WIDEST)
+	local sweep = math.clamp(path.sweep, LEAST, WIDEST) -- the head end stays where the hammer stops
 	local frame = path.frame * CFrame.Angles(0, 0, (path.sweep - sweep) / 2)
 	local camera = workspace.CurrentCamera
 	local view = if camera
@@ -348,7 +349,7 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 	Gravity.run(life, function(_, _, t)
 		hub.CFrame = root.CFrame * frame
 		local head = math.min(t / swing, 1)
-		local late = math.clamp((t - swing * 0.75) / (life - swing * 0.75), 0, 1)
+		local late = math.clamp((t - swing * 0.9) / (life - swing * 0.9), 0, 1)
 		local tail = math.min(late ^ 1.8, head)
 		local full = width * math.clamp((head - tail) * 2.2, 0, 1) -- a short cut is a narrow one
 		local gone = math.clamp((t - swing) / LINGER, 0, 1)
@@ -578,12 +579,32 @@ function Gravity.star(at: Vector3, color: Color3, size: number)
 	Kit.burst(SoulKit.STAR, CFrame.new(at), color, if ViewAngle.first() then size * 0.32 else size, 1)
 end
 
+-- The same star on the head of the hammer `handle`: it goes where the head goes.
+function Gravity.spark(handle: BasePart, color: Color3, size: number)
+	local at = Instance.new("Attachment")
+	at.Position, at.Parent = Gravity.HEAD, handle
+	local star = Kit.emitter(SoulKit.STAR, color, if ViewAngle.first() then size * 0.32 else size)
+	star.LockedToPart, star.Rate, star.Parent = true, 0, at
+	star:Emit(1)
+	task.delay(0.5, at.Destroy, at)
+end
+
+-- Broken stone, not bricks: whole blocks are the exception.
+local SHAPES = { Enum.PartType.CornerWedge, Enum.PartType.Wedge, Enum.PartType.CornerWedge, Enum.PartType.Block }
+function Gravity.stone(floor: Kit.Floor?): Part
+	local part = Kit.part("Stone")
+	part.Shape = SHAPES[math.random(#SHAPES)]
+	part.Color = if floor then floor.color:Lerp(DEEP, 0.35 * math.random()) else DEEP
+	part.Material = if floor then floor.material else Enum.Material.Slate
+	return part
+end
+
 -- Stones that break out of the ground round `floor`, hang for a moment and are drawn into the head.
 function Gravity.lift(floor: Kit.Floor, amount: number, radius: number, size: number, head: () -> Vector3)
 	for i = 1, amount do
-		local part = Kit.part("Stone")
-		local wide = size * (0.6 + 0.6 * math.random())
-		part.Size, part.Color, part.Material = Vector3.new(wide, wide * 0.7, wide * 1.2), floor.color, floor.material
+		local part = Gravity.stone(floor)
+		local wide = size * (0.45 + 0.85 * math.random())
+		part.Size = Vector3.new(wide, wide * 0.7, wide * 1.2)
 		part.Transparency, part.Parent = 0, Kit.folder()
 		local turn = i / amount * 2 * math.pi + math.random()
 		local far = radius * (0.5 + 0.5 * math.random())

@@ -59,7 +59,7 @@ local function slam(held: Worn.Held, whole: boolean)
 	Kit.crater(floor, 5 * size, 11, 2.5, true)
 	Kit.mark(floor, Kit.T.crack, 15 * size, 2.2, VIOLET, 0) -- light from below: a wide violet crack, a hot one in it
 	Kit.mark(floor, Kit.T.crack, 9 * size, 1.6, GOLD, 0.1)
-	Kit.flash(at + Vector3.new(0, 1.5, 0), VIOLET, 22)
+	Kit.flash(at + Vector3.new(0, 1.5, 0), VIOLET, 14)
 	Kit.fling(floor, 10, 32, 0.8)
 	Gravity.lift(floor, 9, 6.5 * size, 0.95 * size, function()
 		return held.root.CFrame * Gravity.HEAD
@@ -137,7 +137,7 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 	task.delay(GULP, function()
 		Gravity.star(front, GOLD, 1.9 * might)
 		Gravity.star(front, PALE, 1.1 * might)
-		Kit.flash(front, GOLD, 18)
+		Kit.flash(front + Vector3.new(0, 1.5, 0), GOLD:Lerp(VIOLET, 0.5), 9)
 		Gravity.rays(front, if heavy then 13 else 9, 8.5 * might, 1.1 * size, 0.24)
 		local throw = Kit.facing(front, (away + Vector3.new(0, 0.5, 0)).Unit)
 		Kit.shoot(SoulKit.LINES, throw, GOLD, math.ceil((if heavy then 16 else 9) * held.scale), 24, 52)

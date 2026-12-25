@@ -334,7 +334,7 @@ function Worn.reveal(held: Held)
 		end
 		if t > LIT and not lit then
 			lit = true
-			Gravity.star(heart, PALE, 1.1)
+			Gravity.spark(handle, PALE, 0.8)
 		end
 		turned += dt * (8 + 10 * k)
 		local grown = Gravity.ease((t - LIT) / 0.25)
@@ -373,11 +373,11 @@ function Worn.reveal(held: Held)
 		if t >= FORMED and not closed then
 			closed = true
 			s.kick, s.eaten, s.at = 0.7, 0.5, os.clock() - HUNGER + 1
-			Gravity.star(heart, GOLD, 1.7)
-			Gravity.rays(heart, 7, 5, 0.7, 0.22)
+			Gravity.spark(handle, GOLD, 1)
+			Gravity.rays(heart, 7, 5, 0.6, 0.14)
 			Kit.burst(Gravity.NEBULA, CFrame.new(heart), VIOLET, 0.6, 5)
 			Kit.burst(Gravity.TWINKLE, CFrame.new(heart), GOLD, 0.8, 9)
-			Kit.flash(heart, VIOLET, 12)
+			Kit.flash(heart, VIOLET, 9)
 		end
 		if t >= LANDED and not landed then
 			landed = true
