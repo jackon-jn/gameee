@@ -30,7 +30,7 @@ WeatherConfig.MAX_PC, WeatherConfig.MAX_PHONE = 400, 100 -- the brief's caps, ch
 WeatherConfig.SNOW_FROM, WeatherConfig.SNOW_FULL, WeatherConfig.SNOW_CEILING = 290, 330, 1500
 
 -- Lean from straight down, radians, at full weather.
-WeatherConfig.LEAN = { Rain = math.rad(6), Storm = math.rad(18), Snow = math.rad(15), Blizzard = math.rad(62) }
+WeatherConfig.LEAN = { Rain = math.rad(3), Storm = math.rad(6), Snow = math.rad(15), Blizzard = math.rad(62) }
 
 local function smooth(a: number, b: number, v: number): number
 	local t = math.clamp((v - a) / (b - a), 0, 1)

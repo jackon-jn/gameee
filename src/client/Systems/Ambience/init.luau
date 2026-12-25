@@ -52,7 +52,7 @@ local function openAir(at: Vector3): number
 end
 
 local BLEND_SECONDS = 6 -- weather
-local ARRIVAL_PER_HOUR = 6 -- seconds per hour of clock between the golden first minute and the real time
+local HIDE_SECONDS = 1.2 -- fade to black and back, around the jump from the golden first minute to the real hour
 local ZONE_BLEND_SECONDS = 4 -- a region's mood
 local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
 -- the tome menu's character stage: always the same clear moonlit night, whatever the world's hour and weather
@@ -423,6 +423,7 @@ function Ambience.start()
 	workspace:GetAttributeChangedSignal("Eclipse"):Connect(readEclipse)
 	local arrival = 0 -- 1 while a first-time player is held at golden hour, eased back to 0
 	local arrivalOffset = 0 -- hours from the real clock to the golden hour; frozen on release so it cannot flip sides
+	local hiding = false
 	local pending = UPDATE_SECONDS -- first frame updates at once
 	local clockSeen = false
 	local tolledNight = false
@@ -515,9 +516,14 @@ function Ambience.start()
 			if localPlayer:GetAttribute("FirstArrival") == true then
 				arrival = 1
 				arrivalOffset = (LightingPresetConfig.HERO_CLOCK - clockTime + 12) % 24 - 12
-			elseif arrival > 0 then -- the further the real hour, the longer the ease: the sun never whips across the sky
-				arrival =
-					math.max(0, arrival - dt / math.max(BLEND_SECONDS, math.abs(arrivalOffset) * ARRIVAL_PER_HOUR))
+			elseif arrival > 0 and not hiding then -- the sun never moves in sight: the screen darkens, then it jumps
+				hiding = true
+				local fade = TweenInfo.new(HIDE_SECONDS, Enum.EasingStyle.Sine)
+				TweenService:Create(colorGrade, fade, { Brightness = -1 }):Play()
+				task.delay(HIDE_SECONDS, function()
+					arrival, hiding = 0, false
+					TweenService:Create(colorGrade, fade, { Brightness = 0 }):Play()
+				end)
 			end
 			clockTime = (clockTime + arrivalOffset * arrival) % 24
 		end
