@@ -140,7 +140,7 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 				return curve.at(curve.length - long * (1 - s))
 			end,
 			count = 9,
-			width = 4.4 * scale * thin,
+			width = 2.6 * scale * thin,
 			draw = 0.02,
 			wet = 0.02,
 			dry = 0.6,
@@ -149,22 +149,23 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 			edge = 0.8,
 		})
 		local mid = at + UP * 2.5 * big
-		for i = 1, 8 do
-			local a = rad(i * 45 + math.random(-12, 12))
+		-- thin strokes well apart: wide ones run together into one black lump
+		for i = 1, 9 do
+			local a = rad(i * 40 + math.random(-8, 8))
 			local out = Vector3.new(math.cos(a), 0, math.sin(a))
 			local high = (5 + i % 3 * 2.6) * big
 			Ink.stroke({
 				path = bend(
-					mid + out * 1.2,
-					mid + out * 3.2 * big + UP * high * 0.8,
-					mid + out * (5.5 + i % 2 * 2.5) * big + UP * high * 0.75
+					mid + out * 2.2 * big,
+					mid + out * 5 * big + UP * high * 0.5,
+					mid + out * (7 + i % 2 * 3) * big + UP * high
 				),
 				count = 2,
-				width = (2.4 + i % 3 * 0.6) * thin,
+				width = (1.2 + i % 3 * 0.35) * thin,
 				draw = 0.1,
 				wet = 0.04,
 				dry = 0.5,
-				edge = if i % 2 == 0 then 1 else 0,
+				edge = 1,
 				drops = 4,
 			})
 		end

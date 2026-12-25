@@ -176,7 +176,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	local eyes = ViewAngle.first()
 		and root:IsDescendantOf(workspace)
 		and (workspace.CurrentCamera.CFrame.Position - root.Position).Magnitude < 6
-	local width = (WIDTH[step] or 1.8) * (if eyes then 0.32 else 1)
+	local width = (WIDTH[step] or 1.8) * (if eyes then 0.2 else 1)
 	local wet = (WET[step] or 0.26) * (if eyes then 0.5 else 1)
 	local draw = math.clamp((path.to - path.from) / speed, 0.07, 0.15)
 	if path.thrust or step == 5 then
@@ -297,7 +297,7 @@ local function hit(held: Held, target: Model, at: Vector3, step: number, stab: b
 	local lean = (LEAN[step] or 0) + math.random(-8, 8)
 	local near = ViewAngle.first()
 	local k = size * (if near then 0.7 else 1)
-	local thin = if near then 0.4 else 1 -- right before the eye the enemy stays in sight
+	local thin = if near then 0.25 else 1 -- right before the eye the enemy stays in sight
 	mark(
 		frame,
 		lean,
