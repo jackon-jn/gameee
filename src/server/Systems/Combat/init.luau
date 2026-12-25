@@ -369,6 +369,14 @@ local function isWay(_player: Player, aim: any): boolean
 	return typeof(aim) == "Vector3" and finite(aim) and aim.Magnitude > 0.5 and aim.Magnitude < 1.5
 end
 
+-- One click with whatever is in its hands, for a body without a player (the sparring bot).
+function Combat.swing(character: Model)
+	local key = held(character)
+	if key then
+		swing(character, key)
+	end
+end
+
 local function setBlocking(player: Player, on: boolean)
 	local character = player.Character
 	if not character then
