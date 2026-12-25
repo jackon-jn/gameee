@@ -13,7 +13,7 @@ local Gravity = require(script.Parent.Gravity)
 local Worn = {}
 
 local HEAD = Gravity.HEAD
-local GOLD, PALE, VIOLET, MAGENTA, DEEP = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, Gravity.MAGENTA, Gravity.DEEP
+local GOLD, PALE, VIOLET, MAGENTA = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, Gravity.MAGENTA
 local FORMED = 1.08 -- seconds into the first draw at which the head closes: the motion lets it drop there
 local HUNGER = 6 -- seconds until the head has forgotten its last blow
 local CAUGHT = 4 -- splinters in its orbit when it is full
@@ -164,9 +164,8 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		end
 	end
 	local rivers = {
-		river(handle, 6, 0, ColorSequence.new(DEEP, VIOLET), 0.62, 0),
-		river(handle, 4.8, 0.2, ColorSequence.new(MAGENTA, VIOLET), 0.56, 0.8),
-		river(handle, 1.7, 1.5, ColorSequence.new(PALE, GOLD), 0.48, 0.9),
+		river(handle, 1.9, 0, ColorSequence.new(MAGENTA, VIOLET), 0.3, 0.8),
+		river(handle, 0.8, 0.7, ColorSequence.new(PALE, GOLD), 0.22, 0.9),
 	}
 	local mouth = Instance.new("Attachment")
 	mouth.Position, mouth.Parent = HEAD, handle

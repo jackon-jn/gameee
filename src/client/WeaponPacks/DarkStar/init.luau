@@ -22,6 +22,7 @@ local GOLD, PALE, VIOLET, MAGENTA = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, 
 local SLAM, LAST = 4, 5 -- the leap, the blow that lets the hole out
 local FED = { 0.25, 0.5, 0.75, 1, 1 } -- how much the head has swallowed after each blow
 local MIGHT = { 0.85, 0.95, 1.15, 1.15, 1.35 } -- how wide the river of each blow is
+local REACH = 4.1 -- from the hand to the far side of the head, where the bright edge of a cut runs
 local GULP = 0.07 -- a hit sucks the light in for this long before it bursts
 
 local Pack = {}
@@ -72,6 +73,14 @@ function Pack.swing(held: Worn.Held, step: number, clip: WeaponAnims.Clip, speed
 	local might = (MIGHT[step] or 1) * (if full then 1.25 else 1)
 	for _, stroke in SlashPath.strokes(clip) do
 		Worn.cut(char, stroke.from / speed, stroke.to / speed + 0.04, might)
+		local path, root = SlashPath.read(clip, REACH, stroke), rootOf(char)
+		if path and root then
+			task.delay(stroke.from / speed, function()
+				if handle.Parent then
+					Gravity.cut(root, path, (stroke.to - stroke.from) / speed + 0.04, math.min(might, 1.2))
+				end
+			end)
+		end
 	end
 	if step >= SLAM then
 		local strokes = SlashPath.strokes(clip)

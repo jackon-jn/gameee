@@ -1,7 +1,10 @@
 --!strict
 -- What the Dark Star is made of on this client: black holes with a ring of falling fire, rings of light that turn round
 -- them, star dust that falls inward, and the burst when a hole gives way. init.luau, Worn.luau and Storm.luau use them.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+
+local SlashPath = require(ReplicatedStorage.Shared.SlashPath)
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
@@ -213,6 +216,99 @@ function Gravity.ring(count: number, head: Color3, tail: Color3, cover: number?)
 			hub:Destroy()
 		end,
 	}
+end
+
+-- Cuts ----------------------------------------------------------------------------------------------------------------
+
+export type Layer = { width: number, outer: number, colors: ColorSequence, light: number, level: number }
+
+-- From the dark bed to the bright rim. `outer`: where the outer edge of a layer lies, in studs past the head's way.
+local LAYERS: { Layer } = {
+	{ width = 4.6, outer = 0.5, colors = ColorSequence.new(DEEP, DEEP), light = 0, level = 0.5 },
+	{ width = 3.7, outer = 0.35, colors = ColorSequence.new(VIOLET, MAGENTA), light = 0.6, level = 1 },
+	{ width = 1.9, outer = 0.4, colors = ColorSequence.new(MAGENTA, GOLD), light = 0.6, level = 1 },
+	{ width = 0.8, outer = 0.5, colors = ColorSequence.new(GOLD, PALE), light = 0.8, level = 1 },
+}
+local THICK = 0.62 -- how far along a cut is at its widest
+local WIDEST = math.rad(230) -- longer cuts would come round behind the wielder, before the camera
+local OPEN = 0.55 -- how much of its face a cut shows to the one who fights, at least (0 edge-on, 1 all)
+
+-- The crescent the head leaves along `path` (in the space of `root`): it runs out with the hammer in `swing` seconds and
+-- its tail catches up, so it closes to a point.
+function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width: number)
+	if path.thrust then
+		return
+	end
+	local sweep = math.min(path.sweep, WIDEST)
+	local frame = path.frame * CFrame.Angles(0, 0, (path.sweep - sweep) / 2)
+	local camera = workspace.CurrentCamera
+	local view = if camera
+		then root.CFrame:VectorToObjectSpace(camera.CFrame.Position - (root.CFrame * frame).Position).Unit
+		else Vector3.zAxis
+	local seen, axle = frame.ZVector:Dot(view), frame.ZVector:Cross(view)
+	if math.abs(seen) < OPEN and axle.Magnitude > 1e-3 then
+		local turn = math.asin(OPEN) - math.asin(math.abs(seen))
+		local middle = frame.Position
+		frame = CFrame.fromAxisAngle(axle.Unit, if seen < 0 then -turn else turn) * frame.Rotation + middle
+	end
+
+	if ViewAngle.first() then
+		width *= 0.7
+	end
+	local hub = Kit.part("Cut")
+	hub.Size = Vector3.one * 0.1
+	type Strip = { beam: Beam, from: Attachment, to: Attachment, layer: Layer, front: boolean }
+	local strips: { Strip } = {}
+	for i, layer in LAYERS do
+		for _, front in { false, true } do
+			local from, to, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+			from.Parent, to.Parent = hub, hub
+			beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments = from, to, false, 24
+			beam.Texture, beam.TextureMode, beam.TextureLength = STRIP, Enum.TextureMode.Stretch, 0.5
+			beam:SetTextureOffset(if front then 0.5 else 0)
+			beam.TextureSpeed = 0
+			local half = layer.colors.Keypoints[1].Value:Lerp(layer.colors.Keypoints[2].Value, 0.6)
+			beam.Color = if front
+				then ColorSequence.new(half, layer.colors.Keypoints[2].Value)
+				else ColorSequence.new(layer.colors.Keypoints[1].Value, half)
+			beam.LightEmission, beam.LightInfluence = layer.light, 0
+			beam.Brightness, beam.ZOffset = if layer.light > 0 then 1.7 else 1, 0.05 * i
+			beam.Parent = hub
+			table.insert(strips, { beam = beam, from = from, to = to, layer = layer, front = front })
+		end
+	end
+	hub.Parent = Kit.folder()
+	local life = swing + 0.3
+	Gravity.run(life, function(_, _, t)
+		hub.CFrame = root.CFrame * frame
+		local head = math.min(t / swing, 1)
+		local tail = math.min(math.clamp((t - swing * 0.45) / (life - swing * 0.45), 0, 1) ^ 1.6, head)
+		local thick = tail + (head - tail) * THICK
+		local full = width * math.clamp((head - tail) * 2.2, 0, 1) -- a short cut is a narrow one
+		for _, s in strips do
+			local a, b = if s.front then thick else tail, if s.front then head else thick
+			local arc = math.max((b - a) * sweep, 1e-3)
+			local wide = s.layer.width * full
+			for j, point in { s.from, s.to } do
+				local turn = ((if j == 1 then a else b) - 0.5) * sweep
+				local out = Vector3.new(math.cos(turn), math.sin(turn), 0)
+				local along = Vector3.new(-math.sin(turn), math.cos(turn), 0)
+				local broad = (j == 1) == s.front
+				local r = path.radius + (s.layer.outer * full) - (if broad then wide / 2 else 0)
+				point.CFrame = CFrame.fromMatrix(out * r, along, Vector3.zAxis)
+				local bend = 4 / 3 * math.tan(arc / 4) * r
+				if j == 1 then
+					s.beam.CurveSize0, s.beam.Width0 = bend, if broad then wide else 0
+				else
+					s.beam.CurveSize1, s.beam.Width1 = bend, if broad then wide else 0
+				end
+			end
+			local gone = math.clamp((t - swing) / (life - swing), 0, 1) ^ 2
+			s.beam.Transparency = NumberSequence.new(1 - s.layer.level * (1 - 0.6 * gone))
+		end
+	end, function()
+		hub:Destroy()
+	end)
 end
 
 -- A frame at `at` whose up axis looks at the camera: for a ring that stands round a hole from wherever one looks.
