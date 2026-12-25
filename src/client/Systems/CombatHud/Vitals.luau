@@ -34,6 +34,7 @@ local drainTicket = 0
 local rankText: TextLabel
 local staminaFill: Frame
 local manaFill: Frame
+local statusText: TextLabel
 local humanoidLinks: { RBXScriptConnection } = {}
 
 -- A thin line with a diamond on each end: its fill and its frame.
@@ -113,6 +114,16 @@ local function bindCharacter(character: Model)
 		return
 	end
 	showHealth(humanoid, true)
+	-- what is on you now, between the rank and the number (poison has its own countdown, limbs their figure)
+	local function showStatus()
+		local stunned = character:GetAttribute("Stunned") ~= nil
+		local swift = ((humanoid:GetAttribute("SpeedBuff") :: number?) or 1) > 1
+		statusText.Text = if stunned then "Stunned" elseif swift then "Swift" else ""
+		statusText.TextColor3 = if stunned then Theme.HEALTH else Theme.STAMINA
+	end
+	showStatus()
+	table.insert(humanoidLinks, character:GetAttributeChangedSignal("Stunned"):Connect(showStatus))
+	table.insert(humanoidLinks, humanoid:GetAttributeChangedSignal("SpeedBuff"):Connect(showStatus))
 	table.insert(
 		humanoidLinks,
 		humanoid.HealthChanged:Connect(function()
@@ -175,7 +186,11 @@ function Vitals.build(screen: ScreenGui)
 	healthText.AnchorPoint = Vector2.new(1, 0)
 	healthText.Position = UDim2.fromScale(1, 0)
 	healthText.Size = UDim2.fromScale(0.5, 1)
-	for _, label in { rankText, healthText } do -- readable over bright ground
+	statusText = Theme.label(top, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
+	statusText.AnchorPoint = Vector2.new(0.5, 0)
+	statusText.Position = UDim2.fromScale(0.5, 0)
+	statusText.Size = UDim2.fromScale(0.3, 1)
+	for _, label in { rankText, healthText, statusText } do -- readable over bright ground
 		label.TextStrokeColor3 = Theme.INK
 		label.TextStrokeTransparency = 0
 	end
