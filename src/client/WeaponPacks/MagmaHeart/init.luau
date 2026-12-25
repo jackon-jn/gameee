@@ -10,6 +10,7 @@ local Body = require(script.Body)
 local Feel = require(Client.Feel)
 local Kit = require(Client.FireballFx.Kit)
 local Lava = require(script.Lava)
+local Souls = require(Client.WeaponFx.Souls)
 local ViewAngle = require(Client.ViewAngle)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponModels = require(Client.WeaponModels)
@@ -230,7 +231,7 @@ end
 
 -- A ring of basalt columns that breaks out of the ground, is pushed up by the eruption and sinks back. It is open
 -- toward `open`.
-local function rim(middle: Vector3, radius: number, amount: number, blast: number, open: Vector3)
+local function rim(middle: Vector3, radius: number, amount: number, blast: number, open: Vector3, big: number)
 	local turn = between(0, 6.28)
 	for i = 1, amount do
 		local angle = turn + i / amount * 6.283
@@ -242,7 +243,7 @@ local function rim(middle: Vector3, radius: number, amount: number, blast: numbe
 		if not floor then
 			continue
 		end
-		local size = between(0.36, 0.56)
+		local size = between(0.36, 0.56) * big
 		local frame = CFrame.fromMatrix(floor.position, out, Vector3.yAxis) * CFrame.Angles(0, 0, -between(0.25, 0.5))
 		local spin = CFrame.Angles(0, between(0, 6.28), 0)
 		Lava.show(if i % 2 == 0 then "ColumnsA" else "ColumnsB", 0.02 * i, 3.6 - 0.02 * i, function(part, age)
@@ -261,6 +262,13 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 		return
 	end
 	local scale, blast = held.scale, 1.25
+	-- a giant asks for more: twice as high at 22 studs, but less wide, so that the wielder stays in sight
+	local tall = 5.5
+	for _, one in caught do
+		tall = math.max(tall, Souls.bodyOf(one):GetExtentsSize().Y)
+	end
+	local big = math.sqrt(math.min(tall / 5.5, 4))
+	local wide = math.sqrt(big)
 	local frame = Lava.frame(floor, between(0, 6.28))
 	local middle = floor.position
 	local open = (held.char:GetPivot().Position - middle) * FLAT -- the side of the wielder and their camera stays free
@@ -279,7 +287,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 		life = 1.7,
 		floor = middle.Y,
 	})
-	rim(middle, 12.6, if scale > 0.5 then 18 else 12, blast, open)
+	rim(middle, 12.6, if scale > 0.5 then 18 else 12, blast, open, wide)
 	Feel.shake(0.55, middle, 60)
 	sound("magmaheart_slam", middle, 0, 0)
 	sound("magmaheart_crack", middle, 0.06, 0)
@@ -298,7 +306,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 				local root = one.PrimaryPart
 				local under = if root then Kit.floor(root.Position) else nil
 				if under then
-					Lava.gush(Lava.frame(under, between(0, 6.28)), 0, 0.42, 0.3 + 0.1 * i, 0.5)
+					Lava.gush(Lava.frame(under, between(0, 6.28)), 0, 0.42 * wide, (0.3 + 0.1 * i) * big, 0.5)
 				end
 			end
 		end)
@@ -314,8 +322,8 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 			Kit.burst(STAR, CFrame.new(middle + Vector3.yAxis * 3), GLOW, 3.6, 1)
 		end
 		Feel.shake(1.1, middle, 90)
-		Lava.gush(frame, 0, 1.05, 2, 1.5)
-		Lava.splash(frame, 2.6, 1)
+		Lava.gush(frame, 0, 1.05 * wide, 2 * big, 1.5)
+		Lava.splash(frame, 2.6 * wide, 1)
 		for i = 1, 6 do
 			local angle = i * 1.047 + 0.4
 			local far = between(6, 9.5)
@@ -327,14 +335,14 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 			Lava.gush(
 				frame * CFrame.new(side * far) * lean,
 				0.03 * i,
-				between(0.42, 0.6),
-				between(0.8, 1.25),
+				between(0.42, 0.6) * wide,
+				between(0.8, 1.25) * big,
 				between(0.8, 1.1)
 			)
 		end
 		Lava.throw({
 			at = middle + Vector3.yAxis * 3,
-			way = Vector3.new(0, 52, 0),
+			way = Vector3.new(0, 52 * wide, 0),
 			loose = 26,
 			amount = count(26, scale),
 			size = 1.35,
@@ -343,7 +351,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 			floor = middle.Y,
 		})
 		local up = CFrame.new(middle + Vector3.yAxis * 2)
-		Kit.shoot(NEEDLE, up, GLOW, count(34, scale), 60, 150)
+		Kit.shoot(NEEDLE, up, GLOW, count(34, scale), 60, 150 * wide)
 		Kit.burst(EMBER, up * CFrame.new(0, 8, 0), GLOW, 2.4, count(40, scale))
 		Kit.burst(ASH, up * CFrame.new(0, 9, 0), GLOW, 1.6, count(36, scale))
 	end)
