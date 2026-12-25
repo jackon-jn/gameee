@@ -1,6 +1,7 @@
 --!strict
 -- The sparring bot of the training yard: a body like a player's that uses the weapon and the ability a player puts on it
--- against that player, with normal damage or none. One bot for everyone: the last choice wins. Rules: Shared.SparringBot.
+-- against that player, with normal damage or none. One bot for everyone; a running fight
+-- belongs to the player who started it. Rules: Shared.SparringBot.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -74,7 +75,7 @@ local function spawnBot(): Model
 	prompt.Name = Rules.PROMPT
 	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Set up"
-	prompt.ObjectText = "Sparring Bot"
+	prompt.ObjectText = if foe then `Sparring Bot, busy with {foe.DisplayName}` else "Sparring Bot"
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = rootOf(model)
@@ -106,20 +107,6 @@ local function rest()
 	end
 end
 
-local function set(player: Player, newWeapon: string, newAbility: string, newHurts: boolean)
-	local root = rootOf(player.Character)
-	if not root or (root.Position - home.Position).Magnitude > Rules.LEASH then
-		return
-	end
-	rest()
-	weapon, ability, hurts = newWeapon, newAbility, newHurts
-	if weapon ~= "" or ability ~= "" then
-		foe = player
-		startAt = os.clock() + HEAD_START
-		castAt = startAt
-	end
-end
-
 -- Where the opponent stands, while it is alive and near the yard.
 local function target(): Vector3?
 	local character = if foe then foe.Character else nil
@@ -129,6 +116,23 @@ local function target(): Vector3?
 		return root.Position
 	end
 	return nil
+end
+
+local function set(player: Player, newWeapon: string, newAbility: string, newHurts: boolean)
+	local root = rootOf(player.Character)
+	if not root or (root.Position - home.Position).Magnitude > Rules.LEASH then
+		return
+	end
+	if foe and foe ~= player and target() then
+		return -- somebody else's fight
+	end
+	rest()
+	weapon, ability, hurts = newWeapon, newAbility, newHurts
+	if weapon ~= "" or ability ~= "" then
+		foe = player
+		startAt = os.clock() + HEAD_START
+		castAt = startAt
+	end
 end
 
 local function step(model: Model)
