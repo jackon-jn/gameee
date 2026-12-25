@@ -132,6 +132,10 @@ function HubHeroKit.assembleAll(
 	return table.concat(out, "; ")
 end
 
+function HubHeroKit.has(name: string): boolean
+	return outFolder():FindFirstChild(name) ~= nil
+end
+
 -- Clone asset `name` into `parent` at `cf` (a model-space origin), scaled per axis. Returns the new Model.
 function HubHeroKit.place(name: string, parent: Instance, cf: CFrame, scale: Vector3?, newName: string?): Model
 	local src = outFolder():FindFirstChild(name)

@@ -118,8 +118,12 @@ local function lots(HL: any, CL: any): { Box }
 		})
 	end
 	for _, b in CL.BLOCKS do
-		-- a lamp takes the place of the old post beside it
-		add(b.id, b.c, if b.kind == "Lamp" then b.size + Vector2.new(7, 7) else b.size, LOW, b.height)
+		if b.kind == "Lamp" then
+			-- a lamp takes the place of the old post beside it; the paving under both stays, also where it slopes
+			add(b.id, b.c, b.size + Vector2.new(7, 7), LOW + 3, b.height)
+		else
+			add(b.id, b.c, b.size, LOW, b.height)
+		end
 	end
 	for _, s in CL.SPANS do
 		add(s.id, s.c, s.size, s.bottom, s.top)
@@ -283,11 +287,12 @@ local BUILD: { [string]: (Kit: any, parent: Instance, b: any, y: number, low: nu
 
 function BUILD.House(Kit, parent, b, y, low)
 	local bearing = if b.door == "S" then 180 else 0
-	asset(b.id, parent, P.cf(b.c.X, y, b.c.Y, bearing))
+	local house = asset(b.id, parent, P.cf(b.c.X, y, b.c.Y, bearing))
 	foundation(Kit, parent, b, y, low, 2)
-	-- a lantern between the door and the corner
+	-- a lantern between the door and the corner, on the ground floor's wall: the floor above it juts out
 	local x = Kit.shared("CapitalLayout").doorX(b)
-	local wall = b.c.Y + (if b.door == "S" then 0.5 else -0.5) * b.size.Y
+	local storey = house:FindFirstChild("Ground") :: BasePart
+	local wall = (storey.CFrame * CFrame.new(0, 0, -storey.Size.Z / 2)).Z
 	asset("WallLantern", parent, P.cf(x + math.sign(x - b.c.X) * 5, y + 8.5, wall, bearing))
 end
 
@@ -333,13 +338,15 @@ function BUILD.Mill(Kit, parent, b, y, low)
 	local hub = base * CFrame.new(0, b.height - 13, 0.8 - b.size.X / 2) -- the end of the mesh's axle
 	local sails = asset("WindmillSails", parent, hub)
 	sails.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0)
+	sails.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- a sail that streams in late would keep a wrong angle
 	Kit.tag(sails, "Hover", { Hover = true, Spin = 20, HoverRange = 1400 })
 end
 
 -- Two arms for people coming out of the gatehouse: the forge street to the left, the shrine and the inn to the right.
 function BUILD.Signpost(Kit, parent, b, y)
 	local base = P.cf(b.c.X, y, b.c.Y)
-	asset("Signpost", parent, base)
+	local post = asset("Signpost", parent, base)
+	post:FindFirstChild("Wood"):Destroy() -- its own blank arms stand in front of the lettered boards
 	for i, arm in { { -1, "\u{2190} Forge & Market" }, { 1, "Shrine & Inn \u{2192}" } } do
 		local at = base * CFrame.new(arm[1] * 2.5, b.height + 1.5 - i * 2.7, 0.6)
 		board(Kit, parent, at, V3(10, 2.4, 0.4), arm[2], Enum.NormalId.Back)
@@ -393,11 +400,28 @@ local function oldPads(hub: Instance, own: Instance, off: boolean): number
 	return n
 end
 
+-- Where a thing stands. Not its pivot: a model without a primary part can have that at the origin.
+local function spot(unit: Instance): Vector3
+	return if unit:IsA("Model") then (unit:GetBoundingBox()).Position else (unit :: BasePart).Position
+end
+
+-- HubAll builds the dressing anew, so the copy of `unit` that an earlier run archived is out of date.
+local function dropOldCopy(archive: Folder, unit: PVInstance)
+	for _, old in archive:GetChildren() do
+		local home = old:FindFirstChild("ArchivedFrom") :: ObjectValue?
+		if old.Name == unit.Name and home and home.Value == unit.Parent then
+			if (spot(old) - spot(unit)).Magnitude < 0.1 then
+				old:Destroy()
+			end
+		end
+	end
+end
+
 local function putBack(archive: Folder): (number, number)
 	local n, lost = 0, 0
 	for _, unit in archive:GetChildren() do
 		local home = unit:FindFirstChild("ArchivedFrom") :: ObjectValue?
-		if home and home.Value then
+		if home and home.Value and home.Value:IsDescendantOf(workspace) then
 			unit.Parent = home.Value
 			home:Destroy()
 			n += 1
@@ -427,6 +451,11 @@ return function(Kit: any, mode: string?): string
 		return `reverted: {n} things put back, {lost} without a home, {pads} old pads on`
 	end
 
+	for _, kit in KITS do
+		for name in kit.origins do
+			assert(HK.has("Cap_" .. name), `CapitalStreet: no model {name}; run ("CapitalStreet", "assemble") first`)
+		end
+	end
 	local moved, left = 0, {}
 	for unit, lot in inTheWay(hub, own, lots(HL, CL)) do
 		local why = reasonToStay(unit)
@@ -437,6 +466,7 @@ return function(Kit: any, mode: string?): string
 			if mode == "dry" then
 				table.insert(left, `{lot}: {unit.Name} would move`)
 			else
+				dropOldCopy(archive, unit)
 				local home = Instance.new("ObjectValue")
 				home.Name = "ArchivedFrom"
 				home.Value = unit.Parent
