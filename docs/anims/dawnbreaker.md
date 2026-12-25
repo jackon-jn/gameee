@@ -17,7 +17,7 @@ Seconds are at attack speed 1.
 | 1 | `DawnbreakerFall`: down from the shoulder, step 4 studs | Quaternius `Sword_Attack` | 0.15 to 0.31 s | 0.23 s | 0.52 s |
 | 2 | `DawnbreakerRise`: rising cut, step 4 studs | Quaternius `Sword_Attack`, second half | 0.25 to 0.42 s | 0.36 s | 0.56 s |
 | 3 | `DawnbreakerWheel`: wide flat turn, step 5 studs | Mesh2Motion `two-handed-horizontal-swing` | 0.30 to 0.50 s | 0.41 s | 0.68 s |
-| 4 | `DawnbreakerReap`: low rush, step 8 studs | Quaternius `Sword_Dash` | 0.28 to 0.47 s | 0.37 s | 0.70 s |
+| 4 | `DawnbreakerReap`: low rush, step 8 studs | starts in Mesh2Motion `two-handed-horizontal-swing` (where blow 3 ends), then Quaternius `Sword_Dash` | 0.28 to 0.47 s | 0.37 s | 0.70 s |
 | 5 | `DawnbreakerSplit`: overhead slam that cracks the floor, step 5 studs | Mesh2Motion `two-handed-overhead-slam` | 0.40 to 0.56 s | 0.50 s | 0.84 s |
 | 6 | `DawnbreakerWhole`: gathers the light, then one cut with the whole blade, step 8 studs | Mesh2Motion `attack-ground-pound`, Quaternius `Sword_Regular_Combo` | 0.94 to 1.12 s | 1.04 s | 1.50 s |
 

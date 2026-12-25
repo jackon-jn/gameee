@@ -36,8 +36,11 @@ end
 -- Seconds into each sound at which it is loudest.
 local PEAK, HEAVY_PEAK, RISE_PEAK = 0.26, 0.1, 1.1
 
+-- Everything together: at full level fast blows overlap and clip.
+local LEVEL = 0.75
+
 function Sounds.play(role: string, at: Vector3 | BasePart, volume: number, pitch: number?)
-	Kit.play(role, at, { volume = volume, pitch = pitch or 1 })
+	Kit.play(role, at, { volume = volume * LEVEL, pitch = pitch or 1 })
 end
 
 local function after(wait: number, root: BasePart, role: string, volume: number, pitch: number?)
