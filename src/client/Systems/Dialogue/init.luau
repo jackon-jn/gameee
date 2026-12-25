@@ -91,6 +91,7 @@ function Dialogue.close()
 		watching:Disconnect()
 		watching = nil
 	end
+	screen:SetAttribute("Shut", true) -- HudFade must not bring a closed box back
 	keys.Enabled = false
 	ProximityPromptService.MaxPromptsVisible = promptsShown
 	setStackHidden(false)
