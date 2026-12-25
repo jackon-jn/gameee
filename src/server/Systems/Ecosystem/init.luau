@@ -90,7 +90,9 @@ terrainOnly.FilterType = Enum.RaycastFilterType.Include
 terrainOnly.FilterDescendantsInstances = { workspace.Terrain }
 
 local function inHub(x: number, z: number): boolean
-	return math.abs(x) < HubLayout.HALF + HUB_MARGIN and math.abs(z) < HubLayout.HALF + HUB_MARGIN
+	local hill = HubLayout.HILL -- the first-arrival hill counts as hub ground
+	return (math.abs(x) < HubLayout.HALF + HUB_MARGIN and math.abs(z) < HubLayout.HALF + HUB_MARGIN)
+		or (Vector2.new(x, z) - hill.at).Magnitude < hill.radius + HUB_MARGIN
 end
 
 -- A standable point on the terrain: dry, not steep, outside the hub square and inside the play square.

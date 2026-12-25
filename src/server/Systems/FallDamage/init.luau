@@ -1,12 +1,13 @@
 --!strict
 -- Fall damage: the server follows each character's height and takes health when it lands after a long drop. The client
--- sends nothing. No damage in the hub, on water, while surfing, seated or carried (PlatformStand); a ForceField protects.
+-- sends nothing. No damage in the hub, on safe ground (Pvp.safe), on water, while surfing, seated or carried (PlatformStand); a ForceField protects.
 -- ponytail: trusts the replicated position, as all movement here does; Server Authority would be the real fix.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local BodyConfig = require(ReplicatedStorage.Shared.BodyConfig)
+local Pvp = require(ReplicatedStorage.Shared.Pvp)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 
 local FALLING = -20 -- studs/s; faster down than this is a fall
@@ -73,7 +74,12 @@ local function step(player: Player)
 		return
 	end
 	falls[player] = nil
-	if fall.char ~= char or not onSolidGround(char, root) or SurfConfig.inHub(root.Position) then
+	if
+		fall.char ~= char
+		or not onSolidGround(char, root)
+		or SurfConfig.inHub(root.Position)
+		or Pvp.safe(root.Position)
+	then
 		return
 	end
 	local damage = BodyConfig.fallDamage(BodyConfig.fallDrop(fall.top - y, fall.speed))
