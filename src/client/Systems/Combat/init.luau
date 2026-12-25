@@ -747,6 +747,8 @@ local WALK_FADE = 0.15 -- seconds between walking legs and the clip's own
 -- Torso, arms and blade follow one thing at a time (CharState.source), never a mix: half a turn apart, a mix flips sides
 -- between frames. What is left at the change fades out instead, over these seconds.
 local SLIP_BLOW, SLIP_REST = 0.16, 0.25
+-- Closer than this to the next pose, a blade never goes the long way round: a whole turn in SLIP_BLOW is a snap.
+local SLIP_NEAR = math.pi / 2
 
 local function slipped(slip: Slip, k: number): CFrame
 	return CFrame.fromAxisAngle(slip.axis, slip.angle * k) * CFrame.fromAxisAngle(slip.up, slip.yaw * k)
@@ -767,13 +769,17 @@ local function follow(s: CharState, slip: Slip, want: CFrame, up: Vector3?, clea
 			if a.Magnitude > 0.1 and b.Magnitude > 0.1 then
 				local yaw = a:Angle(b, up)
 				local axis, angle = (shown.Rotation * (CFrame.fromAxisAngle(up, yaw) * to):Inverse()):ToAxisAngle()
-				for _, turn in { yaw, yaw - math.sign(yaw) * 2 * math.pi } do
-					table.insert(ways, { axis = axis, angle = angle, up = up, yaw = turn })
+				table.insert(ways, { axis = axis, angle = angle, up = up, yaw = yaw })
+				if math.abs(yaw) > SLIP_NEAR then
+					local round = yaw - math.sign(yaw) * 2 * math.pi
+					table.insert(ways, { axis = axis, angle = angle, up = up, yaw = round })
 				end
 			end
-			local far = table.clone(slip)
-			far.angle -= math.sign(far.angle) * 2 * math.pi
-			table.insert(ways, far)
+			if math.abs(slip.angle) > SLIP_NEAR then
+				local far = table.clone(slip)
+				far.angle -= math.sign(far.angle) * 2 * math.pi
+				table.insert(ways, far)
+			end
 			local least = math.huge
 			for _, way in ways do
 				-- a long way round the back in a quarter of a second looks like a snap: every radian counts as one more touch
