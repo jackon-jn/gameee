@@ -22,7 +22,7 @@ local REACH = 60 -- studs the trail covers
 local FADE = 4 -- seconds the pages take to fade out
 local COOLDOWN = 3
 local STORY_CARD = 62 + 6 -- the StoryQuest card's height and a gap: this card goes under it
-local PROPHECY_HINT = "The Cyber Zone stirs in the east."
+local PROPHECY_HINT = "There is an oasis on the golden plateau, east."
 local SKIP_ZONES = { Hub = true, DawnMeadow = true, Wilds = true }
 
 local player = Players.LocalPlayer
@@ -87,22 +87,6 @@ local function nearest(from: Vector2, points: { Vector2 }): Vector2?
 	return best
 end
 
--- The first point inside a region when walking from the hub toward its seed (its border on that line).
-local function borderToward(regionId: string): Vector2?
-	for _, region in Frontier.REGIONS do
-		if region.id == regionId then
-			local seed = Vector2.new(region.seed.x, region.seed.z)
-			for k = 1, math.ceil(seed.Magnitude / 50) + 1 do
-				local point = if seed.Magnitude > 0 then seed.Unit * 50 * k else seed
-				if Frontier.regionAt(point.X, point.Y).id == regionId then
-					return point
-				end
-			end
-		end
-	end
-	return nil
-end
-
 -- The flat (x, z) point to guide toward for chapter n, or nil.
 local function target(n: number, from: Vector2): Vector2?
 	local entries = MemoryBook.entries()
@@ -135,12 +119,7 @@ local function target(n: number, from: Vector2): Vector2?
 			end
 		end
 	elseif n == 6 then
-		for _, seal in Chapters.SEALS do
-			local point = if Book.has(entries, seal) then nil else borderToward(string.sub(seal, 6))
-			if point then
-				table.insert(points, point)
-			end
-		end
+		return Vector2.new(Chapters.EDGE.at.X, Chapters.EDGE.at.Z)
 	end
 	return nearest(from, points)
 end

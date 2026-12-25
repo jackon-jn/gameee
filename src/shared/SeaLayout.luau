@@ -3,7 +3,8 @@
 -- pure ground height the Edit-mode builder (tools/world/MapBuilder/WorldSea) writes as terrain. North = -Z, so the
 -- sea runs from the south beach (about z 3,900) out to SOUTH. Docs: docs/MVP-SPEC.md "Southern Sea".
 -- No requires, so the Edit tools can require a parentless clone of it (as PBRMaterialRegistry): the two WorldLayout
--- numbers it needs are copied here, and SeaLayout.spec checks they still match.
+-- numbers it needs are copied here, and SeaLayout.spec checks they still match. Game code asks Islands for the world's
+-- bounds and coast; Islands takes the sea's edges from here.
 local HALF = 4096 -- WorldLayout.HALF
 local SEA_Y = -8 -- WorldLayout.SEA_Y
 
