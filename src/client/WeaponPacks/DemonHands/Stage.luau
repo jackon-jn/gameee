@@ -86,7 +86,7 @@ function Stage.light(host: BasePart | Terrain, offset: Vector3, range: number): 
 	local spot = Instance.new("Attachment")
 	spot.Name, spot.Position = "DemonLight", offset
 	local light = Instance.new("PointLight")
-	light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 128, 112), range, 0, false
+	light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromRGB(255, 84, 84), range, 0, false
 	light.Parent = spot
 	spot.Parent = host
 	return light

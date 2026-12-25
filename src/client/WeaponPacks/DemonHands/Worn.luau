@@ -258,14 +258,15 @@ local function step(rig: Rig, dt: number)
 	local aim = aimOf(rig, body)
 	local out = Stage.ease(rig.shown, 0, 1)
 	for i, light in rig.lights do
-		light.Brightness = SHINE * Stage.dusk() * out
+		-- the third hangs over the wielder's own head: enough to read it, not to bleach it
+		light.Brightness = SHINE * Stage.dusk() * out * (if i > 2 then 0.55 else 1)
 		-- the first two go where the arms go, so that a striking arm is not a black one
 		local one = rig.sides[i]
 		if one and one.arm then
 			local lamp = light.Parent :: Attachment
 			lamp.WorldPosition = one.arm.frame * v(-1.3 * one.side, 0, 0) + UP * 1.6
 			-- low over the ground it would only paint the grass orange
-			light.Brightness *= math.clamp((lamp.WorldPosition.Y - rig.root.Position.Y - FLOOR - 2.6) / 2, 0, 1)
+			light.Brightness *= math.clamp((lamp.WorldPosition.Y - rig.root.Position.Y - FLOOR - 4.6) / 1.4, 0, 1)
 			for _, part in one.arm.parts do
 				Stage.burn(part)
 			end
