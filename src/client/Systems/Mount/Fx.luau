@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
+local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
 local FOV_EASE = 6 -- per second
 local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a surf
@@ -83,11 +84,13 @@ local function step(dt: number)
 		local own = ownFov
 		if own then
 			local goal = own + MountConfig.FOV_ADD * share
-			camera.FieldOfView += (goal - camera.FieldOfView) * (1 - math.exp(-FOV_EASE * dt))
-			if share == 0 and math.abs(camera.FieldOfView - own) < 0.05 then
-				camera.FieldOfView = own
+			local base = ViewAngle.base()
+			base += (goal - base) * (1 - math.exp(-FOV_EASE * dt))
+			if share == 0 and math.abs(base - own) < 0.05 then
+				base = own
 				ownFov = nil
 			end
+			ViewAngle.setBase(base)
 		end
 	end
 	if wind and streaks then
