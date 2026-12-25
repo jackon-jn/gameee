@@ -47,6 +47,7 @@ local function build(root: BasePart): Wake
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	foam.LightEmission = 0.2
+	foam.LightInfluence = 1 -- lit by the sky: unlit foam is a row of glowing discs at night
 	foam.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255))
 	foam.Rate = 0
 	foam.Parent = attachment
@@ -61,6 +62,7 @@ local function build(root: BasePart): Wake
 	spray.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.7), NumberSequenceKeypoint.new(1, 0.2) })
 	spray.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) })
 	spray.LightEmission = 0.5
+	spray.LightInfluence = 1
 	spray.Color = ColorSequence.new(Color3.fromRGB(235, 250, 255))
 	spray.Rate = 0
 	spray.Parent = attachment
