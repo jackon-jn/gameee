@@ -33,6 +33,7 @@ type Entry = { id: string, home: Vector2, roam: number }
 local RAY_UP, RAY_DOWN = 400, 1200
 local TURN_RATE = 6 -- radians per second
 local HOME_RADIUS = 6
+local UPHILL_STOP = 4 -- how near it comes to a player too far above or below to hit
 local LURK_SINK = 1 -- transparency while hidden
 
 local function groundY(x: number, z: number, fallback: number): number
@@ -173,7 +174,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 			if PartBreaks.sinceBreak(model) < BreakRules.STUN_TIME then
 				continue
 			end
-			local target, dist = nearest(pos, spec.giveUpRange)
+			local target = nearest(pos, spec.giveUpRange)
 			if target and not Bosses.beyondLeash(home, target.Position, entry.roam) then
 				lastSeen = clock
 			end
@@ -193,7 +194,10 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 				goal = home
 			end
 			local to = Vector3.new(goal.X - pos.X, 0, goal.Z - pos.Z)
-			local stopAt = if goal == home then HOME_RADIUS else spec.swipeRange * 0.7
+			local stopAt = if goal == home
+				then HOME_RADIUS
+				elseif math.abs(goal.Y - pos.Y) > spec.height then UPHILL_STOP
+				else spec.swipeRange * 0.7
 			if to.Magnitude > stopAt then
 				local want = math.atan2(-to.X, -to.Z)
 				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
@@ -214,7 +218,12 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 				root.CFrame = CFrame.new(pos) * CFrame.Angles(0, heading, 0)
 				BossModel.setTransparency(model, LURK_SINK)
 			end
-			if target and goal ~= home and dist <= spec.swipeRange and clock - lastSwipe >= spec.swipeCooldown then
+			if
+				target
+				and goal ~= home
+				and Bosses.inRing(pos, target.Position, spec.swipeRange, spec.height) -- flat, so a slope is no safe spot
+				and clock - lastSwipe >= spec.swipeCooldown
+			then
 				lastSwipe = clock
 				task.spawn(swipe, spec, model, humanoid)
 			end
