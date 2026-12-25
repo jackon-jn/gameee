@@ -358,7 +358,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		if board then
 			local active = 0
 			for _, q in d.side do
-				if q.state == "active" then
+				if q.state == "active" and q.id ~= "hunt" then
 					active += 1
 				end
 			end
@@ -386,7 +386,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 					listed += 1
 					order += 1
 					local button = addRow(item, order, d.tracked, action)
-					if button and q.state == "open" and active >= MAX_ACTIVE_SIDE then
+					if button and q.state == "open" and q.id ~= "hunt" and active >= MAX_ACTIVE_SIDE then
 						Theme.disable(button)
 					end
 				end

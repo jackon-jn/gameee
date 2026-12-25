@@ -1,12 +1,14 @@
 --!strict
 -- The quest journal's server half (docs/MVP-SPEC.md "Quest journal"): daily, weekly and side quests, stats and
 -- collections under the saved key "Journal". Other systems report events through Journal.count; the 1 s loop adds
--- playtime, walked metres and creatures met. The client only asks (open, claim, track, take, hand in).
+-- playtime, walked metres and creatures met. The client only asks (open, claim, track, take, hand in). The hunt (Hunt)
+-- is one more side row with its own record, `hunt`, and is taken and paid only at the board.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local ChronicleHunt = require(ReplicatedStorage.Shared.ChronicleHunt)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Eco = require(ReplicatedStorage.Shared.Ecosystem)
 local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
@@ -18,6 +20,7 @@ local Readables = require(ReplicatedStorage.Shared.Readables)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
+local Hunt = require(script.Hunt)
 
 type Data = { [string]: any }
 
@@ -97,6 +100,7 @@ local function journalOf(data: Data): Data
 			j.side[id] = nil
 		end
 	end
+	j.hunt = ChronicleHunt.repair(j.hunt, os.time())
 	return j
 end
 
@@ -151,6 +155,10 @@ local function resolve(j: Data, key: string): (string?, number, number)
 		local def = if entry then (if kind == "daily" then DAILY_BY else WEEKLY_BY)[entry.id] else nil
 		if def and not entry.claimed then
 			return def.title, entry.n, def.goal
+		end
+	elseif kind == "side" and rest == ChronicleHunt.ID then
+		if j.hunt.site then
+			return ChronicleHunt.TITLE, j.hunt.n, ChronicleHunt.GOAL
 		end
 	elseif kind == "side" then
 		local entry, def = j.side[rest :: string], SIDE_BY[rest :: string]
@@ -310,6 +318,7 @@ local function send(player: Player)
 	end
 	lastSent[player] = os.clock()
 	publish(player, j)
+	local atBoard = boardNear(player)
 	local side = {}
 	for _, def in Rules.SIDE do
 		local entry = j.side[def.id]
@@ -326,6 +335,10 @@ local function send(player: Player)
 			gold = def.gold,
 		})
 	end
+	local hunt = Hunt.row(player, j.hunt, atBoard)
+	if hunt then
+		table.insert(side, hunt)
+	end
 	local stats = {}
 	for key, value in j.stats do
 		stats[key] = math.floor(value)
@@ -336,7 +349,7 @@ local function send(player: Player)
 		nextDay = Rules.nextDay(now),
 		nextWeek = Rules.nextWeek(now),
 		tracked = j.tracked,
-		nearBoard = boardNear(player),
+		nearBoard = atBoard,
 		daily = questRows(j, "daily"),
 		weekly = questRows(j, "weekly"),
 		side = side,
@@ -472,6 +485,27 @@ function Journal.handIn(player: Player, id: string): boolean
 	return false
 end
 
+-- `fn` starts the rally when a hunter stands at the lair of their beast (WorldEvent). It answers true when it did, and
+-- does not yield.
+function Journal.onSighting(fn: Hunt.Sighting)
+	Hunt.sighting = fn
+end
+
+-- The beast at beacon site `siteId` fell and `player` is paid `part` for it: their hunt for it is done. Never yields or
+-- throws, since the pay-out of everyone after them waits behind it.
+function Journal.felled(player: Player, siteId: string, part: number)
+	local ok, err = pcall(function()
+		local j = loaded(player)
+		if j and Hunt.felled(j.hunt, siteId, part) then
+			Net.fire("Journal.Done", player, ChronicleHunt.TITLE)
+			changed(player, j)
+		end
+	end)
+	if not ok then
+		warn(`[Journal] hunt: {err}`)
+	end
+end
+
 -- Sends the data, then tells the client to open on the board view.
 function Journal.openBoard(player: Player)
 	if PlayerData.get(player) then
@@ -538,10 +572,13 @@ local function sample(player: Player, tick: number)
 			met(player, j, species)
 		end
 	end
+	if root and Hunt.step(player, j.hunt, root.Position) then
+		changed(player, j)
+	end
 end
 
 local function validId(id: any): boolean
-	return type(id) == "string" and #id <= 32 and SIDE_BY[id] ~= nil
+	return type(id) == "string" and #id <= 32 and (SIDE_BY[id] ~= nil or id == ChronicleHunt.ID)
 end
 
 local function wholeIn(v: any, low: number, high: number): boolean
@@ -605,7 +642,12 @@ function Journal.start()
 			return validId(id) and boardNear(player)
 		end,
 	}, function(player: Player, id: string)
-		Journal.accept(player, id)
+		local j = loaded(player)
+		if id ~= ChronicleHunt.ID then
+			Journal.accept(player, id)
+		elseif j and Hunt.take(player, j.hunt) then
+			changed(player, j)
+		end
 	end)
 
 	Net.on("Journal.HandIn", {
@@ -614,7 +656,14 @@ function Journal.start()
 			return validId(id) and boardNear(player)
 		end,
 	}, function(player: Player, id: string)
-		Journal.handIn(player, id)
+		local j = loaded(player)
+		local gold = if j and id == ChronicleHunt.ID then Hunt.handIn(player, j.hunt) else nil
+		if id ~= ChronicleHunt.ID then
+			Journal.handIn(player, id)
+		elseif j and gold then
+			j.stats.questGold += gold
+			changed(player, j)
+		end
 	end)
 
 	PlayerData.onLoaded(function(player: Player)
@@ -627,6 +676,8 @@ function Journal.start()
 	Players.PlayerRemoving:Connect(function(player)
 		lastPos[player], lastSent[player], pending[player] = nil, nil, nil
 	end)
+
+	Hunt.start()
 
 	local tick = 0
 	while true do

@@ -9,6 +9,7 @@ local C = {}
 -- Schedule, in seconds. No fixed minute: each server draws its own waits.
 C.FIRST = { min = 180, max = 480 } -- from the server's start to its first rally
 C.GAP = { min = 600, max = 1200 } -- from the end of one event to the next rally
+C.REST = 180 -- from the end of one event to a rally that a hunter's sighting starts (Journal, "The hunt")
 C.GATHER = 60 -- the rally: from the lit beacon to the boss
 C.LIMIT = 420 -- the boss leaves undefeated after this long
 C.RETRY = 30 -- until it looks again, when new players stand at every site

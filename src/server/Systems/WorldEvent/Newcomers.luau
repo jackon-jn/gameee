@@ -5,9 +5,13 @@ local Players = game:GetService("Players")
 
 local Newcomers = {}
 
--- True while one of them stands within `radius` studs of `at`, measured flat.
-function Newcomers.near(at: Vector3, radius: number): boolean
+-- True while one of them stands within `radius` studs of `at`, measured flat. `except` doesn't count: the hunter whose
+-- own hunt would bring the boss.
+function Newcomers.near(at: Vector3, radius: number, except: Player?): boolean
 	for _, player in Players:GetPlayers() do
+		if player == except then
+			continue
+		end
 		local rank = player:GetAttribute("ReaderRank")
 		local character = player.Character
 		if character and (type(rank) ~= "number" or rank <= 1) then
