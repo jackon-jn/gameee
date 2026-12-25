@@ -12,7 +12,6 @@ VisualDirection.BLOOM = { intensity = 0.35, size = 32, threshold = 1.6 } -- soft
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
 VisualDirection.GRADE_CONTRAST = 0.05 -- added to the palette contrast (0.18 crushed low-sun shadows to black)
 VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(52, 60, 66) -- Ambient / OutdoorAmbient never go below this: teal-slate, readable shade
-VisualDirection.GRASS_LENGTH = 0.85 -- Terrain.GrassLength: tall, swaying meadow grass
 VisualDirection.WIND = Vector3.new(9, 0, 5) -- workspace.GlobalWind: terrain grass, clouds and wind-drag particles sway with it
 VisualDirection.CULL_DISTANCE = 350 -- studs from the camera: god-rays and valley mist beyond this are switched off
 
@@ -60,7 +59,6 @@ export type Tier = {
 	weather: number,
 	sway: number,
 	fogRings: number,
-	grass: number, -- Terrain.GrassLength, 0.1 to 1
 	flatWater: boolean, -- no waves and half the reflection
 	painted: boolean, -- the painted cloud panels round the horizon
 	cull: number?, -- studs: small scenery under CULL_TAGS fades out past this; nil keeps it all
@@ -78,7 +76,6 @@ VisualDirection.TIERS = {
 		weather = 1,
 		sway = 600,
 		fogRings = 3,
-		grass = VisualDirection.GRASS_LENGTH,
 		flatWater = false,
 		painted = true,
 	},
@@ -90,7 +87,6 @@ VisualDirection.TIERS = {
 		weather = 0.6,
 		sway = 350,
 		fogRings = 2,
-		grass = 0.6,
 		flatWater = false,
 		painted = true,
 		cull = 400,
@@ -103,7 +99,6 @@ VisualDirection.TIERS = {
 		weather = 0.28,
 		sway = 150,
 		fogRings = 0,
-		grass = 0.1,
 		flatWater = true,
 		painted = false,
 		cull = 250,

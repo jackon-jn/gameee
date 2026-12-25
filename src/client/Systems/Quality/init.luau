@@ -60,9 +60,6 @@ function Quality.start()
 			return
 		end
 		dof.Enabled = tier.dof
-		pcall(function()
-			terrain.GrassLength = tier.grass
-		end)
 		terrain.WaterWaveSize = if tier.flatWater then 0 else wave
 		terrain.WaterReflectance = if tier.flatWater then reflect / 2 else reflect
 		FarCull.set(tier.cull)

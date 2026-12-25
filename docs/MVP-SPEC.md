@@ -216,7 +216,7 @@ keys (splint, beacon, use item) are off while it is open, and closing it gives t
 
 **Quality tiers.** The button shows Auto, High, Balanced or Low (the attribute `QualityTier` keeps the ids `Ultra`,
 `Balanced`, `Performance`). Auto steps by frame time; a tier picked by hand is kept for next time (`QualityPc` / `QualityPhone`, see Settings). Numbers are in
-`VisualDirection.TIERS`. Balanced and Low have shorter grass and hide small scenery far away (small = no part larger
+`VisualDirection.TIERS`. Balanced and Low hide small scenery far away (small = no part larger
 than `CULL_SIZE`, so trees and landmarks stay; it fades over `CULL_FADE` studs and nothing inside 250 studs changes).
 Low also has flat water with less mirror and no painted clouds. Only this client's view changes.
 
