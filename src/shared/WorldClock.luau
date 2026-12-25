@@ -1,5 +1,7 @@
 --!strict
--- Day/night and weather numbers, and the pure clock math both sides use (docs/MVP-SPEC.md, WorldClock).
+-- Day/night and weather numbers, and the pure clock and weather math (docs/MVP-SPEC.md, WorldClock).
+local OmenConfig = require(script.Parent.OmenConfig)
+
 local WorldClock = {}
 
 WorldClock.CYCLE = 1200 -- seconds in one day/night cycle
@@ -16,16 +18,19 @@ WorldClock.WEATHER = {
 	Rain = { id = "Rain", name = "Rain", duration = 300, rare = false },
 	Storm = { id = "Storm", name = "Thunderstorm", duration = 300, rare = false },
 	Fog = { id = "Fog", name = "Fog", duration = 300, rare = false },
+	Snow = { id = "Snow", name = "Snow", duration = 300, rare = false },
 	Starfall = { id = "Starfall", name = "Starfall", duration = 480, rare = true },
 } :: { [string]: Weather }
 
-WorldClock.COMMON = { "Rain", "Storm", "Fog" } :: { WeatherId }
+WorldClock.COMMON = { "Rain", "Storm", "Fog", "Snow" } :: { WeatherId }
 WorldClock.RARE = "Starfall" :: WeatherId
-WorldClock.GAP_MIN = 450 -- seconds of Clear between two weathers: weather fills about 37% of the time
-WorldClock.GAP_MAX = 550
-WorldClock.RARE_MIN_GAP = 7200 -- a rare weather can roll once this long has passed since the last one
-WorldClock.RARE_MAX_GAP = 14400 -- and always rolls once this long has passed
-WorldClock.RARE_CHANCE = 0.11 -- per slot; slots are about 800 s
+-- The weather is a fixed timetable of unix time, so every server shows the same sky at the same moment. Each slot holds
+-- one weather that starts START_MIN to START_MAX seconds in: weather fills about 38% of the time.
+WorldClock.SEED = 7919
+WorldClock.SLOT = 820
+WorldClock.START_MIN = 100
+WorldClock.START_MAX = 320 -- START_MAX + the longest weather stays inside the slot
+WorldClock.RARE_EVERY = 12 -- one slot in this many is the rare weather (about 2 h 45 min); half that on a Stars omen day
 WorldClock.LIGHTNING_MIN = 8 -- seconds between lightning strikes during a Storm
 WorldClock.LIGHTNING_MAX = 16
 WorldClock.ROD_CHARGE = 20 -- seconds a struck rod stays charged
@@ -81,24 +86,68 @@ function WorldClock.cycleStartFor(now: number, hour: unknown): number?
 	return now - WorldClock.elapsedFor(hour)
 end
 
--- The next non-Clear weather. `roll` returns a uniform number in [0, 1); `sinceRare` is the seconds
--- since the last rare weather (or server start) at the time the new weather would begin. `gapScale` (default 1)
--- shortens both rare gaps, as the Stars omen does. `last` is the weather that just ended: it never comes twice in a row.
-function WorldClock.pickNext(roll: () -> number, sinceRare: number, gapScale: number?, last: string?): WeatherId
-	local scale = gapScale or 1
-	if
-		sinceRare >= WorldClock.RARE_MAX_GAP * scale
-		or (sinceRare >= WorldClock.RARE_MIN_GAP * scale and roll() < WorldClock.RARE_CHANCE)
-	then
-		return WorldClock.RARE
+-- A uniform number in [0, 1) that depends only on `n` and `salt` (every product stays exact in a double).
+local function rand(n: number, salt: number): number
+	local x = bit32.bxor((n * 40503 + salt * 2654435761 + WorldClock.SEED) % 4294967296, 0x5bd1e995)
+	for _ = 1, 3 do
+		x = bit32.bxor(x, bit32.rshift(x, 15))
+		x = (x * 48271 + 12345) % 4294967296
+		x = bit32.bxor(x, bit32.rshift(x, 13))
 	end
-	local options = {}
-	for _, id in WorldClock.COMMON do
-		if id ~= last then
-			table.insert(options, id)
-		end
+	return x / 4294967296
+end
+
+local function shuffled(block: number): { WeatherId }
+	local order = table.clone(WorldClock.COMMON)
+	for i = #order, 2, -1 do
+		local j = math.floor(rand(block, i) * i) + 1
+		order[i], order[j] = order[j], order[i]
 	end
-	return options[math.clamp(math.floor(roll() * #options) + 1, 1, #options)]
+	return order
+end
+
+-- The weather of slot `slot` (whole slots since 1970): its id, and the unix times it starts and ends. The commons are
+-- dealt in shuffled hands, and a hand never opens with the card that closed the one before: none comes twice in a row.
+function WorldClock.slotWeather(slot: number): (WeatherId, number, number)
+	local n = #WorldClock.COMMON
+	local block, index = slot // n, slot % n + 1
+	local order = shuffled(block)
+	if order[1] == shuffled(block - 1)[n] then
+		order[1], order[2] = order[2], order[1]
+	end
+	local id = order[index]
+
+	-- one short of half, so two rare slots never touch across a block
+	local every = WorldClock.RARE_EVERY
+	local rareAt = math.floor(rand(slot // every, 101) * (every // 2 - 1))
+	local stars = OmenConfig.today(slot * WorldClock.SLOT).id == "Stars"
+	local place = slot % every
+	if place == rareAt or (stars and place == rareAt + every // 2) then
+		id = WorldClock.RARE
+	end
+
+	local offset = WorldClock.START_MIN + rand(slot, 7) * (WorldClock.START_MAX - WorldClock.START_MIN)
+	local startsAt = slot * WorldClock.SLOT + math.floor(offset)
+	return id, startsAt, startsAt + WorldClock.WEATHER[id].duration
+end
+
+-- The weather at unix time `t`, and when it ends; "Clear" and 0 between two.
+function WorldClock.weatherAt(t: number): (WeatherId, number)
+	local id, startsAt, endsAt = WorldClock.slotWeather(t // WorldClock.SLOT)
+	if t >= startsAt and t < endsAt then
+		return id, endsAt
+	end
+	return "Clear", 0
+end
+
+-- The first weather that starts after unix time `t`: its id and start.
+function WorldClock.nextWeather(t: number): (WeatherId, number)
+	local slot = t // WorldClock.SLOT
+	local id, startsAt = WorldClock.slotWeather(slot)
+	if startsAt <= t then
+		id, startsAt = WorldClock.slotWeather(slot + 1)
+	end
+	return id, startsAt
 end
 
 return WorldClock
