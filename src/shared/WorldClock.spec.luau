@@ -21,9 +21,6 @@ return function()
 		assert(near(back, clock % 24), `elapsedFor({clock}) round-trips, got {back}`)
 	end
 
-	c, night = WorldClock.phaseAt(WorldClock.elapsedFor(WorldClock.START_CLOCK))
-	assert(near(c, 16.2) and not night, "a new server starts in the golden hour, day")
-
 	assert(near(WorldClock.phaseAt(240), 16.2), "the golden hour starts at 240 s")
 	assert(near(WorldClock.phaseAt(600), 16.8), "and ends at 600 s")
 	c, night = WorldClock.phaseAt(779)

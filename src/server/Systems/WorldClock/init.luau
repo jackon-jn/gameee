@@ -152,7 +152,7 @@ end
 function WorldClock.start()
 	Net.declare("World.Lightning")
 	local t = now()
-	workspace:SetAttribute("CycleStart", t - Clock.elapsedFor(Clock.START_CLOCK))
+	workspace:SetAttribute("CycleStart", t // Clock.CYCLE * Clock.CYCLE) -- unix time: the same hour on every server
 	workspace:SetAttribute("Eclipse", 0)
 	show(t)
 	if RunService:IsStudio() then
