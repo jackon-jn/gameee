@@ -108,6 +108,8 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 	})
 	local scale = 0.9 + 0.2 * big
 	task.delay(RISE, function()
+		Kit.play("ink_dragon", spring)
+		Kit.play("ink_wave", at)
 		Feel.shake(0.3, spring, 60)
 		Ink.splash(spring, UP, 1.6, 14)
 		local bitten = false
@@ -132,6 +134,8 @@ function Show.storm(root: BasePart, char: Model, at: Vector3, caught: { Model })
 
 	task.delay(BLOW, function()
 		-- it bursts back into what it is made of
+		Kit.play("ink_burst", at)
+		Kit.play("ink_boom", at)
 		local long = math.min(Dragon.LENGTH * scale, curve.length)
 		Ink.stroke({
 			path = function(s)

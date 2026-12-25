@@ -148,6 +148,8 @@ Tome menu looks (`src/shared/Looks.luau`):
 |---|---|---|---|
 | Sword stance, leap, flip and the thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 | Rising cut, turning cut, slide, the cuts that end the slide and the drain, and the block in `src/shared/SwordClips.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0, `License.txt` in the download; not the QAL named at the top of this file) | Quaternius | https://quaternius.itch.io |
+| The combo, idle and block of the Inkdragon in `src/shared/WeaponPacks/Inkdragon/Motion.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0): Sword_Idle, Sword_Regular_A, B and C, Sword_Dash | Quaternius | https://quaternius.itch.io |
+| Its spin and its last sweep, in the same file | Mesh2Motion animation library (CC0 1.0): Kick_Spin, Sword_Attack | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
 
 ## Movement motion
 
@@ -218,11 +220,28 @@ The same rule as above for the uploads of other users. The ones marked PSE are f
 | Stones come down (`sand_rumble`) | PSE 9125893431 |
 | The giant spear lands (`sand_strike`) | 101966110139059 |
 
+### Inkdragon
+
+The same rule as above for the uploads of other users. The ones marked PSE are from Roblox's licensed library (Pro Sound Effects).
+
+| Sounds | Asset ids |
+|---|---|
+| Light cut (`ink_swing`) | 136133613173391, 106835229871188, 140553108821312 |
+| Heavy cut (`ink_sweep`) | 112688122823094 |
+| Wet stroke (`ink_brush`) | 71623268794847, 120255813105306, 120754047680463 |
+| Hit (`ink_hit`) | PSE 9113520514, 96026354956904, 75621804779623 |
+| Heavy hit (`ink_heavy`) | PSE 9120318095 |
+| Ink climbs in the first draw (`ink_rise`) | 105830065218185 |
+| Breath of the dragon (`ink_dragon`), its wave (`ink_wave`) | 118898560719890, 92008007713196 |
+| The dragon bursts (`ink_burst`, `ink_boom`) | PSE 9119477732, PSE 9113551598 |
+
 ## Design
 
 The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
 
 The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games' design of Azir's staff in League of Legends; the hourglass is our own. **To be changed before a public release.**
+
+The Inkdragon (`art/inkdragon/`, our own Blender models) follows Riot Games' design of Yasuo's sword and its ink strokes in a League of Legends splash picture; the dragon is our own. **To be changed before a public release.**
 
 ## Soul sword: crown and player aura (effects)
 Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.

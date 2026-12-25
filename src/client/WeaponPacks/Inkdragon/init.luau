@@ -358,10 +358,13 @@ local function block(held: Held, kind: string, mine: boolean)
 	local small = if mine and ViewAngle.first() then 0.55 else 1
 	if kind == "blockHit" then
 		-- the wet stroke splashes where it was struck
+		Kit.play("ink_hit", at.Position, { pitch = 1.12, volume = 0.8 })
 		Ink.splash(at.Position, at.LookVector, 0.9 * small, 14)
 		mark(at, -46, 3.4 * small, 0.9 * small, 0.3)
 	elseif kind == "parry" then
 		-- the stroke closes to a circle, and the blow runs off it
+		Kit.play("ink_brush", at.Position, { pitch = 1.15, volume = 1.4 })
+		Kit.play("ink_heavy", at.Position, { pitch = 1.2, volume = 0.8 })
 		lower(held.char)
 		Ink.stroke({
 			path = function(s)
@@ -384,6 +387,8 @@ local function block(held: Held, kind: string, mine: boolean)
 		Kit.flash(at.Position, Ink.JADE, 14)
 	else
 		-- it tears in two
+		Kit.play("ink_heavy", at.Position)
+		Kit.play("ink_hit", at.Position, { pitch = 0.8, volume = 1.2 })
 		lower(held.char)
 		for side = -1, 1, 2 do
 			Ink.stroke({
