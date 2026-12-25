@@ -31,6 +31,7 @@ export type Pack = {
 	left: CFrame?, -- a second one (pieces that are not `hand = "right"`) held in the left hand, offset from its grip
 	form: Color3?, -- the light it forms from; its style's glow without it
 	eyes: boolean?, -- what `wear` made stays on in first person
+	rest: CFrame?, -- first person: its handle between blows, seen from the camera; without it the hand is out of view
 	-- What lives on the weapon and its owner while it is held, and (`back`) while it is worn on the back.
 	wear: ((held: Held, model: Model, second: Model?) -> SoulKit.Worn?)?,
 	back: ((model: Model, root: BasePart, second: Model?) -> SoulKit.Worn?)?,
