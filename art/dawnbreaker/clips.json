@@ -1,0 +1,28 @@
+{
+  "outline": [-1.57, 6.07, -0.49, 0.4, -0.59, 1.06, -1.18, 0.93, -1.19, 0.78, -0.79, 0.51, -0.63, 0.39],
+  "clips": [
+    {"name": "DawnbreakerIdle", "file": "m2m/two-handed-horizontal-swing.glb", "loop": true, "from": 0.07, "to": 0.1, "speed": 0.02, "aim": 0.92, "toward": [0.12, 0.72, 0.68], "then": [
+      {"file": "m2m/two-handed-horizontal-swing.glb", "from": 0.1, "to": 0.07, "speed": -0.02, "aim": 0.92, "toward": [0.12, 0.72, 0.68]}]},
+    {"name": "DawnbreakerFall", "file": "ual1.glb", "clip": "Sword_Attack", "from": 0.22, "to": 0.4, "speed": 0.85, "then": [
+      {"file": "ual1.glb", "clip": "Sword_Attack", "from": 0.4, "to": 0.6, "speed": 1.2},
+      {"file": "ual1.glb", "clip": "Sword_Attack", "from": 0.6, "to": 0.8, "speed": 0.8}]},
+    {"name": "DawnbreakerRise", "file": "ual1.glb", "clip": "Sword_Attack", "from": 0.78, "to": 0.9, "speed": 0.55, "then": [
+      {"file": "ual1.glb", "clip": "Sword_Attack", "from": 0.9, "to": 1.15, "speed": 1.7},
+      {"file": "ual1.glb", "clip": "Sword_Attack", "from": 1.15, "to": 1.4, "speed": 0.9}]},
+    {"name": "DawnbreakerWheel", "file": "m2m/two-handed-horizontal-swing.glb", "from": 0.08, "to": 0.34, "speed": 0.85, "then": [
+      {"file": "m2m/two-handed-horizontal-swing.glb", "from": 0.34, "to": 0.66, "speed": 1.9},
+      {"file": "m2m/two-handed-horizontal-swing.glb", "from": 0.66, "to": 0.95, "speed": 1}]},
+    {"name": "DawnbreakerReap", "file": "ual2.glb", "clip": "Sword_Dash", "from": 0.06, "to": 0.24, "speed": 0.6, "then": [
+      {"file": "ual2.glb", "clip": "Sword_Dash", "from": 0.24, "to": 0.42, "speed": 0.85},
+      {"file": "ual2.glb", "clip": "Sword_Dash", "from": 0.42, "to": 0.8, "speed": 1}]},
+    {"name": "DawnbreakerSplit", "file": "m2m/two-handed-overhead-slam.glb", "from": 0.12, "to": 0.45, "speed": 0.85, "then": [
+      {"file": "m2m/two-handed-overhead-slam.glb", "from": 0.45, "to": 0.8, "speed": 2.1},
+      {"file": "m2m/two-handed-overhead-slam.glb", "from": 0.8, "to": 1.1, "speed": 1}]},
+    {"name": "DawnbreakerWhole", "file": "m2m/attack-ground-pound.glb", "from": 0.42, "to": 1.15, "speed": 0.95, "aim": 0.85, "toward": [-0.35, 0.5, -0.8], "then": [
+      {"file": "ual2.glb", "clip": "Sword_Regular_Combo", "from": 1.28, "to": 1.42, "speed": 0.4, "blend": 0.24},
+      {"file": "ual2.glb", "clip": "Sword_Regular_Combo", "from": 1.42, "to": 1.66, "speed": 1},
+      {"file": "ual2.glb", "clip": "Sword_Regular_Combo", "from": 1.66, "to": 2.05, "speed": 0.7}]},
+    {"name": "DawnbreakerBlock", "palm": [1.9, 2.7], "file": "ual2.glb", "clip": "Sword_Block", "to": 0.48, "speed": 1.35, "aim": 0.85, "toward": [-0.93, 0.3, -0.2], "then": [
+      {"file": "ual2.glb", "clip": "Sword_Block", "from": 0.48, "to": 0.62, "speed": 0.2, "aim": 0.85, "toward": [-0.93, 0.3, -0.2]}]}
+  ]
+}
