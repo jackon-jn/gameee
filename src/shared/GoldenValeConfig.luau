@@ -35,23 +35,6 @@ GoldenValeConfig.SAIL_SPIN = 20 -- degrees per second
 GoldenValeConfig.SAIL_RANGE = 1400 -- studs from the camera within which the sails turn
 
 GoldenValeConfig.PLAZA = { x = -1267, z = 312, r = 38 } -- packed-dirt square round the waystone; NPCs stand here
-GoldenValeConfig.HOUSES = { -- half-timbered, doors toward the plaza (`door` is the z side)
-	{ x = -1231, z = 250, w = 30, d = 22, door = 1 },
-	{ x = -1290, z = 236, w = 26, d = 20, door = 1 },
-	{ x = -1350, z = 266, w = 24, d = 20, door = 1 },
-}
--- Kit props round the plaza, clear of the road through it: `yaw` in degrees.
-GoldenValeConfig.PROPS = {
-	{ asset = "Cart_A", x = -1246, z = 277, yaw = 25 },
-	{ asset = "Cart_A", x = -1318, z = 300, yaw = -70 },
-	{ asset = "HayBale_A", x = -1309, z = 286, yaw = 10 },
-	{ asset = "Crates_A", x = -1262, z = 268, yaw = -15 },
-	{ asset = "Barrels_A", x = -1272, z = 256, yaw = 0 },
-	{ asset = "MarketStall_A", x = -1286, z = 286, yaw = 180 },
-	{ asset = "BrokenStoneWall", x = -1222, z = 280, yaw = 65 },
-	{ asset = "Fence_A", x = -1256, z = 236, yaw = 90 },
-	{ asset = "Fence_A", x = -1320, z = 246, yaw = 90 },
-}
 -- Round clumped trees in groups, along the road and on the hills' shoulders (never on the crests: those stay open).
 GoldenValeConfig.GROVES = {
 	{ x = -905, z = 95, n = 5 },
