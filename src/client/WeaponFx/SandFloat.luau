@@ -9,6 +9,7 @@ local SandFloat = {}
 local TAN, PALE, DEEP = Color3.fromRGB(246, 200, 128), Color3.fromRGB(255, 232, 180), Color3.fromRGB(214, 156, 88)
 local FEET = 3 -- studs from the root down to the soles of an R6 body
 local SIDE = 1.75 -- studs from the middle to the wisps
+local TRAIL = 2.6 -- studs of the way that get sand in one frame: shorter breaks into single puffs when the game runs slowly
 local LINGER = 1.2 -- seconds until the last grain is gone
 
 type Flow = { emitter: ParticleEmitter, rate: number }
@@ -71,6 +72,7 @@ local function flow(to: Piece, spec: Kit.Spec, color: Color3, lump: number, rate
 	emitter.Shape = if round then Enum.ParticleEmitterShape.Cylinder else Enum.ParticleEmitterShape.Box
 	emitter.ShapeInOut = Enum.ParticleEmitterShapeInOut.Outward
 	emitter.ShapeStyle = if edge then Enum.ParticleEmitterShapeStyle.Surface else Enum.ParticleEmitterShapeStyle.Volume
+	emitter.LightInfluence = 0.4 -- as in the Sandstorm: without it the sand is white at night
 	emitter.Rate, emitter.Enabled, emitter.Parent = 0, true, to.part
 	table.insert(to.flows, { emitter = emitter, rate = rate })
 end
@@ -108,9 +110,12 @@ local function build(): Sand
 		flow(wisp, grain(1.5), TAN, 1, 26, false, false)
 		table.insert(wisps, wisp)
 	end
-	local trail = piece(all, Vector3.new(1.3, 0.4, 0.8), 0)
-	flow(trail, cloud(0.2, false, { 0.45, 0.8 }, { 0.2, 1 }), TAN, 0.85, 44, false, false)
-	flow(trail, cloud(0.25, false, { 0.35, 0.65 }, { 0.2, 1 }), DEEP, 0.6, 22, false, false)
+	local trail = piece(all, Vector3.new(1.3, 0.4, TRAIL), 0)
+	flow(trail, cloud(0.2, false, { 0.45, 0.8 }, { 0.2, 1 }), TAN, 0.85, 60, false, false)
+	flow(trail, cloud(0.25, false, { 0.35, 0.65 }, { 0.2, 1 }), DEEP, 0.6, 30, false, false)
+	for _, each in trail.flows do
+		each.emitter.Squash = NumberSequence.new(-0.35) -- longer than high, so that the puffs run into one another
+	end
 	flow(trail, grain(-4), PALE, 1, 70, false, false)
 	return {
 		all = all,
@@ -190,7 +195,9 @@ function SandFloat.step(
 		local side = if i == 1 then -SIDE else SIDE
 		put(wisp, CFrame.new(sole) * facing * CFrame.new(side, -0.5, 0.2), carried * (1 - 0.5 * move))
 	end
-	put(sand.trail, CFrame.new(sole:Lerp(ground, 0.5)) * facing, carried * move)
+	local way = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)
+	local along = if way.Magnitude > 1 then CFrame.lookAlong(Vector3.zero, way) else facing
+	put(sand.trail, CFrame.new(sole:Lerp(ground, 0.5)) * along * CFrame.new(0, 0, TRAIL / 2 - 0.4), carried * move)
 end
 
 return SandFloat
