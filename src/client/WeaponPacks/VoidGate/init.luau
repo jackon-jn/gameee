@@ -9,6 +9,7 @@ local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local Client = script.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local ViewAngle = require(Client.ViewAngle)
+local EyesHold = require(Client.Systems.Combat.EyesHold)
 local Souls = require(Client.WeaponFx.Souls)
 
 local Cut = require(script.Cut)
@@ -66,6 +67,12 @@ local FAR: { { { way: Vector3, out: Vector3, big: number? } } } = {
 	{ { way = Vector3.new(-0.5, 0.45, -0.75), out = Vector3.new(0.75, 0.65, 0), big = 1.35 } },
 	{},
 }
+
+-- The round cuts, leant toward the camera or they are wires: up for the one behind the wielder, down for their own eyes.
+local FLAT = CFrame.fromMatrix(Vector3.zero, -Vector3.zAxis, Vector3.xAxis)
+local TURN = CFrame.Angles(0, 0, rad(-7)) * FLAT -- the opening's
+local CUT = CFrame.Angles(rad(24), 0, rad(-10)) * CFrame.new(0, -0.3, 0) * FLAT -- the fourth blow's
+local EYES_CUT = CFrame.Angles(rad(-10), 0, rad(-10)) * CFrame.new(0, -0.6, 0) * FLAT
 
 -- The cut through the enemy: how far it bows out, for a person.
 local BOWS = { 4, 4, 4.4, 6.4, 8 }
@@ -138,17 +145,22 @@ local function farOf(root: BasePart, step: number, rate: number)
 			way = (way - ahead * way:Dot(ahead)).Unit
 			reach = math.clamp(half, 3.4 * k, 6.5) -- at the edge of its body, or beside it
 			high = Vector3.new(0, 2.5, 0) -- the blades cross above the wielder, not before them
+			out -= ahead * out:Dot(ahead) -- or they swing outward, away from the giant
 		end
 		local scale = math.min(k, 1.25) * (far.big or 1) * small
 		local place = middle + high - way * reach * off + out * 1.3 * k * off
 		if giant then
 			place -= ahead * math.max((place - middle):Dot(ahead), 0)
-			way = (way - ahead * 0.75).Unit
+			way = (way - ahead * (if step == 4 then 1.2 else 0.75)).Unit
 		end
 		local at = CFrame.lookAlong(place, way, out)
 		-- a door in the ground would hide the root of its blade
 		at += Vector3.new(0, math.max(middle.Y - size.Y / 2 + 2.2 * scale - at.Y, 0), 0)
 		at = Doors.toEye(at)
+		if giant then -- the whole rim on this side of the skin
+			local rim = 2.9 * scale * math.sqrt(math.max(1 - at.LookVector:Dot(ahead) ^ 2, 0))
+			at -= ahead * math.max((at.Position - middle):Dot(ahead) + rim, 0)
+		end
 		task.delay((i - 1) * 0.07 / rate, Doors.exit, function(): CFrame
 			return if body and body.Parent then at + (body:GetPivot().Position - from) else at
 		end, scale, rate, foe == nil)
@@ -163,6 +175,30 @@ local B = CFrame.lookAlong(Vector3.new(-2.6, 1.4, -7), Vector3.new(-0.75, 0.12, 
 local C = CFrame.lookAlong(Vector3.new(-0.6, 6.4, 0.6), Vector3.new(0.3, -0.75, -0.6), Vector3.new(1, 0, 0))
 local INTO, COMES, HAND = 0.46, 0.5, 0.86 -- seconds: gone into B, out of C, on its way to the hand
 local THROUGH = 0.2
+
+-- For the wielder's own eyes the third door stands to the right, far out in the view, and faces them. The scythe comes
+-- out of it blade first and tips up into the hold in which it rests there, before the one in the hand can be seen.
+local REST = CFrame.new(6.2, -3.4, -5.2) * CFrame.Angles(rad(-25), 0, rad(-8)) * CFrame.Angles(0, rad(120), 0)
+local SIDE = CFrame.lookAlong(Vector3.new(9.5, 1.2, -11), Vector3.new(-0.35, -0.1, 1))
+local RESTS, LONGEST = 0.95, 3 -- seconds: in its hold; and the last moment it waits for the real one
+
+local function restNow(): CFrame
+	local camera = workspace.CurrentCamera
+	return EyesHold.at(REST, camera.CFrame, camera.ViewportSize, camera.FieldOfView, Vector3.zero)
+end
+
+local function sideNow(): CFrame
+	return workspace.CurrentCamera.CFrame * SIDE
+end
+
+local function toRest(t: number): CFrame
+	local rest, door = restNow(), sideNow()
+	local up, way = rest.UpVector, door.LookVector
+	local tips = 1 - Stage.ease(t, COMES + 0.12, RESTS)
+	local turn = CFrame.fromAxisAngle(up:Cross(way).Unit, math.acos(up:Dot(way)) * tips)
+	local u = 1 - (1 - math.clamp((t - COMES) / (RESTS - COMES), 0, 1)) ^ 2
+	return CFrame.new((door.Position - way * 7):Lerp(rest.Position, u)) * turn * rest.Rotation
+end
 
 local function flight(t: number): CFrame
 	if t < INTO then
@@ -191,14 +227,21 @@ local function reveal(held: Held)
 	if not root then
 		return
 	end
-	local body = root
-	for _, door in
+	local body, eyes = root, mine(held.char)
+	if eyes then
+		Worn.standIn(held.char, true)
+		task.delay(0.3, Doors.open, sideNow, 3, 0.75, 8)
+	end
+	for i, door in
 		{
 			{ frame = A, at = 0, size = 2.5, hold = 0.4 },
 			{ frame = B, at = 0.12, size = 2.5, hold = 0.38 },
 			{ frame = C, at = 0.36, size = 2.7, hold = 0.42 },
 		}
 	do
+		if eyes and i == 3 then
+			continue
+		end
 		task.delay(door.at, function()
 			local leaned = body.CFrame:ToObjectSpace(Doors.toEye(body.CFrame * door.frame))
 			Doors.open(function()
@@ -214,43 +257,60 @@ local function reveal(held: Held)
 			table.insert(pieces, piece)
 		end
 	end
-	local rung, eyes = false, mine(held.char)
-	Stage.run(FORMED + 0.04, function(t)
-		if not held.root.Parent or not body.Parent then
+	local rung, over = false, false
+	Stage.run(if eyes then LONGEST else FORMED + 0.04, function(t)
+		if over or not held.root.Parent or not body.Parent then
 			return
 		end
-		local frame = body.CFrame * flight(t)
-		if t > HAND - 0.12 then
+		local beside = eyes and t > INTO
+		local frame = if beside then toRest(t) else body.CFrame * flight(t)
+		-- it waits until the real one has come up from the hand, or its owner does something else with it
+		if
+			beside
+			and t > FORMED
+			and (
+				(held.root.Position - frame.Position).Magnitude < 0.25
+				or not (Worn.standsIn(held.char) and mine(held.char))
+			)
+		then
+			over = true
+			Worn.standIn(held.char, false)
+			for _, piece in pieces do
+				piece.part.Transparency = 1
+			end
+			return
+		end
+		if not beside and t > HAND - 0.12 then
 			frame = frame:Lerp(held.root.CFrame, Stage.ease(t, HAND - 0.12, FORMED - 0.1))
 		end
 		for _, piece in pieces do
 			local place = Stage.at(piece, frame, 1)
 			local rel = body.CFrame:PointToObjectSpace(place.Position)
-			local seen = if t < INTO
-				then A:PointToObjectSpace(rel).Z < -THROUGH and B:PointToObjectSpace(rel).Z > THROUGH
+			local seen = if beside
+				then t > COMES and sideNow():PointToObjectSpace(place.Position).Z < -THROUGH
+				elseif t < INTO then A:PointToObjectSpace(rel).Z < -THROUGH and B:PointToObjectSpace(rel).Z > THROUGH
 				else t > COMES and (t > COMES + 0.16 or C:PointToObjectSpace(rel).Z < -THROUGH)
 			-- its way round the wielder goes past the wielder's own eyes
 			local gap = (place.Position - workspace.CurrentCamera.CFrame.Position).Magnitude
-			local near = if eyes then math.clamp((6 - gap) / 2, 0, 1) * (1 - Stage.ease(t, HAND, FORMED)) else 0
+			local near = if eyes and not beside then math.clamp((6 - gap) / 2, 0, 1) else 0
 			piece.part.Transparency = if seen then math.max(piece.veil, near) else 1
 			piece.part.CFrame = place
 		end
 		if t > 0.62 and not rung then -- the turn round the wielder is one long cut
 			rung = true
 			Cut.slash(function()
-				return body.CFrame
-					* CFrame.Angles(0, 0, rad(-7))
-					* CFrame.fromMatrix(Vector3.zero, -Vector3.zAxis, Vector3.xAxis)
-			end, 5.6, 0.9, true)
+				return body.CFrame * (if eyes then EYES_CUT else TURN)
+			end, if eyes then 7.3 else 5.6, 0.9, not eyes)
 		end
 	end, function()
+		Worn.standIn(held.char, false)
 		for _, piece in pieces do
 			Stage.give(piece)
 		end
 	end)
 	task.delay(FORMED - 0.06, function()
 		if held.root.Parent then
-			local eye = held.root.CFrame * Vector3.new(0.1, 4.05, 0)
+			local eye = (if eyes then restNow() else held.root.CFrame) * Vector3.new(0.1, 4.05, 0)
 			Dust.star(eye, 0.9, nil, 0)
 			Dust.burst(eye, 13, math.ceil(26 * held.scale), 0.7)
 			Worn.blink(held.char)
@@ -273,7 +333,7 @@ end
 
 local pack = {
 	form = Stage.GLOW,
-	rest = CFrame.new(6.2, -3.4, -5.2) * CFrame.Angles(rad(-25), 0, rad(-8)) * CFrame.Angles(0, rad(120), 0),
+	rest = REST,
 
 	wear = function(held: Held, model: Model, _second: Model?)
 		return Worn.wear(held.char, held.root, held.scale, model)
@@ -305,6 +365,7 @@ local pack = {
 	swing = function(held: Held, step: number, _clip: WeaponAnims.Clip, speed: number, _full: boolean)
 		local near = NEAR[step]
 		local root = rootOf(held.char)
+		Worn.standIn(held.char, false)
 		if not near or not root then
 			return
 		end
@@ -322,10 +383,7 @@ local pack = {
 				return
 			end
 			if near.round then
-				-- Leant toward the camera, or it is a wire: up for the one behind the wielder, down for his own eyes.
-				local eyes = mine(held.char)
-				local flat = CFrame.Angles(rad(if eyes then -10 else 24), 0, rad(-10))
-					* CFrame.fromMatrix(Vector3.new(0, if eyes then -0.6 else -0.3, 0), -Vector3.zAxis, Vector3.xAxis)
+				local flat = if mine(held.char) then EYES_CUT else CUT
 				Cut.slash(function()
 					return root.CFrame * flat
 				end, 7.3, rate)

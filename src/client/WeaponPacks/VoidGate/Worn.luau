@@ -46,6 +46,7 @@ type Rig = {
 	parried: number, -- the clock until which the lids stand wide open
 	broken: number, -- the clock until which there is no door
 	drawn: number, -- the clock when it last came off the back
+	apart: boolean, -- another scythe is shown to its owner's eyes in its place (the opening in first person)
 	alive: boolean,
 }
 
@@ -290,6 +291,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		parried = 0,
 		broken = 0,
 		drawn = 0,
+		apart = false,
 		alive = true,
 	}
 	rigs[char] = rig
@@ -317,7 +319,11 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 			end
 			lamp.Brightness = if head and head:IsA("BasePart") and head.Transparency < 1 then 0.9 * goal else 0
 			local age = os.clock() - rig.drawn
-			if (age < PASSES or rig.open > 0.05) and own(rig) and ViewAngle.first() then
+			if rig.apart then
+				for _, part in solid do
+					part.LocalTransparencyModifier = 1
+				end
+			elseif (age < PASSES or rig.open > 0.05) and own(rig) and ViewAngle.first() then
 				-- behind the block's door the haft would cross half the view
 				local much = if age < PASSES then 1 else math.min(rig.open, 1)
 				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH, much, 5)
@@ -357,8 +363,20 @@ end
 function Worn.raise(char: Model)
 	local rig = rigs[char]
 	if rig then
-		rig.raised = os.clock()
+		rig.raised, rig.apart = os.clock(), false
 	end
+end
+
+function Worn.standIn(char: Model, on: boolean)
+	local rig = rigs[char]
+	if rig then
+		rig.apart = on
+	end
+end
+
+function Worn.standsIn(char: Model): boolean
+	local rig = rigs[char]
+	return rig ~= nil and rig.apart
 end
 
 -- The eye of the bracelet answers: a light on the wrist.
