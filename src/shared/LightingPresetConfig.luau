@@ -12,9 +12,9 @@ LightingPresetConfig.GOLDEN_TO = 17.2
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
 		density = 0.28,
-		color = Color3.fromRGB(250, 167, 122), -- warm gold-pink: on screen it lands a step pinker
-		decay = Color3.fromRGB(240, 165, 122), -- peach horizon, soft on the sea's edge
-		glare = 0.9,
+		color = Color3.fromRGB(228, 188, 160), -- pale peach: on screen it lands a step redder
+		decay = Color3.fromRGB(230, 192, 160), -- peach horizon, soft on the sea's edge
+		glare = 0.3,
 		haze = 2,
 	},
 	lighting = {
@@ -30,7 +30,7 @@ LightingPresetConfig.GOLDEN = {
 	},
 	sunRays = { intensity = 0.2 },
 	-- warm cloud over most of the sky, so the top of the picture is warm too; patches of blue stay
-	sky = { cover = 0.78, cloudDensity = 0.55, cloudColor = Color3.fromRGB(255, 192, 145), motes = 26 },
+	sky = { cover = 0.78, cloudDensity = 0.55, cloudColor = Color3.fromRGB(235, 238, 235), motes = 26 },
 }
 
 -- The royal capital's own looks (keys of Ambience/Palettes.Look), blended over the world's by Moods.capital. Dawn, the
@@ -84,10 +84,10 @@ LightingPresetConfig.CAPITAL = {
 -- ringed in thin red, orange-red light on the ground. Measured from the reference clip: sky about (82, 0, 3), grass in the
 -- light about (120, 44, 9). Values are final (the base grade is not added on top), and weather cannot grey it out.
 LightingPresetConfig.ECLIPSE = {
-	ambient = Color3.fromRGB(72, 26, 24),
-	outdoor = Color3.fromRGB(104, 36, 30),
+	ambient = Color3.fromRGB(105, 42, 30),
+	outdoor = Color3.fromRGB(150, 62, 40),
 	brightness = 1.1,
-	exposure = -0.35,
+	exposure = 0,
 	density = 0.36,
 	haze = 2.2,
 	atmoColor = Color3.fromRGB(75, 9, 8),
