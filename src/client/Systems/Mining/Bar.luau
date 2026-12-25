@@ -1,7 +1,7 @@
 --!strict
 -- The one name and health bar, moved to whichever node is being looked after, with the tool it needs when the one
 -- owned is too weak (docs/MVP-SPEC.md "Gathering"). A phone's HUD covers the middle of the screen, so there the bar
--- stands in the free right end of the top strip.
+-- stands in the free right end of the top strip and says CRITICAL! too.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -15,11 +15,13 @@ local Bar = {}
 local TREE_HEIGHT = 7 -- studs above a tree's foot
 local SIZE = UDim2.fromOffset(170, 42)
 local PHONE_SHORT_SIDE = 500 -- px, as in MemoryBook
+local WORD = 0.8 -- seconds CRITICAL! stays, as in Fx
 
 local content: Frame? = nil
 local board: BillboardGui, strip: ScreenGui
 local anchor: Attachment
 local title: TextLabel, fill: Frame, need: TextLabel
+local criticalUntil = 0
 
 local function row(parent: Instance, y: number, color: Color3): TextLabel
 	local label = Theme.label(parent, "", { size = Theme.TEXT_SMALL, title = true, color = color })
@@ -69,6 +71,10 @@ local function make(): Frame
 	return rows
 end
 
+function Bar.critical()
+	criticalUntil = os.clock() + WORD
+end
+
 -- Shows `node`'s bar to a player standing at `from`, or nothing.
 function Bar.show(node: Model?, from: Vector3?)
 	local kind = node and MiningConfig.KINDS[node:GetAttribute("Kind") :: string]
@@ -99,7 +105,10 @@ function Bar.show(node: Model?, from: Vector3?)
 	title.Text = kind.name
 	local tier = GatheringConfig.tierOf(Players.LocalPlayer:GetAttribute(kind.tool .. "Tier"))
 	-- every tier above the first starts with a vowel
-	need.Text = if tier < kind.tier then `Needs an {GatheringConfig.TIERS[kind.tier].name} {kind.tool}` else ""
+	need.Text = if tier < kind.tier
+		then `Needs an {GatheringConfig.TIERS[kind.tier].name} {kind.tool}`
+		elseif phone and os.clock() < criticalUntil then "CRITICAL!"
+		else ""
 	local health = node:GetAttribute("Health")
 	local max = node:GetAttribute("MaxHealth")
 	local whole = if type(max) == "number" then max else kind.hp -- trees carry no MaxHealth

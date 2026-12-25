@@ -208,6 +208,9 @@ local function struck(node: unknown, point: unknown, result: unknown, striker: u
 			Banners.toast(`Forge a better {string.lower(kind.tool)} at an anvil`, cost)
 		end
 	end
+	if critical then
+		Bar.critical()
+	end
 	Bar.show(node, root.Position)
 	if critical and not GuiService.ReducedMotionEnabled then
 		Feel.shake(0.3, nil, nil, 0.3)
