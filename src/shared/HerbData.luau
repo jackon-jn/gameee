@@ -121,8 +121,8 @@ HerbData.PATCHES = {
 	{ herb = "Glowcap", at = V2(345, 1835), radius = 18, count = 2, from = 60 },
 	{ herb = "Glowcap", at = V2(190, 1850), radius = 24, count = 2, from = 8 },
 } :: { Patch }
-if Frontier.isOpen(Frontier.regionAt(PlateauLayout.OASIS.X, PlateauLayout.OASIS.Y), Frontier.CURRENT_WEEK) then
-	for _, spot in PlateauLayout.HERBS do
+for _, spot in PlateauLayout.HERBS do
+	if Frontier.isOpen(Frontier.regionAt(spot.at.X, spot.at.Y), Frontier.CURRENT_WEEK) then
 		local patch = { herb = "WildHerb", at = spot.at, radius = spot.radius, count = spot.count, from = SKY }
 		table.insert(HerbData.PATCHES, patch)
 	end

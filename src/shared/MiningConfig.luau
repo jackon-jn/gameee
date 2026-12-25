@@ -218,8 +218,8 @@ MiningConfig.SPOTS = {
 	{ kind = "Starglass", at = V2(172, 1864), from = 8 },
 	{ kind = "Starglass", at = V2(178, 1829), from = 8 },
 } :: { Spot }
-if Frontier.isOpen(Frontier.regionAt(PlateauLayout.OASIS.X, PlateauLayout.OASIS.Y), Frontier.CURRENT_WEEK) then
-	for _, at in PlateauLayout.ORE do
+for _, at in PlateauLayout.ORE do
+	if Frontier.isOpen(Frontier.regionAt(at.X, at.Y), Frontier.CURRENT_WEEK) then
 		table.insert(MiningConfig.SPOTS, { kind = "Iron", at = at, from = LAND })
 	end
 end

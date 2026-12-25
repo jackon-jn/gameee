@@ -49,6 +49,7 @@ return function()
 	end
 
 	for i, rock in Plateau.ROCKS do
+		assert(Plateau.weight(rock.at.X, rock.at.Y) > 0.9, `rock {i} is on the plateau`)
 		local dir = (Plateau.WAY_TO - rock.at).Unit
 		local from, to = rock.at, rock.at + dir * (rock.r * 0.5 + (rock.y - Plateau.FLOOR) / Plateau.WAY_SLOPE)
 		local worst = steepest(from.X, from.Y, to.X, to.Y)

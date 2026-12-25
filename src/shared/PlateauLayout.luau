@@ -46,14 +46,14 @@ P.ROCKS = {
 	{ at = P.MESA, r = P.MESA_R, y = P.MESA_Y, top = "ore" },
 	{ at = V2(3170, -900), r = 130, y = 182, top = "ore" },
 	{ at = V2(2980, -760), r = 38, y = 204, top = "herb" },
-	{ at = V2(2470, -940), r = 62, y = 150, top = "ore" },
+	{ at = V2(2560, -480), r = 62, y = 150, top = "ore" },
 	{ at = V2(2190, -250), r = 46, y = 122, top = "herb" },
 	{ at = V2(2480, 20), r = 28, y = 144, top = "herb" },
 	{ at = V2(3140, -260), r = 54, y = 170, top = "ore" },
 	{ at = V2(3060, 390), r = 95, y = 166, top = "herb" },
 	{ at = V2(3230, 560), r = 34, y = 188, top = "ore" },
 	{ at = V2(2430, 560), r = 70, y = 138, top = "herb" },
-	{ at = V2(2560, 760), r = 26, y = 158, top = "herb" },
+	{ at = V2(2950, 700), r = 26, y = 158, top = "herb" },
 	{ at = V2(3300, 900), r = 110, y = 120, top = "chest" },
 }
 -- The way down: a ramp WAY_HALF studs to each side, cut from the middle of the rock toward WAY_TO, falling WAY_SLOPE.
@@ -193,7 +193,7 @@ P.CHESTS = {
 	{ id = "EastLookoutChest", at = V2(3321, 164), gold = 120 },
 }
 
--- Herbs (HerbData) and iron (MiningConfig) of the plateau. Both add these only once the region is open.
+-- Herbs (HerbData) and iron (MiningConfig) of the plateau. Both add each spot only once its region is open.
 -- The small ones are the spots along the road, so something is at hand every 8 to 15 s of walking.
 P.HERBS = {
 	{ at = V2(1950, 525), radius = 8, count = 2 }, -- road
