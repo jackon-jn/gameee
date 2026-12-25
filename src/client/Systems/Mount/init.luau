@@ -3,13 +3,14 @@
 -- gets on. The server says who rides (Player attribute "Riding") and what (MountId, MountSkin); this half then moves the
 -- rider's own character the way surfing does: PlatformStand, with a LinearVelocity and an AlignOrientation on the root,
 -- steered by the file of the mount's kind (Land.luau). Numbers: Shared.MountConfig. Look.luau draws every player's
--- mount, Fx.luau the rider's camera and wind, Hud.luau the keys. Contract: docs/MVP-SPEC.md "Mount".
+-- mount, Fx.luau the rider's camera and wind, Hud.luau the keys, Stable.luau the stable's counter. Contract: docs/MVP-SPEC.md "Mount".
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
+local Stable = require(script.Stable)
 local Net = require(ReplicatedStorage.Shared.Net)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local Banners = require(script.Parent.Banners)
@@ -188,6 +189,14 @@ local function jump()
 	end
 end
 
+local function rear()
+	local r = ride
+	if r and not busy() and MOVERS[r.row.kind].rear(r) then
+		Look.rear(player)
+		Net.fireServer("Mount.Rear")
+	end
+end
+
 local function gallop(on: boolean)
 	galloping = on and ride ~= nil
 end
@@ -248,6 +257,7 @@ local function startRide()
 		vy = 0,
 		onGround = true,
 		hopping = false,
+		rearing = 0,
 		lastPos = root.Position,
 		charactersAt = 0,
 		conns = {
@@ -267,13 +277,14 @@ local function startRide()
 	Hud.show({
 		gallop = gallop,
 		lookBack = lookBack,
+		rear = rear,
 		getOff = function()
 			if os.clock() - mountedAt >= SETTLE then
 				getOff()
 			end
 		end,
 	})
-	Fx.begin(row)
+	Fx.begin(row, root)
 	Sounds.play(row.sounds.call, root)
 end
 
@@ -350,10 +361,15 @@ local function makeInput()
 	rideKeys.Priority = PRIORITY
 	rideKeys.Sink = true
 	rideKeys.Enabled = false
-	bind(rideKeys, "GetOff", { Enum.KeyCode.Y }, onPress(getOff))
+	bind(rideKeys, "GetOff", { Enum.KeyCode.Q, Enum.KeyCode.Y }, onPress(getOff))
 	padOff = bind(rideKeys, "GetOffPad", { Enum.KeyCode.ButtonB }, onPress(getOff))
 	bind(rideKeys, "Gallop", { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 }, gallop)
-	bind(rideKeys, "LookBack", { Enum.KeyCode.Tab, Enum.KeyCode.ButtonR3 }, lookBack)
+	local back = bind(rideKeys, "LookBack", { Enum.KeyCode.R, Enum.KeyCode.ButtonR3 }, lookBack)
+	local backKey = back:FindFirstChildOfClass("InputBinding") :: InputBinding
+	player:GetAttributeChangedSignal("KeysTaken"):Connect(function() -- R turns a piece while building on an island
+		backKey.KeyCode = if player:GetAttribute("KeysTaken") then Enum.KeyCode.None else Enum.KeyCode.R
+	end)
+	bind(rideKeys, "Rear", { Enum.KeyCode.E, Enum.KeyCode.ButtonY }, onPress(rear))
 	bind(rideKeys, "NoSurf", { Enum.KeyCode.V, Enum.KeyCode.ButtonX }, function() end) -- only kept from Surf
 	rideKeys.Parent = ReplicatedStorage
 end
@@ -390,7 +406,7 @@ local function makeCallButton(): () -> ()
 end
 
 local function waiting(part: BasePart)
-	Look.add(part)
+	task.spawn(Look.add, part)
 	if part:GetAttribute("Owner") == player.UserId then
 		waitingAt, ownMount = part.CFrame, part
 		local row = MountConfig.MOUNTS[part:GetAttribute("MountId") :: any]
@@ -409,6 +425,7 @@ function Mount.start()
 	makeInput()
 	local updateButton = makeCallButton()
 	Look.start()
+	Stable.start()
 	TaggedSet.watch(TAG, function(part)
 		task.spawn(waiting, part)
 		updateButton()
