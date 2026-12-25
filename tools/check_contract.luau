@@ -106,7 +106,7 @@ for key in contractSaves do
 end
 
 -- The hunt's words travel in a row of Journal.Data, which no remote name covers: each field the server sends is parsed and
--- used by the page that draws the row (docs/MVP-SPEC.md, "The hunt"). `site` is for the map.
+-- used by the page that draws the row (docs/MVP-SPEC.md, "The hunt"). `site` is for the maps: Minimap reads it.
 local huntRow = string.match(fs.readFile("src/server/Systems/Journal/Hunt.luau"), "function Hunt%.row.-return (%b{})")
 if not huntRow then
 	table.insert(problems, "Journal/Hunt.luau: Hunt.row returns no table")
@@ -118,6 +118,9 @@ for _, file in { "Ui", "QuestsTab" } do
 			table.insert(problems, `the hunt's row sends {field}, but MemoryBook/{file}.luau never reads q.{field}`)
 		end
 	end
+end
+if not string.find(fs.readFile("src/client/Systems/Minimap/init.luau"), "%f[%w]row%.site%f[%W]") then
+	table.insert(problems, "the hunt's row sends site, but Minimap never reads row.site")
 end
 
 if #problems > 0 then
