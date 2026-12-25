@@ -15,7 +15,7 @@ local Storm = {}
 local BEATS = { 0.4, 0.65, 0.9 }
 local ARRIVE = 1.35 -- the wall is in the middle of the target
 local ROLL = 0.42 -- seconds it needs to get there
-local BEYOND = 0.34 -- seconds it goes on behind it
+local BEYOND = 0.75 -- seconds it goes on behind it
 local PEGS = 8
 local FRONTS = { { back = 0, size = 1 }, { back = 3.2, size = 0.86 }, { back = 6, size = 0.7 } }
 
@@ -45,7 +45,7 @@ local MOTES: Kit.Spec = {
 
 local function line(): Part
 	local part = Kit.part("Chord")
-	part.Material, part.Color, part.CastShadow = Enum.Material.Neon, Stage.PALE, false
+	part.Material, part.Color, part.CastShadow = Enum.Material.Neon, Stage.GLOW:Lerp(Stage.PALE, 0.4), false
 	part.Parent = Kit.folder()
 	return part
 end
@@ -97,12 +97,12 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 			one.post.part.Transparency = if up > 0 then 0 else 1
 			local tilt = CFrame.lookAt(one.foot, Vector3.new(middle.X, one.foot.Y, middle.Z))
 				* CFrame.Angles(0, math.pi / 2, 0)
-			one.post.part.CFrame = Stage.at(one.post, tilt * CFrame.new(0, 1.5 * up - 1.5, 0), 1.35)
+			one.post.part.CFrame = Stage.at(one.post, tilt * CFrame.new(0, up - 1, 0), 0.95)
 			local far = (top - one.foot).Magnitude
-			local wide = 0.13 + 0.07 * sound
+			local wide = 0.045 + 0.035 * sound
 			one.line.Size = Vector3.new(wide, wide, math.max(far, 0.05))
 			one.line.CFrame = lie * CFrame.new(0, 0, -far / 2)
-			one.line.Transparency = if up > 0 then 0 else 1
+			one.line.Transparency = if up > 0 then 0.1 else 1
 			local swing = math.max(sound, 0.35 * tense)
 			local open = swing * (0.35 + 0.65 * math.abs(math.cos(t * 40 + i)))
 			if swing > 0.06 and up >= 1 then
@@ -162,7 +162,6 @@ local function wall(from: Vector3, to: Vector3, wide: number, high: number, scal
 	local far = flat.Magnitude
 	local way = if far > 0.1 then flat / far else Vector3.zAxis
 	local side = way:Cross(Vector3.yAxis)
-	local speed = far / ROLL
 	local shown = {}
 	for _, front in FRONTS do
 		local sheet, chords, shade = Stage.take("Wall"), Stage.take("Chords"), Stage.take("Chords", Stage.DEEP)
@@ -175,11 +174,17 @@ local function wall(from: Vector3, to: Vector3, wide: number, high: number, scal
 	Stage.run(life, function(t)
 		local x = t / life
 		local rise = Stage.ease(t, 0, 0.16)
-		local gone = Stage.ease(x, 0.72, 1)
-		local head = from + way * speed * t
+		local gone = Stage.ease(x, 0.6, 1)
+		-- it gathers itself, breaks over the target at full speed and runs on
+		local gone_by = if t < ROLL then far * (t / ROLL) ^ 1.7 else far + 27 * (t - ROLL)
+		local head = from + way * gone_by
 		local ground = Vector3.new(head.X, from.Y + (to.Y - from.Y) * math.min(t / ROLL, 1), head.Z)
 		for i, one in shown do
 			local front = one.front
+			-- the fronts behind come out of the one before, and none of them hangs across the eye
+			local eye = workspace.CurrentCamera.CFrame.Position
+			local out = math.clamp((gone_by - front.back) / 1.5, if front.back == 0 then 1 else 0, 1)
+			local seen = out * math.clamp(((ground - way * front.back) - eye).Magnitude - 5, 0, 7) / 7
 			local wave = 1 + 0.07 * math.sin(t * 46 + i * 2)
 			local at = CFrame.lookAt(ground - way * front.back, ground - way * front.back + way)
 			-- it breaks from the top: what is left gets lower and wider and runs out along the floor
@@ -191,12 +196,12 @@ local function wall(from: Vector3, to: Vector3, wide: number, high: number, scal
 			one.sheet.part.CFrame = Stage.stretch(one.sheet, at, by)
 			one.chords.part.CFrame = Stage.stretch(one.chords, at, by * Vector3.new(1, 1.04, 1))
 			one.shade.part.CFrame = Stage.stretch(one.shade, at * CFrame.new(0.12, 0, 0.35), by)
-			one.sheet.part.Transparency = 0.12 + 0.88 * gone
-			one.chords.part.Transparency = gone
-			one.shade.part.Transparency = 0.3 + 0.7 * gone
+			one.sheet.part.Transparency = 1 - 0.68 * (1 - gone) * seen
+			one.chords.part.Transparency = 1 - (1 - gone) * seen
+			one.shade.part.Transparency = 1 - 0.6 * (1 - gone) * seen
 		end
 		-- the floor it runs over
-		if t * speed > step * 3.2 then
+		if gone_by > step * 3.2 then
 			step += 1
 			for _, hand in { -1, 1 } do
 				local at = ground + side * hand * wide * rng:NextNumber(0.12, 0.46)
@@ -241,13 +246,13 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 				CFrame.new(foot + Vector3.yAxis * 0.4),
 				i + 1,
 				radius * 0.35,
-				radius * (0.95 + 0.12 * i),
+				radius * (0.75 + 0.08 * i),
 				0.34,
 				2.2
 			)
 			local plate = Kit.floor(foot + Vector3.yAxis)
 			if plate then
-				Kit.mark(plate, Rings.FIGURES[i], radius * 2.1, 0.12, Stage.GLOW, 0.15)
+				Kit.mark(plate, Rings.FIGURES[i], radius * 1.7, 0.2, Stage.GLOW, 0.2)
 			end
 			for _, target in caught do
 				if target.Parent then
@@ -261,15 +266,15 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 		local begin = if root then root.Position else foot
 		local way = Vector3.new(foot.X - begin.X, 0, foot.Z - begin.Z)
 		-- from the player when they are near, from a little before the harp when they are far away
-		local far = math.clamp(way.Magnitude - 2, 7, 26)
+		local far = math.clamp(way.Magnitude - 2.5, 2, 26)
 		way = if way.Magnitude > 0.5 then way.Unit else (if root then root.CFrame.LookVector else Vector3.zAxis)
 		wall(foot - way * far, foot, radius * 2.7, high * 0.95, scale)
 	end)
 	task.delay(ARRIVE, function()
 		local chest = foot + Vector3.yAxis * math.min(high * 0.35, 5)
-		Rings.figure(chest, 4, radius * 1.9, 0.42)
-		Rings.open(CFrame.new(foot + Vector3.yAxis * 0.4), 4, radius * 0.6, radius * 2.1, 0.55, 1)
-		Rings.open(CFrame.new(chest), 3, radius * 0.3, radius * 1.3, 0.4, 3)
+		Rings.figure(chest, 4, radius * 1.1, 0.26)
+		Rings.open(CFrame.new(foot + Vector3.yAxis * 0.4), 4, radius * 0.6, radius * 1.5, 0.5, 1)
+		Rings.open(CFrame.new(chest), 3, radius * 0.3, radius, 0.4, 3)
 		Rings.dashes(chest, nil, math.ceil(34 * scale), 1.5)
 		Kit.flash(chest, Stage.GLOW, 24)
 		local floor = Kit.floor(foot + Vector3.yAxis)

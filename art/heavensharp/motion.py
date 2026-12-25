@@ -6,6 +6,7 @@ The archers of the source aim to their left. Extra keys of a clip, each a list o
 between (seconds of the finished clip):
     "yaw"    degrees the whole body is turned to its left (negative: to its right), so that the shot goes ahead
     "point"  [second, weight 0..1, pitch]: how far the left arm is brought to point straight ahead, at this pitch
+    "aside"  how far to the side the bow arm points in this clip, in place of ASIDE
     "pull"   [second, weight 0..1, right, up, back]: the same for the right arm, toward a direction
     "gaze"   weight 0..1 with which the head looks ahead
 """
@@ -83,7 +84,7 @@ def build(c, packs, plain=R.build):
         if "point" in c:
             weight, pitch = keys(c["point"], t)
             a = np.radians(pitch)
-            out["LeftShoulder"][i] = arm(out["LeftShoulder"][i], torso, -1, (ASIDE, np.sin(a), -np.cos(a)), weight)
+            out["LeftShoulder"][i] = arm(out["LeftShoulder"][i], torso, -1, (c.get("aside", ASIDE), np.sin(a), -np.cos(a)), weight)
         if "pull" in c:
             weight, *want = keys(c["pull"], t)
             out["RightShoulder"][i] = arm(out["RightShoulder"][i], torso, 1, want, weight)

@@ -13,12 +13,12 @@ local Stage = require(script.Parent.Stage)
 
 local Wave = {}
 
-local LONG = { 13, 9, 6.5, 10, 7.5, 8 } -- length of one belly, by blow
-local WIDE = { 1.5, 1.7, 1.35, 2, 2.4, 2.8 } -- how wide it swings
+local LONG = { 6, 4, 3.2, 4.6, 3.6, 4 } -- length of one belly, by blow
+local WIDE = { 1.7, 1.9, 1.6, 2.3, 2.7, 3.1 } -- how wide it swings
 local HEAD = { 1.5, 1.6, 1.4, 1.9, 2.3, 2.8 } -- length of the fork
 local JOIN = 0.12 -- seconds in which the drawn shot joins the true one
-local HOLD = 0.34 -- seconds a belly rings
-local MOST = 14 -- bellies of one shot
+local HOLD = 0.48 -- seconds a belly rings
+local MOST = 11 -- bellies of one shot
 
 type Belly = { bright: Stage.Piece, dark: Stage.Piece, age: number, from: Vector3, to: Vector3, gone: boolean }
 export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> () }
@@ -61,7 +61,7 @@ function Wave.throw(head: CFrame, way: Vector3, step: number, scale: number): Bo
 	local from = head.Position
 	local first = ViewAngle.first() and Kit.nearMe(from, 6)
 	if first then
-		wide *= 0.6
+		wide *= 0.75
 	end
 	local fork = Stage.take("Fork")
 	local goal, shown = from, from
@@ -78,7 +78,7 @@ function Wave.throw(head: CFrame, way: Vector3, step: number, scale: number): Bo
 
 	-- the ring the bow gives off as the string is let go
 	if not first then
-		Rings.open(Kit.facing(from + way * 0.8, way), step, 0.4, 1.5 + size * 0.45, 0.3, 2.5)
+		Rings.open(Kit.facing(from + way * 0.8, way), step, 0.4, 1.2 + size * 0.3, 0.3, 2.5)
 	end
 	Rings.dashes(from + way, way, math.ceil((6 + step * 2) * scale), 0.8)
 
@@ -95,7 +95,9 @@ function Wave.throw(head: CFrame, way: Vector3, step: number, scale: number): Bo
 		motes.attachment.WorldCFrame = CFrame.new(shown)
 		local last = bellies[#bellies]
 		local done = (shown - from):Dot(way)
-		if not last or ((last.to - last.from).Magnitude >= long and #bellies < MOST) then
+		-- each belly is longer than the one before, so that a long shot keeps its shape far out
+		local span = long * (1 + 0.32 * math.max(#bellies - 1, 0))
+		if not last or ((last.to - last.from).Magnitude >= span and #bellies < MOST) then
 			local bright, under = Stage.take("Belly"), Stage.take("Belly", Stage.DEEP)
 			if bright and under then
 				local begin = if last then last.to else from
@@ -104,7 +106,7 @@ function Wave.throw(head: CFrame, way: Vector3, step: number, scale: number): Bo
 			end
 		end
 		if last then
-			local reach = math.min(done - (last.from - from):Dot(way), long)
+			local reach = math.min(done - (last.from - from):Dot(way), long * (1 + 0.32 * (#bellies - 1)))
 			last.to = last.from + (shown - last.from).Unit * math.max(reach, 0.01)
 		end
 	end
@@ -163,7 +165,7 @@ function Wave.throw(head: CFrame, way: Vector3, step: number, scale: number): Bo
 			elseif met and step == 5 then -- from above: the ground answers
 				local floor = Kit.floor(at)
 				if floor then
-					Rings.open(CFrame.new(floor.position + Vector3.yAxis * 0.2), 4, 1, 6.5, 0.45)
+					Rings.open(CFrame.new(floor.position + Vector3.yAxis * 0.2), 4, 1, 5, 0.4)
 					Kit.fling(floor, math.ceil(6 * scale), 30, 0.7)
 					Kit.burst(SoulKit.PUFF, CFrame.new(floor.position), Stage.DEEP, 1, math.ceil(4 * scale))
 				end

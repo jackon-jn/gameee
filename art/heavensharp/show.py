@@ -1,12 +1,12 @@
 # The end of build.py: a picture of the pieces, or their export with the baked skin.
-SKINNED = ("Body", "WingR", "WingL", "Plectrum", "Post")  # these share one baked skin
+SKINNED = ("Body", "WingR", "WingL", "Post")  # these share one baked skin
 
 
 def export(name):
     if name == "effects":
         waves()
     else:
-        body(); eye(); wing("WingR", 1); wing("WingL", -1); post(); plectrum(); bars()
+        body(); eye(); wing("WingR", 1); wing("WingL", -1); post(); bars()
     done = {}
     for piece, obs in PIECE.items():
         if piece in SKINNED:
@@ -35,7 +35,7 @@ def export(name):
 
 
 def bake(some):
-    """All pieces on one skin; peg and plectrum stand aside, so that nothing darkens them."""
+    """All pieces on one skin; the peg stands aside, so that nothing darkens them."""
     for n, o in enumerate(some):
         o.location = (0, 0, 0) if n < 3 else (6*n, 0, 0)
     for x in scene.objects:
@@ -97,7 +97,7 @@ mid = (.25, 0, .15)
 VIEWS = {"side": ((0, -12, .15), mid, 5.7, 800, 1300), "behind": ((12, -1, 1.5), mid, 5.7, 700, 1300), "ahead": ((-12, 3, 1), mid, 5.7, 700, 1300), "three": ((9, -8, 3), mid, 5.7, 900, 1300),
          "hub": ((3, -10, 2.4), (.05, 0, 1.25), 2.1, 1300, 1300), "low": ((4, -10, -.4), (.1, 0, -1.2), 2.2, 900, 1300), "waves": ((3, -12, 5), (4.8, 0, -2.4), 12.5, 1700, 1300), "small": ((7, -9, 2.5), mid, 5.6, 130, 200)}
 if VIEW == "waves":
-    waves(); post(); plectrum()
+    waves(); post()
     for k, n in enumerate(("Belly", "Fork", "Crown1", "Crown2", "Crown3", "Crown4", "Post", "Plectrum", "Wall", "Chords")):
         for o in PIECE[n]:
             o.location = ((k % 5)*2.4, 0, 0) if k < 8 and k < 5 else ((k - 5)*2.4, 0, -2.2) if k < 8 else (4.6, 0, -5.6)

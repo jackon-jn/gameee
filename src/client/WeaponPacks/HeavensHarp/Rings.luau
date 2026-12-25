@@ -22,13 +22,13 @@ Rings.FIGURES = { -- drawn by art/heavensharp/waves.py
 function Rings.figure(at: Vector3, n: number, size: number, life: number)
 	local spec: Kit.Spec = {
 		texture = Rings.FIGURES[(n - 1) % 4 + 1],
-		size = { 0.35, 0.9, 1.05 },
+		size = { 0.45, 0.9, 1 },
 		life = { life, life },
 		speed = { 0, 0 },
 		rot = { -20, 20 },
 		rotSpeed = { 30, 50 },
 		emission = 1,
-		brightness = 2.4,
+		brightness = 1.8,
 		shades = { 0.7, 0.1, -0.1 },
 		alpha = { 0, 0.05, 1 },
 		zOffset = 1.6,
@@ -49,7 +49,7 @@ end
 -- A scalloped ring with `n` waves. Its axis is the up axis of `frame`; it opens from radius `from` to `to`, turns, and gets
 -- thin until nothing is left of it. `way` is how far it travels along its axis.
 function Rings.open(frame: CFrame, n: number, from: number, to: number, life: number, way: number?, color: Color3?)
-	local bright = Stage.take(`Crown{(n - 1) % 4 + 1}`, color)
+	local bright = Stage.take(`Crown{(n - 1) % 4 + 1}`, color or Stage.GLOW:Lerp(Stage.PALE, 0.35))
 	local dark = Stage.take(`Crown{(n - 1) % 4 + 1}`, Stage.DEEP)
 	if not (bright and dark) then
 		return
@@ -61,13 +61,13 @@ function Rings.open(frame: CFrame, n: number, from: number, to: number, life: nu
 		local out = 1 - (1 - x) ^ 3
 		local radius = from + (to - from) * out
 		-- it stays high while it opens, then the wave flattens to a line
-		local tall = radius * (1.5 - 1.4 * x)
+		local tall = radius * (1.1 - x)
 		local at = frame * CFrame.new(0, (way or 0) * out, 0) * CFrame.Angles(0, turn + spin * out, 0)
 		local by = Vector3.new(radius, tall, radius)
 		bright.part.CFrame = Stage.stretch(bright, at, by)
-		dark.part.CFrame = Stage.stretch(dark, at, by * Vector3.new(1.1, 0.7, 1.1))
-		bright.part.Transparency = Stage.ease(x, 0.55, 1)
-		dark.part.Transparency = 0.35 + 0.65 * Stage.ease(x, 0.35, 0.95)
+		dark.part.CFrame = Stage.stretch(dark, at, by * Vector3.new(1.06, 0.7, 1.06))
+		bright.part.Transparency = 0.1 + 0.9 * Stage.ease(x, 0.45, 1)
+		dark.part.Transparency = 0.5 + 0.5 * Stage.ease(x, 0.3, 0.9)
 	end, function()
 		Stage.give(bright)
 		Stage.give(dark)

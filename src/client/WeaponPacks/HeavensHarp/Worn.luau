@@ -28,6 +28,12 @@ local PULLS: { { { number } } } = {
 local LOST = 0.3 -- seconds without a frame after which it is over
 local SWELL = 1.7 -- seconds from one swell to the next
 local BROKEN = 1
+-- Through the own eyes the bow is held before the camera, for the arms are not to be seen: aside at rest, before the eye in a
+-- shot, turned about the way of the shot by another angle for each blow.
+local REST = CFrame.new(-1.75, -0.95, -3.1) * CFrame.Angles(0, 0, math.rad(-16)) * CFrame.Angles(0, math.rad(-58), 0)
+local AIM = CFrame.new(-0.75, -0.55, -2.9)
+local GRIP = CFrame.Angles(0, math.rad(-72), 0)
+local ROLLS = { -18, -58, 14, -34, 62, -6 }
 
 type Pull = { from: number, to: number, rung: boolean }
 type Rig = {
@@ -47,6 +53,10 @@ type Rig = {
 	bend: number,
 	flare: number,
 	broken: number,
+	open: number, -- how far the bow is turned about itself, so that its side is seen
+	aim: number,
+	busy: number,
+	roll: number,
 	motes: Kit.Unit?,
 	parts: { [string]: Stage.Piece },
 	alive: boolean,
@@ -68,6 +78,13 @@ local MOTES: Kit.Spec = {
 local function torsoOf(char: Model): BasePart?
 	local torso = char:FindFirstChild("Torso") or char.PrimaryPart
 	return if torso and torso:IsA("BasePart") then torso else nil
+end
+
+-- Where the person looks, level. The torso turns away with every pose, the root part does not.
+local function ahead(char: Model, torso: BasePart): Vector3
+	local root = char.PrimaryPart or torso
+	local look = root.CFrame.LookVector * Vector3.new(1, 0, 1)
+	return if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis
 end
 
 local function toward(value: number, goal: number, speed: number, dt: number): number
@@ -134,10 +151,8 @@ local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	if not (chords and shade and sheet) then
 		return
 	end
-	local root = torso.CFrame
-	local look = Vector3.new(root.LookVector.X, 0, root.LookVector.Z)
-	look = if look.Magnitude > 0.1 then look.Unit else Vector3.zAxis
-	local base = root.Position + look * (2.5 - rig.bend * 0.9) - Vector3.yAxis * (2.7 - 0.3 * rig.bend)
+	local look = ahead(rig.char, torso)
+	local base = torso.Position + look * (2.5 - rig.bend * 0.9) - Vector3.yAxis * (2.7 - 0.3 * rig.bend)
 	local tall, wide = 5.6 * up, 2.9
 	if first then
 		local eye = workspace.CurrentCamera.CFrame
@@ -153,7 +168,7 @@ local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	sheet.part.CFrame = Stage.stretch(sheet, at, by * Vector3.new(1, 0.98, 1))
 	chords.part.Transparency = 1 - up * (if mine then 0.85 else 1)
 	shade.part.Transparency = 1 - 0.55 * up
-	sheet.part.Transparency = 1 - up * ((if mine then 0.16 else 0.34) + 0.3 * rig.flare)
+	sheet.part.Transparency = 1 - up * ((if mine then 0.2 else 0.34) + 0.35 * rig.flare)
 	chords.part.Color = Stage.PALE:Lerp(Color3.new(1, 1, 1), rig.flare)
 end
 
@@ -211,8 +226,8 @@ local function step(rig: Rig, dt: number)
 		local crown = piece(rig, "crown", "Crown2")
 		if crown then
 			local at = arm.CFrame * CFrame.new(0, -0.35, 0) * CFrame.Angles(0, now * 1.3, 0)
-			crown.part.CFrame = Stage.at(crown, at, 0.86 + 0.1 * rig.power + 0.25 * (if bow then bow.ring else 0))
-			crown.part.Transparency = 0.12
+			crown.part.CFrame = Stage.at(crown, at, 0.7 + 0.1 * rig.power + 0.25 * (if bow then bow.ring else 0))
+			crown.part.Transparency = 0.3
 		end
 	else
 		away(rig, "crown")
@@ -242,6 +257,10 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 		bend = 0,
 		flare = 0,
 		broken = 0,
+		open = math.rad(-45),
+		aim = 0,
+		busy = 0,
+		roll = 0,
 		motes = nil,
 		parts = {},
 		alive = true,
@@ -285,10 +304,27 @@ function Worn.wear(char: Model, hand: BasePart, left: BasePart?, scale: number, 
 					weight = math.clamp((now - pull.from) / 0.05, 0, 1)
 				end
 			end
-			local reach = torso.CFrame:PointToObjectSpace(hand.Position)
 			local broken = now < rig.broken
 			rig.shown = toward(rig.shown, if (goal > 0 or now < rig.force) and not broken then 1 else 0, 18, dt)
-			Bow.step(bow, dt, handle:Inverse() * Bow.onArm(handle), handle:PointToObjectSpace(reach), weight, rig.shown)
+			local first = char == Players.LocalPlayer.Character and ViewAngle.first()
+			local pick = hand.Parent and hand.Parent:FindFirstChild("Plectrum", true)
+			if pick and pick:IsA("BasePart") then
+				pick.LocalTransparencyModifier = if first then 1 else 0
+			end
+			if first then
+				rig.aim = toward(rig.aim, if now < rig.busy then 1 else 0, if now < rig.busy then 24 else 7, dt)
+				local held = REST:Lerp(AIM * CFrame.Angles(0, 0, rig.roll) * GRIP, rig.aim)
+					* CFrame.new(-0.25 * bow.ring, 0, 0)
+				local at = (torso.CFrame * handle):Inverse() * workspace.CurrentCamera.CFrame * held
+				Bow.step(bow, dt, at, at * Vector3.new(1.9, 0, 0), weight, rig.shown * 0.7)
+				return
+			end
+			local look = (char.PrimaryPart or torso).CFrame:VectorToObjectSpace(torso.CFrame.LookVector)
+			local yaw = math.abs(math.atan2(-look.X, -look.Z)) / math.rad(60)
+			local open = if char:GetAttribute("Blocking") == true then 0 else math.rad(-45 + 90 * math.clamp(yaw, 0, 1))
+			rig.open = toward(rig.open, open, 14, dt)
+			local reach = handle:PointToObjectSpace(torso.CFrame:PointToObjectSpace(hand.Position))
+			Bow.step(bow, dt, handle:Inverse() * Bow.onArm(handle, rig.open), reach, weight, rig.shown)
 		end,
 		drop = function()
 			drop(rig)
@@ -302,6 +338,7 @@ function Worn.swing(char: Model, blow: number, speed: number)
 	if rig and pulls then
 		local now = os.clock()
 		rig.pulls = {}
+		rig.busy, rig.roll = now + pulls[#pulls][2] / speed + 0.22, math.rad(ROLLS[blow])
 		for _, pull in pulls do
 			table.insert(rig.pulls, { from = now + pull[1] / speed, to = now + pull[2] / speed, rung = false })
 		end
@@ -339,7 +376,8 @@ function Worn.struck(char: Model, kind: string)
 	if not (rig and torso) then
 		return
 	end
-	local look = Vector3.new(torso.CFrame.LookVector.X, 0, torso.CFrame.LookVector.Z).Unit
+	local look = ahead(char, torso)
+	local right = look:Cross(Vector3.yAxis)
 	local at = torso.Position + look * 2.7 + Vector3.yAxis * 0.3
 	local near = rig.char == Players.LocalPlayer.Character and ViewAngle.first()
 	local size = if near then 0.5 else 1
@@ -351,7 +389,7 @@ function Worn.struck(char: Model, kind: string)
 		rig.broken = os.clock() + BROKEN
 		rig.guard = 0
 		for _, across in { -2, -1, 0, 1, 2 } do -- every string snaps by itself
-			local from = at + torso.CFrame.RightVector * across * 0.9
+			local from = at + right * across * 0.9
 			Rings.dashes(from + Vector3.yAxis, Vector3.yAxis - look * 0.4, 5, size)
 			Rings.dashes(from - Vector3.yAxis, -Vector3.yAxis - look * 0.4, 4, size)
 		end
@@ -362,15 +400,16 @@ function Worn.struck(char: Model, kind: string)
 		end
 	elseif kind == "parry" then
 		rig.flare, rig.bend = 1, 0.25
-		Rings.figure(at + look * 0.5, 2, 6 * size, 0.38)
+		Rings.figure(at + look * 0.5, 2, 3.4 * size, 0.3)
 		Rings.open(Kit.facing(at, look), 4, 0.8 * size, 4.6 * size, 0.42, 7)
 		Rings.open(Kit.facing(at, look), 2, 0.4 * size, 2.6 * size, 0.34, 4, Stage.PALE)
 		Rings.dashes(at, look, 18, 1.2 * size)
 		Kit.flash(at, Stage.GLOW, 16)
 	else
-		rig.bend, rig.flare = 1, 0.35
-		Rings.open(Kit.facing(at, look), 1, 0.3 * size, 1.9 * size, 0.28, 0.6)
-		Rings.dashes(at, look, 7, 0.8 * size)
+		rig.bend, rig.flare = 1, 0.6
+		Rings.open(Kit.facing(at, look), 2, 0.4 * size, 2.6 * size, 0.34, 1.2)
+		Rings.dashes(at, look, 12, size)
+		Kit.flash(at, Stage.GLOW, 9)
 	end
 end
 

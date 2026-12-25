@@ -32,16 +32,6 @@
    }
   },
   {
-   "Name": "Plectrum",
-   "ClassName": "SurfaceAppearance",
-   "Properties": {
-    "ColorMapContent": "rbxassetid://76586838121450",
-    "MetalnessMapContent": "rbxassetid://76155098546197",
-    "RoughnessMapContent": "rbxassetid://133958629522271",
-    "NormalMapContent": "rbxassetid://124210617097144"
-   }
-  },
-  {
    "Name": "Post",
    "ClassName": "SurfaceAppearance",
    "Properties": {

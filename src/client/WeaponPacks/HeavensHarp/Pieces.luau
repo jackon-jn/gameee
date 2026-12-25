@@ -12,7 +12,7 @@ type Piece = {
 	material: Enum.Material?,
 }
 
-local BOW = 0.85 -- the drawing is 5.3 studs tall
+local BOW = 1.06 -- the drawing is 5.3 studs tall
 local GLOW = Color3.fromRGB(63, 224, 240)
 local PALE = Color3.fromRGB(176, 246, 250)
 local NEON = Enum.Material.Neon

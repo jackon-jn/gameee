@@ -8,14 +8,14 @@ def belly(piece="Belly", n=7):
     """One belly of a standing wave, 1 long (y) and 1 wide: strings that part at one node and meet again at the next."""
     for k in range(n):
         a = 2*math.pi*k/n; wide = .5 if k % 2 == 0 else .3
-        strand(piece, [(math.sin(math.pi*q)*wide*math.cos(a + .9*(q - .5)), q - .5, math.sin(math.pi*q)*wide*math.sin(a + .9*(q - .5))) for q in np.linspace(0, 1, 13)], .034 if k % 2 == 0 else .02)
+        strand(piece, [(math.sin(math.pi*q)*wide*math.cos(a + .9*(q - .5)), q - .5, math.sin(math.pi*q)*wide*math.sin(a + .9*(q - .5))) for q in np.linspace(0, 1, 13)], .05 if k % 2 == 0 else .03)
 
 
 def crown(piece, n, high=.16, seed=0):
-    """A ring of sound as big as radius 1, lying flat: not a hoop but `n` waves chasing each other, each a crescent with two points."""
+    """A ring of sound as big as radius 1, lying flat: not a hoop but ripples, three behind each other and each finer than the one before, of `n` waves with two points."""
     rnd = np.random.default_rng(seed)
     for k in range(n):
-        for level, (r0, long, w) in enumerate(((1., 1.32, .105), (.8, .82, .05))):
+        for level, (r0, long, w) in enumerate(((1., 1.32, .046), (.85, 1.12, .029), (.71, .86, .017))):
             mid = 2*math.pi*(k + level*.5)/n; span = 2*math.pi/n*long*rnd.uniform(.88, 1.1); vs, fs = [], []; m = 13
             for i in range(m):
                 q = i/(m - 1); a = mid + span*(q - .5); b = math.sin(math.pi*q)
@@ -79,13 +79,12 @@ def post(piece="Post"):
 
 
 def plectrum(piece="Plectrum"):
-    """What the right hand plucks with: a ring round the hand and one curved claw."""
-    tube(piece, [(.53*math.cos(math.pi*k/12), .53*math.sin(math.pi*k/12), 0) for k in range(25)], .045, GOLD, 6)
-    old = MOVE[0]; MOVE[0] = lambda p: old(V((p.y, p.x + .52, p.z)))
+    """What the right hand plucks with: one curved claw on the back of the hand, without a skin of its own."""
+    old = MOVE[0]; MOVE[0] = lambda p: old(V((p.y, p.x + .56, p.z)))
     plate(piece, [(0, -.12), (.07, -.02), (.09, .12), (.02, .34), (-.03, .5), (-.03, .2), (-.05, .02)], .05, 0, []); MOVE[0] = old
 
 
 def waves():
-    belly(); fork(); wall(); strings_of_wall()
+    belly(); fork(); wall(); strings_of_wall(); plectrum()
     for k, n in enumerate((3, 5, 6, 8)):
         crown(f"Crown{k + 1}", n, .2 - .02*k, k)

@@ -2,7 +2,10 @@
 -- How Heaven's Harp comes. The first time it is played into being: strings of light stand up in the empty hand, and every
 -- stroke of the other hand calls another part of the bow to them. Later it is torn from the back with one stroke.
 local Client = script.Parent.Parent.Parent
+local Players = game:GetService("Players")
+
 local Kit = require(Client.FireballFx.Kit)
+local ViewAngle = require(Client.ViewAngle)
 
 local Rings = require(script.Parent.Rings)
 local Stage = require(script.Parent.Stage)
@@ -11,7 +14,7 @@ local Worn = require(script.Parent.Worn)
 local Show = {}
 
 local WHOLE = 1.1 -- the last stroke: the bow is whole
-local SCALE = 0.85
+local SCALE = 1.06
 
 -- Which parts come with which stroke, and from where they fly in (in the space of the bow).
 local PARTS = {
@@ -35,9 +38,10 @@ end
 
 function Show.first(char: Model, scale: number)
 	local foot = footOf(char)
+	local eyes = char == Players.LocalPlayer.Character and ViewAngle.first()
 	Worn.pluck(char, 0, 1.2)
 	-- the floor rings under the feet before anything is there
-	Rings.open(CFrame.new(foot + Vector3.yAxis * 0.15), 1, 4.6, 1.1, 0.34)
+	Rings.open(CFrame.new(foot + Vector3.yAxis * 0.15), 1, 3.6, 1, 0.34)
 
 	local flying: { { piece: Stage.Piece, from: Vector3, at: number } } = {}
 	for _, part in PARTS do
@@ -111,7 +115,7 @@ function Show.first(char: Model, scale: number)
 		task.delay(beat, function()
 			local frame = Worn.frame(char)
 			if frame then
-				Rings.open(CFrame.new(footOf(char) + Vector3.yAxis * 0.2), i + 1, 1.2, 3 + i, 0.4)
+				Rings.open(CFrame.new(footOf(char) + Vector3.yAxis * 0.2), i + 1, 1, 2.2 + 0.6 * i, 0.4)
 				Rings.open(frame, i + 1, 0.4, 1.6, 0.3)
 				Rings.dashes(frame.Position, nil, math.ceil(10 * scale), 0.9)
 			end
@@ -124,11 +128,13 @@ function Show.first(char: Model, scale: number)
 			return
 		end
 		local ground = footOf(char)
-		Rings.figure(frame.Position, 4, 7, 0.4)
-		Rings.open(CFrame.new(ground + Vector3.yAxis * 0.2), 4, 1.5, 8.5, 0.55)
-		Rings.open(frame, 3, 0.6, 3.2, 0.4)
-		Rings.dashes(frame.Position, nil, math.ceil(24 * scale), 1.2)
-		Kit.flash(frame.Position, Stage.GLOW, 18)
+		if not eyes then
+			Rings.figure(frame.Position, 4, 3.4, 0.3)
+		end
+		Rings.open(CFrame.new(ground + Vector3.yAxis * 0.2), 4, 1.5, 4.8, 0.5)
+		Rings.open(frame, 3, 0.6, if eyes then 1 else 2.2, 0.4)
+		Rings.dashes(frame.Position, nil, math.ceil((if eyes then 8 else 24) * scale), if eyes then 0.6 else 1.2)
+		Kit.flash(frame.Position, Stage.GLOW, if eyes then 6 else 14)
 		local floor = Kit.floor(ground + Vector3.yAxis)
 		if floor then
 			Kit.fling(floor, math.ceil(5 * scale), 22, 0.5)

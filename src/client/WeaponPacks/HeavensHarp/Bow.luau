@@ -5,8 +5,8 @@ local Stage = require(script.Parent.Stage)
 
 local Bow = {}
 
-local SIZE = 0.85 -- `scale` of the pieces of the bow
-local THICK = 0.045
+local SIZE = 1.06 -- `scale` of the pieces of the bow
+local THICK = 0.022
 
 -- Both ends of every string in the space of the bow: Y along it, +X toward the one who draws it.
 local STRINGS: { { Vector3 } } = {}
@@ -31,7 +31,7 @@ export type Bow = {
 local function strand(carrier: BasePart, folder: Folder): (Part, Weld)
 	local part = Instance.new("Part")
 	part.Name = "String"
-	part.Material, part.Color = Enum.Material.Neon, Stage.PALE
+	part.Material, part.Color = Enum.Material.Neon, Stage.GLOW:Lerp(Stage.PALE, 0.4)
 	part.CanCollide, part.CanQuery, part.CanTouch, part.Massless, part.CastShadow = false, false, false, true, false
 	part.Size, part.Transparency = Vector3.new(THICK, THICK, 1), 1
 	local weld = Instance.new("Weld")
@@ -73,12 +73,12 @@ end
 
 -- How the bow stands on an arm whose handle is at `handle` (body space, its up axis along the arm): square to the arm, the
 -- upper limb over the left shoulder and the lower one by the right hip, the strings toward the shooter.
-function Bow.onArm(handle: CFrame): CFrame
+function Bow.onArm(handle: CFrame, open: number): CFrame
 	local ahead = handle.UpVector
-	local lean = Vector3.new(-0.75, 1, -0.3)
+	local lean = Vector3.new(-0.6, 1, -0.3)
 	local up = lean - ahead * lean:Dot(ahead)
 	up = if up.Magnitude > 0.05 then up.Unit else handle.RightVector
-	return CFrame.fromMatrix(handle.Position, -ahead, up)
+	return CFrame.fromMatrix(handle.Position, -ahead, up) * CFrame.Angles(0, open, 0)
 end
 
 local function lay(part: Part, weld: Weld, from: Vector3, to: Vector3, at: CFrame, thick: number)
@@ -110,10 +110,10 @@ function Bow.step(bow: Bow, dt: number, at: CFrame, pull: Vector3?, weight: numb
 		end
 		local swing = math.sin(bow.time * cord.tone) * ring * 0.26
 		middle += Vector3.new(swing * 0.6, 0, swing)
-		local thick = THICK * (1 + ring * 0.9 + weight * 0.35)
+		local thick = THICK * (1 + ring * 0.5 + weight * 0.2)
 		lay(cord.upper, cord.upperWeld, cord.top, middle, at, thick)
 		lay(cord.lower, cord.lowerWeld, cord.low, middle, at, thick)
-		local clear = 1 - shown * (0.82 + 0.18 * math.max(ring, weight))
+		local clear = 1 - shown * (0.6 + 0.3 * math.max(ring, weight))
 		cord.upper.Transparency, cord.lower.Transparency = clear, clear
 	end
 end

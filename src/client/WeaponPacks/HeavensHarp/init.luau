@@ -31,7 +31,11 @@ local pack = {
 		return Worn.wear(held.char, held.root, held.left, held.scale, second)
 	end,
 
-	back = function(_: Model, _: BasePart, second: Model?): SoulKit.Worn?
+	back = function(right: Model, _: BasePart, second: Model?): SoulKit.Worn?
+		local pick = right:FindFirstChild("Plectrum", true)
+		if pick then -- it belongs on a hand, not on the back
+			pick:Destroy()
+		end
 		local carrier = second and second:FindFirstChildWhichIsA("BasePart")
 		local first = carrier and carrier:FindFirstChildOfClass("Weld")
 		local root = first and first.Part0
@@ -83,19 +87,18 @@ local pack = {
 		end
 		-- beside the shooter's own back, where they can see it
 		local seen = at + side * wide * 0.7 - way * wide * 0.5 + Vector3.new(0, tall * 0.12, 0)
+		local small = math.min(wide, 4)
 		Rings.body(target, heavy)
-		Rings.figure(seen, step, if heavy then 6.5 + wide else 3.8 + wide * 0.6, if heavy then 0.38 else 0.28)
-		Rings.open(
-			CFrame.new(at - Vector3.new(0, tall * 0.18, 0)),
-			step,
-			wide * 0.9,
-			wide * (if heavy then 3 else 2),
-			0.34,
-			tall * 0.2
-		)
+		-- the note passes through the body and opens behind it
+		Rings.open(Kit.facing(at + way * wide * 0.6, way), step, small * 0.6, small * 1.7, 0.34, 2.4)
 		Rings.dashes(seen, way, math.ceil((if heavy then 18 else 10) * held.scale), if heavy then 1.3 else 1)
 		if heavy then
 			Kit.flash(at, Stage.GLOW, 12)
+			Rings.open(CFrame.new(at - Vector3.new(0, tall * 0.18, 0)), step + 1, small, small * 2.2, 0.36, tall * 0.2)
+			local floor = Kit.floor(at)
+			if floor then
+				Kit.mark(floor, Rings.FIGURES[(step - 1) % 4 + 1], small * 3.6, 0.3, Stage.GLOW, 0.2)
+			end
 		end
 	end,
 
