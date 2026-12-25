@@ -85,7 +85,7 @@ return {
 			},
 		},
 	},
-	block = { name = "Horizon", through = 0.05, cost = 24, perfect = 0.18, push = 6 },
+	block = { name = "Event Horizon", through = 0.05, cost = 24, perfect = 0.18, push = 6 },
 	guard = {
 		outline = { -2.64, 5.21, -0.19, 0.32, -0.19, 0.19, -0.19, 0.19, -1.3, 2.1, -2.2, 2.18, -1.5, 2 },
 		deep = { 0.28, 0.19, 0.19, 0.93, 0.93, 0.5 },
