@@ -42,7 +42,6 @@ export type Hold = {
 export type Set = {
 	hold: Hold,
 	combo: { Clip },
-	skill: Clip?,
 	block: string?, -- the guard (Shared.WeaponBlocks), a Shared.MoveAnims clip: up, held, down
 	summon: Clip?, -- a tier 10 weapon drawn for the first time
 	draw: Clip?, -- drawn again later

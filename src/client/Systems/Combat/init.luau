@@ -1,19 +1,19 @@
 --!strict
 -- Weapon combat, client half (specs: docs/anims/<weapon>.md): poses every character holding a weapon Tool from
--- Shared.WeaponAnims, plays its slashes, sparks and sounds, and sends the E skill of bare hands. CharacterAnims calls
+-- Shared.WeaponAnims, plays its slashes, sparks and sounds. CharacterAnims calls
 -- Combat.pose after its movement pose. The local player's clicks play at once (the same combo rule the server runs);
 -- other players' clips start from their `Attack` attribute. The server owns every hit: Combat.Hit brings the sparks.
 -- With no Tool in hand a click punches (Combat.Punch tells the server). Bare hands (FistStyle) pose the whole body
--- through Combat.fistPose instead. While right click is held the weapon blocks.
+-- through Combat.fistPose instead. While the right mouse button (gamepad: L2) is held the weapon blocks.
 -- A weapon that is put away turns to light and is gone (nothing hangs on the back); a click has it back at once.
 local Players = game:GetService("Players")
-local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local MoveAnims = require(ReplicatedStorage.Shared.MoveAnims)
+local Pvp = require(ReplicatedStorage.Shared.Pvp)
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
@@ -21,6 +21,7 @@ local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
 local CombatHud = require(script.Parent.CombatHud)
+local Body = require(script.Parent.Parent.AbilityFx.Body)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
@@ -41,7 +42,6 @@ local GOLD = Color3.fromRGB(255, 211, 128)
 local IVORY = Color3.fromRGB(255, 247, 230)
 local HITSTOP_GAP = 0.08 -- seconds: at most one freeze this often
 local NECK_COUNTER = 0.7 -- share of the body turn the head undoes, so the eyes stay on the target
-local HIT_PLAYERS = false
 
 local SPARKS: Kit.Spec = {
 	texture = T.emberStreak,
@@ -133,8 +133,6 @@ local combos: { [Instance]: Weapons.State } = setmetatable({}, { __mode = "k" })
 local blockHeld, blocking = false, false -- the block key is down; the local player blocks
 local stunnedUntil, brokenUntil = 0, 0 -- os.clock() until which being struck stops attacks, a broken guard also blocks
 local lastFreeze = -math.huge
-local skillReady: { [string]: number } = {}
-local LUNGE = 10 -- studs the skill of bare hands carries the body
 local dashing: { dir: Vector3, speed: number, from: number, to: number, yields: boolean? }? = nil
 
 local function comboOf(key: Instance): Weapons.State
@@ -146,7 +144,7 @@ local function comboOf(key: Instance): Weapons.State
 	return state
 end
 
--- The last hit of a combo and the E skill are heavy; bare hands have no finisher.
+-- The last hit of a combo is heavy, and so is a power (step 0).
 local function isHeavy(data: Weapons.Weapon, step: number): boolean
 	return step == 0 or data.shake[step] > 0 -- the falling blow and the last hit
 end
@@ -268,6 +266,14 @@ local function rootOf(char: Model): BasePart?
 	return if root and root:IsA("BasePart") then root else nil
 end
 
+-- Whether the local prediction may strike `target` (the server decides with Combat.Harm): no player in a safe zone.
+local function mayHit(char: Model, target: Model): boolean
+	if not Players:GetPlayerFromCharacter(target) then
+		return true
+	end
+	return not (Pvp.safe(char:GetPivot().Position) or Pvp.safe(target:GetPivot().Position))
+end
+
 -- Is the blade full of souls, so that its next blow is the huge one?
 local function isFull(key: Instance, name: string): boolean
 	local charge = key:GetAttribute("Charge")
@@ -289,15 +295,17 @@ local function startClip(char: Model, name: string, step: number)
 		return
 	end
 	local s = stateOf(char)
+	Body.cut(char) -- a swing ends a cast's pose at once
 	local heavy, volume = isHeavy(data, step), if char == player.Character then 1 else 0.7
 	if data.bare then
-		FistStyle.play(char, if step == 0 then "lunge" else `punch{step}`)
+		local lunge = step == data.hits
+		FistStyle.play(char, if lunge then "lunge" else `punch{step}`)
 		s.freeze = 0
 		if root then
 			Kit.play("cloth", root)
 			local cue = if heavy then "blade_heavy" else "punch_swing"
-			if step == 0 then
-				task.delay(data.skill.windup - 0.1, Kit.play, cue, root, { volume = volume }) -- the lunge swings late
+			if lunge then
+				task.delay(data.hitAt[step] - 0.1, Kit.play, cue, root, { volume = volume }) -- the lunge swings late
 			else
 				Kit.play(cue, root, { volume = volume })
 			end
@@ -393,14 +401,14 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number)
 		})
 	end
 	if attacker == player.Character and not stab then -- a stopped blade would fall behind its cut
-		local stop = if step == 0 and data.skill then data.skill.hitstop else data.hitstop[step] or 0
+		local stop = data.hitstop[step] or 0
 		local now = os.clock()
 		if stop > 0 and now - lastFreeze >= HITSTOP_GAP then
 			lastFreeze = now
 			stateOf(attacker).freeze = now + stop
 			Feel.hitstop(stop, { target })
 		end
-		local shake = if step == 0 and data.skill then data.skill.shake else data.shake[step] or 0
+		local shake = data.shake[step] or 0
 		if shake > 0 then
 			Feel.shake(shake, at, 60)
 		end
@@ -440,10 +448,18 @@ local STAND_WAIT, WALK_WAIT = 6, 3.5 -- seconds armed after the last clip, stand
 local FORM = { 0.62, 1.1 } -- seconds into the summon at which the sword begins to form in the hand and is done
 -- when the hand is over the shoulder (seconds into `away`), and how long the weapon takes to the back and off it
 local BACK = { wait = 0.34, go = 0.26, leave = 0.12 }
-local function stow(s: CharState, set: WeaponAnims.Set, char: Model, moving: boolean, handsBusy: boolean, dt: number)
+local function stow(
+	s: CharState,
+	set: WeaponAnims.Set,
+	char: Model,
+	moving: boolean,
+	handsBusy: boolean,
+	casting: boolean,
+	dt: number
+)
 	local now = os.clock()
 	local leaving = s.clip ~= nil and s.clip == set.away
-	if s.clip and not leaving then
+	if (s.clip and not leaving) or casting then
 		s.used = now
 	end
 	local away = handsBusy or now - s.used > (if moving then WALK_WAIT else STAND_WAIT)
@@ -855,7 +871,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 		s.used = os.clock()
 	end
 	s.last, s.clipW = row, clipW
-	stow(s, set, char, info.move > 0.3, info.special > 0.5, info.dt)
+	stow(s, set, char, info.move > 0.3, info.special > 0.5, Body.phaseOf(char) ~= nil, info.dt)
 	local armW = (1 - info.special) * (1 - info.flip) * s.out
 	if armW <= 0 then
 		return
@@ -983,7 +999,8 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 		return
 	end
 	local torso = root.CFrame * inTorso(rig.root6)
-	local w = (1 - info.special) * (1 - info.flip) * s.out
+	local castWrist, cast = Body.wrist(char) -- an ability done with the weapon turns it its own way
+	local w = (1 - info.special) * (1 - info.flip) * s.out * (1 - cast)
 	local points = WeaponGuard.points(name)
 	local rightArm = inTorso(rig.RightShoulder)
 	local at = rightArm * WeaponAnims.grip(set.wrist or row[4])
@@ -991,26 +1008,30 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	if lead and s.body and s.body.Grip then
 		at = rightArm * CFrame.new(0, -1, 0) * s.body.Grip.Rotation
 	end
+	if cast > 0 then
+		at = at:Lerp(rightArm * WeaponAnims.grip(castWrist), cast)
+	end
+	local free = not lead or cast > 0 -- whole-body clips are cleared ahead (scripts/retarget.py); all else is kept clear here
 	local slide = CFrame.new(0, WeaponGuard.slide(name, set, at.Position, at.UpVector), 0)
 	if points then
 		local blocks = blocksOf(rig)
-		if not lead then
+		if free then
 			table.insert(blocks, WeaponGuard.sleeve(rightArm))
 			table.insert(blocks, WeaponGuard.sleeve(inTorso(rig.LeftShoulder)))
 		end
 		local plan =
 			WeaponGuard.planned(name, 1, info.move, if s.clip and not s.clip.body then s.step else nil, s.t, s.clipW)
-		local rest = CFrame.new():Lerp(plan, if lead then 0 else w) * s.reach * at.Rotation -- a goal that swings with the arm would lead the blade through the floor
+		local rest = CFrame.new():Lerp(plan, if lead then 0 else w) * CFrame.new():Lerp(s.reach, 1 - cast) * at.Rotation -- a goal that swings with the arm would lead the blade through the floor
 		local tip = torso * (at.Position + rest.UpVector * (set.length or 4))
 		local floor = floorUnder(s, torso, root.Position.Y - 3, tip, info.dt)
-		local turn = CFrame.new() -- whole-body clips are cleared ahead (scripts/retarget.py)
-		if not lead then
-			local from = if changed then CFrame.new() else s.turn
+		local from = if changed then CFrame.new() else s.turn
+		local turn = CFrame.new()
+		if free then
 			turn = WeaponGuard.turn(CFrame.new(at.Position) * rest, points, blocks, floor, from, info.dt, slide.Y)
-			if not changed and (s.clip == nil or s.clip.body or s.clip == set.away) then -- between blows a weapon never snaps
-				local _, by = (s.turn:Inverse() * turn):ToAxisAngle()
-				turn = s.turn:Lerp(turn, math.min(TURN_RATE * info.dt / math.max(math.abs(by), 1e-3), 1))
-			end
+		end
+		if not changed and cast <= 0 and (s.clip == nil or s.clip.body or s.clip == set.away) then -- between blows a weapon never snaps
+			local _, by = (from:Inverse() * turn):ToAxisAngle()
+			turn = from:Lerp(turn, math.min(TURN_RATE * info.dt / math.max(math.abs(by), 1e-3), 1))
 		end
 		s.turn = turn
 		local aim = follow(s, s.blade, turn * rest, if floor then floor.normal else Vector3.yAxis, function(way)
@@ -1032,7 +1053,7 @@ function Combat.place(char: Model, rig: Rig, info: Info)
 	grip.C0 = rightArm:Inverse() * at
 end
 
--- Local player: clicks, the E skill, the HUD ---------------------------------------------------------------------------
+-- Local player: clicks, blocking, the HUD ---------------------------------------------------------------------------
 
 local function flatLook(): Vector3
 	local camera = workspace.CurrentCamera
@@ -1053,20 +1074,14 @@ local function heldWeapon(): (Instance?, string?)
 	return nil, nil
 end
 
--- Blocking or just struck: no attack starts (the server checks the same).
-local function heldBack(): boolean
-	return blocking or os.clock() < stunnedUntil
+local function stunned(): boolean
+	local char = player.Character
+	return char ~= nil and char:GetAttribute("Stunned") ~= nil
 end
 
--- A prompt on screen that uses this key gets the press.
-local prompts: { [ProximityPrompt]: true } = {}
-local function promptHas(code: Enum.KeyCode): boolean
-	for prompt in prompts do
-		if prompt.Enabled and prompt.KeyboardKeyCode == code and prompt:IsDescendantOf(workspace) then
-			return true
-		end
-	end
-	return false
+-- Blocking, stunned, just struck or holding an ability (Systems/Abilities): no attack starts (the server checks the same).
+local function heldBack(): boolean
+	return blocking or stunned() or os.clock() < stunnedUntil or player:GetAttribute("HandsFull") ~= nil
 end
 
 -- Bare hands are always up, so they rest under the title screen and while something else moves the body (surfing,
@@ -1094,6 +1109,8 @@ local function stepBlock()
 			and humanoid ~= nil
 			and handsFree(humanoid)
 			and now >= brokenUntil
+			and not stunned()
+			and not player:GetAttribute("HandsFull")
 			and Weapons.busy(comboOf(key), data, now, Weapons.speed(char :: Model, data)) <= 0
 			and (not blocking or key == blockKey)
 		blockKey = key
@@ -1112,8 +1129,10 @@ local function predictHit(char: Model, name: string, step: number)
 		return
 	end
 	local size, z = Weapons.box(data, step)
-	for _, target in Weapons.inBox(char, root.CFrame * CFrame.new(0, 0, -z), size, HIT_PLAYERS) do
-		hitFx(char, target, name, step)
+	for _, target in Weapons.inBox(char, root.CFrame * CFrame.new(0, 0, -z), size, true) do
+		if mayHit(char, target) then
+			hitFx(char, target, name, step)
+		end
 	end
 end
 
@@ -1133,7 +1152,7 @@ local function roomAhead(char: Model, far: number, gap: number): number
 	-- the creatures' hidden bodies do not collide, so the cast goes through them
 	local deep = free + gap
 	local frame = CFrame.lookAlong(root.Position + way * (deep / 2), way)
-	for _, foe in Weapons.inBox(char, frame, Vector3.new(2, 2, deep), HIT_PLAYERS) do
+	for _, foe in Weapons.inBox(char, frame, Vector3.new(2, 2, deep), true) do
 		local body = foe.PrimaryPart or foe:FindFirstChildWhichIsA("BasePart")
 		if body then
 			local at = body:GetClosestPointOnSurface(root.Position)
@@ -1145,6 +1164,7 @@ end
 
 local EARLY = 0.25 -- seconds
 local queued = false
+local LUNGE_TIME = 0.2 -- seconds before its hit that the bare-hand lunge moves the body
 
 -- One click with `expected`: the clicked Tool, or the character itself for bare hands.
 local function attack(expected: Instance)
@@ -1186,13 +1206,21 @@ local function attack(expected: Instance)
 		end)
 	end
 	-- the blow carries the body along while the blade moves
-	local clip = WeaponAnims.SETS[name] and WeaponAnims.SETS[name].combo[step]
-	local carry = if clip then clip.step or 0 else 0
+	local set = WeaponAnims.SETS[name]
+	local clip = set and set.combo[step]
+	local carry = if clip then clip.step or 0 elseif step == data.hits then data.lunge or 0 else 0
 	if carry > 0 then
-		carry = math.min(carry, roomAhead(char, carry, (WeaponAnims.SETS[name].length or 4) * 0.7))
+		carry = math.min(carry, roomAhead(char, carry, (set and set.length or 4) * 0.7))
 	end
-	if clip and carry ~= 0 and not (clip.body and walking(char)) then -- who runs carries the blow along
-		local from = if clip.body and clip.trail then clip.trail[1] / speed * 0.5 else (clip.windup or 0) * 0.6 / speed
+	local body = char:FindFirstChildOfClass("Humanoid")
+	if body and body:GetAttribute("SpeedShare") == 0 then
+		carry = 0 -- rooted: the blow stays, the step does not
+	end
+	if carry ~= 0 and not (clip and clip.body and walking(char)) then -- who runs carries the blow along
+		local from = strokes[1] - LUNGE_TIME
+		if clip then
+			from = if clip.body and clip.trail then clip.trail[1] / speed * 0.5 else (clip.windup or 0) * 0.6 / speed
+		end
 		local to = math.max(strokes[1], from + 0.12)
 		local now = os.clock()
 		dashing = {
@@ -1200,7 +1228,7 @@ local function attack(expected: Instance)
 			speed = carry / (to - from),
 			from = now + from,
 			to = now + to,
-			yields = clip.body ~= nil,
+			yields = clip ~= nil and clip.body ~= nil,
 		}
 	end
 end
@@ -1214,68 +1242,15 @@ local function punch()
 	end
 end
 
-local function refreshSlot()
-	local _, name = heldWeapon()
+-- A drawn weapon counts the hits to its full blow on the attack slot.
+local function refreshCharge()
+	local tool, name = heldWeapon()
 	local power = if name then WeaponPowers.DATA[name] else nil
-	if name and power then -- no skill to press: the slot counts the hits to the weapon's power
-		local tool = heldWeapon()
-		local charge = tool and tool:GetAttribute("Charge")
-		CombatHud.setSlot("Ability1", { name = `{charge or 0}/{power.burst.every - 1}`, locked = true })
-		CombatHud.setCooldown("Ability1", 0)
-	elseif name then
-		CombatHud.setSlot("Ability1", { name = Weapons.DATA[name].skill.name })
-		local left = (skillReady[name] or 0) - os.clock()
-		CombatHud.setCooldown("Ability1", math.max(left, 0))
-	elseif player:GetAttribute("WindSlash") == true then
-		CombatHud.setSlot("Ability1", { name = "Wind Slash" }) -- what CombatHud shows without a weapon
-		CombatHud.setCooldown("Ability1", 0)
-	else
-		CombatHud.setSlot("Ability1", { name = "", locked = true })
-		CombatHud.setCooldown("Ability1", 0)
-	end
+	local text = if tool and power then `{tool:GetAttribute("Charge") or 0}/{power.burst.every - 1}` else nil
+	CombatHud.setCount("Attack", text)
 end
 
-local function useSkill()
-	local char = player.Character
-	local key, name = heldWeapon()
-	local root = char and rootOf(char)
-	local humanoid = char and char:FindFirstChildOfClass("Humanoid")
-	if not (char and key and name and root and humanoid and humanoid.Health > 0) then
-		return
-	end
-	local data = Weapons.DATA[name]
-	local skill = data.skill
-	if not skill then
-		return -- weapons have none (WeaponPowers)
-	end
-	local now = os.clock()
-	if now < (skillReady[name] or 0) or heldBack() or promptHas(Enum.KeyCode.E) then
-		return
-	end
-	if not handsFree(humanoid) then
-		return
-	end
-	local combo = comboOf(key)
-	if Weapons.busy(combo, data, now) > 0 then
-		return
-	end
-	Weapons.lock(combo, data, now)
-	skillReady[name] = now + skill.cooldown
-	CombatHud.setCooldown("Ability1", skill.cooldown)
-	local camera = workspace.CurrentCamera
-	local aim = if camera then camera.CFrame.LookVector else root.CFrame.LookVector
-	local dir = flatLook()
-	face(root, dir)
-	Net.fireServer("Combat.Skill", aim)
-	startClip(char, name, 0)
-	local start = now + skill.windup
-	dashing = { dir = dir, speed = LUNGE / skill.active, from = start, to = start + skill.active }
-	task.delay(skill.windup, function()
-		Kit.play("whoosh_heavy", root, { volume = 0.5 })
-	end)
-end
-
--- The skill dash moves the body itself, the same way Movement's dash does (velocity set every frame).
+-- A blow that carries the body moves it itself, the same way Movement's dash does (velocity set every frame).
 local function stepDash()
 	local dash = dashing
 	if not dash then
@@ -1339,21 +1314,24 @@ local function makeInput()
 		act.Parent = context
 		return act
 	end
-	action("Skill", { Enum.KeyCode.E, Enum.KeyCode.ButtonX }).Pressed:Connect(useSkill)
 	local block = action("Block", { Enum.KeyCode.ButtonL2 })
 	block.Pressed:Connect(function()
-		blockHeld = true
+		blockHeld = not player:GetAttribute("HandsFull")
 	end)
 	block.Released:Connect(function()
 		blockHeld = false
 	end)
-	-- The gamepad trigger is an action, so a panel that sinks it keeps it; mouse and touch need the "was it on the
+	-- The gamepad triggers are actions, so a panel that sinks them keeps them; mouse and touch need the "was it on the
 	-- interface" flag, which only UserInputService gives.
 	action("Punch", { Enum.KeyCode.ButtonR2 }).Pressed:Connect(punch)
 	UserInputService.InputBegan:Connect(function(input, onInterface)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not onInterface then
 			punch()
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 and not onInterface then
+		elseif
+			input.UserInputType == Enum.UserInputType.MouseButton2
+			and not onInterface
+			and not player:GetAttribute("HandsFull")
+		then
 			blockHeld = true -- only listened to, so dragging still turns the camera
 		end
 	end)
@@ -1368,12 +1346,6 @@ local function makeInput()
 		end
 	end)
 	context.Parent = ReplicatedStorage -- same home as Movement's context
-	ProximityPromptService.PromptShown:Connect(function(prompt)
-		prompts[prompt] = true
-	end)
-	ProximityPromptService.PromptHidden:Connect(function(prompt)
-		prompts[prompt] = nil
-	end)
 end
 
 local function watchCharacter(char: Model)
@@ -1383,32 +1355,28 @@ local function watchCharacter(char: Model)
 			child.Activated:Connect(function()
 				attack(child)
 			end)
-			child:GetAttributeChangedSignal("Charge"):Connect(refreshSlot)
+			child:GetAttributeChangedSignal("Charge"):Connect(refreshCharge)
 		end
 	end
 	char.ChildAdded:Connect(function(child)
 		hook(child)
 		if child:IsA("Tool") then
-			refreshSlot()
+			refreshCharge()
 		end
 	end)
 	char.ChildRemoved:Connect(function(child)
 		if child:IsA("Tool") then
-			task.defer(refreshSlot)
+			task.defer(refreshCharge)
 		end
 	end)
 	for _, child in char:GetChildren() do
 		hook(child)
 	end
-	refreshSlot()
+	refreshCharge()
 end
 
 function Combat.start()
 	makeInput()
-	-- CombatHud rewrites the E button when this changes (the save loads after spawn), so name our skill again after it.
-	player:GetAttributeChangedSignal("WindSlash"):Connect(function()
-		task.defer(refreshSlot)
-	end)
 	player.CharacterAdded:Connect(watchCharacter)
 	if player.Character then
 		watchCharacter(player.Character)

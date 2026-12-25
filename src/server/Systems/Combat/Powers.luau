@@ -6,11 +6,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 
+local Harm = require(script.Parent.Harm)
+
 local Powers = {}
 
 local TICK = 0.5 -- seconds between ticks of a status
 
-type Effect = { ends: number, damage: number? }
+type Effect = { ends: number, damage: number?, by: Model? } -- by: whose damage it is
 local effects: { [Model]: { [string]: Effect } } = setmetatable({}, { __mode = "k" }) :: any
 
 local function humanoidOf(model: Model): Humanoid?
@@ -35,7 +37,7 @@ local function run(target: Model, on: { [string]: Effect })
 		local now, changed = os.clock(), false
 		for name, effect in table.clone(on) do
 			if humanoid and effect.damage then
-				humanoid:TakeDamage(effect.damage)
+				Harm.deal(effect.by, target, effect.damage, "tick")
 			end
 			if not humanoid or now >= effect.ends then
 				on[name], changed = nil, true
@@ -76,23 +78,29 @@ end
 
 -- What this blow's damage is multiplied by on this target.
 function Powers.scale(weapon: string, target: Model): number
-	local humanoid = humanoidOf(target)
+	local humanoid = if WeaponPowers.DATA[weapon] then humanoidOf(target) else nil
 	return if humanoid then WeaponPowers.scale(weapon, humanoid.Health / math.max(humanoid.MaxHealth, 1)) else 1
 end
 
--- The passives that follow a blow which did `damage` to `target`; `drain` = the stab of a full weapon, which also heals.
-function Powers.struck(character: Model, target: Model, weapon: string, damage: number, drain: boolean)
-	if drain then
-		heal(character, damage * WeaponPowers.DATA[weapon].burst.drain)
+-- The passives that follow a blow of `damage` on `target`, of which `done` came through (player share, block, shield);
+-- `drain` = the stab of a full weapon, which also heals.
+function Powers.struck(character: Model, target: Model, weapon: string, damage: number, done: number, drain: boolean)
+	local powers = WeaponPowers.DATA[weapon]
+	if not powers then
+		return -- a plain weapon
 	end
-	for _, p in WeaponPowers.DATA[weapon].passives do
+	if drain then
+		heal(character, done * powers.burst.drain)
+	end
+	for _, p in powers.passives do
 		if p.kind == "dot" then
 			-- a new hit replaces the damage left if it is stronger; they do not add up
 			local time = p.time :: number
 			local effect = put(target, p.status :: string, time)
 			effect.damage = math.max(effect.damage or 0, damage * p.share * TICK / time)
+			effect.by = character
 		elseif p.kind == "leech" then
-			heal(character, damage * p.share)
+			heal(character, done * p.share)
 		end
 	end
 end
@@ -102,7 +110,10 @@ function Powers.full(key: Instance, weapon: string): boolean
 end
 
 -- One hit of the combo struck something: it fills the weapon by one, or empties it if it was the full one.
-function Powers.count(key: Instance, full: boolean)
+function Powers.count(key: Instance, weapon: string, full: boolean)
+	if not WeaponPowers.DATA[weapon] then
+		return -- a plain weapon
+	end
 	local before = key:GetAttribute("Charge")
 	key:SetAttribute("Charge", if full then 0 else (if type(before) == "number" then before else 0) + 1)
 end

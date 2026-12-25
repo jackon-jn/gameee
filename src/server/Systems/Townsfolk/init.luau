@@ -88,6 +88,7 @@ local function build(anchor: BasePart, person: Townsfolk.Person): Model?
 	model:PivotTo(feet * CFrame.new(0, height, 0))
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Talk"
 	prompt.ObjectText = `{person.name} {person.title}`
 	prompt.HoldDuration = 0

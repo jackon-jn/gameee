@@ -382,6 +382,7 @@ local function addStone(stone: Instance)
 	end
 	stones[id] = stone
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "WaystonePrompt"
 	prompt.ActionText = "Waystone"
 	prompt.ObjectText = tostring(stone:GetAttribute("Label") or "")

@@ -29,7 +29,7 @@ local BodyConfig = {
 	LAND_DIP_TIME = 0.25,
 
 	-- Degrees added to the normal view angle, and how far the camera drops, per stance.
-	FOV = { sprint = 20, crouch = -8, crawl = -15 },
+	FOV = { sprint = 20, dive = 24, crouch = -8, crawl = -15 },
 	LOWER = { crouch = -1.5, crawl = -2.8 },
 	VIGNETTE = { crouch = 0.3, crawl = 0.55 }, -- opacity of the dark edge
 	STANCE_TIME = 0.4,

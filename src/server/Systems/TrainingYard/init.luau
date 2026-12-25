@@ -4,6 +4,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Harm = require(script.Parent.Combat.Harm)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local DUMMY_HEALTH = 5000
@@ -54,18 +55,9 @@ local function hitPlayer(dummy: Model, player: Player, character: Model)
 	if damage <= 0 then
 		return
 	end
-	local combatModule = script.Parent:FindFirstChild("Combat")
-	if combatModule then
-		local ok, combat = pcall(require, combatModule)
-		if ok and type(combat) == "table" and type(combat.enemyHit) == "function" then
-			local okHit, _, avoided = pcall(combat.enemyHit, dummy, character, damage)
-			if okHit and avoided then
-				Net.fire("TrainingYard.Dodged", player, avoided)
-			end
-			return
-		end
+	if Harm.deal(dummy, character, damage, "weapon") <= 0 then
+		Net.fire("TrainingYard.Dodged", player, "Dodge") -- blocked or shielded
 	end
-	humanoid:TakeDamage(damage)
 end
 
 local function runCounter(dummy: Model)

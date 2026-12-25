@@ -26,7 +26,28 @@ local MovementConfig = {
 	PAGE_HIDE = 20,
 	CULL_DISTANCE = 250,
 	CULL_TICK = 0.5,
+	SLOW_MOST = 0.5, -- slows together never take more than this share, unless one alone does
+	SHARE_MAX = 2.5, -- the most the Humanoid attribute SpeedShare can multiply a speed by
 }
+
+-- A SpeedShare attribute as a multiplier: 1 when unset or not a real number, clamped to 0..SHARE_MAX.
+function MovementConfig.speedShare(value: any): number
+	return if type(value) == "number" and value == value then math.clamp(value, 0, MovementConfig.SHARE_MAX) else 1
+end
+
+-- Several named slows and boosts on one body multiply.
+function MovementConfig.combineShares(shares: { [string]: number }): number
+	local slow, slowest, boost = 1, 1, 1
+	for _, share in shares do
+		if share < 1 then
+			slow *= math.max(share, 0)
+			slowest = math.min(slowest, math.max(share, 0))
+		else
+			boost *= share
+		end
+	end
+	return MovementConfig.speedShare(math.max(slow, math.min(MovementConfig.SLOW_MOST, slowest)) * boost)
+end
 
 -- One step of the sprint ramp, 0 (walking) to 1 (full sprint).
 function MovementConfig.stepRamp(ramp: number, sprinting: boolean, dt: number): number

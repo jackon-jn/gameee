@@ -82,6 +82,7 @@ local function addPrompt(inst: Instance, name: string, action: string, object: s
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = name
 	prompt.ActionText = action
 	prompt.ObjectText = object

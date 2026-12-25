@@ -4,21 +4,8 @@
 -- Times in seconds, distances in studs. `box` is the hit box (width, height, depth) whose centre sits `z` studs in
 -- front of the root; `boxes[step]` overrides it for one hit. `hitstop` and `shake` are per hit (client feel only).
 
-export type Skill = {
-	name: string,
-	kind: string, -- "lunge"
-	cooldown: number,
-	windup: number,
-	active: number,
-	recovery: number,
-	damage: number,
-	push: number?, -- lunge knockback speed
-	hitstop: number,
-	shake: number,
-}
-
 export type Weapon = {
-	bare: boolean?, -- bare hands: every hit pushes and none is a finisher, right click blocks, whole-body clips (Shared.FistClips)
+	bare: boolean?, -- bare hands: they can block, whole-body clips (Shared.FistClips)
 	hits: number,
 	gaps: { number },
 	endLag: number,
@@ -29,10 +16,11 @@ export type Weapon = {
 	boxes: { [number]: { number } }?,
 	push: number, -- finisher knockback speed
 	finale: boolean?, -- the last hit waits until the weapon is full (Shared.WeaponPowers)
+	nudge: number?, -- knockback speed of the hits before it
+	lunge: number?, -- studs a bare-hand finisher carries the body (weapons: `step` in Shared.WeaponAnims)
 	hitstop: { number },
 	shake: { number },
 	strokes: { [number]: { number } }?, -- hits after hitAt[step] in the same step, each with damage[step]
-	skill: Skill, -- nil on the drawn weapons (Shared.WeaponPowers instead): check before use
 }
 
 local StyleMoves = require(script.Parent.StyleMoves)
@@ -68,31 +56,21 @@ function Weapons.held(character: Instance): (Instance?, string?)
 end
 
 Weapons.DATA = {
-	-- The bare-hand style (Arczi's pack, docs/anims/fists.md): two blows that alternate for as long as you click.
+	-- The bare-hand style (Arczi's pack, docs/anims/fists.md): two blows, then the heavy lunge that ends the combo.
 	Fists = {
 		bare = true,
-		hits = 2,
-		gaps = { 0.7 },
-		endLag = 0.7,
-		reset = math.huge,
-		hitAt = { 0.15, 0.15 },
-		damage = { 8, 8 },
+		hits = 3,
+		gaps = { 0.7, 0.7 },
+		endLag = 1,
+		reset = 1.5,
+		hitAt = { 0.15, 0.15, 0.45 }, -- the lunge's fist reaches full length late
+		damage = { 8, 8, 20 },
 		box = { 5, 6, 5, 3.5 },
-		push = 15,
-		hitstop = { 0.04, 0.04 },
-		shake = { 0, 0 },
-		skill = {
-			name = "Heavy Lunge",
-			kind = "lunge",
-			cooldown = 1.2,
-			windup = 0.45, -- the fist reaches full length here
-			active = 0.1,
-			recovery = 0.45,
-			damage = 20,
-			push = 40,
-			hitstop = 0.08,
-			shake = 0.3,
-		},
+		push = 40,
+		nudge = 15,
+		lunge = 8,
+		hitstop = { 0.04, 0.04, 0.08 },
+		shake = { 0, 0, 0.3 },
 	},
 } :: { [string]: Weapon }
 
@@ -125,12 +103,6 @@ function Weapons.strokes(weapon: Weapon, step: number, speed: number?): { number
 	return times
 end
 
--- Holds the clicks until the skill that starts at `now` is over; the combo then starts again at hit 1.
-function Weapons.lock(state: State, weapon: Weapon, now: number)
-	state.step = weapon.hits
-	state.at = now + (if weapon.skill then Weapons.skillTime(weapon.skill) else 0) - weapon.endLag
-end
-
 -- The hit a click at `now` starts, or nil while the last one is still recovering. `slack` forgives network jitter
 -- on the server. A pause longer than `reset`, or a click after the last hit, starts again at hit 1. A `full` weapon
 -- (Shared.WeaponPowers) goes straight to its last hit; one with a `finale` never makes that hit before it is full.
@@ -154,11 +126,6 @@ end
 function Weapons.box(weapon: Weapon, step: number): (Vector3, number)
 	local b = if weapon.boxes and weapon.boxes[step] then weapon.boxes[step] else weapon.box
 	return Vector3.new(b[1], b[2], b[3]), b[4]
-end
-
--- Length of the whole skill.
-function Weapons.skillTime(skill: Skill): number
-	return skill.windup + skill.active + skill.recovery
 end
 
 -- Block. A blocked hit lets a part of the damage through and costs guard; at none left the guard breaks and the whole
@@ -208,9 +175,11 @@ function Weapons.takeHit(guard: Guard, blocking: boolean, now: number, block: We
 end
 
 -- Targets (Roblox only, not in lune specs) ------------------------------------------------------------------------------
--- A target is a Model with a living Humanoid and the `Enemy` tag; players only when `players` is true (PvP is off).
+-- A target is a Model with a living Humanoid and the `Enemy` tag, or someone else's `Summon` (a wall or creature of an
+-- ability, with an `Owner` value); players only when `players` is true: the server then asks Combat.Harm who may be
+-- hurt (Shared.Pvp).
 
-local function targetOf(part: BasePart, players: boolean): Model?
+local function targetOf(attacker: Model, part: BasePart, players: boolean): Model?
 	local model = part:FindFirstAncestorOfClass("Model")
 	while model and not model:FindFirstChildOfClass("Humanoid") do
 		model = model:FindFirstAncestorOfClass("Model")
@@ -223,7 +192,11 @@ local function targetOf(part: BasePart, players: boolean): Model?
 	if isPlayer then
 		return if players then model else nil
 	end
-	return if game:GetService("CollectionService"):HasTag(model, "Enemy") then model else nil
+	if model:HasTag("Summon") then
+		local owner = model:FindFirstChild("Owner")
+		return if owner and owner:IsA("ObjectValue") and owner.Value == attacker then nil else model
+	end
+	return if model:HasTag("Enemy") then model else nil
 end
 
 -- Every target with a part inside the box, once each, never `attacker` itself.
@@ -233,7 +206,23 @@ function Weapons.inBox(attacker: Model, frame: CFrame, size: Vector3, players: b
 	params.FilterDescendantsInstances = { attacker }
 	local found, seen = {}, {}
 	for _, part in workspace:GetPartBoundsInBox(frame, size, params) do
-		local model = targetOf(part, players)
+		local model = targetOf(attacker, part, players)
+		if model and not seen[model] then
+			seen[model] = true
+			table.insert(found, model)
+		end
+	end
+	return found
+end
+
+-- Every target with a part within `radius` of `center`.
+function Weapons.inRadius(attacker: Model, center: Vector3, radius: number, players: boolean): { Model }
+	local params = OverlapParams.new()
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { attacker }
+	local found, seen = {}, {}
+	for _, part in workspace:GetPartBoundsInRadius(center, radius, params) do
+		local model = targetOf(attacker, part, players)
 		if model and not seen[model] then
 			seen[model] = true
 			table.insert(found, model)

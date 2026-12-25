@@ -101,6 +101,8 @@ local function step(dt: number)
 	local view = 0
 	if stance then
 		view = BodyConfig.FOV[stance]
+	elseif alive and char:GetAttribute("Diving") then
+		view = BodyConfig.FOV.dive
 	elseif alive and not calm and player:GetAttribute("Sprinting") then
 		view = BodyConfig.FOV.sprint
 	end
@@ -151,7 +153,7 @@ function CameraFeel.start()
 	player.CharacterAdded:Connect(function()
 		timer, bobX, bobY, sway, tilt, dip, fallSpeed, lower = 0, 0, 0, 0, 0, 0, 0, 0
 	end)
-	RunService:BindToRenderStep("CameraFeelUndo", Enum.RenderPriority.Camera.Value - 1, undo)
+	RunService:BindToRenderStep("CameraFeelUndo", Enum.RenderPriority.Camera.Value - 2, undo)
 	-- After the shake (Feel, +1) and the fireball's camera (+2).
 	RunService:BindToRenderStep("CameraFeel", Enum.RenderPriority.Camera.Value + 3, step)
 end

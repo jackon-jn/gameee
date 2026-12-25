@@ -109,6 +109,12 @@ From the movement pack also come: the sound id lists and loudness in `src/shared
 
 The author gives the movement pack away for free; neither pack states a licence. Ask the author before a use that goes beyond playing these animations in the game.
 
+## Free to use, credited
+
+| What | Author | Asset ID | Source |
+|---|---|---|---|
+| Realistic explosion flipbook 8x8 (fire abilities) | aehser | 17040521870 | https://devforum.roblox.com/t/3035597 |
+
 ## Sounds from the Roblox Creator Store (drawn weapons)
 
 Used by asset id, not copied into this repo. The ids are in `src/client/FireballFx/Kit.luau`, under "drawn weapons".
@@ -152,3 +158,7 @@ Copied for now, **to be changed before a public release**. The textures are used
 | Wisps of the crown, idea and textures | `Aura_FlameCrown` in "vfx place", FWJ Studios Discord |
 | Rings round the crown, idea only | Illusionary Crown VFX by virtuall, https://www.youtube.com/watch?v=xpqNEdZu5b8 |
 | Flame aura that flashes when the sword is drawn, idea and textures | `SSJ` and `SSJCharge` in "A Ton Of VFX", FWJ Studios Discord |
+
+## Ability sounds (own work)
+
+Made from scratch by `art/abilities/sounds/build.py` (synthesis, no samples). No third-party audio.

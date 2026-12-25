@@ -23,12 +23,6 @@ return function()
 		for i, s in w.hitstop do
 			assert(s >= 0 and s <= 0.15, `{name}: hitstop {i} stays small`)
 		end
-		local sk = w.skill
-		assert(sk or WeaponStyles.DATA[name], `{name}: has a skill, or powers instead`)
-		if sk then
-			assert(sk.cooldown > Weapons.skillTime(sk), `{name}: skill cooldown longer than the skill`)
-			assert(sk.damage > 0 and sk.windup > 0, `{name}: skill has damage and a wind-up`)
-		end
 		local size, z = Weapons.box(w, 1)
 		assert(size.Magnitude > 0 and z >= 0, `{name}: hit box in front`)
 	end
@@ -75,16 +69,10 @@ return function()
 	assert(Weapons.next(filled, sword, sword.endLag - 0.01, 0) == nil, "which takes its whole time")
 	assert(Weapons.next(filled, sword, sword.endLag, 0) == 1, "then hit 1")
 
-	-- Bare hands: the two blows alternate even after a long pause, and the skill holds the clicks until it is over.
+	-- Bare hands: two blows and the lunge, which is slower and pushes harder.
 	local fists = Weapons.DATA[Weapons.DEFAULT]
-	assert(fists.bare, "the default weapon is the bare-hand style")
-	local bare = Weapons.newState()
-	assert(Weapons.next(bare, fists, 0, 0) == 1 and Weapons.next(bare, fists, 60, 0) == 2, "the second blow follows")
-	assert(Weapons.next(bare, fists, 61, 0) == 1, "then the first again")
-	Weapons.lock(bare, fists, 70)
-	local over = 70 + Weapons.skillTime(fists.skill)
-	assert(Weapons.next(bare, fists, over - 0.01, 0) == nil, "no punch during the skill")
-	assert(Weapons.next(bare, fists, over + 0.01, 0) == 1, "the skill leads back to hit 1")
+	assert(fists.bare and fists.hits == 3, "the default weapon is the bare-hand style")
+	assert(fists.push > (fists.nudge or 0) and fists.damage[3] > fists.damage[2], "the lunge is the finisher")
 
 	-- Empty hands fight with the default style, a weapon Tool with its own; any other Tool does not fight.
 	local function holding(tool: any): any

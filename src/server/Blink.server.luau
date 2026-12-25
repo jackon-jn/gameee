@@ -38,6 +38,13 @@ remote.OnServerEvent:Connect(function(player: Player, target: unknown)
 	if humanoid == nil or humanoid.Health <= 0 or root == nil or not root:IsA("BasePart") then
 		return
 	end
+	if
+		character:GetAttribute("Stunned")
+		or character:GetAttribute("Silenced")
+		or humanoid:GetAttribute("SpeedShare") == 0
+	then
+		return
+	end
 	if tool == nil or not tool:IsA("Tool") then -- must be equipped
 		return
 	end

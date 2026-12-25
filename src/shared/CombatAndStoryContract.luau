@@ -10,6 +10,12 @@ export type SaveKey = { key: string, owner: string, fields: { [string]: string }
 
 -- Payload types are listed in argument order; a trailing "?" marks an optional argument.
 Contract.REMOTES = {
+	{ name = "Abilities.Aim", direction = "toServer", payload = { "Vector3" } }, -- aim point while a key is held
+	{ name = "Abilities.Cast", direction = "toServer", payload = { "number", "string", "Vector3" } }, -- slot 1-4, "down" | "up" | "throw" | "lob" | "away", aim point
+	{ name = "Abilities.Equip", direction = "toServer", payload = { "table" } }, -- four ability names
+	{ name = "Abilities.Fx", direction = "toAll", payload = { "Instance", "string", "string", "number", "table" } }, -- caster, ability, look, id, data
+	{ name = "Abilities.Loadout", direction = "toClient", payload = { "table" } }, -- the four names in use
+	{ name = "Abilities.Slot", direction = "toClient", payload = { "number", "string", "any" } }, -- slot, "cooldown" | "again" | "count" | "poor" | "stop", value
 	{ name = "Bloodline.Refused", direction = "toClient", payload = { "number" } }, -- gold a reroll costs
 	{ name = "Bloodline.Revealed", direction = "toClient", payload = { "string", "boolean" } }, -- id, isNew
 	{ name = "Bloodline.Roll", direction = "toServer", payload = {} }, -- the free first roll, from the title screen
@@ -19,9 +25,8 @@ Contract.REMOTES = {
 	{ name = "CharacterAnims.Parkour", direction = "toServer", payload = { "string" } }, -- move kind, "" when none
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- bare-hand block on/off
-	{ name = "Combat.Hit", direction = "toAll", payload = { "Instance", "Instance", "string", "number" } }, -- attacker, target, weapon, step (0 = skill or burst, -1 = a passive's extra hit)
+	{ name = "Combat.Hit", direction = "toAll", payload = { "Instance", "Instance", "string", "number" } }, -- attacker, target, weapon, step (0 = burst, -1 = a passive's extra hit)
 	{ name = "Combat.Punch", direction = "toServer", payload = {} }, -- an empty-handed click
-	{ name = "Combat.Skill", direction = "toServer", payload = { "Vector3" } }, -- aim (unit)
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
@@ -100,6 +105,7 @@ Contract.REMOTES = {
 -- One top-level key per system, written only by its owner. PlayerData itself owns "PlayerData".
 Contract.SAVE = {
 	{ key = "PlayerData", owner = "PlayerData", fields = { version = "number" } },
+	{ key = "Abilities", owner = "Abilities", fields = { loadout = "{ string }" } }, -- the four abilities on Q E R F
 	{ key = "Bloodline", owner = "Bloodline", fields = { id = "string", at = "number" } },
 	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },

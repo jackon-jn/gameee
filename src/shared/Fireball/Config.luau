@@ -14,7 +14,6 @@ local Config = {
 	WINDUP = 0.1, -- seconds before the ball starts to grow
 	MAX_HOLD = 3.2, -- seconds the charge can be held before it throws itself
 	GROW_TIME = 1.2, -- seconds of holding to a full-size ball
-	HIT_PLAYERS = false, -- friendly fire off until the game has PvP rules; NPCs are always hit
 	COOLDOWN = 4, -- seconds from the start of a cast
 	MIN_CALL_GAP = 0.05, -- per player and remote: closer calls are dropped
 

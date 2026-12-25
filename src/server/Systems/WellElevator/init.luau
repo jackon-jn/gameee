@@ -126,6 +126,7 @@ end
 
 local function prompt(parent: BasePart, name: string, action: string, object: string): ProximityPrompt
 	local p = Instance.new("ProximityPrompt")
+	p.KeyboardKeyCode = Enum.KeyCode.T
 	p.Name = name
 	p.ActionText = action
 	p.ObjectText = object

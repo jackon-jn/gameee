@@ -72,7 +72,7 @@ end
 function load(file: string): any
 	if cache[file] == nil then
 		local env = {
-			script = node(file),
+			script = node((string.gsub(file, "/init%.luau$", ""))), -- a folder's init is the folder itself, as in Rojo
 			require = shimRequire,
 			Vector3 = roblox.Vector3,
 			Vector2 = roblox.Vector2,

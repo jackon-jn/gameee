@@ -2,6 +2,8 @@
 
 World meshes for the Spawn Hub and the Wilds, made by scripts so they can be rebuilt. Style (user, 2026-12-14): stylized chunky shapes (bevels, trims, layered base/body/cap) with realistic PBR surfaces from Roblox materials.
 
+Ability effect pictures are not a Blender kit: `python3 art/abilities/paint.py <output folder>` (needs numpy and Pillow) paints them; the results are in `art/abilities/png/`, not uploaded yet.
+
 Run a kit: `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --python art/<kit>/build.py`
 Output: `art/export/<kit>.glb` (upload folder, gitignored) and preview renders in `art/renders/` (gitignored).
 

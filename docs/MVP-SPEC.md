@@ -97,7 +97,7 @@ Numbers and the pure strike rule live in `src/shared/Forge.luau` (checked by `Fo
 
 - Dummies carry `TrainingDummy` and `Enemy`, so omivie's ported Combat (old repo: targets are Models with a Humanoid, tag `Enemy`; damage lowers `Humanoid.Health`; statuses go in the `Statuses` attribute as a comma list) hits them with no change on either side.
 - Server: MaxHealth 5000, the Dead state disabled, health refilled after 4 s without damage or when it drops under 10%. Writes `Dps` (damage in the last 5 s divided by 5) and `LastHitAt`.
-- Counter dummy (`Counter = true`): while a player is within 30 studs, every 6 s (start to start) it sets `TelegraphAt = now + 1.2` and `TelegraphRadius = 10`; at that time every character within the radius takes 12 damage through `Combat.enemyHit(dummy, character, 12)` when the server system `Combat` exists, else `Humanoid:TakeDamage(12)`; the hit never takes a player below 25% of MaxHealth (damage is cut to fit, skipped if nothing is left). Dummy parts have no network owner. A player inside the circle at the windup and outside at the strike and still alive, or whose hit Combat reports as avoided, gets `TrainingYard.Dodged` (server to that player): `(kind: string)`, `"Dodge"` or `"Parry"`.
+- Counter dummy (`Counter = true`): while a player is within 30 studs, every 6 s (start to start) it sets `TelegraphAt = now + 1.2` and `TelegraphRadius = 10`; at that time every character within the radius takes 12 damage through `Harm.deal(dummy, character, 12, "weapon")`; the hit never takes a player below 25% of MaxHealth (damage is cut to fit, skipped if nothing is left). Dummy parts have no network owner. A player inside the circle at the windup and outside at the strike and still alive gets `TrainingYard.Dodged` (server to that player): `(kind: string)`, `"Dodge"`.
 - Client: a billboard over each dummy (DPS, status chips from `Statuses`), damage numbers from its health drops, the red ground circle that fills until `TelegraphAt`, and a "Dodged!" or "Parried!" popup.
 - Element props (`ElementSource`): brazier Pyro, water trough Hydro, lightning rod Electro. Their effect on fighters is Combat's job after the port; until then they are visual, and rods are struck during Storm.
 - Gate: until omivie's Combat is ported, players have no attack, so only the counter dummy and the visuals work in normal play.
@@ -110,7 +110,7 @@ once; later rerolls cost a fixed 300 gold and happen only at the Bloodline Shrin
 - Client `Intro/Title.luau`, shown on every join before the cinematic. The camera sits at `IntroCamera` Step 3 (the
   view over the town) and sways 6 degrees back and forth. Every other ScreenGui of the game and the tool hotbar
   (it covers Begin on phones) are hidden until Begin and then restored. The character is held still; dash, the
-  Memory Book (T) and the map (M) wait for `IntroDone`, as they do during the cinematic. Left column: the logo "AEVRATHOS" and "The Unwritten Era", a bloodline card (name in the
+  Memory Book (J) and the map (M) wait for `IntroDone`, as they do during the cinematic. Left column: the logo "AEVRATHOS" and "The Unwritten Era", a bloodline card (name in the
   bloodline's colour, its lore), a note line, then the buttons "Roll your bloodline" and "Begin" (48 px tall).
 - It waits for the player attribute `Bloodline`: the server sets `""` once the save is loaded and the player has
   none, or the id. With none, only Roll is live and Begin stays disabled until the roll lands. With one, the card
@@ -345,7 +345,7 @@ Later passes, each run once in Edit through Studio MCP, in this order (each one 
 ### Readables (server and client)
 
 Pages live in `src/shared/Readables.luau` (`Readables.PAGES[page] = { action, title, lines, grant? }`), checked by `Readables.spec.luau`: every page has an action of 1 to 24 characters, a title and 1 to 8 lines; `grant`, when set, is one of `Readables.GRANTS`.
-- Server: for every `Readable` part (now and added later) it makes a ProximityPrompt (`ActionText` = action, `ObjectText` = title, range 10, no line of sight). On `Triggered` it checks the player's character is within 14 studs of the part; a page with `grant` then sets that player attribute to true (session only).
+- Server: for every `Readable` part (now and added later) it makes a ProximityPrompt (key T, as on every prompt in the world: E is an ability; `ActionText` = action, `ObjectText` = title, range 10, no line of sight). On `Triggered` it checks the player's character is within 14 studs of the part; a page with `grant` then sets that player attribute to true (session only).
 - Client: when its own player triggers a `Readable` prompt, it shows the page as a parchment panel (Theme tokens) with a Close button; walking more than 16 studs away closes it.
 - `lore = true` (optional, boolean) on a page: reading it also records Memory Book entry `lore:<PageKey>` (chapter "Lore", note = the page title), once per player.
 - Wind Shrine hook for omivie: page `WindShrine` grants `ShrineWindSlash`. The ability itself is not built here; omivie's ability code reads that attribute.
@@ -488,7 +488,7 @@ Owner: jackon-jn. The first 30 seconds from a cold join: spawn at the gazebo, lo
 | `LightingPresetConfig` | `HERO_CLOCK` 16.8, `GOLDEN` look (Atmosphere density 0.28, colour, decay, glare, haze; grade contrast, saturation, tint; SunRays intensity; sky cover, clouds, motes; Lighting brightness, exposure, ambient, outdoor). | Ambience palettes (the golden-afternoon keys) |
 | `WorldEraConfig` | `WEEKS[n] = { name, rate }`: 1 Pure Myth 0.0, 2 Cyber Infiltration 0.10, 3 Convergence 0.25, 4 The Unwritten Era 0.50. `rateFor(week)` clamps to 1..4. `CYBER_TINT` Color3 and `TINT_AT_MAX` (grade tint strength at rate 0.5). `cyberChance(markerStage, worldRate) = min(markerStage, worldRate)`. | Frontier (server), Ambience (tint), the enemy spawner (planned) |
 | `MovementConfig` | every movement and stamina number below | Movement (client) |
-| `CombatUIConfig` | slot list, ultimate ring, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
+| `CombatUIConfig` | slot list with its keys, layout sizes, the hotbar (`HOTBAR`) | CombatHud, Hotbar, Intro (client) |
 
 The design doc has five arcs (0, 10, 25, 40, 50 %); the brief has four weeks, so week 3 starts at 0.25 and 0.40 is a later live value of `WEEKS[3].rate`.
 
@@ -510,7 +510,7 @@ The cycle stays 1200 s (780 s day, 420 s night, dawn 6, dusk 18.5). The day is p
 - Stamina: `STAMINA_MAX` 100; regenerates `REGEN` 14/s after `REGEN_DELAY` 1.2 s without spending, on the ground only. Written to LocalPlayer attributes `Stamina` and `StaminaMax` (local only, for the HUD).
 - `Windstream` parts: only drawn (wind wisps along the LookVector); with the glide gone they no longer lift or push.
 - `GuidancePage` parts: golden pages that hover along roads; passing within 6 studs refills `PAGE_STAMINA` 25 and hides that page for 20 s. Both tags are drawn and checked only within `CULL_DISTANCE` 250 studs.
-- Server `HubSafeZone` also writes the Humanoid attribute `BaseSpeed` (24 in the hub square, 16 outside); the client multiplies it. `StarterPlayer.EnableMouseLockOption` is false (Shift lock no longer fights the Shift key).
+- Server `HubSafeZone` also writes the Humanoid attribute `BaseSpeed` (24 in the hub square, 16 outside); the client multiplies it. Both also multiply by the Humanoid attribute `SpeedShare` (default 1, 0 to 2.5), which only `Combat.Pace` writes: `Pace.set(model, key, share?)` holds one share per key and multiplies them, for players and monsters. `StarterPlayer.EnableMouseLockOption` is false (Shift lock no longer fights the Shift key).
 - Trust: movement is client-simulated as it already is in Roblox; no new remote and no server check. A speed cheat is not made easier by this; Server Authority is the later fix. The Character Controller Library was not used: it needs the Avatar Settings switch and a beta for custom abilities.
 
 ### Body feel (falls, death, camera; numbers in `BodyConfig`)
@@ -526,7 +526,7 @@ From Arczi's R6 movement pack, rewritten for this repo (`docs/CREDITS.md`).
 
 ### Consumables (server `Consumables`, numbers in `Consumables`)
 
-Potions and food are used from the hotbar (keys 1 to 9).
+Potions and food are used from the hotbar (keys 1 to 9 and 0).
 
 - Remotes: `Consumables.Use` (toServer, `string` item id) and `Consumables.Used` (toClient, `string` item id, `number` cooldown seconds, fired only on success so the hotbar can start its sweep).
 - Server checks: the id is a string and a key of `Consumables.EFFECTS` (`Net.on` check, 4 per second); the character has a Humanoid with Health above 0; the player's cooldown `COOLDOWN` 5 s (shared by every item) has passed; a heal-only item at full health is refused and nothing is spent; then `Inventory.remove(player, itemId, 1)` must succeed. Only then the cooldown starts and the effect applies.
@@ -546,12 +546,13 @@ Potions and food are used from the hotbar (keys 1 to 9).
 
 ### Combat HUD (client `CombatHud`, layout in `CombatUIConfig`)
 
-Display shell only: it binds no ability keys.
+Display only: `Combat` and `Abilities` bind the keys. (2026-12-23, omivie's request: four abilities on Q E R F, no ultimate.)
 
-- Bottom-right cluster: Attack (LMB), Dash (Shift), Quick item (Z tap), Ability slots E, R, F, C and the Ultimate Q in a larger ring with an animated gold gradient when full. Slot `Ability1` shows Wind Slash when the LocalPlayer attribute `WindSlash` (`StoryQuest.FLAG_WIND`) is true, else a locked slot. On touch the cluster sits above and left of the jump button and the touch row.
-- Hook API for Combat (omivie): `CombatHud.setSlot(slotId, { name, icon?, locked? })`, `CombatHud.setCooldown(slotId, seconds)`, `CombatHud.setUltCharge(0..1)`, `CombatHud.quickItem` (a signal fired by a Z tap). `setSlot` and `setUltCharge` called before `CombatHud.start` are kept and applied when the HUD is built; `setCooldown` before it is dropped. A new `setCooldown` (or 0) cancels the running sweep. `CombatHud.reach()` gives how far the cluster reaches in from the right edge, in pixels.
-- Bottom-centre: HP (Humanoid), stamina (attributes above), Reader rank (LocalPlayer attribute `ReaderRank`, written by server MemoryBook), on top of the parchment hotbar (below).
-- Right edge, under the time chip and its ping and FPS readout: a column of wood buttons, Bag (I), Memory Book (T), World Map (M), Gfx (quality tier, the caption names it) and Settings. A short window shrinks the buttons (down to 28 px) so the column stops above Ability4. Touch: a row left of the time chip, without Book and Map (they are in the touch row). (2026-12-21: the four locked loadout Bookmarks and the "Soon" Hero button are gone; keys 1 to 9 belong to the hotbar.)
+- Bottom-right cluster: Attack (LMB), Dash (Shift), Quick item (Z tap) and the slots `Ability1` to `Ability4` on an arc from the left to the top of Attack: Q E R F, on a gamepad L1 R1 Y L3 (`CombatUIConfig.SLOTS`; the letters follow `PreferredInput`). On touch the cluster sits above and left of the jump button and the touch row, and the ability slots are buttons.
+- Hook API: `CombatHud.setSlot(slotId, { name?, icon?, color?, locked? })` (`color` tints the icon), `setCooldown(slotId, seconds)` (a sweep with the seconds left and a soft flash at the end), `setCount(slotId, text?)` (a small text on the rim; `Combat` shows a weapon's hits to its power on Attack), `setMana(value, max)`, `pressSlot(slotId)`, `poor(slotId)` (not enough mana: red rim and a short shake), `onAbility(callback(index, down))` (a finger on an ability slot), `quickItem` (a signal fired by a Z tap). `setSlot`, `setMana` and `onAbility` also work before `CombatHud.start`; the other calls are dropped until then. A new `setCooldown` (or 0) cancels the running sweep. `CombatHud.reach()` gives how far the cluster reaches in from the right edge, in pixels.
+- While a screen uses the ability keys itself (the Forge anvil, island building), the LocalPlayer attribute `KeysTaken` is true.
+- Bottom-centre: HP (Humanoid), stamina (attributes above) and mana (`setMana`), both hidden after 3 s at full, Reader rank (LocalPlayer attribute `ReaderRank`, written by server MemoryBook), on top of the parchment hotbar (below).
+- Right edge, under the time chip and its ping and FPS readout: a column of wood buttons, Bag (I), Memory Book (J), World Map (M), Powers (K), Gfx (quality tier, the caption names it) and Settings. A short window shrinks the buttons (down to 28 px) so the column stops above Ability4. Touch: a row left of the time chip, without Book and Map (they are in the touch row). (2026-12-21: the four locked loadout Bookmarks and the "Soon" Hero button are gone; the number keys belong to the hotbar.)
 - Top-centre: the story tracker (moved from top-left) with the distance to the target in metres (studs x 0.28); Banners toasts start below it.
 - Top-left: the minimap (unchanged), the region name (from `Zone`) under it, then the Objective line. Hold Z still zooms 2.5 x; zoom starts after 0.15 s so a tap is the quick item. The minimap shows `NPC_Anchor` roles and revealed `VistaLandmark`s.
 - Bottom-left: the chat window (TextChatService `ChatWindowConfiguration` bottom-left, background 0.6 transparent); the key-hint line moves under the vitals.
@@ -616,8 +617,8 @@ The owner's sword-surf reference pass, stage 3: a warm parchment look for every 
 
 ### Hotbar and Bag (client `Hotbar`, `Bag`; layout in `CombatUIConfig.HOTBAR`)
 
-- Roblox's Backpack bar is off for good (`SetCoreGuiEnabled(Backpack, false)` in `Hotbar.start`; the title screen no longer turns it back on). The hotbar replaces it at the bottom centre, 24 px above the screen edge (touch: 82 px, above the touch row), slots 52 px (touch 42), 6 px apart, with the vitals on top of it. On a narrow touch screen the slots shrink (`CombatUIConfig.touchSlot`, never under 28 px) so the bar ends left of the skill cluster's Quick slot: a 667 px iPhone 7 gets 36 px slots.
-- Slots, at most 9 and only filled ones shown: the player's tools (Backpack and the held one) in the order they arrived, then the potions and food they carry in `Consumables.ORDER`, each with its count (`x3`). A tool slot shows the tool's `TextureId` or its name, and a gold 3 px frame while held. Keys 1 to 9 (an `InputContext` "Hotbar"; ignored while typing in a TextBox and before `IntroDone`) or a click or tap: a tool equips (`Humanoid:EquipTool`) or puts away (`UnequipTools`); an item fires `Consumables.Use`. The client checks first what the server checks (alive, has one, cooldown, heal-only at full health) and flashes "Wait" or "Full" on the slot instead of sending. On `Consumables.Used` every item slot sweeps the shared cooldown and `ShardTake` plays.
+- Roblox's Backpack bar is off for good (`SetCoreGuiEnabled(Backpack, false)` in `Hotbar.start`; the title screen no longer turns it back on). The hotbar replaces it at the bottom centre, 24 px above the screen edge (touch: 82 px, above the touch row), slots 52 px (touch 42), 6 px apart, with the vitals on top of it. On a narrow touch screen the slots shrink (`CombatUIConfig.touchSlot`, never under 28 px) so the bar ends left of the skill cluster's leftmost ability slot: a 667 px iPhone 7 gets 32 px slots.
+- Slots, at most 10 and only filled ones shown: the player's tools (Backpack and the held one) in the order they arrived, then the potions and food they carry in `Consumables.ORDER`, each with its count (`x3`). A tool slot shows the tool's `TextureId` or its name, and a gold 3 px frame while held. Keys 1 to 9 and 0 (an `InputContext` "Hotbar"; ignored while typing in a TextBox and before `IntroDone`) or a click or tap: a tool equips (`Humanoid:EquipTool`) or puts away (`UnequipTools`); an item fires `Consumables.Use`. The client checks first what the server checks (alive, has one, cooldown, heal-only at full health) and flashes "Wait" or "Full" on the slot instead of sending. On `Consumables.Used` every item slot sweeps the shared cooldown and `ShardTake` plays.
 - Bag: I (its InputContext sinks I, so the default camera does not also zoom in) or the menu's Bag button opens a parchment panel (580 by 430 at most, 92% by 84% of a small screen) with the gold (`Gold` attribute) and every item the player carries (counts from `Inventory.Sync`), grouped Potion, Food, Material, Forged blade, Trophy, then by name; potions and food have a Use button (the same `Hotbar.use`). Empty: "Your bag is empty. Herbs, ore and fish wait out in the wilds." One full-screen panel at a time (`Theme.claimPanel`).
 - Gamepad: no button binds the slots or the Bag yet; the hotbar and the Bag's Use buttons are reached by GUI selection, and the menu column's Bag button opens the Bag.
 
@@ -651,12 +652,44 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - Tiers (`TIERS`): small trauma 0.15 and no hit-stop; medium 0.35 and 0.05 s; large 0.8 and 0.12 s. `SCALE` (0..1) multiplies every shake, so a future "reduce shake" setting only sets it.
 - Called from: TrainingYard (medium, when a dummy loses health and the local character is within `HIT_RADIUS`), RoamingBoss (golem stomp shake plus `Rumble`; medium on golem or `MiniBoss` health drops near the local player; large at 0 health within `BOSS_DEATH_RADIUS`), Starfall impact and Forge Epic-or-better results (shake only). The Waystones ascent keeps its own cinematic shake. No new remotes: bosses are read from the replicated Humanoid health.
 
+### Who can hurt whom (server `Combat/Harm`, rules in `src/shared/Pvp.luau`)
+
+- Players can hit each other outside the hub (2026-12-23, omivie's request). `Pvp.safe(position)` is the hub square; `Harm.can(attacker, target)` is false when either player stands in it, and for the dead, a ForceField or oneself.
+- `Harm.deal(attacker?, target, damage, kind)`, kind `weapon`, `ability` or `tick`: a player takes `Pvp.SHARE` 0.55 of another player's damage, then the filters (`Harm.filter`) change it, then a bare-hand guard takes its part of a `weapon` hit, then `TakeDamage`, then the listeners (`Harm.onDealt`). Falls, lava and surfing crashes do their own damage.
+
+### Abilities (server and client `Abilities`, data in `src/shared/Abilities`, pictures in `src/client/AbilityFx`)
+
+- 21 types of magic with 20 abilities each (2026-12-23, omivie's request). One item will be one ability; how each is earned is written in its data (`earn`) but nothing hands them out yet: **all are unlocked**. No levels.
+- A player carries four at a time, of any types, on Q E R F. The Powers map (K, or the menu button) shows every type and ability, filters by playstyle (`STYLES`: damage, tank, trickster, mage, warrior, support) and sets the keys. The four names are saved (`Abilities.loadout`).
+- Costs: a cooldown each, and mana (`MANA` 100, `MANA_REGEN` 7 a second, Player attribute `Mana`).
+- Data: `Data/<Type>` (texts and numbers, generated from the designs), `Moves/<Type>` (the R6 body move, hand-written). Behaviour: server `Types/<Type>`, one function per ability, written with the `Cast` toolkit. Picture and sound: client `Looks/<Type>`; a look nobody wrote falls back to `Default`. `Abilities.spec` checks that each ability has all parts and that each type holds two or more of every playstyle.
+- Trust: the client sends a slot, an action (`down`, `up`, `throw`, `lob`, `away`) and an aim point. The server owns loadout, cooldown, mana, range, timing, targets and damage (through `Harm.deal`).
+- Hands-on casting (2026-12-23, omivie's request), three fields of a `Move`:
+  - `ready` (seconds): the first press takes the ability out and it stays in hand that long. Left click throws, right click lobs onto the landing circle, the same key puts it away. Mana and cooldown start at the throw; putting it away is free. `charge` is then the time it takes to grow to full.
+  - `place` (circle radius) with `channel`: a ground circle follows the aim while the ability is in hand and while it runs; letting go finishes the ability.
+  - `ready` with `channel`: the key only takes the ability out or puts it away. It runs while the attack button (left mouse, right trigger; on touch the slot itself) is held, so no finger has to stay on an ability key and the player walks, jumps and dashes freely. The client sends `throw` when the button goes down and `up` when it comes up; any ability key also ends it. The block button does nothing for it. Mana and cooldown start at `throw`.
+  - `dive` (studs from the start it may land): `Cast.dive` throws the caster 60 studs up in a third of a second, in first person. The landing circle lies where the caster looks: any ground in view up to `dive` studs away, in front of a wall, under an enemy. Left click (or the same key) sends the place with `Abilities.Cast` `throw`, and the caster falls onto it in a straight line at one speed (260 studs/s, at most 0.9 s). Without a choice it dives by itself after 2 s. Under a roof lower than 20 studs it is a short leap of at most 60 studs, at once. The client moves its own body; the server clamps the place, finds its ground, ends the dive and deals the landing.
+  - No ability takes the camera away from the player: a placed ability like Kiln of the Sky is aimed from where the player stands.
+- While a ball is in hand the client draws where it goes: the path and end of the throw with the size of its blast, and the path of the lob to its circle. Both turn red and the enemy lights up when they would hit. Preview and shot use the same numbers (`Casting.FLIGHTS`).
+- While something is in hand the mouse buttons belong to it (weapon blows and the block wait); moving, jumping and dashing work. A stun, a silence, death, a new loadout, another ability or a change of weapon puts it away.
+- Weapons and abilities (`Shared.Abilities.Casting`): the held weapon decides where an ability leaves from, the body moves (`draw`, `throw`, `lob`, `raise`) and small numbers (speed, width, reach, time to take out), each within 15%. Damage is the same with every weapon.
+- Flow: a cast can start in the middle of a weapon combo, the combo goes on where it was, and a dash cuts a cast's body move. Keys pressed slightly early are remembered. A cast slows the feet for at most `LOCK` 0.4 s.
+- Statuses (`Status`): each hit leaves a layer of its type, up to `LAYERS` 5, for `LAYER_TIME` 6 s; more layers make the type's own effect stronger. The target's attribute `Layers` ("Fire=3,Ice=1") tells every client.
+- Control on players is short: a stun or root lasts at most 1.2 s, then 3 s without another; a silence at most 2 s, then 3 s without. The slows of others never take a player under half speed. A cleanse ends layers, poison, silence, stun, root and slows.
+- Walls: circles, cones and aimed abilities do not reach a target behind one. Players' walls are not solid in a safe zone. A shot can be reflected three times, then it hits.
+- Sides (`Harm.ally`): your summons, your party and the same `Side` attribute are safe from your abilities and your weapon.
+- An ability just put on a key waits at least 2 s, so nobody swaps for a fresh one in a fight.
+- Reactions (`Reactions`): two different types on one target use both statuses up and do something new. The ten pairs are in `Abilities.REACTIONS`.
+- Things on the field (`World`: zones, traps, walls, mirrors, minions) are shared, so one ability can feed, use or break what another left.
+- `Abilities.cast(model, name, aim, charge?)` lets monsters and practice rivals use the same abilities.
+- Tags: a wall or summon that can be hit has the tag `Summon`.
+
 ### Weapon effects (client `WeaponFx`, looks in `src/shared/WeaponStyles.luau`, paths in `src/shared/SlashPath.luau`)
 
 - A weapon with the attribute `Style` (on the Tool, or on the character for bare hands) paints its slashes and hits as light sheets: an `EditableMesh` moved each frame, with drawn colour and glow maps. No look means the plain trails and sparks as before.
 - Every slash narrows to a point at its tail. Strength follows the tier: 1-3 clean, 4-6, 7-9, and 10 the most (more strands, wider reach, flash and swirls).
 - Memory: only the last few looks stay loaded (`KEPT`). If the client cannot make editable meshes, `WeaponFx.ready` is false and the plain trails show. A published game needs "Allow Mesh / Image APIs" in Experience Settings, Security.
-- The one weapon so far is the soul sword: [anims/soulsword.md](anims/soulsword.md). There are no skill buttons on it. The server (`Combat.Powers`) counts the hits that land in the Tool attribute `Charge`, makes the blow after five souls the drain and owns every number in `WeaponPowers`; clients only draw it (`WeaponFx.Souls`).
+- The one weapon so far is the soul sword: [anims/soulsword.md](anims/soulsword.md). There are no skill buttons on it; Q E R F are the abilities. The server (`Combat.Powers`) counts the hits that land in the Tool attribute `Charge`, makes the blow after five souls the drain and owns every number in `WeaponPowers`; clients only draw it (`WeaponFx.Souls`).
 - Block: hold the right mouse button or L2 ([anims/block.md](anims/block.md)); a block raised just before the blow is a parry. The server decides and tells clients through the character attributes `Blocking` and `Guard`.
 - Models: `src/client/WeaponModels/init.luau` lists the uploaded mesh pieces of each weapon, and `<id>.model.json` beside it stores their skins. Source: `art/soulsword/make.sh`.
 - Sounds (client `Combat/Voice`): the `soul_*` roles in `FireballFx/Kit`.

@@ -270,6 +270,7 @@ local function setupAnvil(instance: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Forge"
 	prompt.ObjectText = "Anvil"
 	prompt.MaxActivationDistance = Forge.PROMPT_DISTANCE
@@ -303,6 +304,7 @@ local function setupAltar(instance: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Offer blades"
 	prompt.ObjectText = "Forge Altar"
 	prompt.MaxActivationDistance = Forge.PROMPT_DISTANCE

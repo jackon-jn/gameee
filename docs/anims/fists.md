@@ -10,10 +10,7 @@ None: arms down, with the normal idle, walk and run. The arms come up only for a
 ## Punches (click, tap, gamepad R2)
 A click on the world with empty hands; clicks on the interface, under the title screen, while surfing, sitting or ragdolled do nothing. The client sends `Combat.Punch` and the server runs the same combo rule.
 
-Two blows that alternate for as long as you click: left jab with a right cross, then right hook with a left. One every 0.7 s, hit at 0.15 s, 8 damage, box 5 x 6 x 5. Every hit pushes the target along the floor at 15 studs/s for 0.2 s. No finisher.
-
-## Heavy lunge (E, gamepad X)
-20 damage, push 40, 1 s long, cooldown 1.2 s. The pack hits at 0.15 s, but its fist arrives at 0.45 s; ours hits at 0.45 s, with the fist.
+Three blows: left jab with a right cross (8 damage), right hook with a left (8), then the heavy lunge (20, push 40). 0.7 s apart, hits at 0.15, 0.15 and 0.45 s, box 5 x 6 x 5. The first two push the target along the floor at 15 studs/s for 0.2 s. The lunge carries the body 8 studs forward and ends the combo: 1 s until the next blow. The combo starts over after 1.5 s without a click. (The pack hits with the lunge at 0.15 s, but its fist arrives at 0.45 s; ours hits with the fist.) Until 2026-12-23 the lunge was a skill on E.
 
 ## Block (hold the right mouse button, gamepad L2)
 The camera still turns with the button held.
@@ -23,8 +20,6 @@ The camera still turns with the button held.
 - No attacking while blocking, and no blocking during a blow.
 - The server decides all of this. Attributes on the character tell every client: `Blocking`, and `Guard` = "kind|seq" (`blockHit`, `guardBreak`, `hurt`).
 
-E does nothing here while a ProximityPrompt that uses that key is on screen.
-
 ## Left out of the pack
-- The clash minigame (needs PvP, which is off).
+- The clash minigame.
 - Stamina cost, and slower walking while attacking or blocking: `Movement` owns stamina and speed.

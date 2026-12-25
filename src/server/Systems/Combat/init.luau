@@ -1,37 +1,32 @@
 --!strict
 -- Weapon combat, server half: owns every hit. A Tool with a `Weapon` attribute naming an entry in Shared.Weapons is a
 -- weapon. Its click (Tool.Activated, no remote) runs the combo rule; the character attribute `Attack`
--- ("weapon|step|seq", step 0 = the E skill) tells every client which clip to play, and at the hit time the server
--- checks the hit box itself. With no Tool in its hands a character fights with Weapons.DEFAULT (bare hands): the
--- client sends Combat.Punch for each click. E sends Combat.Skill(aim); the server checks the weapon is held and ready,
--- then runs the skill (lunge). Every weapon blocks in its own way (Shared.WeaponBlocks): the
--- client sends Combat.Block(on), the character attributes `Blocking` and `Guard` ("kind|seq": parry, blockHit,
--- guardBreak, hurt) tell every client. Combat.Hit tells every client who was struck (sparks and sound). Drawn weapons
--- have no E skill but passives and a full blow after enough hits (Powers). Also answers TrainingYard's Combat.enemyHit
--- (an enemy striking a player).
-local Debris = game:GetService("Debris")
+-- ("weapon|step|seq") tells every client which clip to play, and at the hit time the server checks the hit box itself.
+-- With no Tool in its hands a character fights with Weapons.DEFAULT (bare hands): the client sends Combat.Punch for
+-- each click. Every weapon blocks in its own way (Shared.WeaponBlocks): the client sends Combat.Block(on), the character
+-- attributes `Blocking` and `Guard` ("kind|seq": parry, blockHit, guardBreak, hurt) tell every client. Combat.Hit tells
+-- every client who was struck (sparks and sound). Drawn weapons have passives and a full blow after enough hits (Powers).
+-- All damage goes through Harm, which also holds the guard and the player versus player rules.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
-local WeaponBlocks = require(ReplicatedStorage.Shared.WeaponBlocks)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 
+local Harm = require(script.Harm)
 local Powers = require(script.Powers)
+local Status = require(script.Parent.Abilities.Status)
+local shove = require(script.Shove)
 
-local HIT_PLAYERS = false -- PvP off
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 local LIFT = 18 -- upward speed added to a finisher push
-local SHOVE_TIME = 0.2 -- seconds a bare-hand hit keeps pushing its target
 local HOLD_MARGIN = 0.15 -- seconds a drained enemy stays held after the last cut
 
 local Combat = {}
 
 local combos: { [Instance]: Weapons.State } = setmetatable({}, { __mode = "k" }) :: any -- by Weapons.held's instance
 local hooked: { [Tool]: true } = setmetatable({}, { __mode = "k" }) :: any
-local ready: { [Player]: { [string]: number } } = {} -- weapon -> os.clock() when its skill is ready again
-local guards: { [Model]: Weapons.Guard } = setmetatable({}, { __mode = "k" }) :: any
 local seqs: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local function rootOf(model: Model): BasePart?
@@ -62,66 +57,32 @@ local function alive(character: Model): boolean
 	return humanoid ~= nil and humanoid.Health > 0 and rootOf(character) ~= nil
 end
 
-local function guardOf(character: Model): Weapons.Guard
-	local guard = guards[character]
-	if not guard then
-		guard = Weapons.newGuard()
-		guards[character] = guard
-	end
-	return guard
-end
-
--- Blocking, struck or guard broken: no attack starts.
+-- Blocking, struck, stunned or guard broken: no attack starts.
 local function heldBack(character: Model): boolean
-	return character:GetAttribute("Blocking") == true or os.clock() < guardOf(character).stunned - SLACK
+	return character:GetAttribute("Blocking") == true
+		or character:GetAttribute("Stunned") ~= nil
+		or os.clock() < Harm.guardOf(character).stunned - SLACK
 end
 
--- Bare hands push along the floor for a moment instead of throwing the target up.
-local function shove(root: BasePart, velocity: Vector3, seconds: number?)
-	local attachment = Instance.new("Attachment")
-	attachment.Name = "Shove"
-	local force = Instance.new("LinearVelocity")
-	force.VelocityConstraintMode = Enum.VelocityConstraintMode.Plane
-	force.PrimaryTangentAxis, force.SecondaryTangentAxis = Vector3.xAxis, Vector3.zAxis
-	force.PlaneVelocity = Vector2.new(velocity.X, velocity.Z)
-	force.ForceLimitsEnabled = false
-	force.Attachment0 = attachment
-	force.Parent = attachment
-	attachment.Parent = root
-	Debris:AddItem(attachment, seconds or SHOVE_TIME)
-end
-
--- Holds a struck enemy where it stands: it neither walks nor strikes. Creatures that are moved by a script read the
--- attribute `Stunned` themselves. Bosses are too strong for it.
-local stunned: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+-- Holds a struck enemy where it stands: it neither walks nor strikes. Bosses are too strong for it.
 local function stun(target: Model, seconds: number)
-	if target:HasTag("MiniBoss") or target:GetAttribute("BossId") then
+	if target:HasTag("MiniBoss") or target:GetAttribute("BossId") or not Status.stun(target, seconds) then
 		return
 	end
-	local mark = os.clock() + seconds
-	stunned[target] = mark
-	target:SetAttribute("Stunned", true)
-	guardOf(target).stunned = math.max(guardOf(target).stunned, mark)
 	local root = rootOf(target)
 	if root and not root.Anchored then -- creatures have none, a script moves them
 		shove(root, Vector3.zero, seconds)
 	end
-	task.delay(seconds, function()
-		if stunned[target] == mark then -- not held again meanwhile
-			stunned[target] = nil
-			target:SetAttribute("Stunned", nil)
-		end
-	end)
 end
 
--- Tells every client to play clip `step` (0 = skill) of `weapon` on this character.
+-- Tells every client to play clip `step` of `weapon` on this character.
 local function announce(character: Model, weapon: string, step: number)
 	local seq = (seqs[character] or 0) + 1
 	seqs[character] = seq
 	character:SetAttribute("Attack", `{weapon}|{step}|{seq}`)
 end
 
--- Damages one target and tells everyone; `push` (studs/s, along `away`) throws it back.
+-- Damages one target and tells everyone; `push` (studs/s, along `away`) throws it back. Returns the damage done.
 local function strike(
 	character: Model,
 	target: Model,
@@ -130,17 +91,16 @@ local function strike(
 	step: number,
 	away: Vector3?,
 	push: number?
-)
-	local humanoid = target:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 then
-		return
+): number
+	if not Harm.can(character, target) then
+		return 0
 	end
-	humanoid:TakeDamage(damage)
+	local done = Harm.deal(character, target, damage, "weapon")
 	local root = rootOf(target)
-	if root and away and push and push > 0 and not root.Anchored then
+	if done > 0 and root and away and push and push > 0 and not root.Anchored then
 		local flat = Vector3.new(away.X, 0, away.Z)
 		if flat.Magnitude > 1e-3 then
-			if Weapons.DATA[weapon].bare then
+			if Weapons.DATA[weapon].bare or Players:GetPlayerFromCharacter(target) then
 				shove(root, flat.Unit * push)
 			else
 				root.AssemblyLinearVelocity = flat.Unit * push + Vector3.new(0, LIFT, 0)
@@ -148,10 +108,7 @@ local function strike(
 		end
 	end
 	Net.fireAll("Combat.Hit", character, target, weapon, step)
-end
-
-local function hitBox(character: Model, frame: CFrame, size: Vector3): { Model }
-	return Weapons.inBox(character, frame, size, HIT_PLAYERS)
+	return done
 end
 
 -- One click's hit of the combo: it can strike more than once (Weapons.strokes).
@@ -161,22 +118,20 @@ type Blow = { step: number, full: boolean, struck: boolean, hold: number? }
 -- weapon adds its passives.
 local function land(key: Instance, character: Model, data: Weapons.Weapon, weapon: string, blow: Blow, last: boolean)
 	local root = rootOf(character)
-	if held(character) ~= key or not root or not alive(character) then
-		return -- changed weapon or died mid-swing
+	if held(character) ~= key or not root or not alive(character) or character:GetAttribute("Stunned") then
+		return -- changed weapon, died or was stunned mid-swing
 	end
 	local step, burst = blow.step, blow.full and last
 	local size, z = Weapons.box(data, step)
 	local away = root.CFrame.LookVector
-	local push = if data.bare or (step == data.hits and last) then data.push else nil
-	local targets = hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size)
+	local push = if step == data.hits and last then data.push else data.nudge
+	local targets = Harm.only(character, Weapons.inBox(character, root.CFrame * CFrame.new(0, 0, -z), size, true))
 	for _, target in targets do
 		local damage = data.damage[step] + (if burst then WeaponPowers.burstDamage(weapon) else 0)
-		if data.skill then
-			strike(character, target, damage, weapon, step, away, push)
-		else
-			damage *= Powers.scale(weapon, target)
-			strike(character, target, damage, weapon, step, away, push)
-			Powers.struck(character, target, weapon, damage, blow.full and not last)
+		damage *= Powers.scale(weapon, target)
+		local done = strike(character, target, damage, weapon, step, away, push)
+		if done > 0 then
+			Powers.struck(character, target, weapon, damage, done, blow.full and not last)
 			if blow.hold then
 				stun(target, blow.hold)
 			end
@@ -205,123 +160,12 @@ local function swing(character: Model, expected: Instance)
 			task.delay(at, function()
 				land(key, character, data, name, blow, i == #strokes)
 				-- also when the weapon was put away in between: a stab that healed always takes the souls
-				if i == #strokes and blow.struck and not data.skill then
-					Powers.count(key, full)
+				if i == #strokes and blow.struck then
+					Powers.count(key, name, full)
 				end
 			end)
 		end
 	end
-end
-
--- Skills --------------------------------------------------------------------------------------------------------------
-
--- Runs `fn` after `delay` only if the character still fights with the same weapon and lives.
-local function later(delay: number, key: Instance, character: Model, fn: () -> ())
-	task.delay(delay, function()
-		if held(character) == key and alive(character) then
-			fn()
-		end
-	end)
-end
-
-local SKILLS: { [string]: (Instance, Model, Weapons.Weapon, string, Vector3) -> () } = {}
-
--- Lunge (bare hands): one heavy blow in the box in front.
-function SKILLS.lunge(key, character, data, weapon, _aim)
-	local skill = data.skill
-	local root = rootOf(character) :: BasePart
-	local size, z = Weapons.box(data, 1)
-	later(skill.windup, key, character, function()
-		for _, target in hitBox(character, root.CFrame * CFrame.new(0, 0, -z), size) do
-			strike(character, target, skill.damage, weapon, 0, root.CFrame.LookVector, skill.push)
-		end
-	end)
-end
-
-local function finite(v: Vector3): boolean
-	return v.X == v.X
-		and v.Y == v.Y
-		and v.Z == v.Z
-		and math.abs(v.X) < 1e6
-		and math.abs(v.Y) < 1e6
-		and math.abs(v.Z) < 1e6
-end
-
-local function useSkill(player: Player, aim: Vector3)
-	local character = player.Character
-	if not character or not alive(character) then
-		return
-	end
-	local key, data, name = held(character)
-	if not (key and data and data.skill) or heldBack(character) then
-		return
-	end
-	local now = os.clock()
-	local combo = comboOf(key)
-	if data.bare and Weapons.busy(combo, data, now) > SLACK then
-		return
-	end
-	local mine = ready[player] or {}
-	ready[player] = mine
-	if now < (mine[name] or 0) - SLACK then
-		return
-	end
-	local run = SKILLS[data.skill.kind]
-	if not run then
-		return
-	end
-	mine[name] = now + data.skill.cooldown
-	if data.bare then
-		Weapons.lock(combo, data, now)
-	end
-	announce(character, name, 0)
-	run(key, character, data, name, aim.Unit)
-end
-
-local function lower(character: Model)
-	if character:GetAttribute("Blocking") then
-		character:SetAttribute("Blocking", nil)
-		Weapons.lower(guardOf(character), os.clock())
-	end
-end
-
--- Every enemy that strikes a player character calls this: applies the damage.
--- Returns (hit, unused, avoided): `avoided` is "Dodge" or "Parry" when the player escaped it.
-function Combat.enemyHit(enemy: Model, character: Model, damage: number): (boolean, nil, string?)
-	local humanoid = character:FindFirstChildOfClass("Humanoid")
-	if not humanoid or humanoid.Health <= 0 or type(damage) ~= "number" or damage <= 0 then
-		return false, nil, nil
-	end
-	local _, data, weapon = held(character)
-	if not data then
-		humanoid:TakeDamage(damage)
-		return true, nil, nil
-	end
-	local block = WeaponBlocks.of(weapon)
-	local kind, share =
-		Weapons.takeHit(guardOf(character), character:GetAttribute("Blocking") == true, os.clock(), block)
-	if kind == "guardBreak" then
-		lower(character)
-	end
-	local seq = (seqs[character] or 0) + 1
-	seqs[character] = seq
-	character:SetAttribute("Guard", `{kind}|{seq}`)
-	local push = if not block
-		then 0
-		elseif kind == "parry" then WeaponBlocks.PARRY_PUSH
-		elseif kind == "blockHit" then block.push
-		else 0
-	local root, mine = rootOf(enemy), rootOf(character)
-	if push > 0 and root and mine and not root.Anchored then
-		local away = (root.Position - mine.Position) * Vector3.new(1, 0, 1)
-		if away.Magnitude > 1e-3 then
-			shove(root, away.Unit * push)
-		end
-	end
-	if share > 0 then
-		humanoid:TakeDamage(damage * share)
-	end
-	return true, nil, if kind == "parry" then "Parry" else nil
 end
 
 local function setBlocking(player: Player, on: boolean)
@@ -331,11 +175,15 @@ local function setBlocking(player: Player, on: boolean)
 	end
 	local _, data = held(character)
 	local now = os.clock()
-	if not (on and data and alive(character) and now >= guardOf(character).broken - SLACK) then
-		lower(character)
+	local can = data ~= nil
+		and alive(character)
+		and not character:GetAttribute("Stunned")
+		and now >= Harm.guardOf(character).broken - SLACK
+	if not (on and can) then
+		Harm.lower(character)
 	elseif not character:GetAttribute("Blocking") then
 		character:SetAttribute("Blocking", true)
-		Weapons.raise(guardOf(character), now)
+		Weapons.raise(Harm.guardOf(character), now)
 	end
 end
 
@@ -355,7 +203,7 @@ end
 local function watchCharacter(character: Model)
 	character.ChildAdded:Connect(function(child)
 		if child:IsA("Tool") then
-			lower(character) -- another weapon: the block starts again
+			Harm.lower(character) -- another weapon: the block starts again
 		end
 		hook(child)
 	end)
@@ -394,12 +242,6 @@ end
 
 function Combat.start()
 	Net.declare("Combat.Hit")
-	Net.on("Combat.Skill", {
-		check = function(_player: Player, aim: any): boolean
-			return typeof(aim) == "Vector3" and finite(aim) and aim.Magnitude > 0.5 and aim.Magnitude < 1.5
-		end,
-		perSecond = 4,
-	}, useSkill)
 	Net.on("Combat.Punch", {
 		check = function(_player: Player, ...: any): boolean
 			return select("#", ...) == 0
@@ -428,9 +270,6 @@ function Combat.start()
 	for _, player in Players:GetPlayers() do
 		watch(player)
 	end
-	Players.PlayerRemoving:Connect(function(player)
-		ready[player] = nil
-	end)
 end
 
 return Combat

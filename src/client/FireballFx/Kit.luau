@@ -9,6 +9,8 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local Books = require(script.Parent.Parent.AbilityFx.Books)
+
 local Kit = {}
 
 -- Assets (the same ids as the old game) ---------------------------------------------------------------------------------
@@ -28,8 +30,10 @@ local T = {
 	scorch = asset(123456005118471), -- scorch.png: dark scorch splat (decal)
 	crack = asset(93394838966505), -- ground_crack.png: radial ground cracks (decal)
 	ray = asset(79892533546000), -- a soft strip of light with a slow braid, for the leash and trails
+	flameStrip = asset(97677801208131), -- flame_strip.png: a tiling band of flame, for rings and jets
 	smoke = asset(140176376084070), -- smoke_05.png: cloud puff
 	dot = asset(126019832229202), -- circle_05.png: soft dot
+	boom = asset(17040521870), -- realistic explosion by aehser, 8x8 flipbook (docs/CREDITS.md)
 }
 Kit.T = T
 
@@ -37,6 +41,7 @@ local GRID: { [string]: Enum.ParticleFlipbookLayout } = {
 	[T.flameLoop] = Enum.ParticleFlipbookLayout.Grid8x8,
 	[T.smokeToon] = Enum.ParticleFlipbookLayout.Grid8x8,
 	[T.fireBurst] = Enum.ParticleFlipbookLayout.Grid8x8,
+	[T.boom] = Enum.ParticleFlipbookLayout.Grid8x8,
 }
 
 -- VFX meshes (uploaded to the old game's creator) and each mesh's size in studs at Scale 1
@@ -258,6 +263,8 @@ local SOUNDS: { [string]: { Variant } } = {
 	},
 }
 
+Kit.SOUNDS = SOUNDS -- AbilityFx adds its roles
+
 -- Parts under the camera ----------------------------------------------------------------------------------------------
 
 local folder: Folder? = nil
@@ -313,6 +320,7 @@ end
 
 export type Spec = {
 	texture: string,
+	book: { string }?, -- { name, ink } of a drawn sheet (AbilityFx/Books); `texture` is the fallback
 	size: { number }, -- studs at scale 1, over the particle's life
 	life: { number }, -- min, max seconds
 	speed: { number }, -- min, max studs per second
@@ -328,6 +336,7 @@ export type Spec = {
 	shades: { number }?, -- colour over life: + lighter, - darker
 	alpha: { number }?, -- transparency over life
 	orient: Enum.ParticleOrientation?,
+	stretch: number?, -- thin and long along its way (a spark), 0 is round
 	flipbook: boolean?, -- false = a looping flipbook; default plays once over the life
 	zOffset: number?,
 	grid: Enum.ParticleFlipbookLayout?, -- for a flipbook that is not in GRID
@@ -378,9 +387,12 @@ function Kit.emitter(spec: Spec, color: Color3, scale: number): ParticleEmitter
 	emitter.LightEmission = spec.emission or 0.6
 	emitter.LightInfluence = 0
 	emitter.Brightness = spec.brightness or 1.5
-	emitter.ZOffset = spec.zOffset or 0
+	emitter.ZOffset = (spec.zOffset or 0) * math.max(scale, 1)
 	emitter.Orientation = spec.orient or Enum.ParticleOrientation.FacingCamera
 	emitter.LockedToPart = spec.locked == true
+	if spec.stretch then
+		emitter.Squash = NumberSequence.new(spec.stretch)
+	end
 	local grid = spec.grid or GRID[spec.texture]
 	if grid then
 		-- a flipbook sheet: once over each particle's life, or looping at 24 fps from a random frame
@@ -392,6 +404,16 @@ function Kit.emitter(spec: Spec, color: Color3, scale: number): ParticleEmitter
 		emitter.FlipbookStartRandom = spec.flipbook == false
 	end
 	emitter.Color = colors(spec, color)
+	local book = if spec.book then Books.get(spec.book[1], spec.book[2]) else nil
+	if book then -- drawn in its own colours: no tint and no added light
+		emitter.TextureContent = Content.fromObject(book.image)
+		emitter.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid4x4
+		emitter.FlipbookMode = if book.loop then Enum.ParticleFlipbookMode.Loop else Enum.ParticleFlipbookMode.OneShot
+		emitter.FlipbookFramerate = NumberRange.new(18)
+		emitter.FlipbookStartRandom = book.loop
+		emitter.Color = ColorSequence.new(WHITE)
+		emitter.LightEmission, emitter.Brightness = 0, 1.2
+	end
 	emitter.Size = sequence(spec.size, scale)
 	emitter.Speed = NumberRange.new(spec.speed[1] * scale, spec.speed[2] * scale)
 	return emitter
@@ -584,8 +606,8 @@ local floorParams = RaycastParams.new()
 floorParams.FilterType = Enum.RaycastFilterType.Exclude
 local filterAt = 0
 
--- A ray straight down from just above `position`; bodies and effects are ignored.
-local function castDown(position: Vector3, depth: number): RaycastResult?
+-- The first solid thing on the way; bodies and effects are ignored.
+function Kit.ray(from: Vector3, move: Vector3): RaycastResult?
 	local now = os.clock()
 	if now - filterAt > 0.5 then
 		filterAt = now
@@ -600,7 +622,12 @@ local function castDown(position: Vector3, depth: number): RaycastResult?
 		end
 		floorParams.FilterDescendantsInstances = ignore
 	end
-	return workspace:Raycast(position + Vector3.new(0, 1, 0), Vector3.new(0, -depth, 0), floorParams)
+	return workspace:Raycast(from, move, floorParams)
+end
+
+-- A ray straight down from just above `position`.
+local function castDown(position: Vector3, depth: number): RaycastResult?
+	return Kit.ray(position + Vector3.new(0, 1, 0), Vector3.new(0, -depth, 0))
 end
 
 -- A CFrame at `position` whose up axis is `direction` (emitters send their particles along up).
@@ -610,8 +637,8 @@ function Kit.facing(position: Vector3, direction: Vector3): CFrame
 end
 
 -- The floor under a point, just lifted, so rings lie on the ground and not on a head.
-function Kit.ground(position: Vector3): Vector3
-	local result = castDown(position, 14)
+function Kit.ground(position: Vector3, depth: number?): Vector3
+	local result = castDown(position, depth or 14)
 	return (if result then result.Position else position) + Vector3.new(0, GROUND_LIFT, 0)
 end
 
@@ -635,18 +662,36 @@ function Kit.floor(position: Vector3): Floor?
 	return { position = hit.Position, normal = hit.Normal, color = color, material = material }
 end
 
--- The caster's right hand (or both hands' middle), or the root of a body without hands.
-function Kit.hand(caster: Model, twoHanded: boolean): Vector3?
-	local right = caster:FindFirstChild("RightHand")
-	local left = caster:FindFirstChild("LeftHand")
-	if right and right:IsA("BasePart") then
-		if twoHanded and left and left:IsA("BasePart") then
-			return (right.Position + left.Position) / 2
-		end
-		return right.Position
+-- The end of a body's arm (side 1 right, -1 left), R15 or R6. nil if the body has lost that arm or never had one.
+function Kit.arm(body: Model, side: number): Vector3?
+	local hand = body:FindFirstChild(if side == -1 then "LeftHand" else "RightHand")
+	if hand and hand:IsA("BasePart") and hand.Transparency < 1 then
+		return hand.Position
 	end
+	local arm = body:FindFirstChild(if side == -1 then "Left Arm" else "Right Arm")
+	if arm and arm:IsA("BasePart") and arm.Transparency < 1 then
+		return (arm.CFrame * CFrame.new(0, -arm.Size.Y / 2, 0)).Position
+	end
+	return nil
+end
+
+-- The caster's right hand (side -1: left; or both hands' middle). A person whose hand is gone still casts: the point is
+-- then in the air where the hand would be held. A body that never had arms gives its root.
+function Kit.hand(caster: Model, twoHanded: boolean, side: number?): Vector3?
 	local root = caster.PrimaryPart
-	return if root then root.Position else nil
+	local person = caster:FindFirstChild("Torso") or caster:FindFirstChild("UpperTorso")
+	local function at(which: number): Vector3?
+		local tip = Kit.arm(caster, which)
+		if tip == nil and root and person then
+			return root.CFrame:PointToWorldSpace(Vector3.new(1.5 * which, 0.4, -1.6))
+		end
+		return tip
+	end
+	local right, left = at(1), at(-1)
+	if twoHanded and right and left then
+		return (right + left) / 2
+	end
+	return (if side == -1 then left else right) or right or (if root then root.Position else nil)
 end
 
 -- True if the local player's character is within `range` studs of `position`.
@@ -687,7 +732,8 @@ local function newRock(floor: Floor, size: Vector3): Part?
 	end
 	local part = Kit.part("Rock")
 	part.Size = size
-	part.Color = floor.color:Lerp(Color3.new(), math.random() * 0.25)
+	-- never as black as a dark road, or a crater reads as a hole
+	part.Color = floor.color:Lerp(Color3.fromRGB(150, 118, 96), 0.3):Lerp(Color3.new(), math.random() * 0.25)
 	part.Material = if PLASTIC[floor.material] then Enum.Material.Slate else floor.material
 	part.Transparency = 0
 	return part
@@ -701,7 +747,7 @@ function Kit.crater(floor: Floor, radius: number, amount: number, linger: number
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle))
 		local size, tilt, reach, buried, lift
 		if slabs then
-			local wide = radius * (0.35 + math.random() * 0.2)
+			local wide = math.min(radius * (0.35 + math.random() * 0.2), 3.4)
 			size = Vector3.new(wide, 0.8 + radius * 0.06, wide * (0.6 + math.random() * 0.4))
 			tilt = CFrame.Angles(math.rad(35 + math.random() * 30), 0, math.rad((math.random() - 0.5) * 20))
 			reach, buried, lift = 0.6 + math.random() * 0.35, wide * 0.6, wide * 0.1
@@ -716,6 +762,13 @@ function Kit.crater(floor: Floor, radius: number, amount: number, linger: number
 			return
 		end
 		local raised = CFrame.lookAlong(floor.position + out * radius * reach, out) * tilt
+		local camera = workspace.CurrentCamera
+		local view = if camera then camera.CFrame.Position - floor.position else Vector3.zero
+		view = Vector3.new(view.X, 0, view.Z)
+		if view.Magnitude > 0.1 and view.Magnitude < 32 and out:Dot(view.Unit) > 0.25 then
+			part:Destroy() -- it would stand in front of the camera
+			continue
+		end
 		table.insert(rocks, {
 			part = part,
 			age = 0,
@@ -810,7 +863,7 @@ local NO_HANDLE: Handle = { stop = function() end }
 
 local function startSound(role: string, at: Vector3 | BasePart, looped: boolean, options: SoundOptions?): Sound?
 	local variants = SOUNDS[role]
-	if variants == nil then
+	if variants == nil or variants[1][1] == 0 then -- 0: made, but not uploaded yet
 		return nil
 	end
 	-- never the same variant twice in a row
@@ -831,7 +884,11 @@ local function startSound(role: string, at: Vector3 | BasePart, looped: boolean,
 	sound.Volume = variant[2] * (if options and options.volume then options.volume else 1)
 	sound.PlaybackSpeed = pitch
 	sound.Looped = looped
-	sound.TimePosition = if looped then 0 else variant[6]
+	sound.TimePosition = variant[6]
+	if looped and variant[6] > 0 then -- one of many sounds in a file: only its own stretch goes round
+		sound.PlaybackRegionsEnabled = true
+		sound.LoopRegion = NumberRange.new(variant[6], variant[5])
+	end
 	local holder: Instance
 	if typeof(at) == "Instance" then
 		holder = at
@@ -854,8 +911,9 @@ local function startSound(role: string, at: Vector3 | BasePart, looped: boolean,
 end
 
 -- A 3D one-shot at a point, or riding a part. Sound never breaks an effect: a failure is silence.
-function Kit.play(role: string, at: Vector3 | BasePart, options: SoundOptions?)
-	pcall(startSound, role, at, false, options)
+function Kit.play(role: string, at: Vector3 | BasePart, options: SoundOptions?): Sound?
+	local ok, sound = pcall(startSound, role, at, false, options)
+	return if ok then sound else nil
 end
 
 -- A 3D loop riding a part; handle:stop(fade) fades it out.

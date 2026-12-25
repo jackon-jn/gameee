@@ -86,6 +86,7 @@ local function placeShard(position: Vector3)
 	shard.CanTouch = false
 	shard.CFrame = CFrame.new(position + SHARD_LIFT) * CFrame.Angles(math.rad(20), math.rad(35), math.rad(15))
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Take a star shard"
 	prompt.ObjectText = ""
 	prompt.HoldDuration = 0.5

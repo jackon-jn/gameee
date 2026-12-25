@@ -264,6 +264,7 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 			lid:SetAttribute("Hinge", Vector3.new(0, 0.45, 1.3)) -- lid-local, the back edge
 			model.PrimaryPart = body
 			local prompt = Instance.new("ProximityPrompt")
+			prompt.KeyboardKeyCode = Enum.KeyCode.T
 			prompt.ActionText = "Open"
 			prompt.ObjectText = "Sea Chest"
 			prompt.HoldDuration = 0.4

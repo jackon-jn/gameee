@@ -11,10 +11,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
+local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
-local Combat = require(script.Parent.Combat)
 local Frontier = require(script.Parent.Frontier)
+local Harm = require(script.Parent.Combat.Harm)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
 local Journal = require(script.Parent.Journal)
@@ -319,7 +320,7 @@ local function live(points: { Vector3 })
 		if current == nil and not computing and now >= nextPathAt and blocked(pos, headingTo(pos, goal)) then
 			requestRoute(goal)
 		end
-		walk(goal, speed, dt)
+		walk(goal, speed * MovementConfig.speedShare(humanoid:GetAttribute("SpeedShare")), dt)
 	end
 
 	local function telegraph(at: Vector3)
@@ -348,7 +349,7 @@ local function live(points: { Vector3 })
 		local damage = if attack == "Stomp" then RULES.stompDamage else RULES.comboDamage
 		for _, player in Players:GetPlayers() do
 			local theirs = rootOf(player)
-			local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			local victim = player.Character
 			if
 				theirs
 				and victim
@@ -360,7 +361,7 @@ local function live(points: { Vector3 })
 					if attack == "Stomp" then RULES.stompMaxDy else RULES.comboMaxDy
 				)
 			then
-				Combat.enemyHit(model, player.Character :: Model, damage)
+				Harm.deal(model, victim, damage, "weapon")
 			end
 		end
 		Net.fireAll("RoamingBoss.Stomp", strikeCenter, strikeRadius)

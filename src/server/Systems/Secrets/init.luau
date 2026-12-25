@@ -65,6 +65,7 @@ local function decorate(rune: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "ReadPrompt"
 	prompt.ActionText = "Read the rune"
 	prompt.ObjectText = ""

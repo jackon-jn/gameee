@@ -1,13 +1,14 @@
 --!strict
--- CombatHud system menu: wood buttons for the Bag, the Memory Book (journal), the World Map, the graphics tier and
--- Settings, with key captions, plus a ping and FPS readout refreshed twice a second. Desktop: a column down the right
--- edge under the Banners time chip. Touch: a row left of the chip (Book and Map live in the thumb row there).
+-- CombatHud system menu: wood buttons for the Bag, the Memory Book (journal), the World Map, the powers map, the
+-- graphics tier and Settings, with key captions, plus a ping and FPS readout refreshed twice a second. Desktop: a column down the right
+-- edge under the Banners time chip. Touch: a row left of the chip (Book, Map and Powers live in the thumb row there).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Theme = require(script.Parent.Parent.Parent.Theme)
+local AbilityMap = require(script.Parent.Parent.Abilities.Map)
 local Bag = require(script.Parent.Parent.Bag)
 local MemoryBook = require(script.Parent.Parent.MemoryBook)
 local Quality = require(script.Parent.Parent.Quality)
@@ -61,17 +62,20 @@ function Menu.build(screen: ScreenGui)
 	list.Parent = bar
 
 	addButton("Bag", "I", 1, Bag.toggle)
-	thumbRow[addButton("Book", "T", 2, MemoryBook.toggle)] = true
+	thumbRow[addButton("Book", "J", 2, MemoryBook.toggle)] = true
 	thumbRow[addButton("Map", "M", 3, WorldMap.toggle)] = true
+	thumbRow[addButton("Powers", "K", 4, function()
+		AbilityMap.setOpen(not AbilityMap.isOpen())
+	end)] = true
 	local gfx: TextButton
-	gfx = addButton("Gfx", "Auto", 4, function()
+	gfx = addButton("Gfx", "Auto", 5, function()
 		local caption = gfx.Parent and gfx.Parent:FindFirstChildOfClass("TextLabel")
 		local tier = Quality.cycle()
 		if caption then
 			caption.Text = tier
 		end
 	end)
-	addButton("Settings", "", 5, SettingsPanel.toggle)
+	addButton("Settings", "", 6, SettingsPanel.toggle)
 
 	stats = Theme.label(screen, "", { size = 12, color = Theme.MUTED, alignX = Enum.TextXAlignment.Right })
 	stats.Name = "Stats"

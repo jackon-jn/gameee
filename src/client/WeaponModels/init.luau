@@ -75,7 +75,7 @@ end
 
 -- Builds a weapon once. Yields. False when there is no such model or it could not be loaded.
 function WeaponModels.load(id: string): boolean
-	while building[id] do
+	while next(building) do -- one at a time, so two never fill the memory together
 		task.wait()
 	end
 	local model = MODELS[id]

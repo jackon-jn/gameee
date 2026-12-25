@@ -1,6 +1,7 @@
 --!strict
 -- The parchment hotbar at the bottom centre, in place of Roblox's Backpack bar (turned off for good here): the
--- player's tools first (in the order they arrived), then the potions and food they carry with counts, keys 1 to 9,
+-- player's tools first (in the order they arrived), then the potions and food they carry with counts, keys 1 to 9
+-- and 0,
 -- click or tap a slot. A tool slot equips or puts away the tool; an item slot asks the server to use one
 -- (Consumables.Use) and, once it confirms (Consumables.Used), every item slot sweeps the shared cooldown.
 -- Contract: docs/MVP-SPEC.md "Hotbar and Bag". Bag reads the counts through Hotbar.counts and Hotbar.changed.
@@ -28,6 +29,7 @@ local KEYS = {
 	Enum.KeyCode.Seven,
 	Enum.KeyCode.Eight,
 	Enum.KeyCode.Nine,
+	Enum.KeyCode.Zero,
 }
 
 local player = Players.LocalPlayer
@@ -113,7 +115,7 @@ local function makeView(i: number): View
 	local fit = Instance.new("UITextSizeConstraint")
 	fit.MaxTextSize = 11
 	fit.Parent = name
-	local key = Theme.label(button, tostring(i), { size = 11, bold = true, color = Theme.GOLD })
+	local key = Theme.label(button, tostring(i % 10), { size = 11, bold = true, color = Theme.GOLD })
 	key.Position = UDim2.fromOffset(4, 1)
 	key.Size = UDim2.fromOffset(12, 13)
 	key.TextWrapped = false

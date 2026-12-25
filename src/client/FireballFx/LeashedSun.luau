@@ -63,7 +63,7 @@ local HOT: Spec = {
 	alpha = { 0, 0.5 },
 }
 local SMOKE_TRAIL: Spec = {
-	texture = T.smokeToon,
+	texture = T.smoke,
 	size = { 0.5, 1.3, 1.8 },
 	life = { 0.35, 0.55 },
 	speed = { 0, 1 },
@@ -83,27 +83,28 @@ local BURST: Spec = {
 	life = { 0.4, 0.45 },
 	speed = { 0, 0.5 },
 	rot = { 0, 360 },
-	emission = 0.85,
-	brightness = 5,
+	emission = 0.4,
+	brightness = 2,
+	zOffset = 2, -- in front of the ground it meets, which would cut it off in a straight line
 	tint = ORANGE,
 	shades = { 0.7, 0.1, -0.55 },
 	alpha = { 0, 0, 1 },
 }
 local STAR: Spec = {
-	texture = T.impactStar,
+	texture = T.dot,
 	size = { 0.6, 3, 3.4 },
 	life = { 0.08, 0.12 },
 	speed = { 0, 0 },
 	rot = { 0, 360 },
 	emission = 1,
-	brightness = 12,
+	brightness = 5,
 	tint = YELLOW,
 	shades = { 0.8, 0.4 },
-	alpha = { 0, 0, 1 },
+	alpha = { 0.15, 0.4, 1 },
 }
 local SPARKS: Spec = {
-	texture = T.emberStreak,
-	size = { 0.45, 0.35, 0 },
+	texture = T.dot,
+	size = { 0.3, 0.2, 0 },
 	life = { 0.3, 0.55 },
 	speed = { 25, 45 },
 	spread = 70,
@@ -113,10 +114,9 @@ local SPARKS: Spec = {
 	brightness = 6,
 	tint = YELLOW,
 	shades = { 0.6, 0, -0.3 },
-	orient = PARALLEL,
 }
 local SMOKE: Spec = {
-	texture = T.smokeToon,
+	texture = T.smoke,
 	size = { 1.5, 3.2, 4.2 },
 	life = { 0.7, 1.1 },
 	speed = { 2, 6 },
@@ -201,8 +201,8 @@ local CORONA: Spec = {
 }
 -- an ember streak that flies in to the ball (shot from a shell round it)
 local DRAWN_EMBER: Spec = {
-	texture = T.emberStreak,
-	size = { 0.55, 0.4, 0 },
+	texture = T.dot,
+	size = { 0.28, 0.2, 0 },
 	life = { 0.24, 0.24 },
 	speed = { 10, 10 },
 	spread = 0,
@@ -436,7 +436,8 @@ local function placeBall(ball: Ball, at: Vector3, diameter: number, stretch: Vec
 	end
 	-- the flames keep the ball's size: a new stream each time it has grown a step
 	local wanted = math.max(math.floor(diameter * 2 + 0.5) / 2, 0.5)
-	if wanted ~= ball.flameScale then
+	-- (0.3 of slack: a throbbing ball on the edge of a step would restart its flames every few frames)
+	if math.abs(diameter - ball.flameScale) > 0.3 and wanted ~= ball.flameScale then
 		if ball.flames then
 			Kit.finish(ball.flames)
 		end
@@ -1101,6 +1102,29 @@ local function onBlast(fx: any)
 		bigBlast(at, fx.radius)
 	end
 end
+
+-- What AbilityFx/Forge builds its own fire from.
+LeashedSun.Pieces = {
+	SMALL = SMALL_BALL,
+	FULL = FULL_BALL,
+	HELD = HELD,
+	TWIN_LATE = TWIN_LATE,
+	STAR = STAR,
+	BURST = BURST,
+	BLACK = SMOKE,
+	SPARKS = SPARKS,
+	SMOKE = SMOKE_TRAIL,
+	PUFF = PUFF,
+	FLAME = GROUND_FLAME,
+	PILLAR = PILLAR_FLAME,
+	newBall = newBall,
+	placeBall = placeBall,
+	freeBall = freeBall,
+	drawIn = drawIn,
+	explode = explode,
+	burnField = burnField,
+	bigBlast = bigBlast,
+}
 
 function LeashedSun.isCharging(caster: Model): boolean
 	return charging[caster] ~= nil

@@ -326,7 +326,7 @@ local function step(dt: number)
 	if trauma > 0 then
 		trauma = math.max(0, trauma - TRAUMA_DECAY * dt)
 		-- the default camera rebuilds its CFrame every frame, so this offset never piles up
-		if camera.CameraType == Enum.CameraType.Custom then
+		if camera.CameraType == Enum.CameraType.Custom or camera:GetAttribute("Shakes") then
 			local power = trauma * trauma
 			local t = now * 28
 			camera.CFrame *= CFrame.new(math.noise(t, 1) * MAX_OFFSET * power, math.noise(t, 2) * MAX_OFFSET * power, 0) * CFrame.Angles(
