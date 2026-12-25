@@ -20,8 +20,63 @@ local FOLDERS = {
 }
 local TINY = 3 -- studs: a part no larger than this casts no shadow worth its draw
 local TAGGED, UNSHADOWED = "TriCutTag", "TriCutShadow"
+-- The meadow the arrival shot looks across (x, z): two of three small ground plants move to the archive, but not
+-- round the hill where the player stands. The trees that cover the foot of the gate road go with them.
+local DRESSING = { GoldenTallGrass = true, FernBush = true, WildflowerPatch = true }
+local MEADOW_MIN, MEADOW_MAX = Vector2.new(-1500, -700), Vector2.new(500, 700)
+local GATE_MIN, GATE_MAX = Vector2.new(-940, -100), Vector2.new(-880, -60)
+local NEAR = 100 -- studs round the hill spot that keep every plant
 
-return function(_: any, mode: string?): string
+local function within(at: Vector2, low: Vector2, high: Vector2): boolean
+	return at.X > low.X and at.X < high.X and at.Y > low.Y and at.Y < high.Y
+end
+
+-- Moves the plants out (or back); nothing is destroyed. Picked by position, so a second run moves nothing more.
+local function thin(Kit: any, map: Instance, revert: boolean): number
+	local archive = Kit.folder(Kit.folder(game:GetService("ServerStorage"), "MapArchive"), "TriCut")
+	local moved = 0
+	if revert then
+		for _, model in archive:GetChildren() do
+			local home = model:FindFirstChild("ArchivedFrom") :: ObjectValue?
+			if home and home.Value then
+				model.Parent = home.Value
+				home:Destroy()
+				moved += 1
+			end
+		end
+		return moved
+	end
+	local area = map:FindFirstChild("OpenWorld")
+	local clusters = area and area:FindFirstChild("FoliageClusters")
+	if not area or not clusters or (clusters:GetAttribute("Owner") or area:GetAttribute("Owner")) ~= "jackon-jn" then
+		return 0
+	end
+	local hill: Vector2 = Kit.shared("HubLayout").HILL.at
+	for _, cell in clusters:GetChildren() do
+		for _, model in cell:GetChildren() do
+			if not model:IsA("Model") then
+				continue
+			end
+			local pivot = model:GetPivot().Position
+			local at = Vector2.new(pivot.X, pivot.Z)
+			local plant = DRESSING[model.Name]
+				and within(at, MEADOW_MIN, MEADOW_MAX)
+				and (at - hill).Magnitude > NEAR
+				and math.floor(at.X + at.Y) % 3 ~= 0
+			if plant or (model:GetAttribute("TR") and within(at, GATE_MIN, GATE_MAX)) then
+				local home = Instance.new("ObjectValue")
+				home.Name = "ArchivedFrom"
+				home.Value = cell
+				home.Parent = model
+				model.Parent = archive
+				moved += 1
+			end
+		end
+	end
+	return moved
+end
+
+return function(Kit: any, mode: string?): string
 	assert(mode == nil or mode == "revert", `TriCut: unknown mode {mode}`)
 	local map = workspace:FindFirstChild("Map") :: Instance
 	local folders, parts = 0, 0
@@ -64,5 +119,6 @@ return function(_: any, mode: string?): string
 			end
 		end
 	end
-	return `TriCut{if mode then " reverted" else ""}: {folders} folders, {parts} parts`
+	local plants = thin(Kit, map, mode == "revert")
+	return `TriCut{if mode then " reverted" else ""}: {folders} folders, {parts} parts, {plants} plants`
 end
