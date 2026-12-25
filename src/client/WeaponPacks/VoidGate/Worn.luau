@@ -45,7 +45,6 @@ type Rig = {
 	parried: number, -- the clock until which the lids stand wide open
 	broken: number, -- the clock until which there is no door
 	drawn: number, -- the clock when it last came off the back
-	cuts: number, -- the clock until which it is swung
 	alive: boolean,
 }
 
@@ -102,8 +101,7 @@ local function clearView(
 	handle: BasePart,
 	at: CFrame?,
 	seen: number,
-	dt: number,
-	cuts: boolean
+	dt: number
 ): number
 	local eye = workspace.CurrentCamera.CFrame
 	local moved = if at then at * handle.CFrame:Inverse() else CFrame.identity
@@ -113,11 +111,9 @@ local function clearView(
 		local off = math.deg(math.atan2(Vector3.new(rel.X, rel.Y, 0).Magnitude, -rel.Z))
 		goal = math.max(goal, math.clamp((ASIDE + 4 - off) / 4, 0, 1))
 	end
-	if cuts then
-		look(head.Position)
-		for i = -12, 12 do -- close: the haft passes near the eye, where a third of a stud is many degrees
-			look(haft.CFrame * Vector3.new(0, haft.Size.Y / 24 * i, 0))
-		end
+	look(head.Position)
+	for i = -12, 12 do -- close: the haft passes near the eye, where a third of a stud is many degrees
+		look(haft.CFrame * Vector3.new(0, haft.Size.Y / 24 * i, 0))
 	end
 	-- gone at once, since a blow crosses the view in two frames, and back slowly, or it would flicker between two blows
 	seen = if goal > seen then goal else seen + (goal - seen) * (1 - math.exp(-9 * dt))
@@ -299,7 +295,6 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		parried = 0,
 		broken = 0,
 		drawn = 0,
-		cuts = 0,
 		alive = true,
 	}
 	rigs[char] = rig
@@ -312,7 +307,7 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 		end
 	end)
 	local fresh = false -- parts are hidden for real
-	local crossing = 0 -- how far the scythe has faded in a blow
+	local crossing = 0 -- how far the scythe has faded before the eye
 	local haft, head = model:FindFirstChild("Haft"), model:FindFirstChild("Head")
 	return {
 		step = function(dt, goal, power, pose)
@@ -328,18 +323,9 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH, much, 5)
 				fresh = fresh or age < FRESH
 				crossing = 0
-			elseif (os.clock() < rig.cuts or crossing > 0.02) and own(rig) and ViewAngle.first() then
+			elseif own(rig) and ViewAngle.first() then
 				if haft and head and haft:IsA("BasePart") and head:IsA("BasePart") then
-					crossing = clearView(
-						solid,
-						haft,
-						head,
-						root,
-						if pose then pose.at else nil,
-						crossing,
-						dt,
-						os.clock() < rig.cuts
-					)
+					crossing = clearView(solid, haft, head, root, if pose then pose.at else nil, crossing, dt)
 				end
 			else
 				crossing = 0
@@ -361,14 +347,6 @@ end
 function Worn.model(char: Model): Model?
 	local rig = rigs[char]
 	return if rig and rig.model.Parent then rig.model else nil
-end
-
--- It is swung for the next `lasts` seconds.
-function Worn.cuts(char: Model, lasts: number)
-	local rig = rigs[char]
-	if rig then
-		rig.cuts = os.clock() + lasts
-	end
 end
 
 function Worn.drawn(char: Model)
