@@ -9,8 +9,9 @@ local FULL = 2 -- the piece is this much bigger here
 local HALF = 1.75 -- half the width in studs between the bones; the claws reach further
 local LONG = 19 -- longest strip in studs
 local FINE = 0.35 -- studs between two points of the way
+local AHEAD = 0.9 -- studs that the strip lies outside the edge: a longer bow, not a wider one
 local ROLL = 4.2 -- studs a second that the strip goes on outward
-local SETTLE = 0.42 -- seconds from the end of the cut to nothing
+local SETTLE = 0.5 -- seconds from the end of the cut to nothing
 local EYE = 5.4 -- in first person the strip is never nearer than this
 local POINT = 0.45 -- in first person: how fast the strip widens from its point, in studs of half width per stud
 local LOW = math.rad(27) -- in first person it stays inside this height of the view
@@ -121,7 +122,7 @@ function Crest.cut(cut: Cut)
 			local k = math.clamp((want - one.way) / math.max(two.way - one.way, 0.001), 0, 1)
 			local old = math.min(age - one.born, 0.4)
 			out[i] = one.out:Lerp(two.out, k)
-			local spot = one.at:Lerp(two.at, k) + out[i] * (old * ROLL * cut.size)
+			local spot = one.at:Lerp(two.at, k) + out[i] * (old * ROLL * cut.size + (if cut.close then 0 else AHEAD))
 			at[i], ahead[i] = spot, 1
 			if cut.close then
 				at[i], ahead[i] = seen(camera, spot)
@@ -139,7 +140,7 @@ function Crest.cut(cut: Cut)
 		-- close to the eyes a blunt end would be a thick stump: every end in the picture runs out to a point, measured
 		-- from the last ring that is ahead
 		local half =
-			table.create(RINGS, HALF * cut.size * (cut.slim or 1) * (1 - gone ^ 2) * math.min((way - tail) / 12, 1))
+			table.create(RINGS, HALF * cut.size * (cut.slim or 1) * (1 - gone ^ 2) * math.min((way - tail) / 17, 1))
 		if cut.close then
 			for _, run in { { RINGS, 1, -1 }, { 1, RINGS, 1 } } do
 				local tip: Vector3? = nil

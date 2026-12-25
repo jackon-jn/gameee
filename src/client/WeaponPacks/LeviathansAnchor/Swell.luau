@@ -40,7 +40,13 @@ function Swell.show(
 		end
 		local here = place * CFrame.new(shape.middle * scale)
 		part.CFrame = here
-		part.Transparency = if up < 0.04 then 1 else 0.06
+		local veil = 0.06
+		if scale > 0.5 then -- the great wave makes room right before the camera
+			local eye = here:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
+			local past = (eye:Abs() - part.Size / 2):Max(Vector3.zero).Magnitude
+			veil = math.max(veil, 0.94 - 0.94 * math.clamp((past - 2) / 6, 0, 1))
+		end
+		part.Transparency = if up < 0.04 then 1 else veil
 		local at = Vector3.new(0, -0.5 * scale, 0)
 		for i, bone in row do
 			local turn = roll * ((i - 1) / (ROWS - 1)) ^ 1.5

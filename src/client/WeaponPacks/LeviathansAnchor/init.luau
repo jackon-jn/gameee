@@ -26,7 +26,7 @@ local FLAT = Vector3.new(1, 0, 1)
 local GLOW, LIGHT = Worn.FOAM, Color3.fromRGB(92, 104, 116) -- dim and nearly neutral: a teal light turns the grass green
 local DROPS_EVERY = 3.4 -- studs of the way of the head
 local THROWN = 20 -- studs that the blade flies
-local WALL, WALL_SIZE = 3.6, 0.29 -- of the block: studs from the body, times the piece
+local WALL, WALL_SIZE = 3.4, 0.43 -- of the block: studs from the body, times the piece
 
 local DROP: Kit.Spec = {
 	texture = Kit.T.dot,
@@ -153,13 +153,14 @@ local function swing(held: Held, step: number, clip: WeaponAnims.Clip, speed: nu
 					from = 0,
 					to = hit + 0.02 - let,
 					size = size,
+					slim = 0.65, -- the flying anchor is seen before it
 					close = false,
 					alive = alive,
 					moved = moved,
 				})
 			end,
 			landed = function(at)
-				strike(at, 0.62, held.scale)
+				strike(at, 1.2, held.scale)
 			end,
 			home = function()
 				if held.char == Players.LocalPlayer.Character then
@@ -272,7 +273,7 @@ local function storm(held: Held, at: Vector3, caught: { Model })
 	open = if open.Magnitude > 0.5 then open.Unit else Vector3.zAxis
 	local right = -open:Cross(Vector3.yAxis)
 	-- it rises behind the enemy at the left and falls toward the owner: its hollow face is seen from behind and from the side
-	local way = (right * 0.72 + open * 0.7).Unit
+	local way = (right * 0.5 + open * 0.87).Unit
 	local flat = CFrame.lookAlong(middle, way)
 	local frame = Water.frame(floor, 0)
 	local player = held.char == Players.LocalPlayer.Character
@@ -385,7 +386,7 @@ local function raise(held: Held)
 	walls[char] = wall
 	local place = around(char)
 	local close = mine(held)
-	local size = WALL_SIZE * (if close then 0.9 else 1)
+	local size = WALL_SIZE * (if close then 0.62 else 1)
 	local ended: number?
 	Swell.show(size, 0.02, 600, function(age, dt)
 		wall.shock = math.max(wall.shock - dt * 3.4, 0)
@@ -430,7 +431,7 @@ local function raise(held: Held)
 		local foot = place * CFrame.new(0, 0, -WALL)
 		for side = -1, 1, 2 do
 			Water.throw({
-				at = foot * Vector3.new(side * 3, 0.5, 0),
+				at = foot * Vector3.new(side * 4.5, 0.5, 0),
 				way = Vector3.yAxis * 17 + place.RightVector * (side * 7),
 				loose = 5,
 				amount = count(3, held.scale),

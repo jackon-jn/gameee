@@ -393,7 +393,7 @@ function Worn.cast(state: State, cast: Cast)
 				now = start:Lerp(flat, 1 - (1 - k) ^ 1.6)
 				-- out in a high arc past the shoulder: from behind the thrower's own head would hide a straight throw
 				local arc = math.sin(math.pi * k) * math.min(far / 20, 1)
-				now = CFrame.new(now.Position + Vector3.yAxis * (3.4 * arc) + right * (3.2 * arc))
+				now = CFrame.new(now.Position + Vector3.yAxis * (3.6 * arc) + right * (6 * arc))
 					* start.Rotation:Lerp(flat.Rotation, math.min(k * 2.2, 1))
 					* CFrame.Angles(0, 2 * math.pi * k, 0)
 			elseif age < stay then
@@ -402,7 +402,7 @@ function Worn.cast(state: State, cast: Cast)
 				local k = math.clamp((age - stay) / (home - stay), 0, 1)
 				local pulled = k ^ 1.5
 				local bow = Vector3.yAxis * (math.sin(math.min(pulled, 1) * math.pi) * 2.6)
-					+ right * (math.sin(pulled * math.pi) * 2.4)
+					+ right * (math.sin(pulled * math.pi) * 5)
 				now = flat:Lerp(root.CFrame, pulled) + bow
 			end
 			return now
