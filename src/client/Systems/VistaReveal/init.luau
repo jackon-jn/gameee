@@ -110,9 +110,29 @@ local function reveal(id: string)
 	end
 end
 
--- First arrival (server sets FirstArrival): once the title screen is gone, a single shot from above and behind holds
--- the lake, the market, the wall and the whole Book Tower, then eases into the normal play camera. The first input
--- ends it at once.
+-- The top of the built Book Tower: the highest mesh of the far landmark standing on its axis (the beam and the cloud
+-- are plain parts).
+local function towerTop(): number?
+	local tower = HubLayout.BOOK_TOWER
+	local top: number? = nil
+	for _, inst in CollectionService:GetTagged("Skyline") do
+		if inst:IsA("Model") then
+			local at = inst:GetPivot().Position
+			if (Vector2.new(at.X, at.Z) - tower.c).Magnitude < tower.baseR then
+				for _, part in inst:GetDescendants() do
+					if part:IsA("MeshPart") then
+						top = math.max(top or 0, part.Position.Y + part.Size.Y / 2)
+					end
+				end
+			end
+		end
+	end
+	return top
+end
+
+-- First arrival (server sets FirstArrival): once the title screen is gone, one shot from above and behind looks up the
+-- whole Book Tower, comes down to the lake, the market and the wall, then eases into the normal play camera. The first
+-- input ends it at once.
 local function revealArrival(player: Player)
 	while not (player:GetAttribute("FirstArrival") and player:GetAttribute("IntroDone")) do
 		player.AttributeChanged:Wait()
@@ -132,7 +152,15 @@ local function revealArrival(player: Player)
 	local shot = HubLayout.REVEAL
 	local flat = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
 	local at = root.Position - flat * shot.back + Vector3.yAxis * (shot.up - 3) -- the root stands 3 above the ground
-	local from = CFrame.lookAlong(at, flat) * CFrame.Angles(math.rad(shot.tilt), 0, 0)
+	local tilt = shot.tilt
+	local top = towerTop()
+	if top then
+		local forward = (HubLayout.BOOK_TOWER.c - Vector2.new(at.X, at.Z)):Dot(Vector2.new(flat.X, flat.Z))
+		tilt = HubLayout.revealTilt(forward, top - at.Y, shot.fov, shot.air)
+	end
+	local level = CFrame.lookAlong(at, flat)
+	local high = level * CFrame.Angles(math.rad(tilt), 0, 0)
+	local from = level * CFrame.Angles(math.rad(shot.low), 0, 0)
 	local down = math.rad(PLAY_PITCH)
 	local look = flat * math.cos(down) - Vector3.yAxis * math.sin(down)
 	local focus = root.Position + Vector3.new(0, 1.5, 0)
@@ -158,10 +186,15 @@ local function revealArrival(player: Player)
 	camera.CameraType = Enum.CameraType.Scriptable
 	player:SetAttribute("Cinematic", true) -- the HUD hides on this: the near water sits low in the frame
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, function()
-		local t = math.clamp((os.clock() - started - shot.hold) / shot.ease, 0, 1)
-		local eased = TweenService:GetValue(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-		camera.CFrame = from:Lerp(goal, eased)
-		camera.FieldOfView = shot.fov + (fov - shot.fov) * eased
+		local clock = os.clock() - started - shot.hold
+		local function eased(seconds: number, over: number): number
+			local share = math.clamp(seconds / over, 0, 1)
+			return TweenService:GetValue(share, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		end
+		local t = math.clamp((clock - shot.drop - shot.rest) / shot.ease, 0, 1)
+		local away = eased(t, 1)
+		camera.CFrame = if clock < shot.drop then high:Lerp(from, eased(clock, shot.drop)) else from:Lerp(goal, away)
+		camera.FieldOfView = shot.fov + (fov - shot.fov) * away
 		if t >= 1 or not root.Parent then
 			finish()
 		end
