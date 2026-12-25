@@ -108,7 +108,8 @@ function Chronicle.note(kind: string, data: Rules.Data)
 	if Rules.KINDS[kind].range ~= 0 then -- a line for the doer alone is no page: it would push the server's own out
 		lastPageAt = now
 		-- Only what points at a place, or ends such a page, is kept: arrests and other small news can't push an omen out.
-		if Rules.KINDS[kind].omen ~= nil or kind == "bossFell" then
+		local keep = Rules.KINDS[kind].omen ~= nil or kind == "bossFell"
+		if keep then
 			table.insert(pages, { kind = kind, data = table.clone(data), at = now })
 			if #pages > Rules.PAGES then
 				table.remove(pages, 1)
