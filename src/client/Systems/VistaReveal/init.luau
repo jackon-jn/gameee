@@ -24,6 +24,7 @@ local READ_FROM = 1500 -- studs the label can be read from
 local PLAY_PITCH = 10 -- degrees the arrival shot ends looking down, at the usual distance
 local PLAY_DISTANCE = 12.5
 local STEP = "ArrivalReveal"
+local INPUT_GRACE = 0.4 -- s; a click or key still down from the menu does not end the shot
 
 local VistaReveal = {}
 
@@ -117,11 +118,12 @@ local function revealArrival(player: Player)
 		player.AttributeChanged:Wait()
 	end
 	task.wait(0.1) -- after Intro has handed the camera back
-	local character = player.Character or player.CharacterAdded:Wait()
-	while not character:GetAttribute("OnHill") do
-		character.AttributeChanged:Wait() -- the server is still moving them from the pads
+	local character = player.Character
+	while not (character and character:GetAttribute("OnHill")) do
+		task.wait(0.1) -- the server is still moving them from the pads, and may give them a new body meanwhile
+		character = player.Character
 	end
-	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local root = (character :: Model):WaitForChild("HumanoidRootPart", 10)
 	local camera = workspace.CurrentCamera
 	if not root or not root:IsA("BasePart") or not camera then
 		return
@@ -145,6 +147,7 @@ local function revealArrival(player: Player)
 		end
 		done = true
 		RunService:UnbindFromRenderStep(STEP)
+		player:SetAttribute("Cinematic", nil)
 		for _, connection in connections do
 			connection:Disconnect()
 		end
@@ -153,6 +156,7 @@ local function revealArrival(player: Player)
 		camera.CameraType = Enum.CameraType.Custom
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
+	player:SetAttribute("Cinematic", true) -- the HUD hides on this: the near water sits low in the frame
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, function()
 		local t = math.clamp((os.clock() - started - shot.hold) / shot.ease, 0, 1)
 		local eased = TweenService:GetValue(t, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
@@ -162,13 +166,18 @@ local function revealArrival(player: Player)
 			finish()
 		end
 	end)
-	table.insert(connections, UserInputService.InputBegan:Connect(finish))
+	local function cancel()
+		if os.clock() - started >= INPUT_GRACE then
+			finish()
+		end
+	end
+	table.insert(connections, UserInputService.InputBegan:Connect(cancel))
 	table.insert(
 		connections,
 		UserInputService.InputChanged:Connect(function(input)
 			local stick = input.KeyCode == Enum.KeyCode.Thumbstick1 or input.KeyCode == Enum.KeyCode.Thumbstick2
 			if stick and input.Position.Magnitude > 0.2 then
-				finish()
+				cancel()
 			end
 		end)
 	)

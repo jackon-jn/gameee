@@ -65,7 +65,8 @@ local function watch(player: Player)
 		end
 		local character = player.Character
 		local inCapital = false
-		if character and character:GetAttribute("OnHill") then
+		-- Not before the title screen is over: an earlier end takes the reveal away from a player who has not seen it.
+		if deadline and character and character:GetAttribute("OnHill") then
 			local at = character:GetPivot().Position
 			inCapital = math.abs(at.X) < HubLayout.HALF and math.abs(at.Z) < HubLayout.HALF
 		end

@@ -29,8 +29,9 @@ return function(Kit: any): string
 	end
 
 	-- The sight line from the arrival camera (VistaReveal) to the near water: the ground stays under it.
-	local SLOPE = 0.335 -- height lost per stud from the camera down to the near water
+	local NEAR_WATER = -712 -- x of the nearest water the camera has to see
 	local eye = Vector2.new(hill.X - H.REVEAL.back, topAt(hill.X, hill.Y) + H.REVEAL.up) -- (x, height)
+	local slope = (eye.Y - lake.y - 1) / (NEAR_WATER - eye.X) -- height lost per stud from the camera down to it
 
 	local bump = Vector2.new(-768, 23)
 	local ring = 0
@@ -73,7 +74,7 @@ return function(Kit: any): string
 			local outside = math.max((-14 - 46 * along) - (z - hill.Y), (z - hill.Y) - (14 + 76 * along), 0)
 			local inView = x > hill.X - 10 and x < hill.X + 295 and outside == 0
 			if x > hill.X - 10 and x < hill.X + 295 then
-				local cap = eye.Y - SLOPE * (x - eye.X) - 1.5 + outside * 0.5 -- 1.5 for the grass; soft sides
+				local cap = eye.Y - slope * (x - eye.X) - 1.5 + outside * 0.5 -- 1.5 for the grass; soft sides
 				target = math.min(target, math.max(cap, lake.y + 1))
 			end
 
