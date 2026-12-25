@@ -23,11 +23,11 @@ export type Cell = {
 	stroke: UIStroke,
 	glow: UIGradient,
 	scale: UIScale,
+	locked: ImageLabel,
 }
 export type SlotView = {
 	frame: TextButton,
 	icon: ImageLabel,
-	lock: ImageLabel,
 	label: TextLabel,
 	line: Frame,
 	stroke: UIStroke,
@@ -60,6 +60,7 @@ export type View = {
 	cardUseFill: Frame, -- how far a hold on Use has come
 	cardSlot: TextButton,
 	cardDrop: TextButton,
+	cardLock: TextButton,
 	parts: InventoryAnimator.Parts,
 	short: boolean, -- the phone layout
 	rows: number, -- in view without scrolling
@@ -113,6 +114,12 @@ local function makeCell(parent: Instance, index: number): Cell
 	badge.Size = UDim2.fromOffset(28, 14)
 	badge.Visible = false
 	Theme.corner(badge)
+	local locked = icon(button, "Lock", Theme.GOLD)
+	locked.Name = "Locked"
+	locked.AnchorPoint = Vector2.new(1, 0)
+	locked.Position = UDim2.new(1, -2, 0, 2)
+	locked.Size = UDim2.fromOffset(14, 14)
+	locked.Visible = false
 	local glow = Instance.new("UIGradient") -- the rarity's colour rising from the cell's lower edge
 	glow.Rotation = 90
 	glow.Parent = button
@@ -123,6 +130,7 @@ local function makeCell(parent: Instance, index: number): Cell
 		icon = image,
 		count = count,
 		badge = badge,
+		locked = locked,
 		glow = glow,
 		stroke = Theme.stroke(button, Theme.TAN, 2, 0),
 		scale = scale,
@@ -161,12 +169,18 @@ local function makeSlot(parent: Instance, slot: InventoryConfig.Slot): (SlotView
 	local image = icon(frame, if slot.open then "Blade" else slot.id, Theme.PARCHMENT)
 	image.Size = UDim2.fromScale(0.54, 0.54)
 	image.ImageTransparency = InventoryUIBuilder.EMPTY_SLOT
-	local lock = icon(frame, "Lock", Theme.GOLD)
-	lock.Name = "Lock"
-	lock.AnchorPoint = Vector2.new(0.5, 0.5)
-	lock.Position = UDim2.fromScale(0.5, 0.84)
-	lock.Size = UDim2.fromScale(0.26, 0.26)
-	lock.Visible = not slot.open
+	if not slot.open then -- a slot the game does not use yet: a bar across it, not the padlock of a locked item
+		local shut = Instance.new("Frame")
+		shut.Name = "Closed"
+		shut.AnchorPoint = Vector2.new(0.5, 0.5)
+		shut.Position = UDim2.fromScale(0.5, 0.5)
+		shut.Rotation = -45
+		shut.Size = UDim2.new(0.5, 0, 0, 2)
+		shut.BackgroundColor3 = Theme.TAN
+		shut.BorderSizePixel = 0
+		shut.ZIndex = 2
+		shut.Parent = frame
+	end
 	local wear = Instance.new("Frame")
 	wear.Name = "Wear"
 	wear.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -198,7 +212,6 @@ local function makeSlot(parent: Instance, slot: InventoryConfig.Slot): (SlotView
 	return {
 		frame = frame,
 		icon = image,
-		lock = lock,
 		label = label,
 		line = line,
 		stroke = stroke,
@@ -390,6 +403,10 @@ function InventoryUIBuilder.build(): View
 	hold.BorderSizePixel = 0
 	hold.Size = UDim2.fromScale(0, 1)
 	hold.Parent = use
+	local lock = Theme.button(card, "Lock", 14) -- its own row: four do not fit across the card
+	lock.Name = "Lock"
+	lock.LayoutOrder = 7
+	lock.Size = UDim2.new(1, 0, 0, 30)
 	local compare = line(4, { size = 13, bold = true })
 	compare.RichText = true -- as the stats' values
 
@@ -418,6 +435,7 @@ function InventoryUIBuilder.build(): View
 		cardUseFill = hold,
 		cardSlot = action("Slot", 2),
 		cardDrop = action("Drop", 3),
+		cardLock = lock,
 		parts = {
 			slots = slotGroup,
 			slotScales = slotScales,

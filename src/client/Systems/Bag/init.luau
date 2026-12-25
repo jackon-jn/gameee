@@ -487,9 +487,14 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 		elseif raw then "Examine" -- dragging still puts a raw herb in a slot
 		elseif quick and Hotbar.slotOf(quick) then "Unpin"
 		else "Quick slot"
-	view.cardDrop.Text = if dropAsked and not dropSure then "Sure?" else "Drop"
+	local locked = Hotbar.locked(entry.id)
+	view.cardDrop.Text = if locked then "Locked" elseif dropAsked and not dropSure then "Sure?" else "Drop"
+	view.cardDrop.TextTransparency = if locked then 0.55 else 0
+	view.cardLock.Visible = pinned and item ~= nil and not worn
+	view.cardLock.Text = if locked then "Unlock" else "Lock"
 	if isTouch() then
 		view.cardActions.Size = UDim2.new(1, 0, 0, 44)
+		view.cardLock.Size = UDim2.new(1, 0, 0, 44)
 	end
 	view.card.Visible = true
 	InventoryUIBuilder.placeCard(view, beside)
@@ -604,6 +609,7 @@ local function fill()
 		cell.icon.Visible = entry ~= nil
 		cell.count.Visible = false
 		cell.badge.Visible = entry ~= nil and newIds[entry.id] == true
+		cell.locked.Visible = entry ~= nil and Hotbar.locked(entry.id)
 		local glows = entry ~= nil and (rarityRank[entry.rarity] or 1) > 1
 		cell.glow.Enabled = glows
 		cell.button.BackgroundColor3 = if glows then WHITE else Theme.GLASS_LIFT -- a gradient multiplies its ground
@@ -1014,8 +1020,15 @@ local function wire()
 			view.cardHint.Visible = true
 		end
 	end)
+	view.cardLock.Activated:Connect(function()
+		if shown then
+			dropAsked, dropSure = false, false -- a "Sure?" does not carry over a lock
+			Net.fireServer("Inventory.Lock", shown.id, not Hotbar.locked(shown.id))
+			Sounds.play("UiClick")
+		end
+	end)
 	view.cardDrop.Activated:Connect(function()
-		if not shown then
+		if not shown or Hotbar.locked(shown.id) then
 			return
 		elseif not dropAsked then
 			dropAsked = true

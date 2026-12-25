@@ -50,6 +50,7 @@ type View = {
 }
 
 local counts: { [string]: number } = {}
+local locks: { [string]: boolean } = {}
 local entries: { Entry } = {}
 local views: { View } = {}
 local seen: { [Tool]: number } = setmetatable({}, { __mode = "k" }) :: any -- arrival order; weak, so old tools go
@@ -262,6 +263,10 @@ function Hotbar.counts(): { [string]: number }
 	return counts
 end
 
+function Hotbar.locked(itemId: string): boolean
+	return locks[itemId] == true
+end
+
 -- Uses one of `itemId` (a Consumables item the player has), as the hotbar and the Bag do.
 function Hotbar.use(itemId: string): boolean
 	local hum = humanoid()
@@ -420,7 +425,8 @@ function Hotbar.start()
 		watch(char)
 		repaint()
 	end)
-	Net.onClient("Inventory.Sync", function(items: any)
+	Net.onClient("Inventory.Sync", function(items: any, locked: any)
+		locks = if type(locked) == "table" then locked else {}
 		if type(items) ~= "table" then
 			return
 		end
