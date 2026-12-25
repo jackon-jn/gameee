@@ -1,5 +1,5 @@
 --!strict
--- The two big moments of the Inkdragon: the ink that lets the sword appear, and the dragon the strokes run together into.
+-- The two big moments of the Inkdragon: the ink that lets the sword appear, and the dragon that rises from it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Client = script.Parent.Parent.Parent
@@ -18,7 +18,7 @@ local Show = {}
 local rad = math.rad
 local UP = Vector3.yAxis
 
-local RISE = 0.25 -- the strokes have run together: the dragon comes out
+local RISE = 0.25 -- the drops have run together: the dragon comes out
 local BLOW = (WeaponPowers.DATA.Inkdragon.burst :: any).storm.delay :: number
 
 -- The body of `target` that is seen: a creature's is drawn by the client.

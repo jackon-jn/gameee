@@ -1,6 +1,6 @@
 # Inkdragon
 
-A katana of living ink. Every cut is one stroke of a wet brush: it stays in the air for a moment, dries, and breaks into drops. After six cuts the strokes that hang in the air run together into a dragon of ink, and it rushes through the enemy.
+A katana of living ink. Every cut is one stroke of a wet brush: it stays in the air for a moment, dries, and breaks into drops. The sixth cut makes the ink that dripped to the ground run together into a dragon, and it rushes through the enemy.
 
 **Before a public release:** the blade, the guard and the black strokes with a green edge follow Riot's splash picture of Yasuo. They have to be replaced or changed enough to be ours.
 
@@ -30,16 +30,16 @@ All CC0. None of these is used by the Soul Sword.
 ## The stroke
 Hard shape first: black, dry-brush streaks, pointed at both ends, a thin jade edge on the inside. It follows the true path of the blade. It is drawn with the cut (0.1 s), stays wet for about 0.35 s, dries into streaks, and falls as drops. Drops leave blots on the floor for about 2 seconds.
 
-Both ends run out to a point, and a stroke seen from its side is drawn thinner. A rim of teal light behind the black keeps the outline readable at night. Where a blow lands there is a four-pointed star for 0.2 s, and the struck body lights up for an instant. In first person strokes are a fifth as wide and dry twice as fast.
+Both ends run out to a point, and a stroke seen from its side is drawn thinner. No stroke is wider than 1.8 studs, and one near the camera is thinner still; a longer reach makes it longer only. A rim of teal light behind the black keeps the outline readable at night. Where a blow lands there is a four-pointed star for 0.2 s, and the struck body lights up for an instant. In first person strokes are a fifth as wide and dry twice as fast.
 
 ## The summon (sixth cut, after a full weapon)
 | Second | What happens |
 |---|---|
 | 0.00 | the sweep hits; the enemy is held where it stands; a ring of blots spreads on the floor |
-| 0.00 to 0.30 | six strokes, the shapes of the last cuts, lift off the floor round the fighter and run together behind the shoulder |
-| 0.30 | the head of the dragon opens its mouth out of the ink, twice as tall as the fighter |
-| 0.30 to 1.25 | it rushes forward in one long wave, body after it, through the enemy, closes round it and turns up |
-| 1.25 | the blow: one star of light, all old strokes dry at once, a few thin strokes curl away, and the dragon runs apart into falling ink over 0.45 s |
+| 0.00 to 0.25 | small drops of ink run along the ground in three trails to the place behind the shoulder; nothing broad lies over the cut |
+| 0.25 | the head of the dragon opens its mouth out of the ink, twice as tall as the fighter |
+| 0.25 to 1.25 | it rushes forward in one long wave, body after it, through the enemy, closes round it and turns up |
+| 1.25 | the blow: one star of light, all old strokes dry at once, and the dragon runs apart into falling ink over 0.45 s |
 | to 2.4 | drops fall, blots dry, a little jade light goes out |
 
 ## Draw and put away
