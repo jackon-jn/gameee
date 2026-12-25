@@ -934,6 +934,25 @@ local function buildWorld()
 	}
 	addItem(beaconItem)
 
+	local huntMark = Minimap.huntArt(30)
+	huntMark.AnchorPoint = Vector2.new(0.5, 1) -- stands above the place's own icon
+	huntMark.ZIndex = 32
+	local huntItem: Item
+	huntItem = {
+		frame = huntMark,
+		wx = 0,
+		wz = 0,
+		layer = OVER,
+		show = function()
+			local at = Minimap.hunt()
+			if at then
+				huntItem.wx, huntItem.wz = at.X, at.Y
+			end
+			return at ~= nil
+		end,
+	}
+	addItem(huntItem)
+
 	golem = MapArt.icon(view, "boss", 52)
 	golem.ZIndex = 34
 	golem.Visible = false
