@@ -220,6 +220,8 @@ function Pack.block(held: Worn.Held, kind: string, mine: boolean)
 end
 
 Pack.form = VIOLET
+Pack.rest =
+	CFrame.fromMatrix(Vector3.new(4.2, -3.6, -4.2), Vector3.new(-0.983, 0.01, 0.184), Vector3.new(-0.12, 0.722, -0.682))
 Pack.eyes = true
 Pack.voice = Sounds.voice
 
