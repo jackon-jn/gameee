@@ -495,6 +495,32 @@ local function placeChat()
 	end
 end
 
+-- While dead only the death screen stands there: every other screen that was on is off until the new body arrives.
+local function hideWhileDead()
+	local off: { ScreenGui } = {}
+	local function watch(character: Model)
+		for _, gui in off do
+			gui.Enabled = true
+		end
+		table.clear(off)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Once(function()
+				for _, gui in player:WaitForChild("PlayerGui"):GetChildren() do
+					if gui:IsA("ScreenGui") and gui.Name ~= "Death" and gui.Name ~= "TouchGui" and gui.Enabled then
+						gui.Enabled = false
+						table.insert(off, gui)
+					end
+				end
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(watch)
+	if player.Character then
+		task.spawn(watch, player.Character)
+	end
+end
+
 function CombatHud.start()
 	screen = Theme.screen("CombatHud", 6)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
@@ -534,6 +560,7 @@ function CombatHud.start()
 	CombatHud.setSlot("Tools", { name = "Tools" })
 	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(checkMana)
 	started = true
+	hideWhileDead()
 	for id, info in pendingSlots do -- early calls win over the defaults above
 		CombatHud.setSlot(id, info)
 	end
