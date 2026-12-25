@@ -32,14 +32,14 @@ local Items: { [string]: Item } = {
 		kind = "Material",
 		sell = 5,
 		rarity = "Common",
-		desc = "Heavy red stone. The smiths never have enough.",
+		desc = "Heavy red stone. An anvil turns it into Iron tools.",
 	},
 	Amethyst = {
 		name = "Amethyst Shard",
 		kind = "Material",
 		sell = 12,
 		rarity = "Rare",
-		desc = "A violet shard with a clean edge.",
+		desc = "A violet shard with a clean edge, for Amethyst tools.",
 	},
 	Starglass = {
 		name = "Starglass",
@@ -81,14 +81,14 @@ local Items: { [string]: Item } = {
 		kind = "Material",
 		sell = 2,
 		rarity = "Common",
-		desc = "Straight grain, still smelling of the forest.",
+		desc = "Straight grain. Iron tools need it for their handles.",
 	},
 	Heartwood = {
 		name = "Heartwood",
 		kind = "Material",
 		sell = 4,
 		rarity = "Uncommon",
-		desc = "The dense red core of an old tree.",
+		desc = "The dense red core of an old tree, for Amethyst tools.",
 	},
 	Blackwood = {
 		name = "Blackwood",

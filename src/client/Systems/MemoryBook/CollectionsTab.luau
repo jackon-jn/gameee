@@ -1,6 +1,6 @@
 --!strict
 -- The journal's Collections tab: an underlined tab per category and a grid of its entries. Found ones show their name,
--- missing ones a faded silhouette tile with "?". A found entry with a tip is a button that shows it under the grid
+-- missing ones a faded silhouette tile with "?". An entry with a tip is a button that shows it under the grid
 -- (docs/MVP-SPEC.md "Gathering"). The server sends the lists; this only draws them.
 local Theme = require(script.Parent.Parent.Parent.Theme)
 local Ui = require(script.Parent.Ui)
@@ -17,7 +17,7 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 
 	local data: Ui.Data? = nil
 	local picked = 1
-	local opened: string? = nil -- name of the entry whose tip shows
+	local opened: number? = nil -- place in the list of the entry whose tip shows
 	local tabRow = Ui.tabRow(root)
 	local count = Ui.text(root, "", 16, { bold = true, alignX = Enum.TextXAlignment.Right })
 	count.AnchorPoint = Vector2.new(1, 0)
@@ -86,17 +86,17 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		cells.CellSize = if phone then UDim2.fromOffset(104, 44) else UDim2.fromOffset(136, 64)
 		local openTip: string? = nil
 		for i, item in collection.items do
-			local note = if item.got then item.tip else nil
+			local note = item.tip
 			local tile: GuiObject
 			if note then
 				local button = Instance.new("TextButton")
 				button.Text = ""
 				button.Activated:Connect(function()
-					opened = if opened == item.name then nil else item.name
+					opened = if opened == i then nil else i
 					showTip(if opened then note else nil)
 				end)
 				tile = button
-				if opened == item.name then
+				if opened == i then
 					openTip = note
 				end
 			else

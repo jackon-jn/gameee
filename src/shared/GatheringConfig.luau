@@ -4,6 +4,11 @@
 local GatheringConfig = {}
 
 GatheringConfig.TOOLS = { "Pickaxe", "Axe" } -- Tool names; the save fields and the `<Tool>Tier` attributes use them too
+-- what the Bag says under each tool
+GatheringConfig.USE = {
+	Pickaxe = "Breaks ore veins. Hold it at an anvil to improve it.",
+	Axe = "Fells trees. Hold it at an anvil to improve it.",
+} :: { [string]: string }
 GatheringConfig.MAX_GOLD_AN_HOUR = 1500 -- worth of goods in a rolling hour, the same as fishing; trees never run out
 GatheringConfig.MUTATION_YIELD = 3 -- a rare variant gives this many times as much
 GatheringConfig.SHATTER_LOSS = 0.25 -- of each material when a tool shatters on the anvil
@@ -24,7 +29,7 @@ GatheringConfig.TIERS = {
 	{ name = "Amethyst", damage = 40, gold = 600, cost = { Amethyst = 8, Heartwood = 12 }, value = 50 },
 } :: { Tier }
 
--- Collections, "Ores and wood": shown once a player has found the item.
+-- Collections, "Ores and wood": where to find each, shown before it is found too.
 GatheringConfig.FINDS = {
 	{ item = "IronOre", tip = "Red veins by the roads and near the mouth of a cave. Any pickaxe will do." },
 	{

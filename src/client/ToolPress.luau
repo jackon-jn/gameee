@@ -85,12 +85,18 @@ local function touchEnded(input: InputObject)
 end
 
 -- down runs when the player presses with the tool in hand (it may yield), up when they let go. atOnce says when a
--- finger counts without the wait, for moments where timing matters more than turning the camera.
+-- finger counts without the wait, for moments where timing matters more than turning the camera. With the map or the
+-- book out (HeldPaper) a press beside the sheet turns the view, so it never reaches the tool.
 function ToolPress.bind(tool: Tool, down: (tool: Tool) -> (), up: () -> (), atOnce: (() -> boolean)?)
-	presses[tool] = { down = down, up = up, atOnce = atOnce }
+	local function pressed(which: Tool)
+		if not player:GetAttribute("Reading") then
+			down(which)
+		end
+	end
+	presses[tool] = { down = pressed, up = up, atOnce = atOnce }
 	tool.Activated:Connect(function()
 		if not onTouch() then
-			down(tool)
+			pressed(tool)
 		end
 	end)
 	tool.Deactivated:Connect(function()

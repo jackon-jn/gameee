@@ -18,6 +18,7 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Consumables = require(ReplicatedStorage.Shared.Consumables)
+local GatheringConfig = require(ReplicatedStorage.Shared.GatheringConfig)
 local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local InventoryConfig = require(ReplicatedStorage.Shared.InventoryConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -422,8 +423,9 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	view.cardName.Text = entry.name
 	local kind = InventoryConfig.KIND_NAME[entry.kind] or entry.kind
 	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
+	local use = tool and GatheringConfig.USE[tool.Name]
 	local worn, price = LimbSlots.slotOf(entry.id) ~= nil, LimbSlots.price(entry)
-	view.cardKind.Text = if item then `{entry.rarity} {string.lower(kind)}` else kind
+	view.cardKind.Text = if item then `{entry.rarity} {string.lower(kind)}` elseif use then "Tool" else kind
 	view.cardKind.TextColor3 = if item then rarityColor[entry.rarity] else Theme.MUTED
 	local lines = {}
 	if item then
@@ -437,6 +439,7 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 		if damage then
 			table.insert(lines, `{damage} damage a hit`)
 		end
+		table.insert(lines, use)
 	end
 	if entry.kind == "Fish" then
 		table.insert(lines, `The fish merchant pays {entry.value} gold`)
@@ -567,7 +570,8 @@ local function fill()
 		if entry then
 			setIcon(cell.icon, entry)
 			local tool = toolOf[entry.id]
-			local named = tool ~= nil and tool.TextureId == "" and not Icons.BAG[tool.Name] -- these share one icon
+			-- a tool's icon is shared or borrowed, so it is named wherever a count is not needed
+			local named = tool ~= nil and tool.TextureId == "" and (entry.count == 1 or not Icons.BAG[tool.Name])
 			cell.count.Text = if named then entry.name else `x{entry.count}`
 			cell.count.Visible = named or entry.count > 1
 			local inHand = tool ~= nil and tool.Parent == player.Character

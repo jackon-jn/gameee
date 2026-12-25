@@ -882,7 +882,7 @@ The owner's held-map reference clip (another creator's game): the same way of ho
 Owner's answers (2026-12-22): one hand, as in the clip; the view stays sharp, with the world visible above and beside a large sheet that stays put; dragging the paper moves the map and dragging beside it (or the right mouse button) turns the view; all four animations (paper bend, hand weight, smooth drag, paper sounds) and all four extras (legend and controls printed on the map, quill and ink pins, ink reveal of new land, others see you holding it). From #46: walk at half speed while a sheet is out, no sprint, dash, double jump or glide.
 
 - **Holding.** The camera eases into the head, the character is hidden locally, and one blocky right hand in the character's arm colour lifts the sheet from below by its bottom-right corner. The sheet covers up to 84% of the width and 74% of the height below Roblox's top bar (88% and 82% on a screen under 500 px high). If a wall is closer than the sheet, the whole rig shrinks toward the eye. No blur. The map leans by at most 5 degrees and the book by 3, and either lies flat while the pointer is on it or a finger last landed on it, so the labels at its edges read straight (2026-12-25, #157).
-- **Looking round.** Right mouse button anywhere, left button or a finger beside the sheet, or the right stick turns the view, limited up and down. WASD or the thumbstick walks. The sheet and hand trail a turn by up to 3 degrees and spring back, and sway with walking.
+- **Looking round.** Right mouse button anywhere, left button or a finger beside the sheet, or the right stick turns the view, limited up and down. A press on the paper never reaches the tool in hand, and one beside it never works the pickaxe, axe or rod. WASD or the thumbstick walks. The sheet and hand trail a turn by up to 3 degrees and spring back, and sway with walking.
 - **Unroll (map only).** The paper comes up rolled, flattens, then the ink fades in; closing fades the ink and rolls it up. A SurfaceGui cannot bend, so blank strips stand in for the bent paper.
 - **Movement and HUD.** The local player's attribute `Reading` is true while a sheet is out (`Movement` reads it). Our HUD screens below display order 16 (development buttons too) fade out and fade back on close, or return at once on death (`src/client/HudFade.luau`); banners and toasts stay. The thumbstick and jump button stay with the map, which is read while walking, and are hidden while the book is open, because they draw over its bottom corners (#175).
 - **Never stuck.** If another system takes the camera or the character is removed, the sheets close at once. Reduced Motion skips the unroll, the trailing and the sway, and keeps the sheet flat.
@@ -1370,11 +1370,12 @@ Player attributes, server writes: `PickaxeTier`, `AxeTier` (1 to 3), `PoisonedUn
 
 ### Collections
 
-The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save keys. A found entry shows its name, and pressing it shows its tip. An unfound one shows "?".
+The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save keys. A found entry shows its name, and pressing it shows its tip. An unfound one shows "?"; for ore and wood pressing it still shows the tip, so a new player learns where to look. An unfound herb gives nothing away.
 
 ### Screens (clients `Gathering`, `Mining`, `Herbs`)
 
-- Hold to keep swinging (mouse, touch on the world, gamepad R2); the character turns to the node. Within 40 studs the nearest node of the tool in hand (rocks when it is not the axe) shows its name and a thin ember health bar, above the node or, on a phone, in the right end of the top strip (the HUD covers the middle of a phone screen).
+- Hold to keep swinging (mouse, touch on the world, gamepad R2); the character turns to the node. Within 40 studs the nearest node of the tool in hand (rocks when it is not the axe) shows its name and a thin ember health bar, above the node or, on a phone, in the right end of the top strip (the HUD covers the middle of a phone screen). With another tool or none in hand the bar of a vein says "Equip your Pickaxe"; with the axe that needs the vein in reach and no tree.
+- While both tools are still Worn, the first plain blow of a session says what the glowing mark is for.
 - A blow flashes the node white (not the one that breaks it) and throws chips and dust; a critical blow flashes warm, throws more, shows a large `CRITICAL!` (on a phone also under the bar in the top strip) and shakes the camera a little. The striker's own swing halts for 0.06 s. Reduced Motion drops the shake and the halt.
 - Poison: a dark violet edge that pulses, and the seconds left.
 
