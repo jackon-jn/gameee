@@ -128,7 +128,7 @@ function Stage.warm()
 		return
 	end
 	pcall(function()
-		ContentProvider:PreloadAsync((script.Parent :: Instance):FindFirstChild("Skins"):GetChildren())
+		ContentProvider:PreloadAsync(((script.Parent :: any).Skins :: Instance):GetChildren())
 	end)
 	local shown: { Piece } = {}
 	for _, name in { "Blade3", "Door1", "Sky", "Gate", "LidLeft", "Cut3", "Ring3" } do
