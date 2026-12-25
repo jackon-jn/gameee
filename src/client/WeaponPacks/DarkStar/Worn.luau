@@ -1,11 +1,17 @@
 --!strict
 -- The Dark Star while it is held: the plates of its head stand further open and more caught splinters circle it with every
 -- blow, the ring of fire turns faster, crystal dust comes loose along its claws and falls into the hole, and a few grains
--- run down the arm that carries it. Also the star dust behind a swing, and the first draw, when the head is built round
+-- run down the arm that carries it. Three shards hover over the other shoulder and are drawn toward the hole. A stopped
+-- blow knocks the hammer and its wielder back. Also the star dust behind a swing, and the first draw, when the head is built round
 -- a new-born hole.
+local Players = game:GetService("Players")
+
 local Client = script.Parent.Parent.Parent
+local Shared = game:GetService("ReplicatedStorage").Shared
+local AnimSets = require(Shared.AnimSets)
 local Feel = require(Client.Feel)
 local Kit = require(Client.FireballFx.Kit)
+local MoveAnims = require(Shared.MoveAnims)
 local SoulKit = require(Client.WeaponFx.SoulKit)
 local WeaponModels = require(Client.WeaponModels)
 
@@ -31,7 +37,10 @@ type State = {
 	raised: number, -- os.clock() of the last block
 	model: Model?, -- the hammer in the hand
 	cut: number, -- 0 no swing, 1 a swing, more: a mighty one
+	reel: Reel?, -- a blow is knocking the wielder back
 }
+-- `from` the blow, `stop` the next swing takes over (os.clock())
+type Reel = { broken: boolean, from: number, stop: number }
 
 local states: { [Model]: State } = setmetatable({}, { __mode = "k" }) :: any
 
@@ -58,9 +67,89 @@ function Worn.raise(char: Model)
 	stateOf(char).raised = os.clock()
 end
 
+-- The guard has caught a blow: hammer and body are knocked back. `broken`: the hammer is thrown aside, the body staggers.
+function Worn.reel(char: Model, broken: boolean)
+	stateOf(char).reel = { broken = broken, from = os.clock(), stop = math.huge }
+end
+
+local function jointsOf(char: Model): { [string]: Motor6D }
+	local list: { [string]: Motor6D } = {}
+	for _, parent in { "HumanoidRootPart", "Torso" } do
+		local part = char:FindFirstChild(parent)
+		if part then
+			for _, joint in part:GetChildren() do
+				if joint:IsA("Motor6D") then
+					list[joint.Name] = joint
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- Turns a joint about its own pivot, on top of the pose it has this frame.
+local function add(joint: Motor6D?, turn: CFrame)
+	if joint then
+		joint.Transform = AnimSets.toTransform(joint.C0, turn) * joint.Transform
+	end
+end
+
+local function armOf(joints: { [string]: Motor6D }): CFrame
+	local at = CFrame.identity
+	for _, name in { "RootJoint", "Right Shoulder" } do
+		local joint = joints[name]
+		if joint then
+			at = at * joint.C0 * joint.Transform * joint.C1:Inverse()
+		end
+	end
+	return at
+end
+
+local BODY: { [string]: string } =
+	{ RootJoint = "Root", Neck = "Head", ["Left Hip"] = "LeftHip", ["Right Hip"] = "RightHip" }
+local BLOCK_SECONDS, BROKEN_SECONDS = 0.3, 1.3
+
+-- What the sourced clip `name` does to the body until `t`, `share` of it.
+local function lend(joints: { [string]: Motor6D }, name: string, t: number, share: number)
+	local first: any, now: any = MoveAnims.sample(name, 0), MoveAnims.sample(name, t)
+	for joint, part in BODY do
+		add(joints[joint], CFrame.new():Lerp(now[part] * first[part]:Inverse(), share))
+	end
+end
+
+-- Both hands are on the shaft, so both shoulders turn alike about the line through them, and the grip holds.
+local function heave(joints: { [string]: Motor6D }, up: number)
+	add(joints["Left Shoulder"], CFrame.Angles(up, 0, 0))
+	add(joints["Right Shoulder"], CFrame.Angles(up, 0, 0))
+end
+
+local function knock(joints: { [string]: Motor6D }, reel: Reel, now: number): boolean
+	local t = now - reel.from
+	local seconds = if reel.broken then BROKEN_SECONDS else BLOCK_SECONDS
+	if t >= seconds or now >= reel.stop + 0.12 then
+		return false
+	end
+	local rise = if reel.broken then 0.1 else 0.05
+	local hold = if reel.broken then 0.5 else 0.08
+	local hit = Gravity.ease(t / rise) * (1 - Gravity.ease((t - hold) / (seconds - hold)))
+	hit *= 1 - math.clamp((now - reel.stop) / 0.12, 0, 1)
+	if reel.broken then
+		lend(joints, "guardBreak", t / seconds * MoveAnims.length("guardBreak"), hit)
+		add(joints.RootJoint, CFrame.Angles(0, -0.75 * hit, 0))
+		heave(joints, 0.95 * hit)
+	else
+		lend(joints, "hurt1", 0.1 + t, 0.6 * hit)
+		heave(joints, 0.6 * hit)
+	end
+	return true
+end
+
 -- The head sheds star dust from `from` to `to` seconds from now, more of it with more `might`.
 function Worn.cut(char: Model, from: number, to: number, might: number)
 	local s = stateOf(char)
+	if s.reel then
+		s.reel.stop = math.min(s.reel.stop, os.clock())
+	end
 	task.delay(from, function()
 		s.cut = might
 		task.delay(to - from, function()
@@ -133,7 +222,7 @@ local RIVER: Kit.Spec = { -- star dust the head leaves behind in a swing
 
 local GRAIN: Kit.Spec = { -- comes loose from a claw of the head and falls into the hole
 	texture = Kit.T.dot,
-	size = { 0.05, 0.2, 0.14, 0.03 },
+	size = { 0.08, 0.3, 0.2, 0.04 },
 	life = { 0.6, 1 },
 	speed = { 1.1, 2 },
 	spread = 24,
@@ -154,12 +243,12 @@ local VEIL: Kit.Spec = { -- a torn shred of violet gas drawn along with it
 	rotSpeed = { -60, 60 },
 	emission = 0.5,
 	brightness = 1.3,
-	alpha = { 1, 0.62, 1 },
+	alpha = { 1, 0.5, 1 },
 	locked = true,
 }
 local TRICKLE: Kit.Spec = { -- runs down the arm
 	texture = Kit.T.dot,
-	size = { 0.04, 0.13, 0.03 },
+	size = { 0.06, 0.2, 0.04 },
 	life = { 0.6, 1.1 },
 	speed = { 0.1, 0.5 },
 	spread = 180,
@@ -168,6 +257,10 @@ local TRICKLE: Kit.Spec = { -- runs down the arm
 	brightness = 2.4,
 	alpha = { 0.2, 0, 0.5 },
 }
+
+-- The three shards over the left shoulder, in the space of the torso, and their sizes.
+local SHARDS = { Vector3.new(-1.75, 1.55, 0.35), Vector3.new(-1.05, 2.0, 0.75), Vector3.new(-2.15, 0.85, 0.75) }
+local SHARD_SIZES = { 0.42, 0.3, 0.26 }
 
 function Worn.wear(held: Held, model: Model): SoulKit.Worn
 	local char, handle = held.char, held.root
@@ -206,6 +299,16 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 			table.insert(chips, { part = part, size = part.Size, show = 0 })
 		end
 	end
+	local joints, root = jointsOf(char), char:FindFirstChild("HumanoidRootPart")
+	local shards: { { part: BasePart, size: Vector3, home: Vector3 } } = {}
+	for i, home in SHARDS do
+		local part = Gravity.chip(i, SHARD_SIZES[i])
+		if part then
+			part.Transparency = 1
+			table.insert(shards, { part = part, size = part.Size, home = home })
+		end
+	end
+	local drawn = 0 -- grains owed to the thread between the shards and the hole
 	local mouth = Instance.new("Attachment")
 	mouth.Position, mouth.Parent = HEAD, handle
 	local dust = Kit.emitter(RIVER, GOLD, 1)
@@ -227,6 +330,19 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		shield += ((if holding and goal > 0 then 1 else 0) - shield) * (1 - math.exp(-dt * 16))
 
 		local steel = if pose then pose.at else handle.CFrame
+		local low = if shield > 0.01 and char == Players.LocalPlayer.Character and ViewAngle.first() then shield else 0
+		if pose and root and (s.reel or low > 0) then
+			local was = armOf(joints)
+			if low > 0 then -- the head stands at the side of the view, so the wielder sees who strikes
+				add(joints.RootJoint, CFrame.Angles(0, 0.4 * low, 0))
+				heave(joints, -0.42 * low)
+			end
+			if s.reel and not knock(joints, s.reel, now) then
+				s.reel = nil
+			end
+			local base = (root :: BasePart).CFrame
+			steel = base * armOf(joints) * was:Inverse() * base:Inverse() * steel
+		end
 		local heart = steel * HEAD
 		local want = (0.12 + 0.6 * full) * level + 0.55 * shield
 		open += (want - open) * (1 - math.exp(-dt * 9))
@@ -240,14 +356,36 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 
 		-- what falls into it
 		fall.part.CFrame = CFrame.new(heart)
-		fall.dust.Rate = level * (10 + 34 * full + 50 * shield)
+		fall.dust.Rate = level * (16 + 34 * full + 50 * shield)
 		fall.lines.Rate = level * (2 + 12 * full + 34 * shield) * held.scale
 		for i, e in grains do
-			e.Rate = level * (5 + 9 * full + 26 * shield + 30 * s.kick)
-			veils[i].Rate = level * (1.5 + 2.5 * full + 4 * shield)
+			e.Rate = level * (9 + 9 * full + 26 * shield + 30 * s.kick)
+			veils[i].Rate = level * (2.2 + 2.5 * full + 4 * shield)
 		end
 		if trickle then
-			trickle.Rate = level * (4 + 5 * full)
+			trickle.Rate = level * (9 + 8 * full)
+		end
+
+		-- the shards over the shoulder lean toward the hole and lose their dust to it
+		local joint = joints.RootJoint
+		if joint and root and #shards > 0 then
+			local back = (root :: BasePart).CFrame * joint.C0 * joint.Transform * joint.C1:Inverse()
+			local hide = char == Players.LocalPlayer.Character and ViewAngle.first()
+			for i, shard in shards do
+				local sway = Vector3.new(0, 0.14 * math.sin(clock * 1.5 + i * 2.1), 0.08 * math.cos(clock * 1.1 + i))
+				local spot = back * (shard.home + sway)
+				local way = heart - spot
+				spot += way.Unit * 0.35 * math.max(shield, s.kick)
+				shard.part.Transparency = if level > 0.03 and not hide then 0 else 1
+				shard.part.Size = shard.size * math.max(level, 0.05)
+				shard.part.CFrame = Kit.facing(spot, way.Unit) * CFrame.Angles(0, clock * 0.6 + i, 0)
+			end
+			drawn += dt * level * (if hide then 0 else 7 + 9 * full)
+			if drawn >= 1 then
+				drawn -= 1
+				local shard = shards[math.random(#shards)]
+				Gravity.stream(shard.part.Position, heart, if math.random() < 0.5 then GOLD else MAGENTA, 1)
+			end
 		end
 
 		-- the splinters it has caught
@@ -276,6 +414,9 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		fall.dust.Rate, fall.lines.Rate, dust.Rate = 0, 0, 0
 		for _, chip in chips do
 			chip.part:Destroy()
+		end
+		for _, shard in shards do
+			shard.part:Destroy()
 		end
 		for _, list in { grains, veils } do
 			for _, e in list do

@@ -48,7 +48,7 @@ end
 
 Pack.reveal, Pack.draw = Worn.reveal, Worn.draw
 
--- The hammer meets the ground: cracks of violet light, stones, and a low ring of light.
+-- The hammer meets the ground: cracks of violet light, stones, and a low ring of dust.
 local function slam(held: Worn.Held, whole: boolean)
 	local head = held.root.CFrame * Gravity.HEAD
 	local floor = Kit.floor(head + Vector3.new(0, 2, 0))
@@ -65,10 +65,9 @@ local function slam(held: Worn.Held, whole: boolean)
 	Gravity.lift(floor, 9, 6.5 * size, 0.95 * size, function()
 		return held.root.CFrame * Gravity.HEAD
 	end)
-	Gravity.wave(CFrame.new(at + Vector3.new(0, 0.5, 0)), 10.5 * size, 2, 0.42, GOLD, VIOLET)
 	Gravity.rays(at + Vector3.new(0, 0.4, 0), 12, 11 * size, 1.4, 0.34)
-	for i = 1, 8 do -- a low ring of dust runs out
-		local way = CFrame.Angles(0, i * math.pi / 4, 0).LookVector
+	for i = 1, 12 do -- a low ring of dust runs out
+		local way = CFrame.Angles(0, i * math.pi / 6, 0).LookVector
 		Kit.shoot(Gravity.NEBULA, Kit.facing(at + way * 2 + Vector3.new(0, 0.7, 0), way), VIOLET, 1, 16, 24)
 	end
 	Feel.shake(1 * size, at, 45)
@@ -139,7 +138,7 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 		might *= if ViewAngle.first() then (if heavy then 0.4 else 0.55) else 1
 		Gravity.star(front, GOLD, 1.35 * might)
 		Gravity.star(front, MAGENTA, 0.8 * might)
-		Kit.flash(front + Vector3.new(0, 1.5, 0), GOLD:Lerp(VIOLET, 0.5), 9)
+		Kit.flash(front + Vector3.new(0, 2.5, 0), VIOLET, 8) -- gold light would paint the ground red
 		Gravity.rays(front, if heavy then 13 else 9, 8.5 * might, 1.1 * size, 0.24)
 		local throw = Kit.facing(front, (away + Vector3.new(0, 0.5, 0)).Unit)
 		Kit.shoot(SoulKit.LINES, throw, GOLD, math.ceil((if heavy then 16 else 9) * held.scale), 24, 52)
@@ -190,6 +189,7 @@ function Pack.block(held: Worn.Held, kind: string, mine: boolean)
 		Sounds.play("star_burst", heart, 0.5, 1.1)
 	elseif kind == "guardBreak" then
 		Worn.kick(held.char, 1.8)
+		Worn.reel(held.char, true)
 		Worn.eat(held.char, 0)
 		Gravity.star(heart, MAGENTA, 1.8)
 		Gravity.splinters(heart, Vector3.yAxis, 1.2, 9, 26, 0.5)
@@ -199,6 +199,7 @@ function Pack.block(held: Worn.Held, kind: string, mine: boolean)
 	else
 		-- the blow stops as light before the hole, bends into it and is gone; the ring of fire flares
 		Worn.kick(held.char, 0.75)
+		Worn.reel(held.char, false)
 		local before = heart + ahead * 3
 		Gravity.star(before, PALE, 1.2)
 		Gravity.stream(before + root.CFrame.RightVector * 2.5, heart, GOLD, 16)
@@ -208,7 +209,7 @@ function Pack.block(held: Worn.Held, kind: string, mine: boolean)
 			local eye = held.root.CFrame * Gravity.HEAD
 			Gravity.star(eye, GOLD, 1.2)
 			Gravity.wave(Gravity.toEye(eye), 3.2, 0.7, 0.3, GOLD, MAGENTA)
-			Kit.flash(eye, GOLD, 12)
+			Kit.flash(eye + Vector3.new(0, 1.5, 0), VIOLET, 8)
 		end)
 		Sounds.play("star_block", heart, 0.9)
 		Sounds.play("star_gulp", heart, 0.5)

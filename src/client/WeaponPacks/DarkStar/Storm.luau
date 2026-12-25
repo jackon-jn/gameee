@@ -42,8 +42,11 @@ local function burst(char: Model, heart: Vector3, ground: Vector3, size: number,
 		)
 	end
 	Gravity.star(heart, MAGENTA, 5 * size)
-	Gravity.wave(CFrame.new(ground + Vector3.new(0, 0.6, 0)), 18 * size, 3.6, 0.6, GOLD, MAGENTA)
-	task.delay(0.07, Gravity.wave, up * CFrame.Angles(0.5, 0, 0.35), 12 * size, 2, 0.6, MAGENTA, VIOLET)
+	for i = 1, 12 do -- the ground round it is blown clean
+		local way = CFrame.Angles(0, i * math.pi / 6, 0).LookVector
+		local from = Kit.facing(ground + way * 4 * size + Vector3.new(0, 0.8, 0), way)
+		Kit.shoot(Gravity.NEBULA, from, if i % 2 == 0 then VIOLET else MAGENTA, math.ceil(2 * thin), 26, 40)
+	end
 	Kit.burst(Gravity.NEBULA, up, VIOLET, 2.2 * size, math.ceil(14 * thin))
 	Kit.burst(Gravity.NEBULA, up, MAGENTA, 1.7 * size, math.ceil(9 * thin))
 	Kit.burst(Gravity.TWINKLE, up, GOLD, 1.5 * size, math.ceil(22 * scale))

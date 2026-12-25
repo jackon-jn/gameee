@@ -183,25 +183,19 @@ function Gravity.ring(count: number, head: Color3, tail: Color3, cover: number?)
 	local hub = Kit.part("Orbit")
 	hub.Size = Vector3.one * 0.1
 	local arc = (cover or 0.9) * 2 * math.pi / count
-	type Stroke = { beam: Beam, from: Attachment, to: Attachment, head: number, dark: boolean }
+	type Stroke = { beam: Beam, from: Attachment, to: Attachment, head: number }
 	local strokes: { Stroke } = {}
 	for i = 1, count do
-		for _, dark in { true, false } do
-			local from, to, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
-			from.Parent, to.Parent = hub, hub
-			beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments = from, to, true, 20
-			beam.Texture, beam.TextureMode, beam.TextureLength = STRIP, Enum.TextureMode.Stretch, 1
-			beam.TextureSpeed = if dark then 0.3 else 0.9
-			beam.Color = if dark then ColorSequence.new(DEEP) else ColorSequence.new(head, tail)
-			beam.LightEmission, beam.LightInfluence = if dark then 0 else 0.5, 0
-			beam.Brightness, beam.ZOffset = if dark then 1 else 1.25, if dark then -0.1 else 0
-			beam.Transparency = NumberSequence.new(1)
-			beam.Parent = hub
-			table.insert(
-				strokes,
-				{ beam = beam, from = from, to = to, head = (i - 1) * 2 * math.pi / count, dark = dark }
-			)
-		end
+		local from, to, beam = Instance.new("Attachment"), Instance.new("Attachment"), Instance.new("Beam")
+		from.Parent, to.Parent = hub, hub
+		beam.Attachment0, beam.Attachment1, beam.FaceCamera, beam.Segments = from, to, true, 20
+		beam.Texture, beam.TextureMode, beam.TextureLength = Kit.T.ray, Enum.TextureMode.Stretch, 1
+		beam.TextureSpeed = 0
+		beam.Color = ColorSequence.new(head, tail)
+		beam.LightEmission, beam.LightInfluence, beam.Brightness = 0.6, 0, 1.6
+		beam.Transparency = NumberSequence.new(1)
+		beam.Parent = hub
+		table.insert(strokes, { beam = beam, from = from, to = to, head = (i - 1) * 2 * math.pi / count })
 	end
 	hub.Parent = Kit.folder()
 	local shown = -1
@@ -220,13 +214,12 @@ function Gravity.ring(count: number, head: Color3, tail: Color3, cover: number?)
 					point.CFrame = CFrame.fromMatrix(out * r, along, Vector3.yAxis)
 				end
 				s.beam.CurveSize0, s.beam.CurveSize1 = bend * radius, bend * far
-				s.beam.Width0, s.beam.Width1 = if s.dark then width * 1.3 else width, 0
+				s.beam.Width0, s.beam.Width1 = width, 0
 				if new then
-					local most = if s.dark then 0.75 else 1
 					s.beam.Transparency = NumberSequence.new({
 						NumberSequenceKeypoint.new(0, 1),
-						NumberSequenceKeypoint.new(0.12, 1 - most * level),
-						NumberSequenceKeypoint.new(0.5, 1 - 0.8 * most * level),
+						NumberSequenceKeypoint.new(0.12, 1 - level),
+						NumberSequenceKeypoint.new(0.5, 1 - 0.8 * level),
 						NumberSequenceKeypoint.new(1, 1),
 					})
 				end
@@ -280,6 +273,22 @@ local function outline(k: number): number
 	return (k / 0.65) ^ 1.3 * (math.max(1 - k, 0) / 0.35) ^ 0.7
 end
 
+-- First person: the hammer swings round the eye, so its true way would be a straight bar. The cut is drawn as a whole
+-- crescent before the eye instead, running the way the hammer runs, its belly on the hammer's side and leaning away.
+local EYE_GAP, EYE_RADIUS, EYE_SWEEP, EYE_WIDTH = 4.4, 2.5, math.rad(155), 0.34 -- studs before the eye, and its shape
+
+local function beforeEye(eye: CFrame, swing: CFrame, radius: number): CFrame
+	local run = eye:VectorToObjectSpace(swing.YVector) * Vector3.new(1, 1, 0)
+	run = if run.Magnitude > 0.15 then run.Unit else -Vector3.xAxis
+	local belly = Vector3.new(-run.Y, run.X, 0)
+	if belly:Dot(eye:PointToObjectSpace(swing * Vector3.new(radius, 0, 0))) < 0 then
+		belly = -belly
+	end
+	local out = (belly * 0.82 - Vector3.zAxis * 0.57).Unit
+	local middle = Vector3.new(0, 0, -EYE_GAP) - belly * EYE_RADIUS * 0.3
+	return eye * CFrame.fromMatrix(middle, out, run)
+end
+
 -- The crescent the head leaves along `path` (in the space of `root`): it runs out with the hammer in `swing` seconds and
 -- its tail catches up, so it closes to a point.
 function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width: number)
@@ -299,8 +308,11 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 		frame = CFrame.fromAxisAngle(axle.Unit, if seen < 0 then -turn else turn) * frame.Rotation + middle
 	end
 
-	if ViewAngle.first() then
-		width *= 0.36 -- right before the eye it would be a wall of light
+	local edge, dusty = path.radius * 1.12, 1 -- the edge runs a little ahead of the head
+	if camera and ViewAngle.first() then
+		sweep, edge, dusty = EYE_SWEEP, EYE_RADIUS, 0.35
+		width *= EYE_WIDTH
+		frame = root.CFrame:ToObjectSpace(beforeEye(camera.CFrame, root.CFrame * path.frame, path.radius))
 	end
 	local hub = Kit.part("Cut")
 	hub.Size = Vector3.one * 0.1
@@ -333,7 +345,7 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 	for i, k in { 0.4, 0.62, 0.82, 0.95 } do
 		local at = Instance.new("Attachment")
 		at.Parent = hub
-		local dust = Kit.emitter(COMET, if i % 2 == 0 then PALE else GOLD, 1)
+		local dust = Kit.emitter(COMET, if i % 2 == 0 then PALE else GOLD, dusty)
 		dust.Rate, dust.Enabled, dust.Parent = 0, true, at
 		table.insert(streams, { at = at, dust = dust, k = k })
 	end
@@ -345,7 +357,7 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 		local along = Vector3.new(-math.sin(turn), math.cos(turn), 0)
 		return CFrame.fromMatrix(Vector3.new(math.cos(turn), math.sin(turn), 0) * r, along, Vector3.zAxis)
 	end
-	local life, reach = swing + LINGER, path.radius * 1.12 -- the edge runs a little ahead of the head
+	local life = swing + LINGER
 	Gravity.run(life, function(_, _, t)
 		hub.CFrame = root.CFrame * frame
 		local head = math.min(t / swing, 1)
@@ -359,7 +371,7 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 			for j, point in s.points do
 				local k = (j - 1) / JOINTS
 				local wide = 0.82 * s.layer.width * full * outline(k)
-				local r = reach + s.layer.outer * width - wide / 2
+				local r = edge + s.layer.outer * width - wide / 2
 				point.CFrame = spot(tail + (head - tail) * k, r)
 				-- the tail thins out first
 				local alpha = 1 - s.layer.level * math.clamp(k * 3 + 0.15 - gone, 0, 1) * (1 - gone ^ 3)
@@ -375,8 +387,8 @@ function Gravity.cut(root: BasePart, path: SlashPath.Path, swing: number, width:
 		end
 		for _, stream in streams do
 			local k = tail + (head - tail) * stream.k
-			stream.at.CFrame = spot(k, path.radius - 0.5 * width) * CFrame.Angles(0, 0, -math.pi / 2)
-			stream.dust.Rate = if gone < 0.4 then 75 * width else 0
+			stream.at.CFrame = spot(k, edge - width) * CFrame.Angles(0, 0, -math.pi / 2)
+			stream.dust.Rate = if gone < 0.4 then 75 * math.max(width, 0.5) else 0
 		end
 	end, function()
 		for _, strip in strips do
@@ -438,8 +450,8 @@ function Gravity.hole(): Hole
 			end
 		end
 	end
-	-- a thin edge of light with gaps in it, and a wider, cooler one that turns against it
-	local rim, haze = Gravity.ring(2, PALE, GOLD, 0.7), Gravity.ring(3, MAGENTA, VIOLET, 0.8)
+	-- a tongue of light on one side of it, and a wider, cooler haze that turns against it
+	local rim, haze = Gravity.ring(1, PALE, GOLD, 0.6), Gravity.ring(3, MAGENTA, VIOLET, 0.8)
 	local hole: Hole = {
 		place = function(at, size, angle, level)
 			-- one steady plane, leaning toward the eye, in which both rings turn
@@ -453,11 +465,13 @@ function Gravity.hole(): Hole
 					* plane
 					* Gravity.turned(if p.disc > 1 then angle * 0.6 + 1 else angle)
 					* p.home
-				p.part.Transparency = 1 - level * (if p.disc > 1 then 0.5 else 1)
+				local seen = math.clamp(if p.disc > 0 then level * 2 - 0.4 else level * 4, 0, 1) -- the dark comes first
+				p.part.Transparency = 1 - seen * (if p.disc > 1 then 0.5 else 1)
 			end
 			local eye = Gravity.toEye(at)
-			rim.place(eye, 0.46 * size, angle * 0.8, level, 0.055 * size)
-			haze.place(eye, 0.56 * size, -angle * 0.45, level * 0.7, 0.13 * size)
+			local light = math.clamp(level * 2.5 - 1.5, 0, 1) -- and its light last, out of the edge
+			rim.place(eye, (0.3 + 0.16 * light) * size, angle * 0.8, light, 0.09 * size)
+			haze.place(eye, (0.3 + 0.26 * light) * size, -angle * 0.45, light * 0.7, 0.13 * size)
 		end,
 		drop = function()
 			if model then
@@ -569,6 +583,9 @@ end
 
 -- A ring of light strokes that runs out from `at` to `radius` about the up axis of `cf`, and frays.
 function Gravity.wave(cf: CFrame, radius: number, width: number, seconds: number, head: Color3, tail: Color3)
+	if ViewAngle.first() then
+		return -- before the eye it is nothing but torn stripes
+	end
 	local ring = Gravity.ring(5, head, tail, 0.8)
 	Gravity.run(seconds, function(_, k)
 		local r = radius * (0.12 + 0.88 * Gravity.ease(k))
