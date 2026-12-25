@@ -18,7 +18,7 @@ local HEAD = Gravity.HEAD
 local GOLD, PALE, VIOLET, MAGENTA = Gravity.GOLD, Gravity.PALE, Gravity.VIOLET, Gravity.MAGENTA
 -- the first draw, in seconds: the hole lights, the plates come in one after the other, the last one is in, the ground
 local LIT, FIRST, APART, FLIGHT, FORMED, LANDED, SHOWN = 0.14, 0.2, 0.075, 0.28, 0.93, 1.07, 1.14
-local TAKEN = 0.7 -- first person: from here on the finished hammer goes from before the eyes to the hand
+local TAKEN = 0.8 -- first person: from here on the finished hammer goes from before the eyes to the hand
 local ORDER = { "FrontLow", "TailLow", "FrontMid", "TailMid", "FrontTop", "TailTop", "Crown" }
 local HUNGER = 6 -- seconds until the head has forgotten its last blow
 local CAUGHT = 4 -- splinters in its orbit when it is full
@@ -325,7 +325,7 @@ function Worn.reveal(held: Held)
 	Gravity.run(SHOWN, function(dt, k, t)
 		local camera = workspace.CurrentCamera
 		if camera and ViewAngle.first() then -- the wearer sees it form before their eyes, then it goes to the hand
-			local ahead = camera.CFrame * CFrame.new(1.1, -3.4, -7) * CFrame.Angles(-0.25, 0.5, -0.2)
+			local ahead = camera.CFrame * CFrame.new(0.9, -3.1, -4.9) * CFrame.Angles(-0.25, 0.5, -0.2)
 			hub.CFrame = ahead:Lerp(handle.CFrame, Gravity.ease((t - TAKEN) / (LANDED - 0.15 - TAKEN)))
 		else
 			hub.CFrame = handle.CFrame
