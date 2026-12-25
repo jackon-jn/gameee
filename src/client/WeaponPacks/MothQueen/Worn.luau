@@ -136,7 +136,7 @@ local function step(rig: Rig, dt: number)
 	local beat = math.sin(math.max(now - rig.since - 0.12, 0) / 0.36 * math.pi) ^ 2 -- and go on while they stay open
 	local o, c = rig.open, rig.cloak
 	local size = SMALL + (rig.size - SMALL) * o
-	size += (CLOAK - size) * c
+	size += (CLOAK * (1 + 0.3 * rig.bend) - size) * c -- a blow makes the cloak flare past the body, so its owner sees it too
 	local fold = (56 - 14 * lift + breath) * (1 - o) + (6 + 46 * beat) * o
 	local droop = (52 - 22 * lift) * (1 - o) + (-4 + 14 * beat) * o
 	local spread = -12 * (1 - o) + 6 * o
@@ -295,8 +295,8 @@ function Worn.struck(char: Model, kind: string)
 		Kit.flash(at, Stage.GLOW, 16)
 	else
 		rig.bend = 1
-		for _, side in { -1.25, 1.25 } do -- the eyes of the wings flare
-			Dust.star(at + torso.CFrame.RightVector * side, 0.42, nil, 0)
+		for _, side in { -1.8, 1.8 } do -- the eyes of the wings flare
+			Dust.star(at + torso.CFrame.RightVector * side, 0.75, nil, 0)
 		end
 		Dust.spill(at, ahead * 14, math.ceil(16 * rig.scale), 80)
 	end

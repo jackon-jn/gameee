@@ -10,6 +10,7 @@ local Swarm = {}
 
 local MOST = 90 -- moths at once on this screen
 local WAY = 9 -- how fast one turns into its way
+local NEAR, CLEAR = 3.5, 7 -- studs from the eye: gone, and whole again, so none ever fills the screen
 local rng = Random.new()
 
 -- Where moth should be `age` seconds after it came. `sit`: 0 flying, 1 sitting still in that frame (+Y its head, -Z its
@@ -79,6 +80,7 @@ local frames: { CFrame } = {}
 local function step(dt: number)
 	table.clear(parts)
 	table.clear(frames)
+	local eye = workspace.CurrentCamera.CFrame.Position
 	for i = #moths, 1, -1 do
 		local moth = moths[i]
 		moth.age += dt
@@ -107,6 +109,7 @@ local function step(dt: number)
 			end
 		end
 		local frame = moth.last
+		size *= math.clamp(((frame.Position - eye).Magnitude - NEAR) / (CLEAR - NEAR), 0.01, 1)
 		table.insert(parts, moth.body.part)
 		table.insert(frames, Stage.at(moth.body, frame, size))
 		table.insert(parts, moth.right.part)
