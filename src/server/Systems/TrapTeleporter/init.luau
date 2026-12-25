@@ -101,6 +101,7 @@ local function wire(part: Instance, action: string)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "TrapPrompt"
 	prompt.ActionText = action
 	prompt.ObjectText = if action == "Open" then "Old chest" else "Way out"

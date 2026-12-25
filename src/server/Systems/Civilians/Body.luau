@@ -147,6 +147,7 @@ function Body.new(id: string, role: string, name: string, look: number, at: Vect
 	shield.Parent = model
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Talk"
 	prompt.ObjectText = name
 	prompt.HoldDuration = 0

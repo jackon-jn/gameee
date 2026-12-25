@@ -29,7 +29,7 @@ function Reel.safeArea(parent: Instance, clearSides: boolean): Frame
 	local bottom = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap
 	local side = 0
 	if clearSides then
-		local cluster = sizes.attack / 2 - CombatUIConfig.OFFSETS.Ultimate.x + sizes.ultimate / 2
+		local cluster = sizes.attack / 2 - CombatUIConfig.OFFSETS.Ability1.x + sizes.ability / 2
 		side = if touch then math.ceil(8 + cluster * CombatUIConfig.SCALE.touch + 5) else 16
 	end
 	local area = Instance.new("Frame")

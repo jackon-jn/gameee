@@ -4,7 +4,7 @@
 local Mana = {}
 
 Mana.MAX = 100
-Mana.REGEN = 5 -- a second
+Mana.REGEN = 7 -- a second
 Mana.ATTRIBUTE = "ManaFullAt" -- on the Player, written by the server only; nil = never spent, so full
 
 local ROUNDING = 0.001 -- server time is a large number: spending exactly what is left must not fail on its last digits

@@ -48,6 +48,7 @@ local function decorate(bell: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "RingPrompt"
 	prompt.ActionText = "Ring the bell"
 	prompt.ObjectText = ""

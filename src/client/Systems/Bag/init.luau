@@ -27,6 +27,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local Mana = require(ReplicatedStorage.Shared.Mana)
 local Net = require(ReplicatedStorage.Shared.Net)
 local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
+local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Dialogue = require(script.Parent.Dialogue)
 local FishData = require(ReplicatedStorage.Shared.FishData)
 local Fishing = require(script.Parent.Fishing)
@@ -204,19 +205,10 @@ local function held(): Tool?
 	return character and character:FindFirstChildOfClass("Tool")
 end
 
--- The damage of each hit of a combo, or nil for a tool that is no weapon. Shared.Weapons (PR #67) replaces
--- Shared.SwordCombo and the shared place already runs it: read whichever is there.
--- ponytail: two sources; drop the SwordCombo half when #67 is on main.
+-- The damage of each hit of a combo, or nil for a tool that is no weapon.
 local function damageOf(tool: Tool): { number }?
-	local shared = ReplicatedStorage.Shared
-	local weapons, combo = shared:FindFirstChild("Weapons"), shared:FindFirstChild("SwordCombo")
-	if weapons then
-		local data = (require :: any)(weapons).DATA[tool:GetAttribute("Weapon") or tool.Name]
-		return data and data.damage
-	elseif combo and tool.Name == "Sword" then
-		return (require :: any)(combo).DAMAGE
-	end
-	return nil
+	local data = Weapons.DATA[(tool:GetAttribute("Weapon") or tool.Name) :: string]
+	return data and data.damage
 end
 
 -- "12-27", first hit to last.

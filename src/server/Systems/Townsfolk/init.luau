@@ -97,6 +97,7 @@ local function build(anchor: BasePart, person: Townsfolk.Person): Model?
 		return nil
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Talk"
 	prompt.ObjectText = `{person.name} {person.title}`
 	prompt.HoldDuration = 0

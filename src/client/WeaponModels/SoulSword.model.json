@@ -1,0 +1,40 @@
+{
+	"ClassName": "Folder",
+	"Children": [
+		{
+			"Name": "Blade",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://131318643786511",
+				"EmissiveMaskContent": "rbxassetid://131318643786511",
+				"EmissiveStrength": 0.4,
+				"EmissiveTint": [
+					0.353,
+					1,
+					0.843
+				]
+			}
+		},
+		{
+			"Name": "Hilt",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://82559792939593",
+				"EmissiveMaskContent": "rbxassetid://82559792939593",
+				"EmissiveStrength": 0.25,
+				"EmissiveTint": [
+					0.353,
+					1,
+					0.843
+				]
+			}
+		},
+		{
+			"Name": "Tendrils",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://109240964842014"
+			}
+		}
+	]
+}

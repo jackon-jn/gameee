@@ -1,37 +1,36 @@
 --!strict
 -- Combat HUD shell (display only, binds no ability keys): the skills bottom-right as round medallions (with a mouse or
--- gamepad a row, Q E R F C; on touch a cluster with Attack and Quick item), the ultimate's charge ring, chat window
--- placement, and the vitals and the system menu from the helper modules (the hotbar is the Hotbar system). Hook API for
--- Combat: setSlot, setCooldown, setUltCharge, quickItem (see MVP-SPEC).
+-- gamepad a row, Q E R F; on touch a cluster with Attack and Quick item), chat window placement, and the vitals and the
+-- system menu from the helper modules (the hotbar is the Hotbar system). Hook API for Combat and Abilities: setSlot,
+-- setCooldown, setCount, pressSlot, poor, onAbility, quickItem (see MVP-SPEC).
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TextChatService = game:GetService("TextChatService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Mana = require(ReplicatedStorage.Shared.Mana)
-local Palette = require(ReplicatedStorage.Shared.ColorPaletteConfig)
 local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
 local Menu = require(script.Menu)
 local Vitals = require(script.Vitals)
 
-local GOLD = Palette.ACCENT.AetherGold.color
 local EDGE = 16 -- the skill row's distance from the right and bottom screen edges
-local ROW = { "Ultimate", "Ability1", "Ability2", "Ability3", "Ability4" } -- left to right: Q E R F C
-local NAME_ICONS = { Attack = "Attack", ["Wind Slash"] = "Blade" } -- bag-sheet icons for skills that bring none
-
+local ROW = { "Ability1", "Ability2", "Ability3", "Ability4" } -- left to right: Q E R F
+local NAME_ICONS = { Attack = "Attack" } -- bag-sheet icons for slots that bring none
 local player = Players.LocalPlayer
+
 local quickEvent = Instance.new("BindableEvent")
+local abilityEvent = Instance.new("BindableEvent") -- index, down
 
 local CombatHud = {}
 CombatHud.quickItem = quickEvent.Event -- fires when Z is tapped (Minimap decides tap versus hold-to-zoom)
 
--- `cost` is the skill's mana: shown on the slot, which greys while the player has less.
-export type SlotInfo = { name: string, icon: string?, locked: boolean?, cost: number? }
+-- `cost` is the ability's mana: shown on the slot, which greys while the player has less.
+export type SlotInfo = { name: string?, icon: string?, color: Color3?, locked: boolean?, cost: number? }
 
 type SlotView = {
 	def: CombatUIConfig.Slot,
@@ -42,18 +41,20 @@ type SlotView = {
 	icon: ImageLabel,
 	overlay: Frame,
 	countdown: TextLabel,
+	count: TextLabel,
+	flash: Frame,
+	rim: UIStroke,
+	press: UIScale,
+	touch: TextButton?, -- abilities only
 	diameter: number,
 	locked: boolean,
 	mana: number?,
+	tint: Color3,
 	sweep: Tween?,
 }
 
 local views: { [string]: SlotView } = {}
-local ring: Frame
-local ringGradient: UIGradient
-local ringLink: RBXScriptConnection? = nil
 local screen: ScreenGui
-local charge = 0
 local cooling: { [string]: number } = {} -- slot id -> os.clock() when its cooldown ends
 local coolingLoop = false
 local started = false
@@ -62,8 +63,6 @@ local pendingSlots: { [string]: SlotInfo } = {} -- setSlot calls that came befor
 local function diameterOf(kind: string): number
 	if kind == "attack" then
 		return CombatUIConfig.SIZES.attack
-	elseif kind == "ultimate" then
-		return CombatUIConfig.SIZES.ultimate
 	elseif kind == "ability" then
 		return CombatUIConfig.SIZES.ability
 	end
@@ -86,12 +85,40 @@ local function circle(frame: GuiObject)
 	corner.Parent = frame
 end
 
+-- An invisible button over an ability slot that reports the finger on it until that finger lifts, wherever it is then.
+local function touchButton(parent: Instance, index: number): TextButton
+	local button = Instance.new("TextButton")
+	button.Name = "Touch"
+	button.Text = ""
+	button.BackgroundTransparency = 1
+	button.Size = UDim2.fromScale(1, 1)
+	button.ZIndex = 8
+	button.Parent = parent
+	button.InputBegan:Connect(function(input)
+		if input.UserInputType ~= Enum.UserInputType.Touch or input.UserInputState ~= Enum.UserInputState.Begin then
+			return -- a finger that slides onto the slot does not press it
+		end
+		abilityEvent:Fire(index, true)
+		local lifted: RBXScriptConnection
+		lifted = UserInputService.InputEnded:Connect(function(ended: InputObject)
+			if ended == input then
+				lifted:Disconnect()
+				abilityEvent:Fire(index, false)
+			end
+		end)
+	end)
+	return button
+end
+
 local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	local frame = Instance.new("CanvasGroup") -- clips the cooldown sweep to its rounded shape
 	frame.Name = def.id
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	circle(frame)
 	Theme.brown(frame)
+	local rim = frame:FindFirstChildOfClass("UIStroke") :: UIStroke -- the gold edge `poor` turns red
+	local press = Instance.new("UIScale")
+	press.Parent = frame
 	frame.Parent = screen
 
 	local icon = Instance.new("ImageLabel")
@@ -137,6 +164,29 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	countdown.ZIndex = 6
 	countdown.TextWrapped = false
 
+	local flash = Instance.new("Frame") -- lights up for a moment when the cooldown ends
+	flash.Size = UDim2.fromScale(1, 1)
+	flash.BackgroundColor3 = Theme.PARCHMENT
+	flash.BackgroundTransparency = 1
+	flash.BorderSizePixel = 0
+	flash.ZIndex = 7
+	flash.Parent = frame
+
+	-- beside the frame, not in it, so the circle does not cut it off
+	local count =
+		Theme.label(screen, "", { size = 11, bold = true, color = Theme.TEXT, alignX = Enum.TextXAlignment.Center })
+	count.Name = def.id .. "Count"
+	count.AnchorPoint = Vector2.new(0.5, 0.5)
+	count.AutomaticSize = Enum.AutomaticSize.X
+	count.Size = UDim2.fromOffset(16, 16)
+	count.BackgroundColor3 = Theme.INK
+	count.BackgroundTransparency = 0.1
+	count.TextWrapped = false
+	count.ZIndex = 9
+	count.Visible = false
+	Theme.corner(count, 8)
+
+	local index = tonumber(string.match(def.id, "^Ability(%d)$"))
 	return {
 		def = def,
 		frame = frame,
@@ -146,46 +196,20 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 		icon = icon,
 		overlay = overlay,
 		countdown = countdown,
+		count = count,
+		flash = flash,
+		rim = rim,
+		press = press,
+		touch = if index then touchButton(frame, index) else nil,
 		diameter = diameterOf(def.kind),
 		locked = false,
+		tint = Theme.TAN_LIGHT,
 	}
-end
-
--- Gold ring around the ultimate: rises with the charge, and at 1 shows rotating gold bands.
-local function paintRing()
-	if charge >= 1 then
-		ringGradient.Transparency = NumberSequence.new(0)
-		ringGradient.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, GOLD),
-			ColorSequenceKeypoint.new(0.35, Color3.fromRGB(255, 244, 214)),
-			ColorSequenceKeypoint.new(0.7, GOLD),
-			ColorSequenceKeypoint.new(1, GOLD),
-		})
-		if not ringLink then
-			ringLink = RunService.Heartbeat:Connect(function(dt: number)
-				ringGradient.Rotation = (ringGradient.Rotation + dt * 160) % 360 -- the only per-frame work in the HUD
-			end)
-		end
-		return
-	end
-	if ringLink then
-		ringLink:Disconnect()
-		ringLink = nil
-	end
-	ringGradient.Color = ColorSequence.new(GOLD)
-	ringGradient.Rotation = 270 -- offset 0 at the bottom: the ring fills upward
-	ringGradient.Transparency = if charge <= 0
-		then NumberSequence.new(1)
-		else NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0),
-			NumberSequenceKeypoint.new(math.min(charge, 0.998), 0), -- keypoints must stay below 1 and in order
-			NumberSequenceKeypoint.new(math.min(charge, 0.998) + 0.001, 1),
-			NumberSequenceKeypoint.new(1, 1),
-		})
 end
 
 local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local gamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	local scale = if touch then CombatUIConfig.SCALE.touch else CombatUIConfig.SCALE.desktop
 	-- Roblox's jump button sizes itself from this same below-topbar area (the camera's size can lag behind it)
 	local small = math.min(screen.AbsoluteSize.X, screen.AbsoluteSize.Y) <= 500
@@ -211,7 +235,12 @@ local function layout()
 		rowUp = bar.bottom + bar.slot + bar.gap
 	end
 	for id, view in views do
-		view.key.Visible = UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse
+		view.key.Text = if gamepad then view.def.pad else view.def.key
+		view.key.Visible = not touch
+		view.cost.Position = if touch then UDim2.new(0, 0, 1, -14) else UDim2.fromOffset(0, 2) -- a small circle's name reaches the top
+		if view.touch then
+			view.touch.Visible = touch -- a mouse click on the slot is an attack like any other
+		end
 		if not touch then
 			local at = table.find(ROW, id)
 			view.frame.Visible = at ~= nil -- Attack, Dash and Quick keep their keys but need no button
@@ -219,6 +248,9 @@ local function layout()
 				local x = -EDGE - rowWidth() + (at - 1) * (across + bar.gap) + across / 2
 				view.frame.Size = UDim2.fromOffset(across, across)
 				view.frame.Position = UDim2.new(1, x, 1, -rowUp - across / 2)
+				view.count.Position = view.frame.Position + UDim2.fromOffset(0, -across * 0.48)
+			elseif id == "Attack" then -- no button, but the hits to the weapon's power still show, over the row
+				view.count.Position = UDim2.new(1, -EDGE - across / 2, 1, -rowUp - across - 22)
 			end
 			continue
 		end
@@ -226,17 +258,14 @@ local function layout()
 		local size = view.diameter * scale
 		view.frame.Size = UDim2.fromOffset(size, size)
 		view.frame.Position = UDim2.new(1, -ax + off.x * scale, 1, -ay + off.y * scale)
+		view.count.Position = view.frame.Position + UDim2.fromOffset(0, -size * 0.48) -- centred: a word must not reach the next slot
 		view.frame.Visible = id ~= "Dash" -- touch dashes with the Movement button in the thumb row
 	end
-	local ultimate = views.Ultimate.frame
-	ring.Size = ultimate.Size + UDim2.fromOffset(10, 10)
-	ring.Position = ultimate.Position
 	Vitals.layout(touch)
 	Menu.layout(touch)
 end
 
--- How far the skill cluster reaches in from the right screen edge, in pixels (the ultimate ring's 5 px rim included),
--- so centred text such as the Chronicler's prose can stay clear of it.
+-- How far the skill cluster reaches in from the right screen edge, in pixels, so centred text (the Chronicler) stays clear.
 function CombatHud.reach(): number
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	if not touch then
@@ -245,8 +274,7 @@ function CombatHud.reach(): number
 	local scale = CombatUIConfig.SCALE.touch
 	local far = 0
 	for _, def in CombatUIConfig.SLOTS do
-		local rim = if def.kind == "ultimate" then 5 else 0
-		far = math.max(far, (diameterOf(def.kind) / 2 - CombatUIConfig.OFFSETS[def.id].x) * scale + rim)
+		far = math.max(far, (diameterOf(def.kind) / 2 - CombatUIConfig.OFFSETS[def.id].x) * scale)
 	end
 	return anchorX(scale) + far
 end
@@ -264,7 +292,7 @@ local function checkMana()
 		if low then
 			short = math.min(short, missing)
 		end
-		view.icon.ImageColor3 = if low then Theme.MUTED else Theme.TAN_LIGHT
+		view.icon.ImageColor3 = if low then Theme.MUTED else view.tint
 		view.icon.ImageTransparency = if low then 0.6 elseif view.locked then 0.35 else 0
 		view.name.TextTransparency = if low then 0.5 else 0
 	end
@@ -287,7 +315,8 @@ function CombatHud.setSlot(slotId: string, info: SlotInfo)
 	end
 	local locked = info.locked == true
 	local icon = info.icon
-	local sheetIcon = if locked then "Lock" else NAME_ICONS[info.name]
+	local name = info.name or ""
+	local sheetIcon = if locked then "Lock" else NAME_ICONS[name]
 	if sheetIcon then
 		Icons.setBag(view.icon, sheetIcon)
 	else
@@ -296,10 +325,10 @@ function CombatHud.setSlot(slotId: string, info: SlotInfo)
 	end
 	view.icon.Visible = view.icon.Image ~= ""
 	view.icon.Size = if locked then UDim2.fromScale(0.38, 0.38) else UDim2.fromScale(0.6, 0.6) -- a small padlock
-	view.name.Text = info.name
+	view.name.Text = name
 	view.name.Visible = not view.icon.Visible
 	view.frame.BackgroundTransparency = if locked then 0.3 else Theme.GLASS_ALPHA
-	view.locked, view.mana = locked, info.cost
+	view.locked, view.mana, view.tint = locked, info.cost, info.color or Theme.TAN_LIGHT
 	view.cost.Text = if info.cost then tostring(info.cost) else ""
 	checkMana()
 end
@@ -311,6 +340,7 @@ local function finishCooldown(view: SlotView)
 	end
 	view.overlay.Size = UDim2.fromScale(1, 0)
 	view.countdown.Text = ""
+	view.name.TextTransparency = view.icon.ImageTransparency -- the same fade setSlot gave both
 end
 
 local function coolingTick()
@@ -328,8 +358,11 @@ local function coolingTick()
 					cooling[id] = nil
 					if view then
 						finishCooldown(view)
+						view.flash.BackgroundTransparency = 0.35
+						TweenService:Create(view.flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
 					end
 				elseif view then
+					view.name.TextTransparency = 1 -- the number stands where the name is
 					view.countdown.Text = if left >= 10 then tostring(math.ceil(left)) else string.format("%.1f", left)
 				end
 			end
@@ -365,19 +398,42 @@ function CombatHud.setCooldown(slotId: string, seconds: number)
 	coolingTick()
 end
 
-function CombatHud.setUltCharge(fraction: number)
-	charge = math.clamp(fraction, 0, 1)
-	if started then -- before start() the charge is kept and painted when the ring is built
-		paintRing()
+-- A short press-in, when the ability's key goes down.
+function CombatHud.pressSlot(slotId: string)
+	local view = views[slotId]
+	if view then
+		view.press.Scale = 0.88
+		TweenService:Create(view.press, TweenInfo.new(0.16, Enum.EasingStyle.Back), { Scale = 1 }):Play()
 	end
 end
 
-local function refreshWindSlash()
-	if player:GetAttribute("WindSlash") == true then
-		CombatHud.setSlot("Ability1", { name = "Wind Slash" })
-	else
-		CombatHud.setSlot("Ability1", { name = "", locked = true })
+-- Not enough mana: a dull red rim and a short shake.
+function CombatHud.poor(slotId: string)
+	local view = views[slotId]
+	if not view then
+		return
 	end
+	view.rim.Color = Theme.WAX
+	TweenService:Create(view.rim, TweenInfo.new(0.4), { Color = Theme.GOLD }):Play()
+	if not GuiService.ReducedMotionEnabled then
+		view.frame.Rotation = -7
+		TweenService:Create(view.frame, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
+	end
+end
+
+-- A small text on the slot's rim (charges, "again", the hits to a weapon's power); nil takes it away.
+function CombatHud.setCount(slotId: string, text: string?)
+	local view = views[slotId]
+	if view then
+		view.count.Text = text or ""
+		view.count.Visible = text ~= nil and text ~= ""
+		view.cost.Visible = not view.count.Visible -- they share the top rim
+	end
+end
+
+-- Calls back when a finger goes down on ability slot `index` (1 to 4) and when it lifts.
+function CombatHud.onAbility(callback: (index: number, down: boolean) -> ())
+	abilityEvent.Event:Connect(callback)
 end
 
 -- Chat bottom-left with a lighter background. pcall: a property may not be settable in every client.
@@ -397,39 +453,22 @@ function CombatHud.start()
 	screen = Theme.screen("CombatHud", 6)
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
 
-	ring = Instance.new("Frame")
-	ring.Name = "UltRing"
-	ring.AnchorPoint = Vector2.new(0.5, 0.5)
-	ring.BackgroundTransparency = 1
-	circle(ring)
-	ring.Parent = screen
-	local stroke = Instance.new("UIStroke")
-	stroke.Thickness = 3
-	stroke.Color = Color3.new(1, 1, 1)
-	stroke.Parent = ring
-	ringGradient = Instance.new("UIGradient")
-	ringGradient.Parent = stroke
-
 	for _, def in CombatUIConfig.SLOTS do
 		views[def.id] = buildSlot(def)
 	end
-	-- Before Combat fills them: the basics are named, abilities and the ultimate are locked.
+	-- Before Combat and Abilities fill them: the basics are named, the abilities are locked.
 	CombatHud.setSlot("Attack", { name = "Attack" })
 	CombatHud.setSlot("Dash", { name = "Dash" })
 	CombatHud.setSlot("Quick", { name = "Item", locked = true })
-	CombatHud.setSlot("Ability2", { name = "", locked = true })
-	CombatHud.setSlot("Ability3", { name = "", locked = true })
-	CombatHud.setSlot("Ability4", { name = "", locked = true })
-	CombatHud.setSlot("Ultimate", { name = "", locked = true })
-	refreshWindSlash()
-	player:GetAttributeChangedSignal("WindSlash"):Connect(refreshWindSlash)
+	for i = 1, 4 do
+		CombatHud.setSlot(`Ability{i}`, { locked = true })
+	end
 	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(checkMana)
 	started = true
-	for id, info in pendingSlots do -- Combat's early calls win over the defaults above
+	for id, info in pendingSlots do -- early calls win over the defaults above
 		CombatHud.setSlot(id, info)
 	end
 	table.clear(pendingSlots)
-	paintRing()
 
 	Vitals.build(screen)
 	Menu.build(screen)

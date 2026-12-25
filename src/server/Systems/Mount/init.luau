@@ -169,7 +169,7 @@ local function place(player: Player, id: string, skin: string, ground: Vector3, 
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "Ride"
 	prompt.ObjectText = row.name
-	prompt.KeyboardKeyCode = Enum.KeyCode.E
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.GamepadKeyCode = Enum.KeyCode.ButtonR1 -- the usual X would also start sword surfing, which refuses the ride
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = MountConfig.RIDE_RANGE

@@ -65,6 +65,7 @@ local function setActive(on: boolean)
 		end)
 	end
 	active = on
+	player:SetAttribute("KeysTaken", if on then true else nil) -- R turns the piece: the abilities stay quiet
 	bar.Visible = on
 	entry.Text = if on then "Stop building" else "Build"
 	-- the build bar covers the bottom-centre stack: hide the hotbar and the vitals while it is open

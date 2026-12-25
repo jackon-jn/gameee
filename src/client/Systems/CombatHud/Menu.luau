@@ -1,7 +1,7 @@
 --!strict
 -- CombatHud system menu: small glass buttons for the Bag (B), the character view (P), the World Map (M), the Memory
--- Book (T) and Settings (Tab). With a mouse or gamepad they stand in a row under the minimap; on touch the Bag and
--- Settings sit in a small row along the top (Book and Map live in the thumb row there).
+-- Book (J), the powers map (K) and Settings (Tab). With a mouse or gamepad they stand in a row under the minimap; on
+-- touch the Bag and Settings sit in a small row along the top (Book, Map and Powers live in the thumb row there).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Icons = require(script.Parent.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Parent.Theme)
+local AbilityMap = require(script.Parent.Parent.Abilities.Map)
 local Bag = require(script.Parent.Parent.Bag)
 local MemoryBook = require(script.Parent.Parent.MemoryBook)
 local Minimap = require(script.Parent.Parent.Minimap)
@@ -39,7 +40,15 @@ local ENTRIES: { Entry } = {
 	{ name = "Bag", icon = "Satchel", key = "B", press = Bag.toggle, touch = true, code = Enum.KeyCode.B },
 	{ name = "Character", icon = "Sword", key = "P", press = Bag.toggle, code = Enum.KeyCode.P },
 	{ name = "Map", icon = "Map", key = "M", press = WorldMap.toggle },
-	{ name = "Book", icon = "Scroll", key = "T", press = MemoryBook.toggle },
+	{ name = "Book", icon = "Scroll", key = "J", press = MemoryBook.toggle },
+	{
+		name = "Powers",
+		icon = "Compass",
+		key = "K",
+		press = function()
+			AbilityMap.setOpen(not AbilityMap.isOpen())
+		end,
+	},
 	{
 		name = "Settings",
 		icon = "Dots",

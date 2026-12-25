@@ -167,6 +167,7 @@ local function launch(index: number, mooring: SwimConfig.Mooring, folder: Folder
 	CollectionService:AddTag(model, SwimConfig.BOAT_TAG)
 
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Sail"
 	prompt.ObjectText = "Skiff"
 	prompt.HoldDuration = 0

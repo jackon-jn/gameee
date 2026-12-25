@@ -10,6 +10,7 @@ local Data = require(ReplicatedStorage.Shared.SeaMonsterData)
 local Body = require(script.Body)
 local BodyGear = require(script.Parent.BodyGear)
 local Frontier = require(script.Parent.Frontier)
+local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
 
 local SENSE_PERIOD = 0.3 -- seconds between target checks
@@ -74,7 +75,7 @@ local function bite(kind: Data.Kind, mark: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root, humanoid = living(player)
 		if root and humanoid and Data.swims(root.Position) and (root.Position - mark).Magnitude <= kind.radius then
-			humanoid:TakeDamage(kind.damage)
+			Harm.deal(nil, humanoid.Parent :: Model, kind.damage, "weapon")
 		end
 	end
 end

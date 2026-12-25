@@ -17,6 +17,7 @@ local Eco = require(ReplicatedStorage.Shared.Ecosystem)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local PartRules = require(ReplicatedStorage.Shared.PartBreaks)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Harm = require(script.Parent.Combat.Harm)
 local LimbGear = require(script.Parent.LimbGear)
 local Limbs = require(script.Parent.Limbs)
 local PartBreaks = require(script.Parent.PartBreaks)
@@ -584,8 +585,10 @@ local function strike(e: Entity, a: Eco.Attack, p: Vector3)
 	for _, player in Players:GetPlayers() do
 		local root, h = fightable(player)
 		if root and h and Eco.strikes(p, yaw, root.Position, a.range, e.species.height + 4) then
-			h:TakeDamage(damage)
-			Limbs.hit(player, damage, a.source, p)
+			local done = Harm.deal(e.model, h.Parent :: Model, damage, "weapon")
+			if done > 0 then
+				Limbs.hit(player, done, a.source, p)
+			end
 		end
 	end
 end
@@ -873,7 +876,17 @@ local function update(e: Entity, now: number)
 		stand(e, e.revive, now, now)
 	end
 	local attack, anchor = e.species.attack, e.anchor
-	if attack and e.angryUntil > 0 then
+	if e.kind ~= "circle" and e.model:GetAttribute("Stunned") then -- held by a weapon (Systems/Combat)
+		e.strikeAt = 0 -- the blow it was winding up is lost
+		if e.speed > 0 or e.state ~= e.revive then
+			stand(e, e.revive, now, now + 0.1)
+		end
+		local thrown = e.model:GetAttribute("Thrown") -- by a storm, to this place on the floor
+		if typeof(thrown) == "Vector3" then
+			e.model:SetAttribute("Thrown", nil)
+			place(e, thrown, now)
+		end
+	elseif attack and e.angryUntil > 0 then
 		updateAngry(e, attack, now)
 	elseif anchor then
 		updateReturn(e, anchor, now)

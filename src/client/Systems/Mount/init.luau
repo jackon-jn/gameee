@@ -1,5 +1,5 @@
 --!strict
--- Mounts, client half: K (L3, or the mount's button on touch) calls the player's mount or sends it away, the prompt on it
+-- Mounts, client half: Y (or the mount's button on touch) calls the player's mount or sends it away, the prompt on it
 -- gets on. The server says who rides (Player attribute "Riding") and what (MountId, MountSkin); this half then moves the
 -- rider's own character the way surfing does: PlatformStand, with a LinearVelocity and an AlignOrientation on the root,
 -- steered by the file of the mount's kind (Land.luau). Numbers: Shared.MountConfig. Look.luau draws every player's
@@ -342,7 +342,7 @@ end
 local function makeInput()
 	local callKeys = Instance.new("InputContext")
 	callKeys.Name = "MountCall"
-	bind(callKeys, "Call", { Enum.KeyCode.K, Enum.KeyCode.ButtonL3 }, onPress(call))
+	bind(callKeys, "Call", { Enum.KeyCode.Y }, onPress(call))
 	callKeys.Parent = ReplicatedStorage
 
 	rideKeys = Instance.new("InputContext")
@@ -350,7 +350,7 @@ local function makeInput()
 	rideKeys.Priority = PRIORITY
 	rideKeys.Sink = true
 	rideKeys.Enabled = false
-	bind(rideKeys, "GetOff", { Enum.KeyCode.R }, onPress(getOff))
+	bind(rideKeys, "GetOff", { Enum.KeyCode.Y }, onPress(getOff))
 	padOff = bind(rideKeys, "GetOffPad", { Enum.KeyCode.ButtonB }, onPress(getOff))
 	bind(rideKeys, "Gallop", { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 }, gallop)
 	bind(rideKeys, "LookBack", { Enum.KeyCode.Tab, Enum.KeyCode.ButtonR3 }, lookBack)
@@ -358,7 +358,7 @@ local function makeInput()
 	rideKeys.Parent = ReplicatedStorage
 end
 
--- Touch has no K: a button with the mount's name in the touch row, once one is earned and while on foot. While it waits
+-- Touch has no Y: a button with the mount's name in the touch row, once one is earned and while on foot. While it waits
 -- the button reads "Ride" and gets on, as the minimap can cover the prompt on a phone. Returns what brings the button up to date.
 local function makeCallButton(): () -> ()
 	local screen = Theme.screen("MountButton", 4)

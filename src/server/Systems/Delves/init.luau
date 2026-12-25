@@ -70,6 +70,7 @@ local function wire(inst: Instance)
 	end
 	buildChest(anchor).Parent = anchor
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = PROMPT_NAME
 	prompt.ActionText = "Open"
 	prompt.ObjectText = delve.title

@@ -14,6 +14,7 @@ local HelpPrompt = {}
 
 local function build(patient: Player): ProximityPrompt
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = Limbs.HELP_PROMPT
 	prompt.ActionText = "Treat"
 	prompt.ObjectText = patient.DisplayName

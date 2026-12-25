@@ -14,6 +14,8 @@ local RunService = game:GetService("RunService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
+local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
+local Harm = require(script.Parent.Parent.Combat.Harm)
 local Limbs = require(script.Parent.Parent.Limbs)
 local PartBreaks = require(script.Parent.Parent.PartBreaks)
 local BossModel = require(script.Parent.Parent.RoamingMiniBoss.BossModel)
@@ -140,10 +142,12 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 		local damage = spec.swipeDamage * BreakRules.swipeScale(BreakRules.count(model, "Arm"))
 		for _, player in Players:GetPlayers() do
 			local theirs = Boss.target(player)
-			local victim = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+			local victim = player.Character
 			if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
-				victim:TakeDamage(damage)
-				Limbs.hit(player, damage, "Swipe", origin)
+				local dealt = Harm.deal(model, victim, damage, "weapon")
+				if dealt > 0 then
+					Limbs.hit(player, dealt, "Swipe", origin)
+				end
 			end
 		end
 	end
@@ -221,7 +225,8 @@ function Boss.fight(
 				local diff = (want - heading + math.pi) % (2 * math.pi) - math.pi
 				heading += math.clamp(diff, -TURN_RATE * dt, TURN_RATE * dt)
 				local feet = pos - Vector3.new(0, 0.5, 0)
-				local speed = spec.speed * BreakRules.speedScale(BreakRules.count(model, "Leg"))
+				local share = MovementConfig.speedShare(humanoid:GetAttribute("SpeedShare"))
+				local speed = spec.speed * share * BreakRules.speedScale(BreakRules.count(model, "Leg"))
 				local step = Vector3.new(-math.sin(heading), 0, -math.cos(heading)) * speed * dt
 				step, side = unblocked(params, feet, step, side)
 				local nx, nz = pos.X + step.X, pos.Z + step.Z

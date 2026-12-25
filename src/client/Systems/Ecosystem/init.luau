@@ -90,6 +90,9 @@ local function add(m: Model)
 	end
 	local species = m:GetAttribute("EcoSpecies") :: string
 	local look = Visuals.build(species)
+	local body = Instance.new("ObjectValue") -- effects find the visible body here (the server's model is one hidden part)
+	body.Name, body.Value = "ClientBody", look.model
+	body.Parent = m
 	active[m] = {
 		model = m,
 		look = look,
@@ -110,6 +113,10 @@ local function remove(m: Model)
 	local v = active[m]
 	if v then
 		v.look.model:Destroy()
+		local body = m:FindFirstChild("ClientBody")
+		if body then
+			body:Destroy()
+		end
 		active[m] = nil
 	end
 end
@@ -189,6 +196,10 @@ local function step(dt: number)
 				* CFrame.Angles(0, v.yaw, 0)
 				* CFrame.new(0, 0, -lunge)
 				* CFrame.Angles(pitch, 0, roll)
+			local lifted = m:GetAttribute("Lifted") -- set on this client while a storm carries it (WeaponFx/Sandstorm)
+			if typeof(lifted) == "CFrame" then
+				base = lifted
+			end
 			local faction = m:GetAttribute("EcoFaction")
 			if type(faction) == "string" and faction ~= v.faction then
 				v.faction = faction

@@ -67,6 +67,7 @@ local function addShrine(instance: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = PROMPT_NAME
 	prompt.ActionText = "Light the veil candle"
 	prompt.ObjectText = ""

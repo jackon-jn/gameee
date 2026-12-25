@@ -10,6 +10,12 @@ export type SaveKey = { key: string, owner: string, fields: { [string]: string }
 
 -- Payload types are listed in argument order; a trailing "?" marks an optional argument.
 Contract.REMOTES = {
+	{ name = "Abilities.Aim", direction = "toServer", payload = { "Vector3" } }, -- aim point while a key is held
+	{ name = "Abilities.Cast", direction = "toServer", payload = { "number", "string", "Vector3" } }, -- slot 1-4, "down" | "up" | "throw" | "lob" | "away", aim point
+	{ name = "Abilities.Equip", direction = "toServer", payload = { "table" } }, -- four ability names
+	{ name = "Abilities.Fx", direction = "toAll", payload = { "Instance", "string", "string", "number", "table" } }, -- caster, ability, look, id, data
+	{ name = "Abilities.Loadout", direction = "toClient", payload = { "table" } }, -- the four names in use
+	{ name = "Abilities.Slot", direction = "toClient", payload = { "number", "string", "any" } }, -- slot, "cooldown" | "again" | "count" | "poor" | "stop", value
 	{ name = "BossPhases.Telegraph", direction = "toAll", payload = { "Vector3", "number", "number" } }, -- position, radius, delay
 	{ name = "Appearance.Set", direction = "toServer", payload = { "table" } }, -- the whole look: Looks.KINDS to ids, replaced by Looks.clean on the server
 	{ name = "Bloodline.Lock", direction = "toServer", payload = { "boolean" } }, -- locked: no roll can replace it
@@ -19,15 +25,19 @@ Contract.REMOTES = {
 	{ name = "BodyGear.Found", direction = "toClient", payload = { "string" } }, -- Items id a fallen enemy left
 	{ name = "BodyGear.Result", direction = "toClient", payload = { "string" } }, -- "worn", "off" or "full"
 	{ name = "BodyGear.Wear", direction = "toServer", payload = { "string", "string" } }, -- slot, Items id ("" = take it off)
+	{ name = "CharacterAnims.Crawl", direction = "toServer", payload = { "boolean" } }, -- crawling on/off, from a crouch
+	{ name = "CharacterAnims.Crouch", direction = "toServer", payload = { "boolean" } }, -- crouching on/off
+	{ name = "CharacterAnims.Look", direction = "toServer", payload = { "number", "number" } }, -- head yaw, pitch (degrees)
+	{ name = "CharacterAnims.Parkour", direction = "toServer", payload = { "string" } }, -- move kind, "" when none
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Civilians.Ask", direction = "toServer", payload = { "string", "string" } }, -- person id, "Follow" | "Carry" | "Stay"
 	{ name = "Civilians.News", direction = "toClient", payload = { "string", "number" } }, -- "Warned" | "Wanted" | "Arrested" | "Paid" | "Rescued", gold
 	{ name = "Civilians.PayFine", direction = "toServer", payload = {} },
-	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- on/off
-	{ name = "Combat.Cast", direction = "toAll", payload = { "Model", "string", "Vector3", "Vector3" } }, -- caster, effect, from, direction or end
-	{ name = "Combat.Hit", direction = "toAll", payload = { "Model", "Model", "string", "number" } }, -- attacker, target, weapon, combo step (0 = skill)
-	{ name = "Combat.Punch", direction = "toServer", payload = {} },
-	{ name = "Combat.Skill", direction = "toServer", payload = { "Vector3" } }, -- aim
+	{ name = "Combat.Aim", direction = "toServer", payload = { "Vector3" } }, -- which way the next shot goes (unit)
+	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- bare-hand block on/off
+	{ name = "Combat.Hit", direction = "toAll", payload = { "Instance", "Instance", "string", "number" } }, -- attacker, target, weapon, step (0 = burst, -1 = a passive's extra hit)
+	{ name = "Combat.Punch", direction = "toServer", payload = {} }, -- an empty-handed click
+	{ name = "Combat.Shot", direction = "toAll", payload = { "Instance", "string", "number", "Vector3", "boolean" } }, -- thrower, weapon, step, way (unit), full power
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
 	{ name = "Crafting.Made", direction = "toClient", payload = { "string", "string" } }, -- recipe id, "made", "materials", "full", "hub" or "ground"
@@ -149,11 +159,13 @@ Contract.REMOTES = {
 	{ name = "Waystones.Unlocked", direction = "toClient", payload = { "string" } }, -- label
 	{ name = "World.Lightning", direction = "toAll", payload = { "Vector3" } },
 	{ name = "ZoneDiscovery.Entered", direction = "toClient", payload = { "string", "boolean" } }, -- id, first
+	{ name = "WeaponLab.Pick", direction = "toServer", payload = { "string" } }, -- weapon style id, "" puts it away (temporary test tool)
 } :: { Remote }
 
 -- One top-level key per system, written only by its owner. PlayerData itself owns "PlayerData".
 Contract.SAVE = {
 	{ key = "PlayerData", owner = "PlayerData", fields = { version = "number" } },
+	{ key = "Abilities", owner = "Abilities", fields = { loadout = "{ string }" } }, -- the four abilities on Q E R F
 	{
 		key = "Appearance",
 		owner = "Appearance",

@@ -37,7 +37,6 @@ local GROUPS: { { title: string, words: { string } } } = {
 			"camera",
 			"dash",
 			"sprint",
-			"glide",
 			"crouch",
 			"crawl",
 			"stag",
@@ -48,7 +47,10 @@ local GROUPS: { { title: string, words: { string } } } = {
 			"jump",
 		},
 	},
-	{ title = "Combat and skills", words = { "attack", "skill", "hotbar", "use item" } },
+	{
+		title = "Combat and skills",
+		words = { "attack", "block", "abilit", "skill", "hotbar", "use item", "first aid" },
+	},
 	{ title = "Interface", words = {} },
 }
 
@@ -56,8 +58,8 @@ local GROUPS: { { title: string, words: { string } } } = {
 local TOUCH = {
 	{ "Drag on the left", "Move" },
 	{ "Drag on the right", "Turn the camera" },
-	{ "Arrow up", "Jump; again in the air: double jump, then glide" },
-	{ "Two chevrons", "Dash, hold to sprint" },
+	{ "Arrow up", "Jump; again in the air: double jump" },
+	{ "Two chevrons", "Dash" },
 	{ "Crossed swords", "Attack" },
 	{ "Round buttons", "Skills" },
 	{ "Square buttons", "Hotbar" },

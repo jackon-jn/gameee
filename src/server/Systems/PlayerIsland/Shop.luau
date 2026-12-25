@@ -85,6 +85,7 @@ function Shop.attach(isle: any)
 	local part = isle.counter.model.PrimaryPart
 	part:SetAttribute("IslandShop", isle.owner.UserId)
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Browse shop"
 	prompt.ObjectText = isle.owner.DisplayName .. "'s shop"
 	prompt.HoldDuration = 0

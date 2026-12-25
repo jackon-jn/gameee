@@ -1,7 +1,7 @@
 --!strict
 -- Visual-only sea round the continent, open to the horizon on every side (#53): ocean tiles with scrolling waves and
 -- the abyssal rift with its whirlpool and sunken ruins; near any coast the terrain water turns turquoise, the sun
--- glints on it by day, and swimmers leave a foam wake. All client-local, built once in start().
+-- glints on it by day, and surfers leave a foam wake. All client-local, built once in start().
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

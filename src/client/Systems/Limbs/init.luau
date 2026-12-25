@@ -1,6 +1,6 @@
 --!strict
 -- The player's own injuries (docs/MVP-SPEC.md "Limb injuries"): break feedback, the limb figure by the HP bar and the
--- first-aid key (J, DPadLeft, or a tap on the figure). Pose, Dressing and Blood show everyone's injuries on and behind
+-- first-aid key (U, or a tap on the figure). Pose, Dressing and Blood show everyone's injuries on and behind
 -- their bodies. The server decides every state; this only reads character attributes, asks for a splint or bandage, and
 -- words or hides the help prompts.
 local GuiService = game:GetService("GuiService")
@@ -20,7 +20,7 @@ local ScreenFeel = require(script.Parent.Parent.FireballFx.Feel)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
-local KEYS = { Enum.KeyCode.J, Enum.KeyCode.DPadLeft }
+local KEYS = { Enum.KeyCode.U }
 local NAMES = {
 	LeftArm = "Left arm",
 	RightArm = "Right arm",
@@ -53,10 +53,7 @@ local function advice(): string
 		return if hurt then "Rest in the hub to heal" else ""
 	end
 	local input = UserInputService.PreferredInput
-	local key = if input == Enum.PreferredInput.Touch
-		then "Tap"
-		elseif input == Enum.PreferredInput.Gamepad then "DPadLeft"
-		else "J" -- not GetStringForKeyCode: it answers in Hangul while a Korean keyboard is active
+	local key = if input == Enum.PreferredInput.Touch then "Tap" else "U" -- not GetStringForKeyCode: it answers in Hangul while a Korean keyboard is active
 	return if status(limb) == "Broken"
 		then `{key}: splint ({supply("Splints")})`
 		else `{key}: bandage ({supply("Bandages")})`

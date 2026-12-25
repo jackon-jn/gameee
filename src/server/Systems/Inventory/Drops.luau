@@ -71,6 +71,7 @@ local function makeSack(player: Player, itemId: string, at: Vector3): Sack
 	part.Position = at + Vector3.yAxis * 0.5
 	part:SetAttribute("Owner", player.UserId)
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Pick up"
 	prompt.RequiresLineOfSight = false
 	prompt.MaxActivationDistance = SHARE_WITHIN

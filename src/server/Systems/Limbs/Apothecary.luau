@@ -44,6 +44,7 @@ local function open(anchor: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = `Buy first-aid kit ({Limbs.KIT_PRICE} gold)`
 	prompt.ObjectText = `{LOOK.name} {LOOK.title}`
 	prompt.HoldDuration = Limbs.KIT_HOLD

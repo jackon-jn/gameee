@@ -1820,6 +1820,7 @@ local function attachKiosk(inst: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "MapPrompt"
 	prompt.ActionText = "Open map"
 	prompt.ObjectText = "World map"

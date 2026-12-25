@@ -19,7 +19,7 @@ local KEYS = {
 	{ "Gallop", "Shift", "L3" },
 	{ "Jump", "Space", "A" },
 	{ "Look back", "Tab", "R3" },
-	{ "Get off", "R", "B" },
+	{ "Get off", "Y", "B" },
 }
 
 local Hud = {}

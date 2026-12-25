@@ -141,3 +141,106 @@ Tome menu looks (`src/shared/Looks.luau`):
 |---|---|
 | Hair | 26658141, 62743701, 63690008, 376548738, 62724852, 376526888, 62234425 |
 | Faces | `rbxasset://textures/face.png`, 144080495, 12145059, 31117192, 23931977, 25165947, 15431991, 8329438 |
+
+## Sword motion (CC0 1.0)
+
+| What we use | Source | Author | URL |
+|---|---|---|---|
+| Sword stance, leap, flip and the thrust that starts the soul drain in `src/shared/SwordClips.luau`, converted to R6 by `scripts/retarget.py` | Mesh2Motion animation library (its readme: "All 3d models, blend files, rigs, animations CC0 1.0"; the app's code is MIT and is not used) | Mesh2Motion | https://github.com/Mesh2Motion/mesh2motion-app |
+| Rising cut, turning cut, slide, the cuts that end the slide and the drain, and the block in `src/shared/SwordClips.luau`, converted the same way | Universal Animation Library 1 and 2, free Standard version (CC0 1.0, `License.txt` in the download; not the QAL named at the top of this file) | Quaternius | https://quaternius.itch.io |
+
+## Movement motion
+
+| What we use | Source | Author | URL |
+|---|---|---|---|
+| Slide start, loop and end in `src/shared/FlowClips.luau`, converted to R6 by `scripts/retarget.py` | Universal Animation Library 2, free Standard version (CC0 1.0) | Quaternius | https://quaternius.itch.io |
+| Sprint start and the kick of the dash in the same file | Made with Kimodo from a text description (not CC0) | generated for this game | - |
+
+## Free Roblox pack, no licence text stated
+
+| What we use | Source | Author | URL |
+|---|---|---|---|
+| Character keyframes in `src/shared/MoveClips.luau`: idle, walk, run, crouch, crouch walk, jump, fall, three landings, climb | "[Free] Movement System (Ultimate Version)", an R6 movement pack | Arczi | https://www.youtube.com/watch?v=Z4DXHUX37aA |
+| Fist keyframes in `src/shared/FistClips.luau`: idle, walk, run, equip, two punches, lunge, block, block hit, guard break, two hurt clips | "Arczis Combat System", an R6 fist combat pack (the hit numbers in `src/shared/Weapons.luau` follow it too) | Arczi | file `Arczis Combat System.rbxm`; no page recorded |
+
+From the movement pack also come: the sound id lists and loudness in `src/shared/StepSounds.luau`, the crouch, get-up and heartbeat sound ids, the camera, fall and death numbers in `src/shared/BodyConfig.luau`, the particle, vignette and damage image ids, and the look of the pixel bars and the death screen. The code is our own, rewritten from the pack's scripts; the sounds and images are used by their Roblox asset ids. Left out: its water steps and death sound (taken from other works) and its fall sounds (private).
+
+The author gives the movement pack away for free; neither pack states a licence. Ask the author before a use that goes beyond playing these animations in the game.
+
+## Free to use, credited
+
+| What | Author | Asset ID | Source |
+|---|---|---|---|
+| Realistic explosion flipbook 8x8 (fire abilities) | aehser | 17040521870 | https://devforum.roblox.com/t/3035597 |
+
+## Sounds from the Roblox Creator Store (drawn weapons)
+
+Used by asset id, not copied into this repo. The ids are in `src/client/FireballFx/Kit.luau`, under "drawn weapons".
+
+| Sounds | Asset ids |
+|---|---|
+| Electric zaps | 9116277954, 9116279561, 9116276961 |
+| Sheet of fire | 9114438764 |
+| Surf and splash | 9119679789, 9119681553, 9120605532 |
+| Gong | 9116696053 |
+| Arrow hits | 9113161719, 9113161406, 9113161553 |
+| Crow caw | 5829815715 |
+| Sunrise music | 9042181389 |
+
+## Sounds from the Roblox Creator Store (soul sword)
+
+Sounds that other users uploaded to Roblox and made public, used by asset id, not copied into this repo. **Their pages state no licence, and some are named after anime or other games, so they may be ripped. Settle or replace them before a public release.**
+
+| Sounds | Asset ids |
+|---|---|
+| Light swing (`soul_swing`) | 133436290358534, 138014509774522, 138556725992332 |
+| Heavy swing (`soul_swing_heavy`) | 78598828697350, 121823203989463, 81594066943119 |
+| Souls behind a cut (`soul_wail`) | 85693109073392, 131328133975275, 136511326176842 |
+| Blade goes in (`soul_hit`), block (`soul_block`) | 645750958, 645747150, 92188315735827 |
+| Body hit (`soul_body`) | 122807854096852, 130317448284348 |
+| Weight (`soul_thump`, `soul_boom`) | 304448425, 506251159 |
+| Soul slammed back (`soul_slam`) | 135248511195539 |
+| Soul torn out (`soul_breath`) | 114989963690677, 106851677311535 |
+| Drain and rip (`soul_rip`) | 75004553935201 |
+| First draw (`soul_summon`) | 84776922377730 |
+
+### Sun Spear staff
+
+The same rule as above for the uploads of other users. The ones marked PSE are from Roblox's licensed library (Pro Sound Effects).
+
+| Sounds | Asset ids |
+|---|---|
+| Loose sand (`sand_hiss`) | PSE 9118772469, 9118771837, 9118771856 |
+| Sand bursts (`sand_hit`) | 91206566932628, PSE 9118771859 |
+| Gust of the storm (`sand_gust`), its wind (`sand_wind`) | 119573908217733, 123812440037767 |
+| Heavy swing (`sand_whoosh`) | 131736093835665 |
+| Sand rises in the first draw (`sand_rise`) | 138478996666049 |
+| Stones come down (`sand_rumble`) | PSE 9125893431 |
+| The giant spear lands (`sand_strike`) | 101966110139059 |
+
+## Design
+
+The soul sword and its crown (`art/soulsword/`, our own Blender models) follow Riot Games' design of Viego and his Blade of the Ruined King in League of Legends. **To be changed before a public release.**
+
+The Sun Spear staff (`art/sunspear/`, our own Blender model) follows Riot Games' design of Azir's staff in League of Legends; the hourglass is our own. **To be changed before a public release.**
+
+## Soul sword: crown and player aura (effects)
+Copied for now, **to be changed before a public release**. The textures are used by their Roblox asset id, and neither file states a licence.
+
+| Part | Source |
+|---|---|
+| Wisps of the crown, idea and textures | `Aura_FlameCrown` in "vfx place", FWJ Studios Discord |
+| Rings round the crown, idea only | Illusionary Crown VFX by virtuall, https://www.youtube.com/watch?v=xpqNEdZu5b8 |
+| Flame aura that flashes when the sword is drawn, idea and textures | `SSJ` and `SSJCharge` in "A Ton Of VFX", FWJ Studios Discord |
+
+## Ability sounds (own work)
+
+Made from scratch by `art/abilities/sounds/build.py` (synthesis, no samples). No third-party audio.
+
+## Sun Spear: sandstorm (effects)
+Copied for now, **to be changed before a public release**. Used by their Roblox asset id; the file states no licence.
+
+| Part | Source |
+|---|---|
+| Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
+| Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |

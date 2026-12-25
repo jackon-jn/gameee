@@ -150,6 +150,7 @@ function grow(patch: HerbData.Patch, standing: Standing, regrown: boolean)
 	prompt.ActionText = "Gather"
 	prompt.ObjectText = "Herb"
 	prompt.HoldDuration = HerbData.HOLD
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.MaxActivationDistance = HerbData.REACH
 	prompt.RequiresLineOfSight = false
 	prompt.Triggered:Connect(function(player)

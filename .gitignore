@@ -30,3 +30,5 @@ graphify-out/
 
 # generated SFX renders
 build/
+/art/abilities/png/
+/art/abilities/sounds/out/

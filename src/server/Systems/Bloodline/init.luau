@@ -129,6 +129,7 @@ local function setup(inst: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "BloodlinePrompt"
 	prompt.ActionText = "Reroll bloodline"
 	prompt.ObjectText = `{Bloodlines.REROLL_COST} gold`

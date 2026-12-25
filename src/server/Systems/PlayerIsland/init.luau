@@ -207,6 +207,7 @@ local function buildBase(isle: any)
 	plane.CanCollide = false
 	plane.Transparency = 0.35
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Return to Aevrathos"
 	prompt.ObjectText = "Island portal"
 	prompt.HoldDuration = 0.4
@@ -445,6 +446,7 @@ local function setupHubPortal(inst: Instance)
 	spot.Position = Vector3.new(0, 4 - part.Size.Y / 2, 0)
 	spot.Parent = part
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "IslandPrompt"
 	prompt.ActionText = "Sky islands"
 	prompt.ObjectText = "Island portal"
@@ -466,6 +468,7 @@ local function setupSkyGate(inst: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "SkyGatePrompt"
 	prompt.ActionText = "Return to Aevrathos"
 	prompt.ObjectText = "Sky gate"

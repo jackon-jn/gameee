@@ -234,6 +234,7 @@ local function decorateZipline(part: Instance)
 		return
 	end
 	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.Name = "RidePrompt"
 	prompt.ActionText = "Ride"
 	prompt.ObjectText = ""
