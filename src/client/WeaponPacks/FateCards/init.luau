@@ -104,7 +104,7 @@ local pack = {
 			return right * v.X + view.UpVector * v.Y
 		end
 		if step == 5 then -- the two bows cross above their middle: the crossing belongs on the chest
-			place -= view.UpVector * 1.4 * big
+			place -= view.UpVector * 0.7 * big
 		end
 		for i, cut in cuts do
 			if i > 1 and not first then

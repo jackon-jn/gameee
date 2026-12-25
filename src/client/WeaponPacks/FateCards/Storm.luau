@@ -69,7 +69,7 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 	if up.Y < 0 then
 		up = -up
 	end
-	Kit.flash(middle + Vector3.new(0, 3, 0), Stage.EMBER, s * 1.6)
+	Kit.flash(middle + Vector3.new(0, 3, 0), Stage.GOLD, s)
 	Voice.slam(at)
 	for i = 1, 9 do
 		local name = `Shard{i}`

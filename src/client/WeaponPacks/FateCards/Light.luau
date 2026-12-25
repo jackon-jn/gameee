@@ -25,6 +25,9 @@ local CUT: { Layer } = {
 	{ color = HOT, wide = 0.3, emission = 0.8, brightness = 2.6, offset = 0.3 },
 }
 
+local GROWN = 1.2 -- how long a cut is at its end, compared with its start
+local ABOVE = 0.5 -- studs: the lowest point of a cut stays this far over the ground, clear of the soil
+
 local function make(layers: { Layer }, lift: number): Beams
 	local part = Kit.part("Stroke")
 	part.CFrame = CFrame.new()
@@ -94,12 +97,28 @@ function Light.comet(wide: number, long: number, where: (t: number) -> Vector3):
 	}
 end
 
+-- How much of a cut's half (1 = all of it) fits between `at` and the ground when it has grown to its full length.
+local function room(at: Vector3, half: Vector3, bow: Vector3): number
+	local far = half * GROWN
+	local drop = math.max(-far.Y, 0) + math.max(bow.Y, 0) * GROWN
+	if far.Y > -0.5 then -- a flat cut stays over the ground by itself
+		return 1
+	end
+	local under = Kit.floor(at)
+	local there = Kit.floor(Vector3.new(at.X + far.X, at.Y, at.Z + far.Z))
+	local ground =
+		math.max(if under then under.position.Y else -math.huge, if there then there.position.Y else -math.huge)
+	return math.clamp((at.Y - ground - ABOVE) / drop, 0.3, 1)
+end
+
 -- One cut: a bow with a point at each end through `at`. `way` runs along it, `bow` is how far its middle stands out.
 -- Both must lie across the line of sight: a beam turns to the eye by itself, so halves that run at the eye come apart.
--- It is there at once, grows a little and thins out.
+-- It is there at once, grows a little and thins out. A half that would run into the ground is a shorter piece of the
+-- same bow, so it still ends in a point above the soil.
 function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: number, lift: number)
 	local half, long = way.Unit, way.Magnitude / 2
 	local right, left = make(CUT, lift), make(CUT, lift)
+	local short = { room(at, half * long, bow), room(at, -half * long, bow) }
 	Stage.run(life, function(t)
 		local grown = 0.55 + 0.45 * Stage.ease(t, -0.02, 0.05) + 0.2 * t / life
 		local thin = wide * (1 - Stage.ease(t, life * 0.3, life))
@@ -116,10 +135,12 @@ function Light.cut(at: Vector3, way: Vector3, bow: Vector3, wide: number, life: 
 		for i, beams in { right, left } do
 			beams.list[1].beam.Transparency = dark
 			local side = if i == 1 then half else -half
-			local reach = middle + side * h - b
+			local k = short[i]
+			local run, bend = h * k, b * k * k
+			local reach = middle + side * run - bend
 			-- a parabola's half as a beam: both bends point at the spot half way out on the level of the middle
 			-- it begins a hair on the other side: the halves overlap, so no seam is seen from close by
-			lay(beams, middle - side * h * 0.01, side * h * 0.36, reach, (side * h / 2 - b) * (2 / 3), thin, 0)
+			lay(beams, middle - side * run * 0.01, side * run * 0.36, reach, (side * run / 2 - bend) * (2 / 3), thin, 0)
 		end
 	end, function()
 		right.part:Destroy()
