@@ -248,21 +248,21 @@ local LIST: { { any } } = {
 		},
 	},
 	{
-		"Footstep grass (candidate)",
+		"Footstep grass (stand-in)",
 		1,
 		{
-			{ 9120062862, "Tip Toe Of Object Onto Grass 7 (SFX)", false },
-			{ 9120062559, "Tip Toe Of Object Onto Grass 1 (SFX)", false },
-			{ 9120063929, "Tip Toe Of Object Onto Grass 22 (SFX)", false },
+			{ 9120062862, "stand-in: Tip Toe Of Object Onto Grass 7 (SFX)", false },
+			{ 9120062559, "stand-in: Tip Toe Of Object Onto Grass 1 (SFX)", false },
+			{ 9120063929, "stand-in: Tip Toe Of Object Onto Grass 22 (SFX)", false },
 		},
 	},
 	{
-		"Footstep dirt (candidate)",
+		"Footstep dirt (stand-in)",
 		1,
 		{
-			{ 9118686853, "Rocks Dirt Impacts In Ground 30 (SFX)", false },
-			{ 9118686201, "Rocks Dirt Impacts In Ground 23 (SFX)", false },
-			{ 9118687051, "Rocks Dirt Impacts In Ground 34 (SFX)", false },
+			{ 9118686853, "stand-in: Rocks Dirt Impacts In Ground 30 (SFX)", false },
+			{ 9118686201, "stand-in: Rocks Dirt Impacts In Ground 23 (SFX)", false },
+			{ 9118687051, "stand-in: Rocks Dirt Impacts In Ground 34 (SFX)", false },
 		},
 	},
 	{
@@ -275,30 +275,30 @@ local LIST: { { any } } = {
 		},
 	},
 	{
-		"Footstep wood (candidate)",
+		"Footstep wood (stand-in)",
 		1,
 		{
-			{ 9120879234, "Wood Grab Muted Thuds 1 (SFX)", false },
-			{ 9120880067, "Wood Grab Muted Thuds 15 (SFX)", false },
-			{ 9120880314, "Wood Grab Muted Thuds 17 (SFX)", false },
+			{ 9120879234, "stand-in: Wood Grab Muted Thuds 1 (SFX)", false },
+			{ 9120880067, "stand-in: Wood Grab Muted Thuds 15 (SFX)", false },
+			{ 9120880314, "stand-in: Wood Grab Muted Thuds 17 (SFX)", false },
 		},
 	},
 	{
-		"Footstep sand (candidate)",
+		"Footstep sand (stand-in)",
 		1,
 		{
-			{ 9118768193, "Sand Impacts 5 (SFX)", false },
-			{ 9118768256, "Sand Impacts 4 (SFX)", false },
-			{ 9118767941, "Sand Impacts 3 (SFX)", false },
+			{ 9118768193, "stand-in: Sand Impacts 5 (SFX)", false },
+			{ 9118768256, "stand-in: Sand Impacts 4 (SFX)", false },
+			{ 9118767941, "stand-in: Sand Impacts 3 (SFX)", false },
 		},
 	},
 	{
-		"Footstep snow (candidate)",
+		"Footstep snow (stand-in)",
 		1,
 		{
-			{ 9125965076, "Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
-			{ 9125965499, "Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
-			{ 9125965296, "Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
+			{ 9125965076, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
+			{ 9125965499, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
+			{ 9125965296, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
 		},
 	},
 	{

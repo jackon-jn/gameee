@@ -216,21 +216,21 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 |  | 9117277530 | Pencil Scribbling 3 (SFX) | ProSoundEffects | 7 |
 |  | 9117277300 | Pencil Scribbling 2 (SFX) | ProSoundEffects | 5 |
 
-## Footstep grass (candidate)
+## Footstep grass (stand-in)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9120062862 | Tip Toe Of Object Onto Grass 7 (SFX) | ProSoundEffects | 1 |
-|  | 9120062559 | Tip Toe Of Object Onto Grass 1 (SFX) | ProSoundEffects | 1 |
-|  | 9120063929 | Tip Toe Of Object Onto Grass 22 (SFX) | ProSoundEffects | 1 |
+|  | 9120062862 | stand-in: Tip Toe Of Object Onto Grass 7 (SFX) | ProSoundEffects | 1 |
+|  | 9120062559 | stand-in: Tip Toe Of Object Onto Grass 1 (SFX) | ProSoundEffects | 1 |
+|  | 9120063929 | stand-in: Tip Toe Of Object Onto Grass 22 (SFX) | ProSoundEffects | 1 |
 
-## Footstep dirt (candidate)
+## Footstep dirt (stand-in)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9118686853 | Rocks Dirt Impacts In Ground 30 (SFX) | ProSoundEffects | 0 |
-|  | 9118686201 | Rocks Dirt Impacts In Ground 23 (SFX) | ProSoundEffects | 0 |
-|  | 9118687051 | Rocks Dirt Impacts In Ground 34 (SFX) | ProSoundEffects | 0 |
+|  | 9118686853 | stand-in: Rocks Dirt Impacts In Ground 30 (SFX) | ProSoundEffects | 0 |
+|  | 9118686201 | stand-in: Rocks Dirt Impacts In Ground 23 (SFX) | ProSoundEffects | 0 |
+|  | 9118687051 | stand-in: Rocks Dirt Impacts In Ground 34 (SFX) | ProSoundEffects | 0 |
 
 ## Footstep cobble (candidate)
 
@@ -240,29 +240,29 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 |  | 9114523351 | Foot Stomp 2 (SFX) | ProSoundEffects | 0 |
 |  | 9114523345 | Foot Stomp 3 (SFX) | ProSoundEffects | 0 |
 
-## Footstep wood (candidate)
+## Footstep wood (stand-in)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9120879234 | Wood Grab Muted Thuds 1 (SFX) | ProSoundEffects | 2 |
-|  | 9120880067 | Wood Grab Muted Thuds 15 (SFX) | ProSoundEffects | 1 |
-|  | 9120880314 | Wood Grab Muted Thuds 17 (SFX) | ProSoundEffects | 1 |
+|  | 9120879234 | stand-in: Wood Grab Muted Thuds 1 (SFX) | ProSoundEffects | 2 |
+|  | 9120880067 | stand-in: Wood Grab Muted Thuds 15 (SFX) | ProSoundEffects | 1 |
+|  | 9120880314 | stand-in: Wood Grab Muted Thuds 17 (SFX) | ProSoundEffects | 1 |
 
-## Footstep sand (candidate)
-
-| | id | title | creator | s |
-|---|---|---|---|---|
-|  | 9118768193 | Sand Impacts 5 (SFX) | ProSoundEffects | 1 |
-|  | 9118768256 | Sand Impacts 4 (SFX) | ProSoundEffects | 1 |
-|  | 9118767941 | Sand Impacts 3 (SFX) | ProSoundEffects | 1 |
-
-## Footstep snow (candidate)
+## Footstep sand (stand-in)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9125965076 | Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 1 |
-|  | 9125965499 | Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 1 |
-|  | 9125965296 | Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 2 |
+|  | 9118768193 | stand-in: Sand Impacts 5 (SFX) | ProSoundEffects | 1 |
+|  | 9118768256 | stand-in: Sand Impacts 4 (SFX) | ProSoundEffects | 1 |
+|  | 9118767941 | stand-in: Sand Impacts 3 (SFX) | ProSoundEffects | 1 |
+
+## Footstep snow (stand-in)
+
+| | id | title | creator | s |
+|---|---|---|---|---|
+|  | 9125965076 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 1 |
+|  | 9125965499 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 1 |
+|  | 9125965296 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 2 |
 
 ## Footstep water (candidate)
 
