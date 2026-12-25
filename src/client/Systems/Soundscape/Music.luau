@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
+local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
@@ -89,7 +90,7 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 		eclipse = type(eclipse) == "number" and eclipse >= 0.5,
 		arriving = Players.LocalPlayer:GetAttribute("FirstArrival") == true,
 		noctis = zone ~= nil and NOCTIS[zone.id] == true,
-		capital = inCapital,
+		capital = inCapital and CloudAtmosphereConfig.groundShare(at.Y) > 0.5, -- not on the sky isles above
 		night = night,
 	})
 	if wanted then
