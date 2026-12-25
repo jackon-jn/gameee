@@ -178,13 +178,13 @@ function pack.hit(held: Held, target: Model, at: Vector3, step: number, _stab: b
 	local tilt = CFrame.fromAxisAngle(root.CFrame.LookVector, rng:NextNumber(-0.16, 0.16))
 	local way = tilt:VectorToWorldSpace(Cut.across(root, step))
 	local size2 = math.clamp(tall / 5, 1, 1.8)
-	grown[root], met[root] = size2 ^ 0.6, os.clock()
+	grown[root], met[root] = math.clamp(tall / 5, 1, 2.6) ^ 0.6, os.clock()
 	Cut.star(spot, (if big then 5 else 3.8) * size2, false)
 	Cut.slivers(spot, way * 34, (if big then 9 else 6) * held.scale)
 	Cut.flash(target, 0.05)
 	Cut.debt(function()
 		return if target.Parent then Cut.box(target) + offset else spot
-	end, way, (if big then 17 else 13) * size2, (if big then 0.42 else 0.32) * size2, WAITS, 12 * held.scale)
+	end, way, (if big then 17 else 13) * size2, (if big then 0.42 else 0.32) * size2 ^ 0.3, WAITS, 12 * held.scale)
 	task.delay(WAITS, function()
 		if target.Parent then
 			Cut.flash(target, nil, big)

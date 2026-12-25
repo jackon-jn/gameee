@@ -129,8 +129,16 @@ function Cut.flash(target: Model, seconds: number?, strong: boolean?)
 	DebrisService:AddItem(light, (seconds or 0) + fade + 0.05)
 end
 
+-- Middle and size of a body. A person is measured by their root part: the box of the whole character would hold the weapon
+-- in their hand too, and every cut would land beside them.
 function Cut.box(target: Model): (Vector3, Vector3)
-	local frame, size = Souls.bodyOf(target):GetBoundingBox()
+	local body = Souls.bodyOf(target)
+	local root = body:FindFirstChild("HumanoidRootPart")
+	if root and root:IsA("BasePart") then
+		local tall = root.Size.Y * 2.5
+		return root.Position - Vector3.yAxis * tall * 0.1, Vector3.new(tall * 0.8, tall, tall * 0.4)
+	end
+	local frame, size = body:GetBoundingBox()
 	return frame.Position, size
 end
 
@@ -303,11 +311,15 @@ end
 
 -- A long cut -----------------------------------------------------------------------------------------------------------
 
--- 1 for a cut far from the camera, down to 0.12 for one that runs right past it, so that none fills the view.
+-- 1 for a cut far from the camera, down to 0.1 for one that runs right past it, so that none fills the view. One that
+-- points at the camera is thinner too: seen along its length it would be a plank and not a cut.
 function Cut.away(at: Vector3, way: Vector3, half: number): number
 	local eye = workspace.CurrentCamera.CFrame.Position
 	local nearest = at + way * math.clamp((eye - at):Dot(way), -half, half)
+	local far = eye - at
+	local pointed = if far.Magnitude > 0.1 then math.abs(far.Unit:Dot(way)) else 0
 	return math.clamp(((nearest - eye).Magnitude - 0.8) / 10, 0.1, 1)
+		* (1 - 0.65 * math.clamp((pointed - 0.35) / 0.45, 0, 1))
 end
 
 -- A cut that waits and lands: `length` studs along `way` (a unit vector), its middle at `middle()`. It shoots out, hangs

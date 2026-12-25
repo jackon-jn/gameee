@@ -86,11 +86,11 @@ function Images.stand(char: Model, step: number, frame: CFrame, lands: number, g
 	end
 	local function place(at: CFrame)
 		-- one that rushes past the camera would fill the view
-		local near = (at.Position - workspace.CurrentCamera.CFrame.Position).Magnitude < 7
-		light.Enabled = not near
+		local clear = math.clamp(((at.Position - workspace.CurrentCamera.CFrame.Position).Magnitude - 7) / 4, 0, 1)
+		light.Enabled = clear > 0.5
 		for _, limb in parts do
 			limb.part.CFrame = at * limb.from
-			limb.part.Transparency = if near then 1 else SEEN
+			limb.part.Transparency = 1 - (1 - SEEN) * clear
 		end
 		if blade then
 			blade.part.CFrame = Stage.at(blade, at * pose.blade, 1)

@@ -191,7 +191,7 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 		task.delay(when, function()
 			Cut.debt(function()
 				return middle
-			end, way, long, 0.3 * size ^ 0.5, lands - when, math.ceil(9 * scale))
+			end, way, long, 0.3 * size ^ 0.3, lands - when, math.ceil(9 * scale))
 			if i % 3 == 1 then
 				Cut.star(middle, 2.6 * size, false)
 			end
@@ -231,7 +231,7 @@ function Storm.call(char: Model, root: BasePart, at: Vector3, caught: { Model },
 			local tilts: { number } = if i == 1 then { 28, 146 } else { 28 }
 			for _, tilt in tilts do
 				local way = view:VectorToWorldSpace(Vector3.new(math.cos(math.rad(tilt)), math.sin(math.rad(tilt)), 0))
-				Cut.land(middle + Vector3.yAxis * 0.8, way, 34 * size, 0.55 * size, 0, 10 * scale, 2.4)
+				Cut.land(middle + Vector3.yAxis * 0.8, way, 34 * size ^ 0.7, 0.5 * size ^ 0.3, 0, 10 * scale, 2.4)
 			end
 		end
 		for i = 1, 10 do
