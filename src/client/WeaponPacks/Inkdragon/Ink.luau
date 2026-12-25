@@ -138,41 +138,35 @@ function Ink.sight(studs: number): number
 	return math.clamp(if ViewAngle.first() then (studs - 1.5) / 1.5 else (studs - 4) / 3, 0, 1)
 end
 
--- How thick a brush line through `spots` is at each of them, 0..1, as `eye` sees it: widest at three fifths of the way, as
--- where a brush is pressed down, and out to a point at both ends. Where the way runs at the eye or away from it, a ribbon
--- turns back on itself in a blunt knob with a hook. So the line ends in a point before that, and what comes after is a line
--- of its own, or nothing when it is short.
-function Ink.brush(spots: { Vector3 }, eye: Vector3): { number }
-	local seen, open, most = {}, {}, 0
-	for i = 2, #spots do
-		local step = spots[i] - spots[i - 1]
-		seen[i] = step:Cross((eye - spots[i]).Unit).Magnitude
-		open[i] = seen[i] / math.max(step.Magnitude, 1e-4)
-		most = math.max(most, open[i])
-	end
-	local lines, longest, from = {}, 0, 1
-	for i = 2, #spots + 1 do
-		if i > #spots or open[i] < 0.45 * most then
-			local long = 0
-			for k = from + 1, i - 1 do
-				long += seen[k]
-			end
-			if long > 0 then
-				table.insert(lines, { from, i - 1, long })
-				longest = math.max(longest, long)
-			end
-			from = i
+-- How wide a brush line through `spots` is at each of them, at most `full`, as `eye` sees it: widest at three fifths of the
+-- way, as where a brush is pressed down, and out to a point at both ends. A ribbon wider than its own bend folds over into a
+-- blunt knob, as where the way turns towards the eye. So it runs thin into such a bend and thin out of it, like a flick.
+function Ink.brush(spots: { Vector3 }, eye: Vector3, full: number): { number }
+	local count = #spots
+	local seen, most, flat = { 0 }, table.create(count, math.huge), Vector3.zero
+	local long = 0
+	for i = 2, count do
+		local step, look = spots[i] - spots[i - 1], (eye - spots[i]).Unit
+		local now = step - look * step:Dot(look)
+		seen[i] = now.Magnitude
+		if i > 2 and flat.Magnitude > 1e-4 and now.Magnitude > 1e-4 then
+			most[i - 1] = 0.9 * (flat.Magnitude + now.Magnitude) / 2 / math.max(flat:Angle(now), 1e-3)
 		end
+		long += now.Magnitude
+		flat = now
 	end
-	local thick = table.create(#spots, 0)
-	for _, line in lines do
-		local gone, size = 0, math.clamp((line[3] / longest - 0.35) / 0.4, 0, 1)
-		for k = line[1], line[2] do
-			gone += if k > line[1] then seen[k] / line[3] else 0
-			thick[k] = size * math.max(math.sin(math.pi * math.min(gone, 1) ^ 1.357), 0) ^ 0.9
-		end
+	for i = 2, count do
+		most[i] = math.min(most[i], most[i - 1] + 0.45 * seen[i])
 	end
-	return thick
+	for i = count - 1, 1, -1 do
+		most[i] = math.min(most[i], most[i + 1] + 0.45 * seen[i + 1])
+	end
+	local gone, wide = 0, {}
+	for i = 1, count do
+		gone += seen[i] / math.max(long, 1e-3)
+		wide[i] = math.min(full * math.max(math.sin(math.pi * math.min(gone, 1) ^ 1.357), 0) ^ 0.9, most[i])
+	end
+	return wide
 end
 
 -- Lays `strip` as one closed ribbon over the part `tail`..`head` (0..1) of `path`, turned to `eye` and running out to a
@@ -216,7 +210,7 @@ function Ink.ribbon(
 	local look = (eye - half).Unit
 	local seen = (half - start):Cross(look).Magnitude + (last - half):Cross(look).Magnitude
 	local full = math.min(width * math.min(span * 2, 1), seen * 0.2)
-	local thick = Ink.brush(spots, eye)
+	local thick = Ink.brush(spots, eye, full)
 	local side = Vector3.yAxis
 	for i = 0, count do
 		local s = tail + span * i / count
@@ -227,7 +221,7 @@ function Ink.ribbon(
 		side = if across.Magnitude > 1e-3 then across.Unit else side
 		local frame = CFrame.fromMatrix(at, -along, side * strip.flip)
 		local size = tangent.Magnitude * span / count / 3
-		local wide = full * thick[i + 1]
+		local wide = thick[i + 1]
 		if i > 0 then
 			local beam = strip.beams[i]
 			strip.nodes[i * 2].CFrame = frame
