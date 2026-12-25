@@ -238,6 +238,7 @@ local function layout()
 		rowUp = bar.bottom + bar.slot + bar.gap
 	end
 	for id, view in views do
+		view.count.Visible = view.count.Text ~= "" and not riding
 		view.key.Text = if gamepad then view.def.pad else view.def.key
 		view.key.Visible = not touch
 		view.cost.Position = if touch then UDim2.new(0, 0, 1, -14) else UDim2.fromOffset(0, 2) -- a small circle's name reaches the top
@@ -436,8 +437,9 @@ function CombatHud.setCount(slotId: string, text: string?)
 	local view = views[slotId]
 	if view then
 		view.count.Text = text or ""
-		view.count.Visible = text ~= nil and text ~= ""
-		view.cost.Visible = not view.count.Visible -- they share the top rim
+		local empty = view.count.Text == ""
+		view.count.Visible = not empty and player:GetAttribute("Riding") ~= true -- a rider's slots are put away
+		view.cost.Visible = empty -- they share the top rim
 	end
 end
 

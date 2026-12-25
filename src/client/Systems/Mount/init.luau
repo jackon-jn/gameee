@@ -364,7 +364,11 @@ local function makeInput()
 	bind(rideKeys, "GetOff", { Enum.KeyCode.Q, Enum.KeyCode.Y }, onPress(getOff))
 	padOff = bind(rideKeys, "GetOffPad", { Enum.KeyCode.ButtonB }, onPress(getOff))
 	bind(rideKeys, "Gallop", { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 }, gallop)
-	bind(rideKeys, "LookBack", { Enum.KeyCode.R, Enum.KeyCode.ButtonR3 }, lookBack)
+	local back = bind(rideKeys, "LookBack", { Enum.KeyCode.R, Enum.KeyCode.ButtonR3 }, lookBack)
+	local backKey = back:FindFirstChildOfClass("InputBinding") :: InputBinding
+	player:GetAttributeChangedSignal("KeysTaken"):Connect(function() -- R turns a piece while building on an island
+		backKey.KeyCode = if player:GetAttribute("KeysTaken") then Enum.KeyCode.None else Enum.KeyCode.R
+	end)
 	bind(rideKeys, "Rear", { Enum.KeyCode.E, Enum.KeyCode.ButtonY }, onPress(rear))
 	bind(rideKeys, "NoSurf", { Enum.KeyCode.V, Enum.KeyCode.ButtonX }, function() end) -- only kept from Surf
 	rideKeys.Parent = ReplicatedStorage

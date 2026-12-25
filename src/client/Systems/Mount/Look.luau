@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local Horse = require(script.Parent.Horse)
 local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local R6Pose = require(script.Parent.Parent.Parent.R6Pose)
@@ -50,6 +51,7 @@ type Drawn = {
 	phase: number,
 	rearedAt: number, -- os.clock
 	leap: number, -- 0 on the ground to 1 in the air
+	aloft: boolean, -- off the ground long enough for its landing to be heard
 	far: boolean, -- past the detail range, already put to stand
 	posed: Model?, -- the rider figure now seated, and in which motion
 	pose: string,
@@ -120,11 +122,12 @@ local function unseat(d: Drawn)
 end
 
 local function seat(d: Drawn, figure: Model, gait: Gait, pace: number)
-	if d.posed ~= figure or d.pose ~= gait.pose then
+	local reared = os.clock() - d.rearedAt < MountConfig.REAR_TIME -- a gait begun now would lie over the arms of the rear
+	if d.posed ~= figure or (d.pose ~= gait.pose and not reared) then
 		unseat(d)
 		d.posed, d.pose = figure, gait.pose
 	end
-	R6Pose.play(figure, gait.pose, pace)
+	R6Pose.play(figure, d.pose, pace)
 end
 
 -- How far up a rear is: 0 on four legs to 1 at its height.
@@ -188,8 +191,9 @@ local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
 
 	local hooves = (part.CFrame * d.motor.C0).Position
 	local hit = workspace:Raycast(hooves + Vector3.yAxis, Vector3.new(0, -3, 0), ground)
-	local landed = hit ~= nil and d.leap > 0.8
+	local landed = hit ~= nil and d.aloft
 	d.leap += ((if hit then 0 else 1) - d.leap) * (1 - math.exp(-AIR * dt))
+	d.aloft = hit == nil and d.leap > 0.8 -- one landing is heard once
 	local rear = rearing(d)
 
 	local before = d.phase
@@ -212,7 +216,11 @@ local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
 	d.dust.Enabled = hit ~= nil and d.speed > DUST_FROM and hit.Material ~= Enum.Material.Water
 	if hit and (landed or steps > 0) then
 		local loud = if source == Players.LocalPlayer then 1 else OTHERS
-		beat(if landed then StepSounds.land else StepSounds.step, hit, d.speed, loud)
+		if landed then
+			beat(StepSounds.land, hit, math.max(d.speed, row.trot), loud) -- a jump on the spot comes down too
+		else
+			beat(StepSounds.step, hit, d.speed, loud)
+		end
 	end
 end
 
@@ -266,6 +274,7 @@ function Look.add(source: Instance)
 		phase = 0,
 		rearedAt = -math.huge,
 		leap = 0,
+		aloft = false,
 		far = false,
 		posed = nil,
 		pose = "",
@@ -285,7 +294,9 @@ function Look.rear(player: Player)
 	end
 	d.rearedAt = os.clock()
 	R6Pose.play(figure, "RideRear", 1)
-	Sounds.play(d.row.sounds.rear, root, if player == Players.LocalPlayer then nil else OTHERS, HOOF_RANGE * 2)
+	local cry = d.row.sounds.rear
+	local loud = AudioMix.CUES[cry].volume * (if player == Players.LocalPlayer then 1 else OTHERS)
+	Sounds.play(cry, root, loud, MountConfig.DETAIL_RANGE)
 end
 
 function Look.remove(source: Instance)

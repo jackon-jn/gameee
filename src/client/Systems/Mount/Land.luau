@@ -4,6 +4,7 @@
 -- its row in Shared.MountConfig.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
@@ -119,7 +120,7 @@ function Land.step(r: Ride, held: Held, dt: number): string?
 		r.vy -= workspace.Gravity * dt
 		climb = r.vy + workspace.Gravity * dt / 2 -- the step's mean, so a slow phone jumps as high
 		if hit and r.vy < 0 then
-			climb = math.max(climb, -gap / dt) -- the last step of a fall ends on the ground, not in it
+			climb = math.max(climb, -math.max(gap, 0) / dt) -- the last step of a fall ends on the ground, not in it
 		end
 	end
 
@@ -150,7 +151,8 @@ function Land.jump(r: Ride)
 	if r.onGround and os.clock() >= r.rearing then
 		r.onGround, r.hopping = false, true
 		r.vy = r.row.jump
-		Sounds.play(r.row.sounds.jump, r.root, 0.3)
+		local cry = r.row.sounds.jump
+		Sounds.play(cry, r.root, AudioMix.CUES[cry].volume / 2)
 	end
 end
 

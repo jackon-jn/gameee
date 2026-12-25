@@ -1567,7 +1567,7 @@ A new mount of a kind that exists is one row in `MOUNTS` and a look for each of 
 | `Mount.Call` | toServer | none | owns a mount (the row's unlock attribute, or `Mounts.owned`), alive, not surfing, swimming, seated or ragdolled, 3 s since the last call, 10 s after a mount was taken away. Calls the selected mount to the player's side, or sends away one that waits within 16 studs |
 | `Mount.Ride` | toServer | boolean | true: the player's own mount is called and within 16 studs, and the checks above. false: always |
 | `Mount.Rear` | toServer | none | riding, and 2.5 s since the last rear. Stamps Player attribute `MountRear` with the server time, which the other clients play |
-| `Mount.Buy` | toServer | mount id | the mount exists, has a price and is not owned; within 24 studs of a `MountStable` part; the gold is there. Takes the gold once, then adds the mount, chooses it and saves it |
+| `Mount.Buy` | toServer | mount id | the mount exists, has a price and is not owned; not riding; within 24 studs of a `MountStable` part; the gold is there. Takes the gold once, then adds the mount, chooses it and saves it |
 | `Mount.Choose` | toServer | mount id, skin id | the mount is owned and has that skin; not riding; within 24 studs of a `MountStable` part |
 | `Mount.Stable` | toClient | what the player owns, a line to show, whether to open the window | |
 
@@ -1580,7 +1580,7 @@ A new mount of a kind that exists is one row in `MOUNTS` and a look for each of 
 - `Y` calls the mount to the player's side; a prompt only its owner sees ("Ride", T) mounts. It waits 60 s, or until its owner is 120 studs away.
 - While riding, Player attribute `Riding` is true. `MountId` and `MountSkin` say on what and, on foot, what a call would bring (absent while the player owns no mount). The server writes all three, `Riding` last. Every client draws that mount under the player, hung from the rider's root by a `Motor6D`, and seats the figure. Systems that only care whether someone rides read `Riding` alone.
 - While riding: Shift gallops, Space jumps, E rears (land mounts, on the ground, standing still for 1.4 s), holding R looks back, Q or Y gets off. Abilities are off while riding, on the client and the server, so Q, E and R are free then; on foot they are ability keys again.
-- The stable has one prompt per player: the story's "Claim rune stag" while step 4 waits for it, else "Stable", which opens the window.
+- The stable has one prompt per player: the story's "Claim rune stag" while step 4 waits for it, else "Mounts", which opens the window.
 - Hoofbeats follow the feet and take the floor's own step sounds. A mount more than 150 studs from the camera has no dust, sound or leg movement; past 350 it is not drawn.
 - Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. One ride at a time: nobody gets on while surfing, and starting to surf ends the ride.
 - Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon.
