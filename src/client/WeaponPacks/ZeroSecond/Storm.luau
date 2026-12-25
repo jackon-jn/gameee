@@ -73,6 +73,10 @@ local function stones(at: Vector3, falls: number, size: number, amount: number)
 		end
 		local angle = i * 2.4 + rng:NextNumber(-0.3, 0.3)
 		local out = Vector3.new(math.cos(angle), 0, math.sin(angle)) * rng:NextNumber(2.4, 8) * size
+		-- a stone right before the eye would hide the fight: it hangs on the far side
+		if (at + out - workspace.CurrentCamera.CFrame.Position).Magnitude < 15 then
+			out = -out
+		end
 		local high = rng:NextNumber(0.6, 4.6) * size
 		local turn = CFrame.Angles(rng:NextNumber(0, 6), rng:NextNumber(0, 6), 0)
 		local spin = rng:NextUnitVector()
