@@ -94,7 +94,7 @@ return {
 	},
 	block = { name = "Horizon", through = 0.12, cost = 28, perfect = 0.22, push = 10 },
 	-- lowest y, highest y, then the left and right edge of six even slices: the same numbers as art/dawnbreaker/clips.json
-	guard = { outline = { -1.57, 6.07, -0.49, 0.4, -0.59, 1.06, -1.18, 0.93, -1.19, 0.78, -0.79, 0.51, -0.63, 0.39 } },
+	guard = { outline = { -1.57, 6.07, -0.4, 0.49, -1.06, 0.59, -0.93, 1.18, -0.78, 1.19, -0.51, 0.79, -0.39, 0.63 } },
 	clips = require(script.Clips),
 	motion = require(script.Motion),
 	turns = require(script.Turns),
