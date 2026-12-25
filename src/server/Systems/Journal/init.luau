@@ -685,6 +685,7 @@ function Journal.start()
 	PlayerData.onLoaded(function(player: Player)
 		local j = loaded(player)
 		if j then
+			j.hunt.called = false -- that rally burns on the server they left: a dropped connection must not cost the hunt
 			publish(player, j)
 			requestSend(player)
 		end
