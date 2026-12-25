@@ -247,7 +247,7 @@ local function witness(player: Player, at: Vector3, victim: Body.Person?)
 		local here = Body.at(t.body, now)
 		local isVictim = t.body == victim
 		if isVictim or Body.sees(here, at) then
-			t.body.model:SetAttribute(`Wary{player.UserId}`, now + Config.WARY)
+			Body.wary(t.body, player)
 			if not isVictim then
 				local reaction: Races.Reaction, delay = Races.react("humans", i)
 				task.delay(delay, function()
