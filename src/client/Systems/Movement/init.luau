@@ -112,6 +112,7 @@ local function shiftPressed()
 		and player:GetAttribute("IntroDone")
 		and not player:GetAttribute("Reading")
 		and not player:GetAttribute("Riding")
+		and player:GetAttribute("Surfing") == nil
 	then
 		tryDash(hum, os.clock())
 	end
