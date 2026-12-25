@@ -51,4 +51,10 @@ return function()
 		"the vitals are as tall as their rows and gaps"
 	)
 	assert(CombatUIConfig.MENU.touchSize >= 44, "a menu button is a full touch target")
+	for _, screen in { Vector2.new(667, 375), Vector2.new(844, 390) } do
+		local barTop = CombatUIConfig.stackTop(true) + CombatUIConfig.touchSlot(screen.X)
+		assert(CombatUIConfig.lineTop(true) >= barTop + bar.gap, "a hint stands clear of the open tool bar")
+		-- the forge hint's slim line (20 px) still fits under the 58 px top bar
+		assert(CombatUIConfig.lineTop(true) + 20 <= screen.Y - 58, `no room for a hint at {screen.X}x{screen.Y}`)
+	end
 end

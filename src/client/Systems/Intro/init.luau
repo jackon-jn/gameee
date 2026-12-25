@@ -69,7 +69,7 @@ local function showHint()
 		-- A short phone has room for one slim line between the quest card and the health bar.
 		text.Text = "Find the Forge"
 		text.TextSize = if touch then 14 else 16
-		local up = CombatUIConfig.stackTop(touch)
+		local up = CombatUIConfig.lineTop(touch)
 		panel.Position = UDim2.new(0.5, 0, 1, -up)
 		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(420, 32)
 		-- On a phone a tracked quest's card needs that line, and the player has already picked a goal.
