@@ -38,7 +38,7 @@ Kit.SOUNDS.fatecards_ring = { { 110965964467275, 0.23, 0.92, 0.96, 1.8, 0 } } --
 Kit.SOUNDS.fatecards_deck = { { 128706455708345, 2.6, 0.97, 1.05, 0.48, 0 } }
 Kit.SOUNDS.fatecards_page = {
 	{ 97759787345448, 0.53, 0.97, 1.05, 0.7, 0.2 },
-	{ 128266063262896, 1.1, 0.98, 1.05, 0.9, 0.25 },
+	{ 128266063262896, 0.95, 0.98, 1.05, 0.9, 0.25 },
 }
 
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
@@ -78,13 +78,18 @@ function Voice.swing(held: Held, step: number, clip: WeaponAnims.Clip, _heavy: b
 	after(fastest + 0.12 / speed, held.root, "fatecards_page", 0.45, 1.1) -- the book turns a page
 end
 
+local lastHit = 0
+
 function Voice.hit(at: Vector3, step: number, heavy: boolean, _last: boolean)
 	if step == 6 then
 		return -- sounds in `storm`
 	end
-	after(0, at, "fatecards_body", if heavy then 1.05 else 0.9, if heavy then 0.92 else 1.05)
-	after(0.1, at, "fatecards_snap", if heavy then 1.05 else 0.9)
-	if heavy then
+	local now = os.clock()
+	local also = now - lastHit < 0.05 -- one card through several bodies: the thumps would add up and clip
+	lastHit = now
+	after(0, at, "fatecards_body", if also then 0.4 else 0.9, if heavy then 0.92 else 1.05)
+	after(0.1, at, "fatecards_snap", if also then 0.4 else 0.9)
+	if heavy and not also then
 		after(0, at, "fatecards_weight")
 	end
 end

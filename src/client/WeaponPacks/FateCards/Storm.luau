@@ -88,7 +88,7 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 		local flat = Vector3.new(away.X, 0, away.Z)
 		local out = if flat.Magnitude > 0.3 then flat.Unit else frame.RightVector
 		if i % 2 == 0 then -- light shoots out between them
-			Light.ray(middle + away * 0.7, (up + out * 0.8).Unit * s * 0.75, 0.07 * s, 0.32)
+			Light.ray(middle + away * 0.7, (up + out * 0.8).Unit * s * 0.5, 0.05 * s, 0.24)
 		end
 		task.delay(LIE, function()
 			for j = 1, if rich < 0.6 then 2 else 3 do
@@ -120,7 +120,7 @@ local function slam(frame: CFrame, s: number, at: Vector3, inside: number, rich:
 	for i = 1, 7 do -- light and torn gold run out along the ground; the wielder's side (the first) stays free
 		local way = CFrame.fromAxisAngle(Vector3.yAxis, (i + 0.35 * math.noise(i * 2.3)) / 8 * math.pi * 2) * near
 		local from = floor.position + way * math.max(s * 0.3, inside) + Vector3.new(0, 1.3, 0)
-		Light.ray(from, way * s * (0.95 + 0.4 * math.noise(i * 1.9, 4)), 0.08 * s, 0.36)
+		Light.ray(from, way * s * (0.7 + 0.4 * math.noise(i * 1.9, 4)), 0.055 * s, 0.28)
 		Stage.leaf(from, way * 44 + Vector3.new(0, 6, 0), math.ceil(3 * rich), 0.25, 0.9, 0.6)
 	end
 end

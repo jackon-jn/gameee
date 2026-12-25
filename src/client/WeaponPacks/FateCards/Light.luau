@@ -120,12 +120,15 @@ end
 -- A thin ray that shoots from `from` along `way` (its length: how far). It stays rooted there, thins out and fades.
 function Light.ray(from: Vector3, way: Vector3, wide: number, life: number)
 	local back, front = make(COMET, 0.5), make(COMET, 0.5)
+	-- seen from near it is thinner, or it stands there like a spike
+	local eye = (from + way * 0.3 - workspace.CurrentCamera.CFrame.Position).Magnitude
+	wide *= math.clamp(eye / 34, 0.2, 1)
 	Stage.run(life, function(t)
 		local u = t / life
 		local head = 1 - (1 - u) ^ 4
 		local widest = head * 0.22
 		local thick, lean = wide * (1 - u), way * 0.05
-		local gone = NumberSequence.new(math.clamp((u - 0.4) / 0.5, 0, 1)) -- faded before it is a wire
+		local gone = NumberSequence.new(math.clamp((u - 0.25) / 0.55, 0, 1)) -- faded before it is a wire
 		for _, beams in { back, front } do
 			for _, one in beams.list do
 				one.beam.Transparency = gone
