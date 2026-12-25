@@ -232,12 +232,12 @@ local RIVER: Kit.Spec = { -- star dust the head leaves behind in a swing
 
 local GRAIN: Kit.Spec = { -- comes loose from a claw of the head and falls into the hole
 	texture = Kit.T.dot,
-	size = { 0.12, 0.34, 0.26, 0.05 },
+	size = { 0.1, 0.26, 0.2, 0.04 },
 	life = { 1, 1.4 },
 	speed = { 1.3, 1.9 },
 	spread = 14,
 	emission = 0.55, -- not all light: by day it has to stand out from pale grass
-	brightness = 2.6,
+	brightness = 2,
 	shades = { 0, 0.3 },
 	alpha = { 0.3, 0, 0, 0.3 },
 	zOffset = 0.9, -- on the plate, not inside it
@@ -371,7 +371,7 @@ function Worn.wear(held: Held, model: Model): SoulKit.Worn
 		fall.dust.Rate = level * (16 + 34 * full + 50 * shield)
 		fall.lines.Rate = level * (2 + 12 * full + 34 * shield) * held.scale
 		for i, e in grains do
-			e.Rate = level * ((if eyes then 7 else 15) + 9 * full + (if eyes then 14 else 26) * shield + 30 * s.kick)
+			e.Rate = level * ((if eyes then 5 else 8) + 4 * full + 12 * shield + 24 * s.kick)
 			veils[i].Rate = level * (2.2 + 2.5 * full + 4 * shield)
 		end
 		if trickle then
