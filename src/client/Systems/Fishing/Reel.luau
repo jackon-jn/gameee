@@ -103,7 +103,6 @@ function Reel.rating(bobber: BasePart, id: string)
 		{ size = 24, title = true, color = RATING_COLORS[id], alignX = Enum.TextXAlignment.Center }
 	)
 	word.Size = UDim2.fromScale(1, 1)
-	word.TextStrokeTransparency = 0.2
 	board.Parent = bobber
 	task.delay(1, board.Destroy, board)
 end
@@ -144,7 +143,6 @@ function Reel.bite(bobber: BasePart?)
 	local mark =
 		Theme.label(board, "!", { size = 48, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })
 	mark.Size = UDim2.fromScale(1, 1)
-	mark.TextStrokeTransparency = 0
 	board.Parent = bobber
 	bang = board
 end
@@ -206,7 +204,6 @@ function Reel.show(rarity: string)
 	hint.AnchorPoint = Vector2.new(0, 1)
 	hint.Position = UDim2.fromScale(0, 1)
 	hint.Size = UDim2.new(1, 0, 0, 32)
-	hint.TextStrokeTransparency = 0.2
 end
 
 -- 0 is the bottom of the track.

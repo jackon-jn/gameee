@@ -336,7 +336,7 @@ local function build()
 	plateRatio.AspectRatio = 1.6 -- the plates are 640x400
 	plateRatio.Parent = plate
 	plate.Parent = left
-	local title = Theme.label(left, "", { size = 34, title = true, color = INK, alignX = Enum.TextXAlignment.Center })
+	local title = Theme.label(left, "", { size = 26, title = true, color = INK, alignX = Enum.TextXAlignment.Center })
 	title.AnchorPoint = Vector2.new(0.5, 0)
 	title.Position = UDim2.fromScale(0.5, 0.3)
 	title.Size = UDim2.fromScale(0.86, 0.22)

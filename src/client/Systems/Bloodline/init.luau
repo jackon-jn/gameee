@@ -51,7 +51,7 @@ local function reveal(id: string, isNew: boolean)
 	local name = Theme.label(
 		card,
 		line.name,
-		{ size = 48, title = true, color = line.color, alignX = Enum.TextXAlignment.Center }
+		{ size = 26, title = true, color = line.color, alignX = Enum.TextXAlignment.Center }
 	)
 	name.Position = UDim2.fromScale(0.05, 0.24)
 	name.Size = UDim2.fromScale(0.9, 0.36)

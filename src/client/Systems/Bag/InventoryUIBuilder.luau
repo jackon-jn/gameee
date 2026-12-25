@@ -132,7 +132,7 @@ local function makeCell(parent: Instance, index: number): Cell
 		badge = badge,
 		locked = locked,
 		glow = glow,
-		stroke = Theme.stroke(button, Theme.TAN, 2, 0),
+		stroke = Theme.stroke(button, Theme.EDGE, 1, Theme.EDGE_ALPHA),
 		scale = scale,
 	}
 end
@@ -157,7 +157,7 @@ local function makeSlot(parent: Instance, slot: InventoryConfig.Slot): (SlotView
 	face.BackgroundTransparency = Theme.GLASS_ALPHA
 	face.BorderSizePixel = 0
 	face.Parent = frame
-	local stroke = Theme.stroke(face, Theme.TAN, 2, 0)
+	local stroke = Theme.stroke(face, Theme.EDGE, 2, Theme.EDGE_ALPHA)
 	local glow = Instance.new("UIStroke")
 	glow.Name = "Glow"
 	glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -568,7 +568,7 @@ function InventoryUIBuilder.layout(view: View)
 			label.Position, label.Size = UDim2.fromOffset(38, 5), UDim2.new(1, -38, 0, 14)
 			value.Position, value.Size = UDim2.fromOffset(38, 19), UDim2.new(1, -38, 0, 19)
 			value.TextXAlignment = Enum.TextXAlignment.Left
-			value.TextSize = 15
+			value.TextSize = 14
 		end
 	end
 

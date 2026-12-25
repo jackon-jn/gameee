@@ -618,18 +618,22 @@ local function fill()
 			local tool = toolOf[entry.id]
 			-- a tool's icon is shared or borrowed, so it is named wherever a count is not needed
 			local named = tool ~= nil and tool.TextureId == "" and (entry.count == 1 or not Icons.BAG[tool.Name])
-			cell.count.Text = if named then entry.name else `x{entry.count}`
+			-- a long name keeps its last word in the small cell ("Rod"); the card says it in full
+			local short = if #entry.name > 9 then string.match(entry.name, "%S+$") :: string else entry.name
+			cell.count.Text = if named then short else `x{entry.count}`
 			cell.count.Visible = named or entry.count > 1
 			local inHand = tool ~= nil and tool.Parent == player.Character
 			cell.stroke.Color = if inHand then Theme.GOLD else rarityColor[entry.rarity]
 			cell.glow.Color = rarityGlow[entry.rarity]
 			cell.stroke.Thickness = if inHand then 3 else 2
+			cell.stroke.Transparency = 0
 			if shown and entry.id == shown.id then
 				stillShown = true
 				showCard(entry, cell.button)
 			end
 		else
-			cell.stroke.Color, cell.stroke.Thickness = Theme.TAN:Lerp(Theme.GLASS, 0.5), 1
+			cell.stroke.Color, cell.stroke.Thickness = Theme.EDGE, 1
+			cell.stroke.Transparency = Theme.EDGE_ALPHA
 		end
 	end
 	local slot = if shown then LimbSlots.slotOf(shown.id) else nil
