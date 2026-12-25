@@ -45,6 +45,7 @@ export type Body = { model: Model, bones: { [string]: Bone }, phase: number, dow
 local Horse = {}
 
 local template: MeshPart? = nil
+local loading = false
 
 local function make(): MeshPart
 	local mesh = AssetService:CreateMeshPartAsync(
@@ -75,8 +76,13 @@ end
 
 -- Fetches the mesh the first time. Yields; true once it is there.
 function Horse.load(): boolean
+	while loading do -- one fetch for every rider that waits
+		task.wait(0.1)
+	end
 	if not template then
+		loading = true
 		local ok, result = pcall(make)
+		loading = false
 		if ok then
 			template = result
 		else

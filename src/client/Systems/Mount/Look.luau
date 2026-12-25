@@ -50,6 +50,7 @@ type Drawn = {
 	phase: number,
 	rearedAt: number, -- os.clock
 	leap: number, -- 0 on the ground to 1 in the air
+	far: boolean, -- past the detail range, already put to stand
 	posed: Model?, -- the rider figure now seated, and in which motion
 	pose: string,
 }
@@ -113,6 +114,7 @@ end
 local function unseat(d: Drawn)
 	if d.posed then
 		R6Pose.stop(d.posed, d.pose)
+		R6Pose.stop(d.posed, "RideRear")
 		d.posed = nil
 	end
 end
@@ -174,10 +176,15 @@ local function draw(source: Instance, d: Drawn, dt: number, eye: Vector3)
 	end
 
 	if away > MountConfig.DETAIL_RANGE then -- only a shape from here
+		if d.horse and not d.far then
+			Horse.pose(d.horse, row, 0, 0, 0, dt) -- on four legs, not stopped in mid-stride
+		end
+		d.far = true
 		d.motor.Transform = CFrame.identity
 		d.dust.Enabled = false
 		return
 	end
+	d.far = false
 
 	local hooves = (part.CFrame * d.motor.C0).Position
 	local hit = workspace:Raycast(hooves + Vector3.yAxis, Vector3.new(0, -3, 0), ground)
@@ -259,6 +266,7 @@ function Look.add(source: Instance)
 		phase = 0,
 		rearedAt = -math.huge,
 		leap = 0,
+		far = false,
 		posed = nil,
 		pose = "",
 	}
@@ -313,7 +321,7 @@ function Look.start()
 				Look.rear(player)
 			end)
 		end
-		sync()
+		task.spawn(sync) -- a mesh still to come must not hold up the next player
 	end
 	Players.PlayerAdded:Connect(track)
 	for _, player in Players:GetPlayers() do
