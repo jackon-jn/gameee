@@ -29,11 +29,11 @@ export type Path = (s: number) -> Vector3
 
 -- A strip: beams end to end along a path, one picture over all of them ------------------------------------------------------
 
-export type Strip = { nodes: { Attachment }, beams: { Beam }, last: { number } }
+export type Strip = { nodes: { Attachment }, beams: { Beam }, last: { number }, over: number }
 
 function Ink.strip(parent: BasePart, count: number, texture: string, color: Color3, light: number): Strip
 	local nodes, beams = {}, {}
-	for i = 1, count + 1 do
+	for i = 1, count * 2 do
 		local node = Instance.new("Attachment")
 		node.Parent = parent
 		nodes[i] = node
@@ -41,7 +41,7 @@ function Ink.strip(parent: BasePart, count: number, texture: string, color: Colo
 	for i = 1, count do
 		local beam = Instance.new("Beam")
 		-- a beam starts at the later end, so that the picture's right side is where the brush lands
-		beam.Attachment0, beam.Attachment1 = nodes[i + 1], nodes[i]
+		beam.Attachment0, beam.Attachment1 = nodes[i * 2], nodes[i * 2 - 1]
 		beam.FaceCamera = true
 		beam.Segments = 12
 		beam.Texture = texture
@@ -57,17 +57,19 @@ function Ink.strip(parent: BasePart, count: number, texture: string, color: Colo
 		beam.Parent = parent
 		beams[i] = beam
 	end
-	return { nodes = nodes, beams = beams, last = { -1, -1, -1 } }
+	return { nodes = nodes, beams = beams, last = { -1, -1, -1 }, over = if light > 0 then 0 else 0.012 }
 end
 
 -- Lays a strip along `path` (in the space of its parent). With `eye` (the camera in that space) the whole strip is one
 -- ribbon turned to it; without, each beam turns by itself, which leaves gaps where two beams of a curve meet.
+-- Black pieces reach a little into the next one: a gap as thin as a hair would let the light behind them through.
 -- `taper`: it narrows to nothing at both ends, over that share of its length.
 function Ink.lay(strip: Strip, path: Path, width: number, eye: Vector3?, taper: number?)
 	local count = #strip.beams
-	local sizes = table.create(count + 1, 0)
+	local sizes = table.create(count * 2, 0)
 	for i, node in strip.nodes do
-		local s = (i - 1) / count
+		local ending = i % 2 == 0
+		local s = math.clamp((i // 2) / count + (if ending then strip.over else -strip.over), 0, 1)
 		local at = path(s)
 		local tangent = (path(s + 0.01) - path(s - 0.01)) / 0.02
 		local along = if tangent.Magnitude > 1e-4 then tangent.Unit else Vector3.yAxis
@@ -77,14 +79,14 @@ function Ink.lay(strip: Strip, path: Path, width: number, eye: Vector3?, taper: 
 			side = if across.Magnitude > 1e-3 then across.Unit else side
 		end
 		node.CFrame = CFrame.fromMatrix(at, -along, (side - along * side:Dot(along)).Unit)
-		sizes[i] = tangent.Magnitude / count / 3
+		sizes[i] = tangent.Magnitude * (1 / count + 2 * strip.over) / 3
 	end
 	local function wide(s: number): number
 		return if taper then width * math.clamp(math.min(s, 1 - s) / taper, 0, 1) else width
 	end
 	for i, beam in strip.beams do
 		beam.FaceCamera = eye == nil
-		beam.CurveSize0, beam.CurveSize1 = sizes[i + 1], sizes[i]
+		beam.CurveSize0, beam.CurveSize1 = sizes[i * 2], sizes[i * 2 - 1]
 		beam.Width0, beam.Width1 = wide(i / count), wide((i - 1) / count)
 	end
 end
@@ -250,14 +252,21 @@ function Ink.stroke(spec: Spec): Stroke
 		end
 	local inner = if spec.inner then (if spec.frame then spec.inner else spec.inner - origin.Position) else nil
 	-- turns the stroke to the camera; the light lies along one side of it
+	local point = math.max(0.3, 1 / spec.count) -- both ends run out to a point over this share of it
 	local function face(head: number)
 		local eye = part.CFrame:PointToObjectSpace(workspace.CurrentCamera.CFrame.Position)
 		local width = spec.width + (spec.grow or 0) * head
-		Ink.lay(body, space, width, eye)
+		-- a curve seen from its side gets a thinner line, or the ink would fill it to a black egg
+		local middle = space(0.5)
+		local normal = (space(0.1) - middle):Cross(space(0.9) - middle)
+		if normal.Magnitude > 1 then
+			width *= 0.35 + 0.65 * math.abs(normal.Unit:Dot((eye - middle).Unit))
+		end
+		Ink.lay(body, space, width, eye, point)
 		if not edge or not rim then
 			return
 		end
-		Ink.lay(rim, space, width * 1.12 + 0.12, eye)
+		Ink.lay(rim, space, width * 1.12 + 0.12, eye, point)
 		Ink.lay(edge, function(s)
 			local at = space(s)
 			local across = (space(s + 0.01) - space(s - 0.01)):Cross(eye - at)
@@ -265,9 +274,9 @@ function Ink.stroke(spec: Spec): Stroke
 				return at
 			end
 			local toward = if inner then inner - at else part.CFrame:VectorToObjectSpace(-Vector3.yAxis)
-			local taper = math.clamp(math.min(s, 1 - s) * 5, 0, 1) -- the stroke is pointed at both ends
+			local taper = math.clamp(math.min(s, 1 - s) / point, 0, 1)
 			return at + across.Unit * (if across:Dot(toward) < 0 then -1 else 1) * width * 0.24 * taper
-		end, math.min(width * 0.3, if spec.hold then 0.6 else 0.36), eye, 0.3)
+		end, math.min(width * 0.3, if spec.hold then 0.6 else 0.36), eye, point)
 	end
 
 	local wet, dry, born = spec.wet or 0.2, spec.dry or 0.4, os.clock()

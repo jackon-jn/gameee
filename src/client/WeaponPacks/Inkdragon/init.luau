@@ -157,7 +157,7 @@ end
 
 -- Cuts ----------------------------------------------------------------------------------------------------------------------
 
-local WIDTH = { 2.4, 2, 2.1, 2.1, 2.3, 3.2 } -- by blow
+local WIDTH = { 2.5, 2.3, 2.4, 2.8, 2.6, 3.3 } -- by blow
 local WET = { 0.26, 0.26, 0.32, 0.26, 0.34, 0.4 }
 local AHEAD = rad(8)
 local VIEW = Vector3.new(0, -0.3, -0.95).Unit
@@ -186,12 +186,11 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 	Kit.flash(root.CFrame * Vector3.new(0, 1, -3), Ink.GLOW, 11) -- light on the fighter
 	local draw = math.clamp((path.to - path.from) / speed, 0.07, 0.15)
 	if path.thrust or step == 5 then
-		-- one long bow of the brush past the enemy, thrown from side to side so that it is broad from behind; it stays where it was pulled
+		-- one long bow of the brush round the enemy, from low on one side to high on the other; it stays where it was pulled
 		local from = root.CFrame -- all of it ahead of the body, so that it never covers the fighter
 		Ink.stroke({
 			path = function(s)
-				local x = 4.8 * (1 - s) ^ 2 - 11 * s * (1 - s) + 1.5 * s * s
-				return from * Vector3.new(x, -1.5 + 4 * s * s, -2.2 - 9.5 * s)
+				return from * Vector3.new(5.5 - 11 * s, -1.6 + 4.6 * s, -2.4 - 8.5 * math.sin(s * math.pi))
 			end,
 			count = 4,
 			width = width,
@@ -225,7 +224,7 @@ local function cut(root: BasePart, path: SlashPath.Path, step: number, speed: nu
 		aim += Vector3.new(-(aim.X + aim.XVector.X * radius) * 0.85, 0, 0)
 		aim *= lead:Inverse()
 		-- no part of it lies far behind the fighter, where it would fill the view
-		local limit, near = if eyes then -4.5 elseif step == 3 then -1.5 else 1.5, -math.huge
+		local limit, near = if eyes then -4.5 elseif step == 3 or step == 6 then -1.5 else 1.5, -math.huge
 		for s = -0.5, 0.5, 0.25 do
 			near = math.max(near, (aim * (Vector3.new(math.cos(s * sweep), math.sin(s * sweep), 0) * radius)).Z)
 		end
