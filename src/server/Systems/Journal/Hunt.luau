@@ -144,9 +144,10 @@ function Hunt.step(player: Player, hunt: Rules.Hunt, at: Vector3): boolean
 	return true
 end
 
--- The beast of `site` fell and the player is paid for it. True when that was their hunt.
+-- The beast of `site` fell and the player is paid for it. True when that was their hunt: another beast in the same place is
+-- not the one of the notice. EventBoss still names it, because WorldEvent pays out before it leaves "Active".
 function Hunt.felled(hunt: Rules.Hunt, site: string, part: number): boolean
-	if hunt.site ~= site or hunt.n >= Rules.GOAL then
+	if hunt.site ~= site or hunt.boss ~= workspace:GetAttribute("EventBoss") or hunt.n >= Rules.GOAL then
 		return false
 	end
 	hunt.n, hunt.part = Rules.GOAL, part
