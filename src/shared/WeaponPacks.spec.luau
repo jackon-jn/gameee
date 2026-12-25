@@ -9,6 +9,8 @@ return function()
 		assert(string.match(id, "^%a+$"), `{id}: letters only`)
 		assert(pack.style.kind == id, `{id}: its kind is its id`)
 		assert(type(pack.style.class) == "string", `{id}: says which type of weapon it is`)
+		local pull = pack.style.pull or 1
+		assert(pull > 0 and pull <= 60, `{id}: pull is 0 to 60 studs/s`)
 		assert(WeaponStyles.DATA[id] == pack.style, `{id}: is in WeaponStyles`)
 		assert(not names[pack.style.name], `{id}: has the name of {names[pack.style.name]}`)
 		names[pack.style.name] = id
