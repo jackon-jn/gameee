@@ -171,6 +171,22 @@ return function()
 		end
 	end
 
+	-- running legs do not throw a still blade from one side to the other
+	for yaw = 0, 330, 30 do
+		local held = CFrame.new(grip) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(-100), 0, 0)
+		local seat = nil :: CFrame?
+		for i = 0, 40 do
+			local all = WeaponGuard.body()
+			for _, side in { -1, 1 } do
+				local swing = CFrame.Angles(math.sin(i * 0.35) * 0.9 * side, 0, 0)
+				table.insert(all, WeaponGuard.leg(CFrame.new(0.5 * side, -2, 0) * swing))
+			end
+			local now = WeaponGuard.steady(seat or held, held, staff, all, grip, math.rad(45))
+			assert(not seat or now.UpVector:Angle(seat.UpVector) < math.rad(75), `steady: it jumps at {yaw}, {i}`)
+			seat = now
+		end
+	end
+
 	-- on the way to the back it never flips to the other side when the two holds pass half a turn
 	local axis, last = nil :: Vector3?, nil :: CFrame?
 	for i = 0, 20 do
