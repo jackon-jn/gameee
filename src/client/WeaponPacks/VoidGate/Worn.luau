@@ -69,14 +69,14 @@ local function dropGate(rig: Rig)
 end
 
 -- On its way from the back to the hand the scythe swings past the eyes: what comes too close to them is not drawn.
-local function clearEyes(solid: { BasePart }, handle: BasePart, at: CFrame?, fresh: boolean)
+local function clearEyes(solid: { BasePart }, handle: BasePart, at: CFrame?, fresh: boolean, much: number)
 	local eye = workspace.CurrentCamera.CFrame.Position
 	-- the parts still stand where they were a frame ago, and the draw begins with a jump from the back
 	local moved = if at then at * handle.CFrame:Inverse() else CFrame.identity
 	for _, part in solid do
 		local rel, half = (moved * part.CFrame):PointToObjectSpace(eye), part.Size / 2
 		local far = (rel - rel:Max(-half):Min(half)).Magnitude
-		local hidden = math.clamp((5 - far) / 1.5, 0, 1)
+		local hidden = math.clamp((5 - far) / 1.5, 0, 1) * much
 		part.LocalTransparencyModifier = math.max(part.LocalTransparencyModifier, hidden)
 		if fresh then -- the camera script clears the modifier of new parts once
 			local veil = (part:GetAttribute("Veil") :: number?) or 0
@@ -102,10 +102,13 @@ local function takeGate(): Gate?
 	return if frame and left and right and sky then { frame = frame, left = left, right = right, sky = sky } else nil
 end
 
--- Where the block's door stands: before the chest; in first person it is the eye one looks through.
+-- Where the block's door stands: before the body, whose torso is turned aside in the guard; in first person it is the
+-- eye one looks through.
 local function gateAt(rig: Rig, torso: BasePart): CFrame
-	local first = own(rig) and ViewAngle.first()
-	return torso.CFrame * (if first then CFrame.new(0, 0.9, -4.6) else CFrame.new(0, 0.1, -2.7))
+	if own(rig) and ViewAngle.first() then
+		return workspace.CurrentCamera.CFrame * CFrame.new(0, -0.35, -5.4)
+	end
+	return (rig.char.PrimaryPart or torso).CFrame * CFrame.new(0, 0.1, -2.7)
 end
 
 local function stepGate(rig: Rig, torso: BasePart, dt: number)
@@ -271,8 +274,10 @@ function Worn.wear(char: Model, root: BasePart, scale: number, model: Model): So
 				one.emitter.Rate = goal * (one.rate + one.more * power) * math.max(scale, 0.5)
 			end
 			local age = os.clock() - rig.drawn
-			if age < PASSES and own(rig) and ViewAngle.first() then
-				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH)
+			if (age < PASSES or rig.open > 0.05) and own(rig) and ViewAngle.first() then
+				-- behind the block's door the haft would cross half the view
+				local much = if age < PASSES then 1 else math.min(rig.open, 1)
+				clearEyes(solid, root, if pose then pose.at else nil, age < FRESH, much)
 				fresh = fresh or age < FRESH
 			end
 			if fresh and age >= FRESH then
@@ -356,7 +361,7 @@ function Worn.struck(char: Model, kind: string)
 	if not rig or not torso then
 		return
 	end
-	local ahead = torso.CFrame.LookVector
+	local ahead = (char.PrimaryPart or torso).CFrame.LookVector
 	ahead = Vector3.new(ahead.X, 0, ahead.Z).Unit
 	local at = gateAt(rig, torso).Position
 	if kind == "guardBreak" then -- the lids crack, the rim splinters, the door is only a seam
