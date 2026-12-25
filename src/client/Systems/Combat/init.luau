@@ -422,7 +422,8 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number,
 			1,
 			math.max(1, math.round((if heavy then 20 else 8) * scale))
 		)
-		Kit.burst(STAR, CFrame.new(at), IVORY, if heavy then 1.3 else 0.8, 1)
+		local inEyes = target == player.Character and ViewAngle.first() -- struck in first person: it would fill the view
+		Kit.burst(STAR, CFrame.new(at), IVORY, (if heavy then 1.3 else 0.8) * (if inEyes then 0.3 else 1), 1)
 	end
 	if not id then
 		Kit.play(if heavy then "heavy_hit" else "punch", at)
@@ -1424,6 +1425,8 @@ local function throw(char: Model, name: string, step: number, way: Vector3, full
 	})
 end
 
+local TALL = 26 -- studs: reaches the trunk of the 64 stud golem
+
 -- How far a blow may carry the body, up to `far`, before it stands `gap` studs from what is in front: nose to nose with
 -- a foe the blade passes behind it, and in first person the foe fills the screen.
 local function roomAhead(char: Model, far: number, gap: number): number
@@ -1437,14 +1440,15 @@ local function roomAhead(char: Model, far: number, gap: number): number
 	local way = flatLook()
 	local hit = workspace:Spherecast(root.Position, 1, way * (far + gap), params)
 	local free = if hit then math.max(hit.Distance - gap, 0) else far
-	-- the creatures' hidden bodies do not collide, so the cast goes through them
+	-- The creatures' hidden bodies do not collide, so the cast goes through them. The box is tall because a giant has
+	-- nothing between its legs: only its trunk, high above, is in the way.
 	local deep = free + gap
-	local frame = CFrame.lookAlong(root.Position + way * (deep / 2), way)
-	for _, foe in Weapons.inBox(char, frame, Vector3.new(2, 2, deep), true) do
+	local middle = root.Position + way * (deep / 2) + Vector3.new(0, TALL / 2 - 1, 0)
+	for _, foe in Weapons.inBox(char, CFrame.lookAlong(middle, way), Vector3.new(2, TALL, deep), true) do
 		local body = foe.PrimaryPart or foe:FindFirstChildWhichIsA("BasePart")
-		if body then
-			local at = body:GetClosestPointOnSurface(root.Position)
-			free = math.min(free, math.max((at - root.Position):Dot(way) - gap, 0))
+		local ahead = if body then (body:GetClosestPointOnSurface(root.Position) - root.Position):Dot(way) else -1
+		if ahead >= 0 then -- who already stands behind its feet may walk out
+			free = math.min(free, math.max(ahead - gap, 0))
 		end
 	end
 	return free
