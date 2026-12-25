@@ -12,7 +12,8 @@ return function()
 	for id, e in Consumables.EFFECTS do
 		local item = (Items :: any)[id]
 		assert(item ~= nil and (item.kind == "Potion" or item.kind == "Food"), `{id} is a Potion or Food item`)
-		assert(e.heal ~= nil or e.speed ~= nil or e.luck ~= nil, `{id} does something`)
+		assert(e.heal or e.speed or e.luck or e.taste, `{id} does something`)
+		assert(not e.taste or not (e.heal or e.speed or e.luck or e.cure), `{id} keeps its secret`)
 		if e.heal ~= nil then
 			assert(positive(e.heal), `{id} heal positive`)
 		end
@@ -35,7 +36,7 @@ return function()
 		assert(Consumables.EFFECTS[id] ~= nil and not listed[id], `{id} in ORDER once and has an effect`)
 		listed[id] = true
 	end
-	for id in Consumables.EFFECTS do
-		assert(listed[id], `{id} is in ORDER`)
+	for id, e in Consumables.EFFECTS do
+		assert((listed[id] == true) == not e.taste, `{id} is in ORDER unless nobody knows what it does`)
 	end
 end
