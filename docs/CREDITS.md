@@ -364,3 +364,22 @@ From the Pro Sound Effects library in the Creator Store: 9114036511 (deep hit), 
 ## Heaven's Harp (weapon pack)
 
 The bow (`art/heavensharp/`, our own Blender model, skin and pictures) follows the look of a bow icon of Genshin Impact, HoYoverse. **To be changed before a public release.** Four bow moves were made with Kimodo; the other moves are CC0 clips from Mesh2Motion. Sounds are public Roblox library sounds, played by id; the list with names and publishers is in the pull request.
+## Demon Hands gauntlets (weapon pack)
+
+**To be changed before a public release:** the gauntlets (`art/demonhands/`, our own Blender model) follow a skin picture of Vi from Riot Games' League of Legends. The two demon arms, the block and the summon are our own design.
+
+Motion (`src/shared/WeaponPacks/DemonHands/Motion.luau`, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/demonhands.md`): Quaternius, Universal Animation Library 1 and 2, CC0; Mesh2Motion `two-handed-overhead-slam`, CC0; the stance, the block, the uppercut and one jab of the barrage were made from words with Kimodo (NVIDIA Open Model License).
+
+Particle pictures used by their Roblox asset id; the effect packs they come from state no licence, so **settle or replace them before a public release**: 16924869176 (flame tongues at the torn elbow), 13711999895 (star), 15287960804 (flecks).
+
+Sounds, public on Roblox and used by asset id, not copied into this repo. **Settle or replace them before a public release** unless the page names a licence.
+
+| Sounds | Asset ids |
+|---|---|
+| Swing (`demonhands_air`) | 9120728815, 9120728883, 9120729339 |
+| Heavy swing (`demonhands_heave`, `demonhands_whirl`) | 7655466603, 101170533603090 |
+| Hit (`demonhands_hit`) | 71854224710325, 123732376743848, 107296425487856 |
+| Weight of a heavy hit (`demonhands_deep`) | 82235785832022, 105976828307070 |
+| The demon (`demonhands_growl`, `demonhands_snarl`, `demonhands_roar`) | 9114628321, 9114628818, 9113973119, 101674940179661 |
+| Ground and last fist (`demonhands_ground`, `demonhands_blast`, `demonhands_rumble`, `demonhands_stones`) | 9084156351, 98753363372264, 123723469243549, 9118608146 |
+| The arms come (`demonhands_dark`) | 133257551118600 |
