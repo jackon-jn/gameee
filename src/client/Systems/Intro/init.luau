@@ -8,6 +8,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
 local TomeMenu = require(script.TomeMenu)
 
@@ -72,6 +73,11 @@ local function showHint()
 		local up = CombatUIConfig.lineTop(touch)
 		panel.Position = UDim2.new(0.5, 0, 1, -up)
 		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(420, 32)
+		local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
+		if touch and centre then
+			panel.Position = UDim2.new(0, centre, 1, -up)
+			panel.Size = UDim2.fromOffset(math.min(230, width), 20)
+		end
 		-- On a phone a tracked quest's card needs that line, and the player has already picked a goal.
 		-- The panel, not the screen: the Bag hides whole screens, and a resize must not bring this one back.
 		panel.Visible = not Players.LocalPlayer:GetAttribute("FirstArrival") -- not on the arrival hill

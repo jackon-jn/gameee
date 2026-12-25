@@ -47,6 +47,7 @@ local ROLE_MARK: { [string]: { letter: string, color: Color3 } } = {
 
 local player = Players.LocalPlayer
 local SHORT_WINDOW = 700 -- px: below this height the full-size map would reach down to the skills
+local NARROW, NARROW_SIZE = 700, 140 -- px: under this width the open tool bar starts where a full-size map ends
 
 local Minimap = {}
 
@@ -92,10 +93,12 @@ Minimap.resized = resizedEvent.Event
 -- Unzoomed diameter in px: the MinimapSize setting, smaller on touch screens and in a short window.
 function Minimap.size(): number
 	local size = Settings.get("MinimapSize")
-	local short = workspace.CurrentCamera.ViewportSize.Y < SHORT_WINDOW
-	return if short or UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		then math.round(size * PlayerSettings.TOUCH_SCALE)
-		else size
+	local view = workspace.CurrentCamera.ViewportSize
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	if view.Y < SHORT_WINDOW or touch then
+		size = math.round(size * PlayerSettings.TOUCH_SCALE)
+	end
+	return if touch and view.X < NARROW then math.min(size, NARROW_SIZE) else size
 end
 
 -- Top edge of the map: MARGIN under the Roblox top bar (its screen uses CoreUISafeInsets with the top-bar inset).
@@ -120,6 +123,16 @@ function Minimap.cardSpan(screenWidth: number): (number, number)
 	end
 	local x = MARGIN + Minimap.size() + 10
 	return x, math.clamp(screenWidth - x - Minimap.menuInset() - 2 * 44 - 14, 150, CARD_WIDTH) -- clear of the menu row
+end
+
+-- A one-line message on a phone: the centre x and width of the gap between the map and the menu row, so it covers
+-- neither. nil where the map is on the right and the screen's middle is free.
+function Minimap.lineSpan(screenWidth: number): (number?, number)
+	if onRight() then
+		return nil, 0
+	end
+	local x, width = Minimap.cardSpan(screenWidth)
+	return x + width / 2, width
 end
 
 -- Where a small card tied to the map goes (anchor, position): left of the map's foot, or on its foot on a phone.
