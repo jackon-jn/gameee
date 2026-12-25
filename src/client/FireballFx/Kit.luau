@@ -1029,8 +1029,29 @@ local function step(dt: number)
 	end
 end
 
+-- Draws the trail's picture once, as good as invisible, before the eye: until it has been drawn the first trail is a
+-- solid slab (PreloadAsync alone does not help).
+local function warm()
+	local part = Kit.part("Warm")
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(-0.5, 0, 0), Vector3.new(0.5, 0, 0)
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = a0, a1
+	beam.FaceCamera, beam.Texture = true, T.ray
+	beam.Transparency = NumberSequence.new(0.98)
+	a0.Parent, a1.Parent, beam.Parent = part, part, part
+	local drawing = RunService.PreRender:Connect(function()
+		part.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -6)
+	end)
+	task.delay(10, function()
+		drawing:Disconnect()
+		part:Destroy()
+	end)
+end
+
 function Kit.start()
 	RunService.RenderStepped:Connect(step)
+	warm()
 end
 
 return Kit

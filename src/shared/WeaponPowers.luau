@@ -21,8 +21,9 @@ export type Passive = {
 -- the combo, with `power` more damage; a weapon with a `drain` stabs first and heals for that share of the stab. It
 -- stays full until that hit strikes someone.
 -- A burst that does its damage round the place its shot ends: everyone within `radius` is dragged to the middle and
--- thrown into the sky (StormLift), and `delay` seconds later the blow falls and drives them into the ground.
-export type Storm = { radius: number, delay: number }
+-- thrown into the sky (StormLift), and `delay` seconds later the blow falls, drives them into the ground and strikes
+-- whoever else is within `blast` of the middle.
+export type Storm = { radius: number, delay: number, blast: number }
 export type Burst = {
 	name: string,
 	text: string,
@@ -86,11 +87,11 @@ WeaponPowers.DATA = {
 		},
 		burst = {
 			name = "Sandstorm",
-			text = "Five hits fill the hourglass. The sixth raises a sandstorm that throws everyone in it into the sky, and a giant Sun Spear nails them to the ground",
+			text = "Five hits fill the hourglass. The sixth raises a sandstorm that drags everyone in it to its middle and into the sky, and a giant Sun Spear nails them to the ground",
 			every = 6,
 			power = 1.6,
 			drain = 0,
-			storm = { radius = 13, delay = 1.3 },
+			storm = { radius = 13, delay = 1.3, blast = 6 },
 		},
 	},
 } :: { [string]: Powers }

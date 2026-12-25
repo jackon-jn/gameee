@@ -24,6 +24,8 @@ local FistStyle = require(script.Parent.Combat.FistStyle)
 local Body = require(script.Parent.Parent.AbilityFx.Body)
 local Feel = require(script.Parent.Parent.Feel)
 local MoveFx = require(script.MoveFx)
+local SandFloat = require(script.Parent.Parent.WeaponFx.SandFloat)
+local ViewAngle = require(script.Parent.Parent.ViewAngle)
 local Stance = require(script.Stance)
 local Parkour = require(script.Parent.Parkour)
 
@@ -51,6 +53,9 @@ local OMEGA = { move = 10, sprint = 8, vel = 10, head = 10, swim = 5 }
 local SEND_EVERY, SEND_MIN_CHANGE = 0.2, 2 -- seconds, degrees
 -- ponytail: dash and double jump are guessed from the velocity because Movement keeps them in locals; a character
 -- attribute set by Movement would be exact.
+local HOVER_IN, HOVER_OUT = 0.6, 0.25 -- seconds for the sand to lift the body and let it down
+local HOVER_AFTER = 0.2 -- seconds on the ground before it lifts again
+local HEAD_ROOM = 2.2 -- studs from the root to the top of the head, and a little air
 local FEET_RAY = 6 -- studs below the root for the feet-on-steps rays
 
 local player = Players.LocalPlayer
@@ -124,6 +129,9 @@ type State = {
 	crawlTime: number, -- seconds since crawling started or ended
 	feetL: number,
 	feetR: number,
+	hover: number, -- 0..1, carried by the sand of a Sun Spear
+	charge: number, -- 0..1, that Sun Spear is full
+	room: number, -- studs the sand may lift it under this roof
 }
 
 local rigs: { [Model]: Rig | false } = setmetatable({}, { __mode = "k" }) :: any
@@ -232,6 +240,9 @@ local function stateOf(char: Model): State
 			crawlTime = math.huge,
 			feetL = 0,
 			feetR = 0,
+			hover = 0,
+			charge = 0,
+			room = 0,
 		}
 		states[char] = s
 	end
@@ -435,6 +446,28 @@ local function landHard(char: Model, s: State, y: number)
 	char:SetAttribute("MoveHold", os.clock() + hold)
 end
 
+-- Looks only: the body rises over its root, which stays where it is. Returns how far it is lifted (0..1) and the studs.
+local function stepHover(char: Model, rig: Rig, s: State, onGround: boolean, move: number, dt: number): (number, number)
+	local sand = Combat.sand(char)
+	local mine = char == player.Character and ViewAngle.first() -- the eye stays down, so the arms must too
+	local busy = s.crouch > 0 or s.crawl > 0 or s.pk > 0 or s.dash > 0 or s.flip >= 0 or s.special > 0
+	local on = sand ~= nil and onGround and not busy and not mine and s.landTime > HOVER_AFTER
+	s.hover = fade(s.hover, on, HOVER_IN, HOVER_OUT, dt)
+	s.charge = fade(s.charge, sand == "full", HOVER_IN, HOVER_IN, dt)
+	local w, full = smooth(s.hover), smooth(s.charge)
+	if w > 0 then
+		local high = AnimSets.HOVER.low + (AnimSets.HOVER.lift - AnimSets.HOVER.low) * full
+		local up = Vector3.new(0, HEAD_ROOM + high, 0)
+		local roof = workspace:Raycast(rig.root.Position, up, rig.params)
+		local room = if roof then math.clamp(roof.Distance - HEAD_ROOM, 0, high) else high
+		s.room += (room - s.room) * (1 - math.exp(-14 * dt))
+	end
+	local lift = w * s.room
+	local calm = if sand and onGround then (1 - w) * (1 - 0.75 * move) else 0
+	SandFloat.step(char, rig.root, calm, w, full, lift, move, dt, Combat.quality())
+	return w, lift
+end
+
 -- Height (studs) of the ground under a point beside the root, relative to where an R6 foot stands; 0 when none.
 local function groundRise(rig: Rig, side: number): number
 	local cf = rig.root.CFrame
@@ -566,6 +599,7 @@ local function step(char: Model, dt: number)
 		end
 	end
 	stepMoves(char, root, s, velocity, speed, baseSpeed, onGround, dt)
+	local hoverW, lift = stepHover(char, rig, s, onGround, move, dt)
 	local weight = if active then 1 else g -- how much of the pose below replaces the Animate script's
 	if weight <= 0 then
 		blendSpecial(char, rig, s)
@@ -585,6 +619,7 @@ local function step(char: Model, dt: number)
 		if
 			speed > MOVE_FULL
 			and s.ground > 0.5
+			and hoverW < 0.5
 			and pkNow ~= "slide"
 			and math.floor(was * 2 + 0.5) % 2 ~= math.floor(s.phase * 2 + 0.5) % 2
 		then
@@ -641,6 +676,10 @@ local function step(char: Model, dt: number)
 			RightShoulder = limbs.RightShoulder,
 		}, w)
 	end
+	if hoverW > 0 then
+		local limbs, body = AnimSets.hover(s.idleTime, share.X * full, -share.Z * full, sprint)
+		over(limbs, body, hoverW)
+	end
 	if s.dash > 0 then
 		pose = MoveAnims.mix(pose, MoveAnims.kick(s.dashTime, s.dashYaw), smooth(s.dash))
 	end
@@ -670,7 +709,7 @@ local function step(char: Model, dt: number)
 	-- Bare hands: punches, block and hurt clips over the whole body.
 	pose = Combat.fistPose(char, pose, (1 - s.special) * (1 - flipW) * (1 - s.crawl), dt)
 
-	local feetW = g * (1 - s.crouch) * (1 - s.dash) * (1 - math.max(landW, 0))
+	local feetW = g * (1 - s.crouch) * (1 - s.dash) * (1 - math.max(landW, 0)) * (1 - hoverW)
 	pose = Combat.bodyPose(char, pose, feetW, move, (1 - s.special) * (1 - flipW) * (1 - s.crawl), dt)
 	feetW *= 1 - move
 
@@ -679,7 +718,7 @@ local function step(char: Model, dt: number)
 	s.feetL += ((if feetW > 0 then groundRise(rig, -1) * feetW else 0) - s.feetL) * k
 	s.feetR += ((if feetW > 0 then groundRise(rig, 1) * feetW else 0) - s.feetR) * k
 
-	local rootPose = pose.Root :: CFrame
+	local rootPose = CFrame.new(0, lift, 0) * (pose.Root :: CFrame)
 	blend(rig.LeftHip, CFrame.new(0, s.feetL, 0) * (pose.LeftHip :: CFrame), weight)
 	blend(rig.RightHip, CFrame.new(0, s.feetR, 0) * (pose.RightHip :: CFrame), weight)
 	blend(rig.LeftShoulder, pose.LeftShoulder :: CFrame, weight)
@@ -693,7 +732,9 @@ local function step(char: Model, dt: number)
 	blend(rig.root6, spin * rootPose, weight)
 	blend(rig.neck, headPose(rootPose, pose.Head, s.yaw * upright, s.pitch * upright), weight)
 	-- A held weapon (Systems/Combat) poses the arms and turns the body on top of the stride.
-	local info = { move = move, phase = s.phase, special = math.max(s.special, s.crawl), flip = flipW, dt = dt }
+	-- Over the sand it does not walk: the arms hold still.
+	local walk = move * (1 - hoverW)
+	local info = { move = walk, phase = s.phase, special = math.max(s.special, s.crawl), flip = flipW, dt = dt }
 	Combat.pose(char, rig, info)
 	blendSpecial(char, rig, s)
 	Body.pose(char, rig :: any, 1 - info.special, move, dt)

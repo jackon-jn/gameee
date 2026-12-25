@@ -97,12 +97,13 @@ end
 
 local RANGED = 0.8 -- share of a blade's damage: who fights from afar is struck less
 
--- What a blow of a ranged weapon throws: a thrust flies faster, a slam bursts, the last one is a giant spear.
+-- What a blow of a ranged weapon throws: a thrust flies faster, a slam bursts, the last one is a giant spear:
+-- fast, and a near miss counts, so that a step aside does not save anyone from its storm.
 local function shotOf(clip: any, last: boolean): any
 	return {
-		speed = if clip.shape == "thrust" then 190 else 150,
+		speed = if last then 260 elseif clip.shape == "thrust" then 190 else 150,
 		range = 120,
-		radius = if last then 2.2 else 1.3,
+		radius = if last then 8 else 1.3,
 		size = if last then 3 elseif clip.slam then 2 else 1.6,
 		blast = if last then 12 elseif clip.slam then 5 else nil,
 	}

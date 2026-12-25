@@ -18,6 +18,12 @@ return function()
 	local shots = assert(Weapons.DATA.SunSpear.shots, "the staff throws")
 	assert(shots[6].blast and not shots[1].blast, "the full spear bursts, a light one does not")
 
+	-- who runs sideways is, for the server, up to 8 studs from where the thrower sees them
+	local spear = shots[6].radius
+	assert(Shots.width(spear, 28) >= 8, "the last blow strikes a runner beside its way")
+	assert(Shots.width(spear, 3) == Shots.CLOSE, "but not who stands next to the thrower")
+	assert(Shots.width(shots[1].radius, 100) == shots[1].radius, "a light shot stays thin")
+
 	local eye, way = Vector3.zero, Vector3.new(0, 0, -1)
 	local near, off = Vector3.new(0.5, 0, -40), Vector3.new(3, 0, -40)
 	assert(Shots.pick(eye, way, { off, near }, 100) == near, "the foe nearest to the pointer")

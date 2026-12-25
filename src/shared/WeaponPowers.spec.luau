@@ -1,5 +1,6 @@
 --!strict
 -- Headless spec for WeaponPowers (`lune run test`): every drawn weapon has powers fit for its tier.
+local StormLift = require(script.Parent.StormLift)
 local WeaponPowers = require(script.Parent.WeaponPowers)
 local WeaponStyles = require(script.Parent.WeaponStyles)
 
@@ -25,6 +26,10 @@ return function()
 		assert(WeaponPowers.burstDamage(id) > 0, `{id}: the full blow hurts`)
 		local storm = b.storm
 		assert(not storm or (storm.radius > 0 and storm.radius <= 20), `{id}: a storm stays in one place`)
+		assert(
+			not storm or (storm.blast > StormLift.RING and storm.blast < storm.radius),
+			`{id}: a small blast in the middle`
+		)
 		assert(not storm or (storm.delay > 0.35 and storm.delay <= 1.5), `{id}: a storm drags (0.35 s), then strikes`)
 		assert(WeaponPowers.full(id, b.every - 1) and not WeaponPowers.full(id, b.every - 2), `{id}: full in time`)
 	end
