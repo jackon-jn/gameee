@@ -58,7 +58,7 @@ return {
 			Inkdragon4 = {
 				body = "InkdragonSpin",
 				trail = { 0.06, 0.34 },
-				hit = 0.28,
+				hit = 0.3,
 				gap = 0.5,
 				step = 3,
 				power = 1,
