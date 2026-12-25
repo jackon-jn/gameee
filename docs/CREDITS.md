@@ -244,3 +244,28 @@ Copied for now, **to be changed before a public release**. Used by their Roblox 
 |---|---|
 | Sand clouds of the tornado (texture 528256032) | effect 2735 of the ready-made effects pack, licence not stated |
 | Torn strips (`whirl`, 5705014362) and funnel (`twist`, 4041733635), meshes only | "vfx place", FWJ Studios Discord |
+
+## Void Gate scythe
+
+**To be changed before a public release:** the scythe (`art/voidgate/`, our own Blender model) follows a picture of Kayn's scythe from Riot Games' League of Legends. The portals, the block and the summon are our own design.
+
+Motion (`src/shared/WeaponPacks/VoidGate/Motion.luau`, all CC0 1.0, converted to R6 by `scripts/retarget.py`; the clip of each blow is in `docs/anims/voidgate.md`): Mesh2Motion animation library (https://github.com/Mesh2Motion/mesh2motion-app) and Quaternius, Universal Animation Library 2, free Standard version (https://quaternius.itch.io).
+
+Particle pictures used by their Roblox asset id; the effect packs they come from state no licence, so **settle or replace them before a public release**: 13013256540 (haze), 13711999895 (star), 15287960804 (flecks).
+
+Sounds, public on Roblox and used by asset id, not copied into this repo. **Most pages state no licence: settle or replace them before a public release.**
+
+| Sounds | Asset ids |
+|---|---|
+| Blade goes into a door (`voidgate_cut`) | 136694799116695, 87664014193053, 137704256423050 |
+| Weight of the haft (`voidgate_air`) | 128243710043038, 112611832797358 |
+| A door opens (`voidgate_open`) | 134847459602515, 80149824717704, 120680609141430 |
+| A door shuts (`voidgate_shut`) | 84148183675350, 122456159353973, 100036024295984 |
+| Blade out of the far door (`voidgate_far`) | 137704256423050, 135403507559402, 85398521321816 |
+| Hit (`voidgate_hit`) | 89417447908239, 123603846132649 |
+| Weight of a heavy hit (`voidgate_deep`) | 105687390757163, 1837830084 |
+| The ring of doors stands open (`voidgate_hold`) | 115844453107596 |
+| All doors shut, last blow (`voidgate_blow`) | 79846925854744 |
+| Echo of the last blow (`voidgate_tail`) | 100622884640901 |
+| Block and parry (`voidgate_guard`) | 127154353843396, 121994768439334 |
+| Broken guard (`voidgate_break`) | 113369851264002 |

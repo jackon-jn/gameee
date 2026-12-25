@@ -46,17 +46,19 @@ A line, 0.06 s. It opens to an eye, 0.08 s, a little too wide, then settles. Ins
 | 0.95 | The great cut: the wielder swings, the blade comes out of every door at once |
 | 1.10 | All seams close at once and that is the last blow. The doors shut, star points and rim splinters fly out and fall back in |
 
+Everyone else who is caught gets one door at the back and one blade out of it at 0.95. At a giant the doors grow only to 1.7 times and the ring stays at the height the wielder sees.
+
 ## Opening
-First time, 1.5 s: a seam opens beside the wielder. The scythe shoots out of it turning, dives into a second door in front, comes out of a third above, round the wielder in one flat turn, and drops into the lifted hand, where the orb lights and the eye opens. All doors shut. Later times, 0.4 s: one door at the shoulder, the hand pulls the haft out of it.
+First time, 1.5 s: a seam opens beside the wielder. The scythe shoots out of it turning, dives into a second door in front, comes out of a third above, round the wielder in one flat turn, and drops into the lifted hand, where the orb lights and the eye opens. A last door opens flat under the feet as the butt strikes the ground. All doors shut. Later times, 0.4 s: one door at the shoulder, the hand pulls the haft out of it.
 
 ## Worn
-Held: a thin run of turquoise light along the cutting edge, star points that fall into the eye; the frame opens a little further with each hit until the weapon is full. On the person: a small gold bracelet door round the left wrist. On the back: blade down behind the shoulder, orb dim, no aura.
+Held: a thin run of turquoise light along the cutting edge, star points that fall into the eye; the frame opens a little further with each hit until the weapon is full. On the person: a small gold bracelet door round the left wrist. On the back: blade down behind the shoulder, orb dim, no aura. In first person the scythe rests over the shoulder, outside the view, until a blow brings it in.
 
 ## Block
-A door the height of the wielder opens in front with two navy and gold lids, half shut like an eye. What strikes it goes in; a small door opens beside the attacker and the light of the blow comes out there. Parry: the lids snap open and the blade comes out of the attacker's side of the door. Broken guard: the lids crack into their plates and the seam tears shut.
+A door the height of the wielder opens in front with two navy and gold lids, half shut like an eye. What strikes it goes in; a small door opens beside the attacker and the light of the blow comes out there. Parry: the lids snap open and the blade comes out of the attacker's side of the door. Broken guard: the lids crack into their plates and the seam tears shut. The pose is `weapon-block`, 0 to 0.8 s: a shorter clip makes the body fall back to its stance between two blends.
 
 ## Sounds
-Deep, soft and wide: an air pull before each door, a low anime swing with a whoosh that is cut off at the near door and comes back from the far one, a dull heavy cut, a closing "clap" of air. No steel ring, no bells.
+Deep, soft and wide: an air pull before each door, a low anime swing with a whoosh that is cut off at the near door and comes back from the far one, a dull heavy cut, a closing "clap" of air. No steel ring, no bells. The combo is mixed under the summon, and there is a breath of quiet before the great cut. Roles and ids: `src/client/WeaponPacks/VoidGate/Voice.luau`.
 
 ## Numbers
 Medium-heavy: gaps 0.6 to 0.9 s, about 600 to 750 damage in 5 s of combo. Passives: `splash` (the blade finds a second door), `execute` (closed on the weak), `haste` (short ways).
