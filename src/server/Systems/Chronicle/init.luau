@@ -103,11 +103,13 @@ function Chronicle.note(kind: string, data: Rules.Data)
 		return
 	end
 	untilAgain[key] = now + Rules.KINDS[kind].again
-	lastPageAt = now
-	if kind ~= "quiet" then
-		table.insert(pages, { kind = kind, data = table.clone(data), at = now })
-		if #pages > Rules.PAGES then
-			table.remove(pages, 1)
+	if Rules.KINDS[kind].range ~= 0 then -- a line for the doer alone is no page: it would push the server's own out
+		lastPageAt = now
+		if kind ~= "quiet" then
+			table.insert(pages, { kind = kind, data = table.clone(data), at = now })
+			if #pages > Rules.PAGES then
+				table.remove(pages, 1)
+			end
 		end
 	end
 	tell(kind, data, now)

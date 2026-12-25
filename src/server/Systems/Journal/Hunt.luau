@@ -15,6 +15,7 @@ export type Sighting = (player: Player, siteId: string, bossId: string) -> boole
 
 local notice: Rules.Notice? = nil
 local pinned = 0 -- os.clock() when the notice went up
+local followed: number? = nil -- os.clock() when its first hunter took it
 local lastSite: string? = nil -- of the last world event
 local offered: { [Player]: Rules.Notice } = setmetatable({}, { __mode = "k" }) :: any -- the notice each player read last
 
@@ -37,6 +38,7 @@ local function offer(player: Player): Rules.Notice?
 		local pick = C.draw(picks, math.random())
 		notice = { site = pick.site, boss = pick.boss }
 		pinned = os.clock()
+		followed = nil
 	end
 	offered[player] = notice :: Rules.Notice
 	return notice
@@ -79,7 +81,16 @@ function Hunt.take(player: Player, hunt: Rules.Hunt): boolean
 	end
 	hunt.site, hunt.boss = read.site, read.boss
 	offered[player] = nil
+	if read == notice and not followed then
+		followed = os.clock()
+	end
 	return true
+end
+
+-- Is a hunter on the way to the beast of the notice? Then a rally elsewhere would shut the lair in front of them. Only the
+-- first taker counts, so nobody can hold the world's rallies back for longer than HOLD.
+function Hunt.onTrail(): boolean
+	return notice ~= nil and followed ~= nil and os.clock() - followed < Rules.HOLD
 end
 
 -- One second of a hunter at `at`. True when the record changed.

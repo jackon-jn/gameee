@@ -269,7 +269,7 @@ function WorldEvent.start()
 		if dark and not running then
 			due = math.max(due, os.clock() + dark + between(C.GAP)) -- it takes one rally's place
 		end
-		if not running and os.clock() >= due then
+		if not running and os.clock() >= due and not Journal.onTrail() then
 			rally()
 		end
 	end

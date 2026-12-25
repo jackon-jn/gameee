@@ -29,6 +29,7 @@ Hunt.GOLD = 150 -- for a whole part; the event pays its own chest on top
 Hunt.CAP = 6 -- paid hunts a day
 Hunt.NOTICE_LIFE = 900 -- seconds one notice hangs, unless its beast falls first
 Hunt.WAIT = C.GAP.min -- seconds between two rallies one player calls: never more often than the world does by itself
+Hunt.HOLD = 300 -- seconds from a notice's first taker in which the world lights no rally of its own: the way on foot
 Hunt.SIGN_RANGE = 45 -- studs to a sign; a gallop covers 55 between two looks and still can't jump over it
 Hunt.SIGHT = C.ARENA_RADIUS + 20 -- flat studs to the site's centre
 

@@ -491,6 +491,11 @@ function Journal.onSighting(fn: Hunt.Sighting)
 	Hunt.sighting = fn
 end
 
+-- True while a hunter follows the notice: WorldEvent lights no rally of its own then.
+function Journal.onTrail(): boolean
+	return Hunt.onTrail()
+end
+
 -- The beast at beacon site `siteId` fell and `player` is paid `part` for it: their hunt for it is done. Never yields or
 -- throws, since the pay-out of everyone after them waits behind it.
 function Journal.felled(player: Player, siteId: string, part: number)
