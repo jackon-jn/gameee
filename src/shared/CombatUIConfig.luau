@@ -16,45 +16,48 @@ CombatUIConfig.SLOTS = {
 	{ id = "Ability4", key = "F", pad = "L3", kind = "ability" },
 } :: { Slot }
 
--- The hotbar at the bottom centre (client Hotbar): `slots` slots on keys 1 to 6, its bottom edge `bottom` px above the
--- screen's (on touch, clear of the touch row), the vitals above it.
-CombatUIConfig.HOTBAR = { slots = 6, slot = 48, touchSlot = 44, gap = 8, bottom = 16, touchBottom = 82 }
--- The vitals (CombatHud Vitals): a row of text, the health line, then the stamina and the mana line, `gap` px apart.
-CombatUIConfig.VITALS = { width = 328, touchWidth = 262, text = 16, health = 8, line = 5, gap = 4, tall = 46 }
+-- The bottom centre: with a mouse or gamepad one line of `slots` `slot` px places (Q E R F and two potions, CombatHud),
+-- `bottom` px above the screen edge; on touch Tools and the two potions, `touchBottom` px up, clear of the touch row, and
+-- the vitals lie along the bottom edge (with a mouse or gamepad they stand above the line). The tools on keys 1 to 6 (client Hotbar) show only when wanted, `tool` px on a PC.
+CombatUIConfig.HOTBAR = { slots = 6, slot = 64, tool = 40, touchSlot = 44, gap = 8, bottom = 16, touchBottom = 82 }
+-- The vitals (CombatHud Vitals): a row of text, the health line, the stamina and the mana line, then the row of what is
+-- on you (buffs, debuffs, hurt limbs), `gap` px apart.
+CombatUIConfig.VITALS =
+	{ width = 328, touchWidth = 220, touchBottom = 8, text = 16, health = 8, line = 5, chips = 16, gap = 4, tall = 66 }
 -- The system menu's buttons (CombatHud Menu): under the minimap, or in a row along the top on touch.
 CombatUIConfig.MENU = { size = 32, touchSize = 44, gap = 6 }
 CombatUIConfig.METRES_PER_STUD = 0.28
 
--- Pixel sizes at scale 1; the touch layout multiplies every size and offset by SCALE.touch.
-CombatUIConfig.SIZES = {
-	attack = 80,
-	ability = 54,
-	small = 34, -- Dash and Quick item
-	skill = 48, -- a skill medallion, with a mouse or gamepad
-} :: { [string]: number }
+-- Pixel sizes: a skill medallion with a mouse or gamepad, and a skill button under a thumb (44 or more).
+CombatUIConfig.SIZES = { skill = 48, touch = 46 }
 
-CombatUIConfig.SCALE = { desktop = 1, touch = 0.72 }
+-- Touch: Q E R F stand on an arc round Roblox's jump button, counted from its left side (0 degrees) up and over it. The
+-- first one is high enough to clear the touch row under it.
+CombatUIConfig.ARC = { radius = 121, first = 25.5, step = 26 }
 
--- Slot centre relative to the Attack centre at scale 1 (+x right, +y down): Q E R F on an arc from
--- the left to the top, Dash and Quick on a row under it.
-CombatUIConfig.OFFSETS = {
-	Attack = { x = 0, y = 0 },
-	Ability1 = { x = -116, y = -20 },
-	Ability2 = { x = -92, y = -73 },
-	Ability3 = { x = -46, y = -109 },
-	Ability4 = { x = 11, y = -117 },
-	Dash = { x = -72, y = 36 },
-	Quick = { x = -122, y = 36 },
-} :: { [string]: { x: number, y: number } }
+-- The jump button, as Roblox places it: 70 px on screens whose short side is 500 or less, 120 px otherwise; `right` and
+-- `bottom` are its centre's distance from those screen edges.
+function CombatUIConfig.jump(big: boolean): { size: number, right: number, bottom: number }
+	return if big then { size = 120, right = 110, bottom = 150 } else { size = 70, right = 60, bottom = 55 }
+end
 
--- Touch hotbar slot size for a screen `width` px wide: the centred bar must end left of the skill cluster, whose
--- leftmost slot is Ability1. Full size on most phones, smaller on narrow ones, never under 28.
+-- The centre of the arc's place `i` (1 is Q), from the right and bottom screen edges.
+function CombatUIConfig.arc(i: number, big: boolean): { right: number, bottom: number }
+	local jump, arc = CombatUIConfig.jump(big), CombatUIConfig.ARC
+	local angle = math.rad(arc.first + (i - 1) * arc.step)
+	return { right = jump.right + arc.radius * math.cos(angle), bottom = jump.bottom + arc.radius * math.sin(angle) }
+end
+
+-- How far the arc reaches in from the right screen edge.
+function CombatUIConfig.touchReach(big: boolean): number
+	return math.ceil(CombatUIConfig.arc(1, big).right + CombatUIConfig.SIZES.touch / 2)
+end
+
+-- Touch hotbar slot size on a phone `width` px wide: the bar must fit left of the skill arc. Where it does not fit
+-- centred it slides left (client Hotbar). Full size on phones, never under 28.
 function CombatUIConfig.touchSlot(width: number): number
 	local bar = CombatUIConfig.HOTBAR
-	local sizes, left = CombatUIConfig.SIZES, CombatUIConfig.OFFSETS.Ability1
-	-- the cluster's Attack centre sits 8 px plus half its size in from the right edge (CombatHud anchorX)
-	local reserve = 8 + (sizes.attack / 2 - left.x + sizes.ability / 2) * CombatUIConfig.SCALE.touch
-	local room = width - 2 * (reserve + bar.gap) - (bar.slots - 1) * bar.gap
+	local room = width - CombatUIConfig.touchReach(false) - 2 * bar.gap - (bar.slots - 1) * bar.gap
 	return math.clamp(math.floor(room / bar.slots), 28, bar.touchSlot)
 end
 
@@ -69,8 +72,24 @@ end
 -- Pixels from the bottom edge to the free space above the hotbar and the vitals.
 function CombatUIConfig.stackTop(touch: boolean): number
 	local bar = CombatUIConfig.HOTBAR
-	local top = if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot
-	return top + bar.gap + CombatUIConfig.VITALS.tall + bar.gap
+	if touch then
+		return bar.touchBottom + CombatUIConfig.SIZES.touch + bar.gap
+	end
+	return bar.bottom + bar.slot + bar.gap + CombatUIConfig.VITALS.tall + bar.gap
+end
+
+-- The touch vitals' centre from the left edge of a screen `width` px wide: the middle, or left of it where the movement
+-- row (up to three 56 px buttons, 64 apart, left of the jump button) would reach into them.
+function CombatUIConfig.vitalsCentre(width: number, big: boolean): number
+	local jumpLeft = if big then 170 else 95 -- as Theme.touchRowPosition
+	local row = jumpLeft + 10 + 2 * 64 + 56
+	return math.min(width / 2, width - row - CombatUIConfig.HOTBAR.gap - CombatUIConfig.VITALS.touchWidth / 2)
+end
+
+-- Where hints, story lines and chips stand: above the tool bar's row, which opens at `stackTop` (client Hotbar).
+function CombatUIConfig.lineTop(touch: boolean): number
+	local bar = CombatUIConfig.HOTBAR
+	return CombatUIConfig.stackTop(touch) + (if touch then bar.touchSlot else bar.tool) + bar.gap
 end
 
 return CombatUIConfig

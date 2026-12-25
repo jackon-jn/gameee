@@ -154,7 +154,7 @@ local function buildChip()
 	local chip = Theme.panel(screen, "Chip")
 	chip.AnchorPoint = Vector2.new(0.5, 1)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	chip.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch)) -- just above the vitals
+	chip.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.lineTop(touch)) -- above the vitals and the tool bar
 	chip.Size = UDim2.fromScale(0.5, 0.06)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(0, 30)

@@ -24,7 +24,7 @@ function Picker.fit(label: Instance, max: number)
 	(label :: any).TextScaled = true
 	local limit = label:FindFirstChildOfClass("UITextSizeConstraint") or Instance.new("UITextSizeConstraint")
 	limit.MinTextSize = MIN_TEXT
-	limit.MaxTextSize = max
+	limit.MaxTextSize = Theme.textSize(max)
 	limit.Parent = label
 end
 
