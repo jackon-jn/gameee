@@ -57,6 +57,7 @@ local gotData = false
 local pages: { { chapter: string, rows: { Row }, art: number?, faded: boolean? } } = {}
 local pageIndex = 1
 local isOpen = false
+local touchWasOn = true -- Roblox's touch controls before the book opened
 local flipping = false
 
 local paper: HeldPaper.Paper? = nil
@@ -466,6 +467,8 @@ function MemoryBook.setOpen(open: boolean)
 			build()
 		end
 		(paper :: HeldPaper.Paper).setOpen(true)
+		touchWasOn = GuiService.TouchControlsEnabled
+		GuiService.TouchControlsEnabled = false -- the thumbstick and jump button draw over the pages' bottom corners
 		Net.fireServer("MemoryBook.Open")
 		task.spawn(Net.fireServer, "Journal.Open")
 		rebuildPages()
@@ -475,6 +478,7 @@ function MemoryBook.setOpen(open: boolean)
 			GuiService.SelectedObject = closeButton
 		end
 	elseif gui then
+		GuiService.TouchControlsEnabled = touchWasOn
 		QuestsTab.closed()
 		if paper then
 			paper.setOpen(false)
