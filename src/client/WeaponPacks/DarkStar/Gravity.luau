@@ -615,7 +615,8 @@ function Gravity.clear(part: BasePart)
 	local camera = workspace.CurrentCamera
 	if camera then
 		local gap = (part.Position - camera.CFrame.Position).Magnitude - part.Size.Magnitude / 2
-		part.LocalTransparencyModifier = 1 - math.clamp((gap - 3) / 2, 0, 1)
+		local near = if ViewAngle.first() then 3 else 7
+		part.LocalTransparencyModifier = 1 - math.clamp((gap - near) / 2, 0, 1)
 	end
 end
 

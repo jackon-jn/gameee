@@ -60,7 +60,7 @@ local function slam(held: Worn.Held, whole: boolean)
 	Kit.crater(floor, 5 * size, 11, 2.5, true)
 	Kit.mark(floor, Kit.T.crack, 15 * size, 2.2, VIOLET, 0) -- light from below: a wide violet crack, a hot one in it
 	Kit.mark(floor, Kit.T.crack, 9 * size, 1.6, GOLD, 0.1)
-	Kit.flash(at + Vector3.new(0, 1.5, 0), VIOLET, 14)
+	Kit.flash(at + Vector3.new(0, 1.5, 0), Color3.fromRGB(84, 70, 255), 9) -- violet turns pink on earth
 	Gravity.fling(floor, 14, 32, 0.6)
 	Gravity.lift(floor, 9, 6.5 * size, 0.95 * size, function()
 		return held.root.CFrame * Gravity.HEAD
