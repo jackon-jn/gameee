@@ -9,7 +9,7 @@ local WeaponLab = {}
 
 -- The Tool: a small unseen handle in the right hand; the client draws the weapon on it (Client.WeaponModels) and
 -- moves the marks to its real length. `Style` picks its effects, `Weapon` its moves and powers.
-local function build(id: string): Tool
+function WeaponLab.build(id: string): Tool
 	local style = WeaponStyles.DATA[id]
 	local tool = Instance.new("Tool")
 	tool.Name = style.name
@@ -52,7 +52,7 @@ local function pick(player: Player, id: string)
 	if not WeaponStyles.DATA[id] then
 		return
 	end
-	local tool = build(id)
+	local tool = WeaponLab.build(id)
 	tool.Parent = backpack
 	humanoid:EquipTool(tool)
 end

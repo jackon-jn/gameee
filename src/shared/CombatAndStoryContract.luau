@@ -139,6 +139,7 @@ Contract.REMOTES = {
 	{ name = "Rockfall.Warn", direction = "toClient", payload = { "Vector3", "number", "number" } }, -- floor, roof's height over it, lands at (server time)
 	{ name = "Secrets.Hint", direction = "toClient", payload = { "string" } },
 	{ name = "Secrets.Rune", direction = "toClient", payload = { "number", "number", "number" } }, -- index, found, total
+	{ name = "SparringBot.Set", direction = "toServer", payload = { "string", "string", "boolean" } }, -- weapon id, ability name ("" none), normal damage
 	{ name = "Starfall.Fall", direction = "toAll", payload = { "Vector3", "number", "string" } }, -- position, lands at, label
 	{ name = "Starfall.Taken", direction = "toClient", payload = { "boolean", "string" } },
 	{ name = "StoryQuest.Done", direction = "toClient", payload = { "number", "number" } }, -- step, gold
