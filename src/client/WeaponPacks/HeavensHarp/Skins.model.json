@@ -75,6 +75,13 @@
    "Properties": {
     "ColorMapContent": "rbxassetid://129422697314908"
    }
+  },
+  {
+   "Name": "Surf",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://129422697314908"
+   }
   }
  ]
 }

@@ -1,12 +1,11 @@
 --!strict
 -- The bow as a thing with strings: how it stands in the arm that holds it, the five harp strings between its pegs, how they
 -- are drawn, let go and ring on. Used for the one in the hand and the one on the back.
-local Stage = require(script.Parent.Stage)
-
 local Bow = {}
 
-local SIZE = 1.06 -- `scale` of the pieces of the bow
-local THICK = 0.022
+local SIZE = 1.18 -- `scale` of the pieces of the bow
+local THICK = 0.034
+local COLOR = Color3.fromRGB(20, 176, 220) -- deeper than the glow: paler strings turn yellow over grass
 
 -- Both ends of every string in the space of the bow: Y along it, +X toward the one who draws it.
 local STRINGS: { { Vector3 } } = {}
@@ -31,7 +30,7 @@ export type Bow = {
 local function strand(carrier: BasePart, folder: Folder): (Part, Weld)
 	local part = Instance.new("Part")
 	part.Name = "String"
-	part.Material, part.Color = Enum.Material.Neon, Stage.GLOW:Lerp(Stage.PALE, 0.4)
+	part.Material, part.Color = Enum.Material.Neon, COLOR
 	part.CanCollide, part.CanQuery, part.CanTouch, part.Massless, part.CastShadow = false, false, false, true, false
 	part.Size, part.Transparency = Vector3.new(THICK, THICK, 1), 1
 	local weld = Instance.new("Weld")

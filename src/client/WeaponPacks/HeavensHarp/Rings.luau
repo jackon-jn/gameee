@@ -1,6 +1,6 @@
 --!strict
--- Sound that can be seen: the figures sand makes on a plate that rings (one for every note), scalloped rings that open and
--- come apart, and a body that rings like a struck string.
+-- Sound that can be seen: rings of loose arcs that open, straighten and break, a body that rings like a struck string, and the
+-- figures sand makes on a plate that rings (one for every note), which only ever lie on the ground.
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local SoulKit = require(Client.WeaponFx.SoulKit)
@@ -18,60 +18,51 @@ Rings.FIGURES = { -- drawn by art/heavensharp/waves.py
 	"rbxassetid://133757252962945",
 }
 
--- The figure of note `n` facing the eye, `size` studs across, with its dark edge under it.
-function Rings.figure(at: Vector3, n: number, size: number, life: number)
-	local spec: Kit.Spec = {
-		texture = Rings.FIGURES[(n - 1) % 4 + 1],
-		size = { 0.45, 0.9, 1 },
-		life = { life, life },
-		speed = { 0, 0 },
-		rot = { -20, 20 },
-		rotSpeed = { 30, 50 },
-		emission = 1,
-		brightness = 1.8,
-		shades = { 0.7, 0.1, -0.1 },
-		alpha = { 0, 0.05, 1 },
-		zOffset = 1.6,
-	}
-	local under = table.clone(spec)
-	under.emission, under.brightness, under.shades = 0, 1, { 0, 0 }
-	under.size, under.zOffset = { 0.38, 0.97, 1.16 }, 1.3
-	local frame = CFrame.new(at)
-	Kit.burst(under, frame, Stage.DEEP, size, 1)
-	Kit.burst(spec, frame, Stage.GLOW, size, 1)
-end
-
 -- Short dashes of light flying from `at` along `way` (all round without it).
 function Rings.dashes(at: Vector3, way: Vector3?, amount: number, scale: number?)
 	Kit.burst(SoulKit.LINES, if way then Kit.facing(at, way) else CFrame.new(at), Stage.GLOW, scale or 1, amount)
 end
 
--- A scalloped ring with `n` waves. Its axis is the up axis of `frame`; it opens from radius `from` to `to`, turns, and gets
--- thin until nothing is left of it. `way` is how far it travels along its axis.
+local ARCS = { 2, 3, 3, 4 } -- pieces of the ring of each note
+local SPAN = { 128, 74, 92, 58 } -- degrees of one piece
+
+-- The ring of note `n`: loose arcs of string, no two alike, round the up axis of `frame`. They open from radius `from` to
+-- `to`, turn, straighten out and break into dashes. `way` is how far they travel along the axis.
 function Rings.open(frame: CFrame, n: number, from: number, to: number, life: number, way: number?, color: Color3?)
-	local bright = Stage.take(`Crown{(n - 1) % 4 + 1}`, color or Stage.GLOW:Lerp(Stage.PALE, 0.35))
-	local dark = Stage.take(`Crown{(n - 1) % 4 + 1}`, Stage.DEEP)
-	if not (bright and dark) then
-		return
+	local note = (n - 1) % 4 + 1
+	local turn, spin = rng:NextNumber(0, 6.28), if rng:NextNumber() < 0.5 then -1.6 else 1.6
+	for i = 1, ARCS[note] do
+		local bright = Stage.take("Arc", color or Stage.GLOW)
+		local dark = Stage.take("Arc", Stage.DEEP)
+		if not (bright and dark) then
+			return
+		end
+		local angle = turn + (i + rng:NextNumber(-0.16, 0.16)) * math.pi * 2 / ARCS[note]
+		local half = math.rad(SPAN[note]) / 2 * rng:NextNumber(0.75, 1.1)
+		local far, late = rng:NextNumber(0.86, 1.12), rng:NextNumber(0, 0.12)
+		local at = frame
+		Stage.run(life, function(t)
+			local x = math.clamp((t / life - late) / (1 - late), 0, 1)
+			local out = 1 - (1 - x) ^ 3
+			local radius = (from + (to - from) * out) * far
+			local straight = Stage.ease(x, 0.45, 1)
+			-- outwards is the way the arc bows, its chord lies along the ring
+			at = frame * CFrame.Angles(0, angle + spin * out, 0) * CFrame.new(0, (way or 0) * out, 0)
+			local arc = at
+				* CFrame.new(0, 0, -radius * math.cos(half * (1 - straight)))
+				* CFrame.Angles(-math.pi / 2, 0, 0)
+			local bow = radius * (1 - math.cos(half)) / 0.39 * (1 - straight)
+			local by = Vector3.new(2 * radius * math.sin(half), math.max(bow, 0.18), radius * (1 - 0.7 * straight) + 1)
+			bright.part.CFrame = Stage.stretch(bright, arc, by)
+			dark.part.CFrame = Stage.stretch(dark, arc, by * Vector3.new(1.04, 1.12, 0.8))
+			dark.part.Transparency = 0.3
+			at = arc
+		end, function()
+			Rings.dashes(at.Position, at.RightVector, 1, 0.5)
+			Stage.give(bright)
+			Stage.give(dark)
+		end)
 	end
-	local turn = rng:NextNumber(0, 6.28)
-	local spin = if rng:NextNumber() < 0.5 then -2.2 else 2.2
-	Stage.run(life, function(t)
-		local x = t / life
-		local out = 1 - (1 - x) ^ 3
-		local radius = from + (to - from) * out
-		-- it stays high while it opens, then the wave flattens to a line
-		local tall = radius * (1.1 - x)
-		local at = frame * CFrame.new(0, (way or 0) * out, 0) * CFrame.Angles(0, turn + spin * out, 0)
-		local by = Vector3.new(radius, tall, radius)
-		bright.part.CFrame = Stage.stretch(bright, at, by)
-		dark.part.CFrame = Stage.stretch(dark, at, by * Vector3.new(1.06, 0.7, 1.06))
-		bright.part.Transparency = 0.1 + 0.9 * Stage.ease(x, 0.45, 1)
-		dark.part.Transparency = 0.5 + 0.5 * Stage.ease(x, 0.3, 0.9)
-	end, function()
-		Stage.give(bright)
-		Stage.give(dark)
-	end)
 end
 
 -- What the player sees of a target: its middle and size.

@@ -25,7 +25,7 @@ local PULLS: { { { number } } } = {
 	{ { 0.34, 0.78 } },
 	{ { 0.3, 1.22 } },
 }
--- Before the two heavy shots the sound gathers: seconds after the start at which a ring closes on the bow.
+-- Before the two heavy shots the sound gathers: seconds after the start at which a string swings from tip to tip of the bow.
 local GATHER: { [number]: { number } } = { [5] = { 0.34 }, [6] = { 0.24, 0.5, 0.76 } }
 local LOST = 0.3 -- seconds without a frame after which it is over
 local SWELL = 1.7 -- seconds from one swell to the next
@@ -139,10 +139,58 @@ local function drop(rig: Rig)
 	end
 end
 
+-- Through the own eyes the curtain is a lyre: seven strong strings between two bars, a little before the eye. `up` 0 to 1.
+local CORDS = 7
+local function lyre(rig: Rig, up: number)
+	if up < 0.03 then
+		if rig.parts.yoke then
+			for _, key in { "yoke", "foot" } do
+				away(rig, key)
+			end
+			for i = 1, CORDS do
+				away(rig, "cord" .. i)
+				away(rig, "ink" .. i)
+			end
+		end
+		return
+	end
+	local eye = workspace.CurrentCamera.CFrame
+	local frame = eye * CFrame.new(0, -0.25, -4 + 0.5 * rig.bend)
+	local wide, half = 4.6, 1.75 * up
+	local yoke, foot = piece(rig, "yoke", "Yoke"), piece(rig, "foot", "Yoke")
+	if not (yoke and foot) then
+		return
+	end
+	local by = Vector3.new(wide, 2.2, 2.6)
+	yoke.part.CFrame = Stage.stretch(yoke, frame * CFrame.new(0, half, 0), by)
+	foot.part.CFrame = Stage.stretch(foot, frame * CFrame.new(0, -half, 0) * CFrame.Angles(math.pi, 0, 0), by)
+	yoke.part.Transparency, foot.part.Transparency = 1 - up, 1 - up
+	for i = 1, CORDS do
+		local bright, dark = piece(rig, "cord" .. i, "Strand1"), piece(rig, "ink" .. i, "Strand1", Stage.DEEP)
+		if bright and dark then
+			local x = (0.14 + 0.12 * (i - 1) - 0.5) * wide
+			-- the ones in the middle take the blow
+			local hurt = rig.bend * math.exp(-((i - 4) / 1.7) ^ 2)
+			local swing = hurt * (0.3 + 0.7 * math.abs(math.sin(os.clock() * 34 + i)))
+			Stage.lay(
+				{ bright = bright, dark = dark },
+				frame * Vector3.new(x, -half, 0),
+				frame * Vector3.new(x, half, 0),
+				eye.LookVector * -1,
+				0.25 + 0.6 * swing,
+				0.25 + 0.7 * hurt,
+				0.9 * up
+			)
+			bright.part.Color = Stage.GLOW:Lerp(Stage.PALE, rig.flare)
+		end
+	end
+end
+
 -- The curtain of the block, hung square before the body.
 local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	local up = rig.guard
-	if up < 0.03 then
+	lyre(rig, if first then up else 0)
+	if first or up < 0.03 then
 		away(rig, "chords")
 		away(rig, "shade")
 		away(rig, "wall")
@@ -156,11 +204,6 @@ local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	local look = ahead(rig.char, torso)
 	local base = torso.Position + look * (2.5 - rig.bend * 0.9) - Vector3.yAxis * (2.7 - 0.3 * rig.bend)
 	local tall, wide = 5.6 * up, 2.9
-	if first then
-		local eye = workspace.CurrentCamera.CFrame
-		base = eye.Position + eye.LookVector * (3.2 - rig.bend * 0.4) - eye.UpVector * 2.3
-		look, tall, wide = eye.LookVector, 2.9 * up, 3.6
-	end
 	-- struck, the strings swing: wide and flat, wide and flat
 	local shiver = math.sin(os.clock() * 70) * rig.bend
 	local at = CFrame.lookAt(base, base + look)
@@ -168,10 +211,9 @@ local function curtain(rig: Rig, torso: BasePart, first: boolean, mine: boolean)
 	chords.part.CFrame = Stage.stretch(chords, at * CFrame.new(0.1 * shiver, 0, 0), by)
 	shade.part.CFrame = Stage.stretch(shade, at * CFrame.new(0.1 - 0.12 * shiver, 0, 0.16), by)
 	sheet.part.CFrame = Stage.stretch(sheet, at, by * Vector3.new(1, 0.98, 1))
-	chords.part.Transparency = 1 - up * (if first then 0.6 elseif mine then 0.85 else 1)
+	chords.part.Transparency = 1 - up * (if mine then 0.85 else 1)
 	shade.part.Transparency = 1 - 0.55 * up
-	-- so near the eye the sheet would show its straight upper edge: there the strings do it alone
-	sheet.part.Transparency = if first then 1 else 1 - up * ((if mine then 0.1 else 0.2) + 0.35 * rig.flare)
+	sheet.part.Transparency = 1 - up * ((if mine then 0.1 else 0.2) + 0.35 * rig.flare)
 	chords.part.Color = Stage.PALE:Lerp(Color3.new(1, 1, 1), rig.flare)
 end
 
@@ -335,16 +377,45 @@ function Worn.swing(char: Model, blow: number, speed: number)
 		local gather: { number } = GATHER[blow] or {}
 		for i, wait in gather do
 			task.delay(wait / speed, function()
-				local frame, torso = Worn.frame(char), torsoOf(char)
-				if frame and torso then
-					local way = ahead(char, torso)
-					local wide = if ViewAngle.first() then 1.5 else 2.4 + 0.5 * i
-					local from = CFrame.lookAt(frame.Position + way * 2.6, frame.Position)
-						* CFrame.Angles(-math.pi / 2, 0, 0)
-					Rings.open(from, i + 1, wide * rig.scale, 0.35, 0.42 / speed, 1.8)
-				end
+				Worn.chord(char, 2, 1.4 + 0.5 * i, 0.4 / speed, 0)
 			end)
 		end
+	end
+end
+
+-- A chord played on the whole bow: `count` strings swing out from tip to tip, `gap` seconds apart and each a little further,
+-- up to `reach` studs, and snap back within `life`.
+function Worn.chord(char: Model, count: number, reach: number, life: number, gap: number)
+	local small = if char == Players.LocalPlayer.Character and ViewAngle.first() then 0.4 else 1
+	for i = 1, count do
+		local strand = Stage.strand(if i % 3 == 0 then 2 else 1)
+		if not strand then
+			return
+		end
+		local angle = math.pi / 2 + (i - 1) * math.pi * (if count % 2 == 0 then 1 + 1 / count else 2 / count)
+		local far = reach * small * (0.5 + 0.5 * i / count)
+		local starts = (i - 1) * gap
+		Stage.run(starts + life, function(t)
+			local frame, age = Worn.frame(char), t - starts
+			if not frame or age < 0 then
+				Stage.lay(strand, Vector3.zero, Vector3.zero, Vector3.yAxis, 0, 0, 0)
+				return
+			end
+			local out = frame.RightVector * math.cos(angle) + frame.LookVector * math.sin(angle)
+			local swing = Stage.ease(age, 0, 0.07) * Stage.ring(math.max(age - 0.07, 0), life - 0.07)
+			local bend = far * Stage.ease(age, 0, 0.1) * (1 - Stage.ease(age, life * 0.45, life))
+			Stage.lay(
+				strand,
+				frame * Vector3.new(0.3, 2.7, 0),
+				frame * Vector3.new(0.3, -2.7, 0),
+				out,
+				far * 0.6 * swing,
+				bend,
+				1 - Stage.ease(age, life * 0.8, life)
+			)
+		end, function()
+			Stage.cut(strand)
+		end)
 	end
 end
 
@@ -383,11 +454,11 @@ function Worn.struck(char: Model, kind: string)
 	local right = look:Cross(Vector3.yAxis)
 	local at = torso.Position + look * 2.7 + Vector3.yAxis * 0.3
 	local near = rig.char == Players.LocalPlayer.Character and ViewAngle.first()
-	local size = if near then 0.5 else 1
-	local bits = if near then 0.3 else 1 -- close to the eye they would be slabs
+	local size = if near then 0.45 else 1
+	local bits = if near then 0.11 else 1 -- close to the eye they would be slabs
 	if near then
 		local eye = workspace.CurrentCamera.CFrame
-		at = eye.Position + eye.LookVector * 5 - eye.UpVector * 1.2
+		at = eye.Position + eye.LookVector * 6.5 - eye.UpVector * 1.5
 	end
 	if kind == "guardBreak" then
 		rig.broken = os.clock() + BROKEN
@@ -404,16 +475,32 @@ function Worn.struck(char: Model, kind: string)
 		end
 	elseif kind == "parry" then
 		rig.flare, rig.bend = 1, 0.25
-		Rings.figure(at + look * 0.5, 2, 3.4 * size, 0.3)
 		Rings.open(Kit.facing(at, look), 4, 0.8 * size, 4.6 * size, 0.42, 7)
-		Rings.open(Kit.facing(at, look), 2, 0.4 * size, 2.6 * size, 0.34, 4, Stage.PALE)
-		Rings.dashes(at, look, 18, 1.2 * bits)
-		Kit.flash(at, Stage.GLOW, 16)
+		Rings.dashes(at, look, if near then 8 else 18, 1.2 * bits)
+		Kit.flash(at, Stage.GLOW, if near then 7 else 16)
+		-- the blow is thrown back as one great note: every string of the curtain leaps at the attacker
+		for i = -1, 1 do
+			local strand = Stage.strand(1)
+			if strand then
+				local side = right * i * 1.1 * size
+				Stage.run(0.38, function(t)
+					local x = t / 0.38
+					local from = at + side + look * 7 * x * size
+					local tall = Vector3.yAxis * 2.2 * size * (1 - 0.5 * x)
+					local swing = Stage.ring(t, 0.38)
+					Stage.lay(strand, from - tall, from + tall, look, 1.5 * swing * size, 2.6 * size * swing, 1)
+				end, function()
+					Stage.cut(strand)
+				end)
+			end
+		end
 	else
 		rig.bend, rig.flare = 1, 0.6
-		Rings.open(Kit.facing(at, look), 2, 0.4 * size, 2.6 * size, 0.34, 1.2)
-		Rings.dashes(at, look, 12, bits)
-		Kit.flash(at, Stage.GLOW, 9)
+		if not near then
+			Rings.open(Kit.facing(at, look), 2, 0.4, 2.6, 0.34, 1.2)
+		end
+		Rings.dashes(at, look, if near then 5 else 12, bits)
+		Kit.flash(at, Stage.GLOW, if near then 4 else 9)
 	end
 end
 

@@ -12,9 +12,11 @@ type Piece = {
 	material: Enum.Material?,
 }
 
-local BOW = 1.06 -- the drawing is 5.3 studs tall
+local BOW = 1.18 -- the drawing is 5.3 studs tall
 local GLOW = Color3.fromRGB(63, 224, 240)
 local PALE = Color3.fromRGB(176, 246, 250)
+local FRAME = Color3.fromRGB(255, 240, 226) -- ivory and rose gold, as on the bow
+local ROSE = Color3.fromRGB(226, 160, 132)
 local NEON = Enum.Material.Neon
 
 local pieces: { Piece } = {
@@ -79,6 +81,7 @@ local pieces: { Piece } = {
 	},
 	{ name = "Post", mesh = 89668230402130, middle = Vector3.new(0.143, 0.34, 0), veil = 0, hand = "none" },
 	{ name = "Wall", mesh = 125787290958559, middle = Vector3.new(0, 0.5, -0.021), veil = 0, hand = "none" },
+	{ name = "Surf", mesh = 140719832439871, middle = Vector3.new(0, 0.497, -0.24), veil = 0, hand = "none" },
 	{
 		name = "Chords",
 		mesh = 111679473814529,
@@ -107,22 +110,27 @@ local pieces: { Piece } = {
 		material = NEON,
 	},
 }
-for i, crown in
+for _, new in
 	{
-		{ mesh = 134681599736782, middle = Vector3.new(0.088, 0.108, 0.01) },
-		{ mesh = 139778473227970, middle = Vector3.new(0.064, 0.101, -0.007) },
-		{ mesh = 99570713479633, middle = Vector3.new(0, 0.094, 0) },
-		{ mesh = 119510727131737, middle = Vector3.new(0, 0.087, 0) },
+		{ name = "Arc", mesh = 121930247572090, middle = Vector3.new(0, 0.191, 0) },
+		{ name = "Yoke", mesh = 95383149416032, middle = Vector3.new(0, 0.04, 0), color = FRAME },
+		{ name = "Hoop", mesh = 74696881978812, middle = Vector3.new(0, 0.163, 0), color = FRAME },
+		{ name = "HoopTrim", mesh = 93192126641061, middle = Vector3.new(0, 0.111, 0), color = ROSE },
+		{ name = "SurfStrings", mesh = 137287518324491, middle = Vector3.new(-0.008, 0.508, -0.263) },
+		{ name = "Strand1", mesh = 103552180914639, middle = Vector3.new(0, 0.536, 0) },
+		{ name = "Strand2", mesh = 138033112358722, middle = Vector3.new(0, 0.519, 0) },
+		{ name = "Strand3", mesh = 77274179037906, middle = Vector3.new(0, 0.536, 0) },
+		{ name = "Strand4", mesh = 86868930511933, middle = Vector3.new(0, 0.522, 0) },
 	}
 do
 	table.insert(pieces, {
-		name = `Crown{i}`,
-		mesh = crown.mesh,
-		middle = crown.middle,
+		name = new.name,
+		mesh = new.mesh,
+		middle = new.middle,
 		veil = 0,
 		hand = "none",
-		color = GLOW,
-		material = NEON,
+		color = new.color or GLOW,
+		material = if new.color then nil else NEON,
 	})
 end
 

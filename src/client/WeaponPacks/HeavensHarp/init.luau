@@ -1,9 +1,12 @@
 --!strict
 -- Looks and sounds of Heaven's Harp (Shared.WeaponPacks.HeavensHarp): every shot is a string that swings in the air, every
 -- hit a note that rings in the body, and the sixth blow the wall of sound.
+local Players = game:GetService("Players")
+
 local Client = script.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local SoulKit = require(Client.WeaponFx.SoulKit)
+local ViewAngle = require(Client.ViewAngle)
 
 local Bow = require(script.Bow)
 local Rings = require(script.Rings)
@@ -81,8 +84,10 @@ local pack = {
 		local side = way:Cross(Vector3.yAxis) * (if rng:NextNumber() < 0.5 then -1 else 1)
 		local wide = math.clamp(math.max(size.X, size.Z) * 0.5, 1.2, 9)
 		local tall = math.clamp(size.Y, 4, 26)
+		local eyes = held.char == Players.LocalPlayer.Character and ViewAngle.first()
+		local bits = if eyes then 0.35 else 1
 		if step == 6 then -- one of the three notes in the harp: the storm draws the big ones
-			Rings.dashes(at + Vector3.new(0, tall * 0.1, 0), nil, math.ceil(12 * held.scale), 1)
+			Rings.dashes(at + Vector3.new(0, tall * 0.1, 0), nil, math.ceil(12 * held.scale), bits)
 			return
 		end
 		-- beside the shooter's own back, where they can see it
@@ -98,7 +103,7 @@ local pack = {
 			0.36,
 			2.4
 		)
-		Rings.dashes(seen, way, math.ceil((if heavy then 18 else 10) * held.scale), if heavy then 1.3 else 1)
+		Rings.dashes(seen, way, math.ceil((if heavy then 18 else 10) * held.scale), (if heavy then 1.3 else 1) * bits)
 		if heavy then
 			Kit.flash(at, Stage.GLOW, 12)
 			Rings.open(CFrame.new(at - Vector3.new(0, tall * 0.18, 0)), step + 1, small, small * 2.2, 0.36, tall * 0.2)

@@ -14,7 +14,7 @@ local Worn = require(script.Parent.Worn)
 local Show = {}
 
 local WHOLE = 1.1 -- the last stroke: the bow is whole
-local SCALE = 1.06
+local SCALE = 1.18
 
 -- Which parts come with which stroke, and from where they fly in (in the space of the bow).
 local PARTS = {
@@ -41,7 +41,9 @@ function Show.first(char: Model, scale: number)
 	local eyes = char == Players.LocalPlayer.Character and ViewAngle.first()
 	Worn.pluck(char, 0, 1.2)
 	-- the floor rings under the feet before anything is there
-	Rings.open(CFrame.new(foot + Vector3.yAxis * 0.15), 1, 3.6, 1, 0.34)
+	if not eyes then
+		Rings.open(CFrame.new(foot + Vector3.yAxis * 0.15), 1, 3.6, 1, 0.34)
+	end
 
 	local flying: { { piece: Stage.Piece, from: Vector3, at: number } } = {}
 	for _, part in PARTS do
@@ -115,9 +117,13 @@ function Show.first(char: Model, scale: number)
 		task.delay(beat, function()
 			local frame = Worn.frame(char)
 			if frame then
-				Rings.open(CFrame.new(footOf(char) + Vector3.yAxis * 0.2), i + 1, 1, 2.2 + 0.6 * i, 0.4)
-				Rings.open(frame, i + 1, 0.4, 1.6, 0.3)
-				Rings.dashes(frame.Position, nil, math.ceil(10 * scale), 0.9)
+				Worn.chord(char, 2, 0.8 + 0.4 * i, 0.3, 0)
+				Rings.dashes(
+					frame.Position,
+					nil,
+					math.ceil((if eyes then 4 else 10) * scale),
+					if eyes then 0.2 else 0.9
+				)
 			end
 		end)
 	end
@@ -128,12 +134,12 @@ function Show.first(char: Model, scale: number)
 			return
 		end
 		local ground = footOf(char)
+		-- all of it at once: a chord through the whole bow, string after string
+		Worn.chord(char, 7, 3.6, 0.5, 0.045)
 		if not eyes then
-			Rings.figure(frame.Position, 4, 3.4, 0.3)
+			Rings.open(CFrame.new(ground + Vector3.yAxis * 0.2), 4, 1.5, 4.8, 0.5)
 		end
-		Rings.open(CFrame.new(ground + Vector3.yAxis * 0.2), 4, 1.5, 4.8, 0.5)
-		Rings.open(frame, 3, 0.6, if eyes then 1 else 2.2, 0.4)
-		Rings.dashes(frame.Position, nil, math.ceil((if eyes then 8 else 24) * scale), if eyes then 0.6 else 1.2)
+		Rings.dashes(frame.Position, nil, math.ceil((if eyes then 5 else 20) * scale), if eyes then 0.2 else 1)
 		Kit.flash(frame.Position, Stage.GLOW, if eyes then 6 else 14)
 		local floor = Kit.floor(ground + Vector3.yAxis)
 		if floor then
@@ -147,7 +153,7 @@ function Show.again(char: Model, scale: number)
 	task.delay(0.2, function()
 		local frame = Worn.frame(char)
 		if frame then
-			Rings.open(frame, 2, 2.2, 0.5, 0.2)
+			Worn.chord(char, 3, 2, 0.32, 0.03)
 			Rings.open(CFrame.new(footOf(char) + Vector3.yAxis * 0.2), 3, 0.8, 3.4, 0.34)
 			Rings.dashes(frame.Position, nil, math.ceil(9 * scale), 0.9)
 		end

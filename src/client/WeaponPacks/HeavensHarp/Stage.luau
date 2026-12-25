@@ -15,8 +15,8 @@ Stage.PALE = Color3.fromRGB(206, 250, 252)
 Stage.IVORY = Color3.fromRGB(255, 240, 226)
 
 local ID = "HeavensHarp"
-local NAMES = { "Wall", "Chords", "Fork", "Belly", "Post", "Crown1", "Crown2", "Crown3", "Crown4" }
-for _, name in { "Body", "WingR", "WingL", "GlassTop", "GlassLow", "Eye" } do
+local NAMES = { "Wall", "Chords", "Surf", "SurfStrings", "Fork", "Belly", "Post", "Arc", "Yoke", "Hoop", "HoopTrim" }
+for _, name in { "Strand1", "Strand2", "Strand3", "Strand4", "Body", "WingR", "WingL", "GlassTop", "GlassLow", "Eye" } do
 	table.insert(NAMES, name)
 end
 local KEEP = 60 -- spare copies of one piece
@@ -97,6 +97,45 @@ function Stage.stretch(piece: Piece, frame: CFrame, by: Vector3): CFrame
 	return frame * CFrame.new(piece.middle * by)
 end
 
+-- A struck string between two points: it swings in 1 to 4 bellies, is thick in the middle and runs out to a point at both
+-- ends, with a deep one behind it that keeps it readable on bright grass.
+export type Strand = { bright: Piece, dark: Piece }
+
+function Stage.strand(bellies: number, color: Color3?): Strand?
+	local name = `Strand{bellies}`
+	local bright, dark = Stage.take(name, color), Stage.take(name, Stage.DEEP)
+	if bright and dark then
+		return { bright = bright, dark = dark }
+	end
+	return nil
+end
+
+-- Hangs it from `a` to `b`, `wide` studs of swing from side to side and `bend` studs bowed towards `up`; small numbers make
+-- a thin straight line. `shown` is 0 to 1.
+function Stage.lay(strand: Strand, a: Vector3, b: Vector3, up: Vector3, wide: number, bend: number, shown: number)
+	local long = (b - a).Magnitude
+	if long < 0.1 or shown < 0.02 then
+		strand.bright.part.Transparency, strand.dark.part.Transparency = 1, 1
+		return
+	end
+	local frame = CFrame.lookAt((a + b) / 2, b, up)
+	local by = Vector3.new(math.max(wide, 0.25), math.max(bend, 0.25), long)
+	strand.bright.part.CFrame = Stage.stretch(strand.bright, frame, by)
+	strand.dark.part.CFrame = Stage.stretch(strand.dark, frame, by * Vector3.new(1.16, 1.13, 0.98))
+	strand.bright.part.Transparency = 1 - shown
+	strand.dark.part.Transparency = 1 - 0.7 * shown
+end
+
+function Stage.cut(strand: Strand)
+	Stage.give(strand.bright)
+	Stage.give(strand.dark)
+end
+
+-- How far a struck string still swings: 1 at `age` 0, nothing after `life`, never quite flat in between.
+function Stage.ring(age: number, life: number): number
+	return (0.45 + 0.55 * math.abs(math.cos(age * 30))) * (1 - math.clamp(age / life, 0, 1)) ^ 1.4
+end
+
 -- Loads the pieces early and draws one of each before the eye, as good as invisible: a skin that was never drawn is plain
 -- white for the first seconds.
 function Stage.warm()
@@ -104,7 +143,7 @@ function Stage.warm()
 		return
 	end
 	local shown: { Piece } = {}
-	for _, name in { "Body", "WingR", "WingL", "Post", "GlassTop", "GlassLow", "Wall" } do
+	for _, name in { "Body", "WingR", "WingL", "Post", "GlassTop", "GlassLow", "Wall", "Surf" } do
 		local piece = Stage.take(name)
 		if piece then
 			piece.part.Transparency = 0.98

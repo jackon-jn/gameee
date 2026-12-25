@@ -1,6 +1,7 @@
 --!strict
 -- The last chord. Pegs rise round the target and harp strings strike from them to a ring over its head: it stands inside a
--- harp. Three notes are plucked on it, then a wall of sound rolls up from the player, through the target and on.
+-- harp. Three notes are plucked on it, then a wall of sound rolls up from the player, strikes every string at once and tears
+-- the harp apart.
 -- Times are those of `storm` in Shared.WeaponPacks.HeavensHarp.
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
@@ -18,12 +19,14 @@ local ROLL = 0.42 -- seconds it needs to get there
 local BEYOND = 0.75 -- seconds it goes on behind it
 local PEGS = 8
 local CROWN = 1.16 -- the ring above is this much of the ring of pegs
-local FRONTS = { { back = 0, size = 1 }, { back = 3.2, size = 0.86 }, { back = 6, size = 0.7 } }
+local BREAK = 0.5 -- seconds in which the struck strings swing out and tear
+local FRONTS = { { back = 0, size = 1 }, { back = 4.5, size = 0.68 } }
 
 local rng = Random.new()
 
 type String = {
-	bellies: { { bright: Stage.Piece, dark: Stage.Piece } },
+	notes: { Stage.Strand }, -- the string in one, two and three bellies
+	out: Vector3, -- away from the target
 	line: Part,
 	post: Stage.Piece,
 	foot: Vector3,
@@ -60,20 +63,21 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 		local floor = Kit.floor(middle + out * radius + Vector3.new(0, 2, 0))
 		local post = Stage.take("Post")
 		if not post then
-			return
+			break
 		end
-		local bellies = {}
-		for _ = 1, #BEATS do
-			local bright, dark = Stage.take("Belly"), Stage.take("Belly", Stage.DEEP)
-			if bright and dark then
-				bright.part.Transparency, dark.part.Transparency = 1, 1
-				table.insert(bellies, { bright = bright, dark = dark })
+		local notes = {}
+		for note = 1, #BEATS do
+			local strand = Stage.strand(note)
+			if strand then
+				strand.bright.part.Transparency, strand.dark.part.Transparency = 1, 1
+				table.insert(notes, strand)
 			end
 		end
 		local foot = if floor then floor.position else middle + out * radius
 		post.part.Transparency = 1
 		table.insert(strings, {
-			bellies = bellies,
+			notes = notes,
+			out = out,
 			post = post,
 			line = line(),
 			foot = foot,
@@ -87,93 +91,104 @@ local function harp(middle: Vector3, radius: number, high: number, scale: number
 			end
 		end)
 	end
-	-- one ring holds the strings at the top, the other slides down on them to the target
-	local ring, band = Stage.take("Crown4"), Stage.take("Crown3")
-	local function hoop(piece: Stage.Piece?, share: number, spin: number, sound: number, on: number)
+	-- an ivory hoop holds the strings at the top
+	local tops: { Stage.Piece } = {}
+	for _, name in { "Hoop", "HoopTrim" } do
+		local piece = Stage.take(name)
 		if piece then
-			local size = radius * (1 - (1 - CROWN) * share) * 1.04 + 0.3 * sound
-			local at = CFrame.new(middle.X, middle.Y + high * share, middle.Z) * CFrame.Angles(0, spin, 0)
-			local by = Vector3.new(size, size * 0.7, size) * math.max(on, 0.01)
-			piece.part.CFrame = Stage.stretch(piece, at, by)
-			piece.part.Transparency = 1 - on
+			table.insert(tops, piece)
 		end
 	end
-	Stage.run(ARRIVE + 0.06, function(t)
+	Stage.run(ARRIVE + BREAK, function(t)
 		local sound, note = 0, 1 -- how strongly the strings swing now, and in how many bellies: every note adds one
 		for i, beat in BEATS do
 			if t >= beat then
 				note = i
-				sound = math.max(sound, math.exp(-(t - beat) * 7))
+				sound = math.max(sound, math.exp(-(t - beat) * 5.5))
 			end
 		end
 		local tense = Stage.ease(t, 0.95, ARRIVE) -- they shiver before the wall
+		local torn = math.max(t - ARRIVE, 0) / BREAK
+		if torn > 0 then
+			note = 1
+		end
 		for i, one in strings do
 			local up = Stage.ease(t, one.when, one.when + 0.13)
-			local way = one.top - one.foot
-			local top = one.foot + way * up
-			local lie = CFrame.lookAt(one.foot, one.foot + way) -- Z along the string
-			one.post.part.Transparency = if up > 0 then 0 else 1
+			local top = one.foot:Lerp(one.top, up)
 			local tilt = CFrame.lookAt(one.foot, Vector3.new(middle.X, one.foot.Y, middle.Z))
 				* CFrame.Angles(0, math.pi / 2, 0)
-			one.post.part.CFrame = Stage.at(one.post, tilt * CFrame.new(0, up - 1, 0), 0.95)
+			one.post.part.Transparency = if up > 0 then 0 else 1
+			if torn == 0 then
+				one.post.part.CFrame = Stage.at(one.post, tilt * CFrame.new(0, up - 1, 0), 1.1)
+			end
 			local far = (top - one.foot).Magnitude
-			local wide = 0.045 + 0.035 * sound
-			one.line.Size = Vector3.new(wide, wide, math.max(far, 0.05))
-			one.line.CFrame = lie * CFrame.new(0, 0, -far / 2)
-			one.line.Transparency = if up > 0 then 0.1 else 1
-			local swing = math.max(sound, 0.35 * tense)
-			local open = swing * (0.35 + 0.65 * math.abs(math.cos(t * 40 + i)))
-			for k, belly in one.bellies do
-				if swing > 0.06 and up >= 1 and k <= note then
-					local long = far / note
-					local at = lie * CFrame.new(0, 0, -long * (k - 0.5)) * CFrame.Angles(0, 0, t * 6 + k * math.pi / 2)
-					local by = Vector3.new(open + 0.05, 0.8 * open + 0.05, long)
-					belly.bright.part.CFrame = Stage.stretch(belly.bright, at, by)
-					belly.dark.part.CFrame = Stage.stretch(belly.dark, at, by * Vector3.new(1.3, 1.3, 1))
-					belly.bright.part.Transparency, belly.dark.part.Transparency = 0.1, 0.45
+			local swing = math.max(sound, 0.3 * tense)
+			local still = up > 0 and torn == 0 and swing < 0.08
+			one.line.Size = Vector3.new(0.09, 0.09, math.max(far, 0.05))
+			one.line.CFrame = CFrame.lookAt((one.foot + top) / 2, one.top)
+			one.line.Transparency = if still or (up > 0 and up < 1) then 0 else 1
+			for k, strand in one.notes do
+				if k ~= note or up < 1 or still then
+					Stage.lay(strand, one.foot, top, one.out, 0, 0, 0)
+				elseif torn > 0 then
+					-- struck all together: they burst outwards and are torn from the hoop down
+					local burst = math.sin(math.min(torn * 1.5, 1) * math.pi / 2)
+					local rest = 1 - Stage.ease(torn, 0.4, 1)
+					local tip = one.top + one.out * 5 * burst
+					Stage.lay(
+						strand,
+						one.foot:Lerp(tip, 0.6 * Stage.ease(torn, 0.5, 1)),
+						tip,
+						one.out,
+						2.6 * burst * rest,
+						6.5 * burst * rest,
+						1
+					)
 				else
-					belly.bright.part.Transparency, belly.dark.part.Transparency = 1, 1
+					local open = swing * (0.55 + 0.45 * math.abs(math.cos(t * 34 + i)))
+					Stage.lay(strand, one.foot, top, one.out, 2.2 * open, 1.7 * open, 1)
 				end
 			end
 		end
 		local on = Stage.ease(t, 0.16, 0.34)
-		hoop(ring, 1, t * 2.4, sound, on)
-		hoop(band, 1 - 0.72 * Stage.ease(t, 0.3, 1.1), -t * 3, sound, on)
+		local lift = Stage.ease(torn, 0, 1)
+		for _, piece in tops do
+			local size = radius * CROWN * (1.02 + 0.03 * sound + 0.35 * lift) * math.max(on, 0.02)
+			local at = CFrame.new(middle.X, middle.Y + high + 3.5 * lift, middle.Z)
+				* CFrame.Angles(0.5 * lift, t * 0.9, 0.3 * lift)
+			piece.part.CFrame = Stage.stretch(piece, at, Vector3.new(size, size * 0.62, size))
+			piece.part.Transparency = 1 - on * (1 - Stage.ease(torn, 0.35, 0.9))
+		end
 	end, function()
-		-- the wall tears the harp apart
 		for _, one in strings do
 			for k = 1, 3 do
-				local at = one.foot:Lerp(one.top, k / 4)
-				Rings.dashes(at, (at - middle).Unit, math.ceil(4 * scale), 1)
+				local at = one.foot:Lerp(one.top, k / 4) + one.out * 4
+				Rings.dashes(at, (one.out + Vector3.yAxis * 0.4).Unit, math.ceil(3 * scale), 0.9)
 			end
-			for _, belly in one.bellies do
-				Stage.give(belly.bright)
-				Stage.give(belly.dark)
+			for _, strand in one.notes do
+				Stage.cut(strand)
 			end
 			one.line:Destroy()
-			local floor = one.foot
-			local post = one.post
-			local at = post.part.CFrame
-			local out = Vector3.new(floor.X - middle.X, 0, floor.Z - middle.Z).Unit
+			Stage.give(one.post)
+		end
+		for _, piece in tops do
+			Stage.give(piece)
+		end
+	end)
+	task.delay(ARRIVE, function()
+		for _, one in strings do -- the pegs are torn out of the ground
+			local at = one.post.part.CFrame
 			local spin = rng:NextNumber(-9, 9)
-			Stage.run(0.6, function(t)
-				post.part.CFrame = (at + out * 16 * t + Vector3.new(0, 15 * t - 38 * t * t, 0))
+			Rings.dashes(one.top, one.out, math.ceil(5 * scale), 1.1)
+			Stage.run(BREAK - 0.05, function(t)
+				one.post.part.CFrame = (at + one.out * 18 * t + Vector3.new(0, 17 * t - 38 * t * t, 0))
 					* CFrame.Angles(spin * t, 0, spin * t)
-				post.part.Transparency = Stage.ease(t, 0.35, 0.6)
-			end, function()
-				Stage.give(post)
 			end)
-		end
-		if ring then
-			Stage.give(ring)
-		end
-		if band then
-			Stage.give(band)
 		end
 	end)
 end
 
--- The wall of sound: three fronts one behind the other, from `from` through `to` and on.
+-- The wall of sound: a curved, breaking wave with a lower one behind it, from `from` through `to` and on.
 local function wall(from: Vector3, to: Vector3, wide: number, high: number, scale: number)
 	local flat = Vector3.new(to.X - from.X, 0, to.Z - from.Z)
 	local far = flat.Magnitude
@@ -181,7 +196,8 @@ local function wall(from: Vector3, to: Vector3, wide: number, high: number, scal
 	local side = way:Cross(Vector3.yAxis)
 	local shown = {}
 	for _, front in FRONTS do
-		local sheet, chords, shade = Stage.take("Wall"), Stage.take("Chords"), Stage.take("Chords", Stage.DEEP)
+		local sheet, chords, shade =
+			Stage.take("Surf"), Stage.take("SurfStrings"), Stage.take("SurfStrings", Stage.DEEP)
 		if sheet and chords and shade then
 			table.insert(shown, { sheet = sheet, chords = chords, shade = shade, front = front })
 		end
@@ -208,12 +224,12 @@ local function wall(from: Vector3, to: Vector3, wide: number, high: number, scal
 			local by = Vector3.new(
 				wide / 2 * front.size * (0.55 + 0.45 * rise + 0.25 * gone),
 				high * front.size * rise * wave * (1 - 0.8 * gone),
-				high * 0.8 * (1 + gone)
+				high * 0.75 * (0.7 + 0.3 * rise + 0.8 * gone)
 			)
 			one.sheet.part.CFrame = Stage.stretch(one.sheet, at, by)
-			one.chords.part.CFrame = Stage.stretch(one.chords, at, by * Vector3.new(1, 1.04, 1))
-			one.shade.part.CFrame = Stage.stretch(one.shade, at * CFrame.new(0.12, 0, 0.35), by)
-			one.sheet.part.Transparency = 1 - 0.68 * (1 - gone) * seen
+			one.chords.part.CFrame = Stage.stretch(one.chords, at, by * Vector3.new(1, 1.03, 1.03))
+			one.shade.part.CFrame = Stage.stretch(one.shade, at * CFrame.new(0.14, -0.05, 0.3), by)
+			one.sheet.part.Transparency = 1 - 0.42 * (1 - gone) * seen
 			one.chords.part.Transparency = 1 - (1 - gone) * seen
 			one.shade.part.Transparency = 1 - 0.6 * (1 - gone) * seen
 		end
@@ -245,7 +261,7 @@ end
 
 -- The summon at the floor point `at` with the bodies it caught.
 function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
-	local radius, high = 5.2, 10
+	local radius, high = 6.2, 12
 	for _, target in caught do
 		local _, size = Rings.box(target)
 		radius = math.max(radius, math.max(size.X, size.Z) * 0.5 + 3.2)
@@ -255,7 +271,6 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	local foot = Kit.ground(at + Vector3.yAxis * 2)
 	Voice.storm(foot)
 	harp(foot, radius, high, scale)
-	Rings.open(CFrame.new(foot), 1, 0.5, radius, 0.4)
 	for i, beat in BEATS do
 		task.delay(beat, function()
 			-- a note: the ring runs up the harp, the plate under the target shows its figure, every body rings
@@ -289,9 +304,7 @@ function Storm.call(char: Model, at: Vector3, caught: { Model }, scale: number)
 	end)
 	task.delay(ARRIVE, function()
 		local chest = foot + Vector3.yAxis * math.min(high * 0.35, 5)
-		Rings.figure(chest, 4, radius * 1.1, 0.26)
 		Rings.open(CFrame.new(foot + Vector3.yAxis * 0.4), 4, radius * 0.6, radius * 1.5, 0.5, 1)
-		Rings.open(CFrame.new(chest), 3, radius * 0.3, radius, 0.4, 3)
 		Rings.dashes(chest, nil, math.ceil(34 * scale), 1.5)
 		Kit.flash(chest, Stage.GLOW, 24)
 		local floor = Kit.floor(foot + Vector3.yAxis)
