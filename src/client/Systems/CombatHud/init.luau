@@ -426,6 +426,7 @@ function CombatHud.setCount(slotId: string, text: string?)
 	if view then
 		view.count.Text = text or ""
 		view.count.Visible = text ~= nil and text ~= ""
+		view.cost.Visible = not view.count.Visible -- they share the top rim
 	end
 end
 

@@ -435,7 +435,7 @@ local function makeInput()
 	rideKeys.Priority = PRIORITY
 	rideKeys.Sink = true
 	rideKeys.Enabled = false
-	bind(rideKeys, "GetOff", { Enum.KeyCode.R }, onPress(getOff))
+	bind(rideKeys, "GetOff", { Enum.KeyCode.Y }, onPress(getOff))
 	padOff = bind(rideKeys, "GetOffPad", { Enum.KeyCode.ButtonB }, onPress(getOff))
 	bind(rideKeys, "Gallop", { Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonL3 }, gallop)
 	bind(rideKeys, "LookBack", { Enum.KeyCode.Tab, Enum.KeyCode.ButtonR3 }, lookBack)

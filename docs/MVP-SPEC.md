@@ -1368,8 +1368,8 @@ The Spirit Stag, earned at the stable (Player attribute `MountUnlocked`, step 4 
 
 ### Rules
 
-- `Y` calls the stag to the player's side; a prompt only its owner sees ("Ride", T) mounts; R gets off. It waits 60 s, or until its owner is 120 studs away.
-- While riding, Player attribute `Riding` is true; every client draws a stag under that player and seats the figure. Shift gallops, Space jumps, holding Tab looks back. R and Tab do their usual jobs again after getting off.
+- `Y` calls the stag to the player's side; a prompt only its owner sees ("Ride", T) mounts; Y again gets off (Q E R F stay ability keys). It waits 60 s, or until its owner is 120 studs away.
+- While riding, Player attribute `Riding` is true; every client draws a stag under that player and seats the figure. Shift gallops, Space jumps, holding Tab looks back. Y and Tab do their usual jobs again after getting off.
 - Death, a knockdown, deep water, a teleport or a drawn weapon's blow ends the ride. One ride at a time: nobody gets on while surfing, and starting to surf ends the ride.
 - Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon. Not saved.
 - Abuse: position is the client's, as it is on foot and when surfing; riding adds no damage, drop or reward.
