@@ -2,6 +2,7 @@
 -- What every effect of Constellation is drawn with: four-pointed stars, the lines that link them and bands of night
 -- sky, all of them beams with own pictures (art/constellation/paint.py), and the clock that moves them.
 local Debris = game:GetService("Debris")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
@@ -151,18 +152,32 @@ function Sky.sweep(band: Band, frame: CFrame, radius: number, from: number, to: 
 	Sky.arc(band.head, frame, radius, knee, to, wide, 0.02, clear)
 end
 
--- Draws every picture almost unseen before the camera for the first seconds: one that was never drawn shows up late.
+local function carried(): boolean
+	for _, player in Players:GetPlayers() do
+		if player.Character and player.Character:FindFirstChild("Constellation") then
+			return true
+		end
+	end
+	return false
+end
+
+-- Draws every picture almost unseen before the camera, in the first seconds and while anyone carries the spear:
+-- one that was not drawn for a while is forgotten, and comes back as a solid white shape.
 function Sky.warm()
 	local host = Sky.host()
 	local pieces = {}
 	for kind in PICTURES :: { [string]: string } do
 		table.insert(pieces, Sky.piece(host, kind :: Kind))
 	end
-	Sky.run(12, function()
+	local needed, asked = true, 0
+	Sky.run(math.huge, function(t)
+		if t - asked > 1 then
+			needed, asked = t < 12 or carried(), t
+		end
 		local at = workspace.CurrentCamera.CFrame * CFrame.new(0, 0, -6)
 		for index, piece in pieces do
 			local side = at.RightVector * (index - 3) * 0.4
-			Sky.line(piece, at.Position + side, at.Position + side + at.UpVector * 0.4, 0.3, 0.97)
+			Sky.line(piece, at.Position + side, at.Position + side + at.UpVector * 0.4, 0.3, if needed then 0.97 else 1)
 		end
 		return true
 	end, function()
