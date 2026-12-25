@@ -122,7 +122,7 @@ local pack = {
 	end,
 
 	-- The first draw: moths rise round the wielder and close over them in three shells; inside, the daggers
-	-- form. The shells burst as the wings open and beat once, over the mark of a large moth.
+	-- form. The shells burst as the wings of light open and beat once. The worn wings stay folded: open, they showed double.
 	reveal = function(held: Held)
 		gather(held, math.ceil(40 * math.max(held.scale, 0.6)), FORMED - 0.05)
 		local chest = rootOf(held.char)
@@ -137,7 +137,6 @@ local pack = {
 				return
 			end
 			beatOut(body)
-			Worn.spread(held.char, 0.7, 1.3)
 			Dust.star(held.root.Position, 0.5, nil, 0)
 			if held.left then
 				Dust.star(held.left.Position, 0.5, nil, 0)
