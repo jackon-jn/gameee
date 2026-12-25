@@ -1,7 +1,7 @@
 --!strict
 -- Hard landings (docs/MVP-SPEC.md "Limb injuries"): the server follows each character's fall and reports a landing that
--- is hard enough to hurt a leg. The client sends nothing. Never touches HP. Safe: the hub, the arrival hill, water, surfing, seats, being
--- carried, a glide or a second jump before the ground, and any teleport.
+-- is hard enough to hurt a leg. The client sends nothing. Never touches HP. Safe: the hub, the arrival hill, water,
+-- surfing, seats, being carried, a glide or a second jump before the ground, and any teleport.
 -- ponytail: trusts the replicated position, as all movement here does; Server Authority would be the real fix.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
