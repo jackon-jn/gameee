@@ -156,7 +156,7 @@ local function live(entry: Entry, spec: Bosses.Mini, model: Model)
 	local heading = 0
 	local clock = 0
 	while not died and humanoid.Health > 0 and not forced[entry.id] do -- anchored bodies never fire Died, so poll Health too
-		local dt = RunService.Heartbeat:Wait()
+		local dt = if awake then RunService.Heartbeat:Wait() else task.wait(Bosses.SLEEP_POLL)
 		clock += dt
 		local pos = root.Position
 		if not awake then

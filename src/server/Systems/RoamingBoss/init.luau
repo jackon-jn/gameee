@@ -79,6 +79,17 @@ local function within(p: Vector3, radius: number): boolean
 	return p.X * p.X + p.Z * p.Z < radius * radius
 end
 
+-- Whether anybody could be watching it, alive or not.
+local function anyoneNear(p: Vector3): boolean
+	for _, player in Players:GetPlayers() do
+		local away = player:DistanceFromCharacter(p) -- 0 without a character
+		if away > 0 and away <= RULES.restRange then
+			return true
+		end
+	end
+	return false
+end
+
 local function flatDistance(a: Vector3, b: Vector3): number
 	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
 end
@@ -446,13 +457,17 @@ local function live(points: { Vector3 }, waypoint: number)
 		end
 	end
 
+	local watched = false
 	enter("Patrol", 0)
 	while humanoid.Health > 0 and model.Parent and not forced do
-		local dt = RunService.Heartbeat:Wait()
+		-- alone and unhurt on patrol it takes the same way in fewer, longer steps
+		local resting = state == "Patrol" and not watched and hits[1] == nil
+		local dt = if resting then task.wait(RULES.restStep) else RunService.Heartbeat:Wait()
 		now = os.clock()
 
 		if now >= nextSense then
 			nextSense = now + RULES.senseInterval
+			watched = anyoneNear(root.Position)
 			sense()
 		end
 
