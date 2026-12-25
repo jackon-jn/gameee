@@ -31,7 +31,7 @@ return {
 			name = "Full Bloom",
 			text = "Six blows plant glass roses in the enemy. The seventh drives both daggers into the ground: stems race out, bind everyone near, bloom into one great rose around them, and all of it breaks at once",
 			every = 7,
-			power = 2,
+			power = 1.8,
 			drain = 0,
 			-- the daggers are in the ground at 0.45, the thorns bite three times, and the arms rip the rose apart
 			storm = { radius = 12, delay = 1.25, blast = 8, held = "still", beats = { 0.62, 0.8, 1 } },
