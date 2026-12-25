@@ -617,7 +617,7 @@ Every server keeps one book of what happened on it. Server `Chronicle` writes it
 - The line goes out as `Chronicle.Line("told", text)`: a whole sentence of at most 140 characters with its footnote, plain text. Names are the ones Roblox shows; a player who has left is "a traveller". Nothing a player typed gets in.
 - Tone by the reader's standing in the towns: Hero reads `order`, Neutral reads `neutral`, Shady and Wanted read `chaos`. A reader gets the line they have waited for longest.
 - A note in the open Wildlands with `x` and `z` is told as near the closest landmark. Spots of 100 studs or less are secrets and are never used for that.
-- `Chronicle.omens() -> { [place id]: weight }`: where the last 30 pages point (rally failed 3, sighting 2, rally, traveller, fish and first visit 1), half as strong after 10 minutes. When a boss falls, the earlier pages about it and about that place stop counting.
+- `Chronicle.omens() -> { [place id]: weight }`: where the last 30 pages point (rally failed 3, sighting 2, rally, traveller, fish and first visit 1), half as strong after 10 minutes. Only these notes and a boss's fall take a page, so no number of arrests pushes an omen out. When a boss falls, the earlier pages about it and about that place stop counting.
 - Not saved: the book ends with its server.
 - Cheats: no remote leads in. A client cannot write a page, choose a tone or read another player's line.
 

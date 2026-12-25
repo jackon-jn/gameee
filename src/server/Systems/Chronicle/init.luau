@@ -104,7 +104,9 @@ function Chronicle.note(kind: string, data: Rules.Data)
 	end
 	untilAgain[key] = now + Rules.KINDS[kind].again
 	lastPageAt = now
-	if kind ~= "quiet" then
+	-- Only what points at a place, or ends such a page, is kept: arrests and other small news can't push an omen out.
+	local keep = Rules.KINDS[kind].omen ~= nil or kind == "bossFell"
+	if keep then
 		table.insert(pages, { kind = kind, data = table.clone(data), at = now })
 		if #pages > Rules.PAGES then
 			table.remove(pages, 1)

@@ -85,7 +85,7 @@ export type Kind = {
 	omen: number?, -- how strongly the page points at its place
 }
 
-Chronicle.PAGES = 30 -- the notes the book keeps in mind
+Chronicle.PAGES = 30 -- the notes the book keeps in mind for its omens
 Chronicle.TOLD_MAX = 140 -- characters of a told line, names filled in
 Chronicle.SOFT_GAP = 200 -- seconds
 Chronicle.QUIET_AFTER = 240 -- seconds without a page before the book remarks on it
