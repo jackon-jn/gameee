@@ -28,6 +28,12 @@ return function()
 		assert(look.haze >= 0 and look.haze <= 3 and math.abs(look.exposure) <= 1, name .. " haze and exposure")
 		assert(math.abs(look.saturation) <= 1 and look.cover >= 0 and look.cover <= 1, name .. " grade and clouds")
 	end
+	local eclipse = LightingPresetConfig.ECLIPSE
+	assert(eclipse.atmoColor.R > 3 * eclipse.atmoColor.B, "the eclipse sky is red")
+	assert(eclipse.density < 0.4 and eclipse.brightness > 0, "the eclipse stays readable")
+	local sunShift = LightingPresetConfig.ECLIPSE_SUN_SHIFT
+	assert(math.max(sunShift.R, sunShift.G, sunShift.B) < 0.25, "the eclipse sun shift is a tint")
+	assert(LightingPresetConfig.ECLIPSE_SECONDS > 0, "the eclipse eases")
 	local night = LightingPresetConfig.CAPITAL.night
 	assert(night.ambient.B > night.ambient.R and night.outdoor.B > night.outdoor.R, "the capital's night shade is blue")
 	local noon = LightingPresetConfig.noonShare
