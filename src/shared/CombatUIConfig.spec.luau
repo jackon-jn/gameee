@@ -51,7 +51,20 @@ return function()
 	end
 	local slot, across = CombatUIConfig.touchSlot(480)
 	assert(slot >= 44 and across == 3, "a narrow window takes a second row, not smaller slots")
-	assert(CombatUIConfig.barFit(300, bar.slot) >= 44, "the docked bar keeps touch-size slots")
+	local docked, columns = CombatUIConfig.barFit(300, bar.slot)
+	assert(columns == 3, "a bar docked in 300 px takes a second row, not slots too small to touch")
+	assert(columns * docked + (columns - 1) * bar.gap <= 300, "the docked bar runs out of its room")
+	-- the beacon's words, at the limit of where its marker may stand, touch no skill, potion or Tools button
+	for _, view in { Vector2.new(667, 375), Vector2.new(749, 388), Vector2.new(844, 390), Vector2.new(932, 430) } do
+		for _, words in { Vector2.new(27, 40), Vector2.new(60, 57) } do -- "1234 m", and a pin's note under it
+			local ends = view / 2 + CombatUIConfig.beaconLimit(view, words.X, words.Y) + words
+			for i = 1, 4 do
+				local left = view.X - CombatUIConfig.arc(i, false).right - size / 2
+				assert(ends.X <= left, `the beacon's words run into skill {i} at {view}`)
+			end
+			assert(ends.Y <= view.Y - bar.touchBottom - size, `the beacon's words run into the potions at {view}`)
+		end
+	end
 	-- the arc's top stays under the 58 px top bar on the lowest phone
 	assert(CombatUIConfig.arc(4, false).bottom + size / 2 <= 375 - 58, "the arc runs into the top bar")
 	local full = CombatUIConfig.bottomRow(1280)

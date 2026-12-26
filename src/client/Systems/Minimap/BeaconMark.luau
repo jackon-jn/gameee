@@ -5,6 +5,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapArt = require(script.Parent.Parent.Parent.MapArt)
@@ -72,7 +73,9 @@ function BeaconMark.show(at: Vector3, look: Look)
 		return label
 	end
 	local distance = line("Distance", 0, 16, Theme.PARCHMENT)
-	line("Note", 19, 14, Theme.GOLD).Text = look.note
+	local note = line("Note", 19, 14, Theme.GOLD)
+	note.Text = look.note
+	local foot = 20 + (if look.note == "" then 20 else 19 + 18) -- px from the ring's centre to the end of the words
 
 	local target = at + Vector3.new(0, ABOVE, 0)
 	local shown = -1
@@ -100,13 +103,19 @@ function BeaconMark.show(at: Vector3, look: Look)
 			from = Vector2.new(side.X, math.max(-side.Y, 0) + math.abs(side.Z)) -- behind: low in the view, to its side
 		end
 		local reach = (from / (view * OVAL)).Magnitude
-		local outside = point.Z < 0 or reach > 1
-		if outside and reach > 0 then
+		local way = if from.Magnitude > 0 then from.Unit else nil
+		if way and (point.Z < 0 or reach > 1) then
 			from /= reach
 		end
+		local held = from
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+			local half = math.max(distance.AbsoluteSize.X, note.AbsoluteSize.X) / 2
+			held = from:Min(CombatUIConfig.beaconLimit(view, half, foot))
+		end
+		local outside = point.Z < 0 or reach > 1 or held ~= from
+		from = held
 		arrow.Visible = outside
-		if outside and from.Magnitude > 0 then
-			local way = from.Unit
+		if outside and way then
 			arrow.Position = UDim2.new(0.5, way.X * 30, 0.5, way.Y * 30)
 			arrow.Rotation = math.deg(math.atan2(way.X, -way.Y))
 		end

@@ -102,6 +102,13 @@ function CombatUIConfig.lineTop(touch: boolean): number
 	return CombatUIConfig.stackTop(touch) + (if touch then bar.touchSlot else bar.tool) + bar.gap
 end
 
+-- How far right of and under the middle of a touch screen the tracked spot's marker may stand (client BeaconMark): its
+-- words, `half` px to each side of it and `foot` px under it, keep off the skill arc and the potions.
+function CombatUIConfig.beaconLimit(view: Vector2, half: number, foot: number): Vector2
+	local reach = CombatUIConfig.touchReach(math.min(view.X, view.Y) > 500)
+	return Vector2.new(view.X / 2 - reach - half, view.Y / 2 - CombatUIConfig.stackTop(true) - foot)
+end
+
 -- The width of a centred parchment line with a mouse or gamepad, at most `most`: clear of the skill cluster (`reach` px
 -- on each side) and of the minimap column (`column` px on the right, and the same on the left to stay centred). A window
 -- too narrow for that keeps a readable line and lets it cover.
