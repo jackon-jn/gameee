@@ -9,7 +9,7 @@ only. It covers the hub and the open Dawn Meadow land; lairs, far landmark zones
 
 | What | Where | Value |
 |---|---|---|
-| Golden afternoon (16:48 to 17:30) | `src/shared/LightingPresetConfig.luau` `GOLDEN` (Meadow Gold) | honey-cream haze, peach horizon, warm shade, lit cumulus |
+| Golden afternoon (16:48 to 17:30) | `src/shared/LightingPresetConfig.luau` `GOLDEN` (Meadow Gold) | honey-cream haze, peach horizon, violet-blue shade, lit cumulus |
 | Clear warm day (09:30 to 15:30) | `src/client/Systems/Ambience/Palettes.luau` `DAY` | cream haze, soft blue horizon, white cumulus |
 | Hub and meadow mood | `src/shared/Kingdoms.luau` `DawnMeadow.mood` | warm tint, light haze; no haze colours of its own |
 | Bloom, wind | `src/shared/VisualDirection.luau` `BLOOM`, `WIND` | 0.35 / 32 / 1.6; GlobalWind (9, 0, 5) |

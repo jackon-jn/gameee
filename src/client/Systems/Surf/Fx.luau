@@ -10,12 +10,14 @@ local SoundService = game:GetService("SoundService")
 local UserInputService = game:GetService("UserInputService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local Debris = game:GetService("Debris")
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
+local windLines = require(script.Parent.Parent.Parent.WindLines)
 
 type Mode = { full: number, fovAdd: number, loops: { string } }
 local MODES: { [string]: Mode } = {
@@ -28,8 +30,6 @@ local FADE = 4 -- per second, for the volume and speed smoothing
 local FOV_EASE = 6
 local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a gallop
 local WIND_FROM = 1 / 3 -- fraction of full speed where the wind lines start
-local WIND_RATE = 70 -- lines per second in all, at full speed (before the quality scale)
-local WIND_SOFT = "rbxasset://textures/glow.png" -- built-in soft dot; stretched it is a soft line
 local WIND_SIDE = 11 -- studs left and right of the view's centre line where the strips sit
 local FOV_FROM = 0.3 -- fraction of full speed where the field of view starts to widen
 local BANK = 0.05 -- radians of camera roll per radian per second of turning (the body leans 0.15)
@@ -83,30 +83,9 @@ local function build()
 		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
 		part.Transparency = 1
 		part.Size = Vector3.new(9, 14, 30)
-		local e = Instance.new("ParticleEmitter")
-		e.Texture = WIND_SOFT
-		e.Rate = 0
-		e.Enabled = false
-		e.Shape = Enum.ParticleEmitterShape.Box
-		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-		e.Orientation = Enum.ParticleOrientation.VelocityParallel
-		e.Lifetime = NumberRange.new(0.3, 0.5)
-		e.Speed = NumberRange.new(70, 90)
-		e.EmissionDirection = Enum.NormalId.Front
-		e.SpreadAngle = Vector2.new(2, 2)
-		e.Size = NumberSequence.new(7) -- long
-		e.Squash = NumberSequence.new(-0.97) -- and thin
-		e.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.3, 0.55),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		e.LightEmission = 0.5
-		e.Color = ColorSequence.new(Color3.fromRGB(240, 246, 255))
-		e.Parent = part
 		part.Parent = workspace.CurrentCamera
 		table.insert(wind, part)
-		table.insert(windEmitters, e)
+		table.insert(windEmitters, windLines(part, Color3.fromRGB(240, 246, 255)))
 	end
 end
 
@@ -152,7 +131,7 @@ local function step(dt: number)
 		local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
 			or VisualDirection.TIERS.Ultra
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		local rate = WIND_RATE * frac * WeatherConfig.particleScale(tier.weather, touch) / 2 -- per strip
+		local rate = EffectBudget.SURF.wind * frac * WeatherConfig.particleScale(tier.weather, touch) / 2 -- per strip
 		for i, part in wind do
 			part.CFrame = camera.CFrame
 				* CFrame.new(if i == 1 then -WIND_SIDE else WIND_SIDE, 0, -6) -- ahead of the camera, streaming toward it

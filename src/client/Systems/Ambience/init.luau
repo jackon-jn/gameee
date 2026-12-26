@@ -26,6 +26,7 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local EclipseRays = require(script.EclipseRays)
 local Skyline = require(script.Skyline)
 local Weather = require(script.Weather)
 local WetPaving = require(script.WetPaving)
@@ -306,14 +307,16 @@ local function disc(gui: BillboardGui, scale: number, color: Color3): Frame
 	return f
 end
 
--- The eclipse's black sun: a black disc, a thin bright red ring just outside it and a soft dark red halo.
-local function buildEclipseSun(degrees: number): (Part, (number) -> ())
+-- The eclipse's black sun: a black disc, a thin bright red ring just outside it, a soft dark red halo and a fan of rays.
+local function buildEclipseSun(degrees: number): (Part, (number, number) -> ())
 	local part, gui = buildSkyDisc("EclipseSun", degrees, ECLIPSE_SUN_DISTANCE)
 	local halo = disc(gui, 1, Color3.fromRGB(110, 10, 14))
 	local ring = disc(gui, 1.07 / 1.6, Color3.fromRGB(255, 56, 36))
 	local sun = disc(gui, 1 / 1.6, Color3.new(0, 0, 0))
+	local showRays = EclipseRays.build(part, ECLIPSE_SUN_DISTANCE * math.tan(math.rad(degrees / 2)))
 	return part,
-		function(visible: number)
+		function(visible: number, particleScale: number)
+			showRays(visible, particleScale)
 			gui.Enabled = visible > 0.01
 			halo.BackgroundTransparency = 1 - visible * 0.35
 			ring.BackgroundTransparency = 1 - visible
@@ -483,7 +486,8 @@ function Ambience.start()
 			local sunDir = Lighting:GetSunDirection()
 			-- once the sun is down the black one still hangs in the south-west; it slides there, never jumps
 			sunDir = ECLIPSE_NIGHT_DIRECTION:Lerp(sunDir, math.clamp(sunDir.Y / 0.2, 0, 1)).Unit
-			eclipsePart.CFrame = CFrame.new(camera.CFrame.Position + sunDir * ECLIPSE_SUN_DISTANCE)
+			local eye = camera.CFrame.Position
+			eclipsePart.CFrame = CFrame.lookAt(eye + sunDir * ECLIPSE_SUN_DISTANCE, eye) -- its rays fan out facing the eye
 		end
 		Weather.follow(camera, frameDt)
 		motePart.CFrame = CFrame.new(camera.CFrame.Position)
@@ -730,7 +734,7 @@ function Ambience.start()
 			if sky then
 				sky.SunAngularSize = baseSun * (1 - eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y)) -- gives way to the black one, where that one shows
 			end
-			showEclipse(eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y))
+			showEclipse(eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y), particleScale)
 			sunHidden = eclipsed
 		end
 		-- above the clouds the height decides (below them only the cloud cover changes); the ground's weather stays on the ground

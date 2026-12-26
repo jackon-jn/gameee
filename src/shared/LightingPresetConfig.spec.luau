@@ -10,8 +10,14 @@ return function()
 	assert(from <= 16.2 and to >= 16.8 and to < 18.5, "the golden look covers 16.2 to 16.8")
 	assert(g.atmosphere.density >= 0.18 and g.atmosphere.density <= 0.36, "atmosphere density 0.18-0.36")
 	local a, o = g.lighting.ambient, g.lighting.outdoor
-	-- Meadow Gold (2026-12-21): warm, readable shade, never black and never washed out
-	assert(a.R >= a.B and o.R >= o.B and a.R > 0.3 and a.R < 0.6 and o.R < 0.8, "shade is warm and readable")
+	-- Cool shade against the warm sun (2026-12-27), also after the warm tint; never black and never washed out
+	local tint = g.grade.tint
+	for _, shade in { a, o } do
+		assert(shade.B >= shade.R + 10 / 255 and shade.B * tint.B > shade.R * tint.R, "golden shade is violet-blue")
+	end
+	assert(a.R > 0.3 and a.R < 0.6 and o.R < 0.8, "and readable")
+	assert(tint.R > tint.B and g.atmosphere.color.R > g.atmosphere.color.B, "the sunny side stays warm")
+	assert(g.sky.cover >= 0.6 and g.sky.cover <= 0.7, "blue shows between the golden hour's clouds")
 	assert(g.atmosphere.glare >= 0 and g.atmosphere.glare <= 1, "glare in range")
 	assert(g.atmosphere.haze >= 0 and g.atmosphere.haze <= 10, "haze in range")
 	assert(g.lighting.brightness > 0 and g.lighting.brightness <= 6, "brightness in range")
