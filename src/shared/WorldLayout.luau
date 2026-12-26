@@ -265,6 +265,40 @@ do
 	end
 end
 
+-- Places with a name card and a narrator line of their own but no zone: only client ZoneDiscovery reads them
+-- (ShotRules.placeAt), so the map, the moods, the saves, the tiers and the shards for a new place never see them. Smaller
+-- places come first. The spec checks the tower against HubLayout and the halls against OpenWorld.DELVES.
+-- shortcut: each is new once per session, card and line, because only zones are saved; save the ids if that gets old.
+local DELVE_LOW, DELVE_HIGH = -1000, -700 -- the halls stand at Y -900 under their doors (WorldPortals)
+W.PLACES = {
+	zone("RootHollow", "The Root Hollow", "Underground", V2(2344, 2015), 40, DELVE_LOW, DELVE_HIGH, false),
+	zone("NoctisCrypt", "The Crypt of Vigils", "Underground", V2(-3000, 424), 40, DELVE_LOW, DELVE_HIGH, false),
+	zone("SunVault", "The Sun Vault", "Underground", V2(2025, -1615), 40, DELVE_LOW, DELVE_HIGH, false),
+	zone("DragonForge", "The Dragon Forge", "Underground", V2(-2201, -2208), 40, DELVE_LOW, DELVE_HIGH, false),
+	zone("BookTower", "The Book Tower", "Overworld", V2(0, -260), 90, -60, 1400, false),
+	zone("TrapRuinsWest", "The West Ruins", "Overworld", P.trapRuinsWest, 80, -100, 400, false),
+	zone("TrapRuinsEast", "The East Ruins", "Overworld", P.trapRuinsEast, 80, -100, 400, false),
+	zone("GreatWaterfall", "The Great Waterfall", "Overworld", P.greatWaterfall, 130, -100, 400, false),
+	zone("EmbermawGate", "The Embermaw Gate", "Overworld", V2(-2100, -3168), 120, -100, 300, false), -- the way down
+	zone("MirrorTarn", "Mirror Tarn", "Overworld", V2(1050, 1600), 140, -100, 300, false),
+	zone("SilverMouth", "The Silvermouth", "Overworld", V2(3050, -1800), 270, -100, 300, false),
+	zone("MossHead", "Mosshead Water", "Overworld", V2(-3250, -700), 200, -100, 300, false),
+	-- the ravines from inside: each box ends below the rims
+	zone("MistfallRavine", "Mistfall Ravine", "Overworld", V2(1580, 1170), 180, -140, 25, false),
+	zone("SunderGorge", "The Sunder Gorge", "Overworld", V2(1245, -1260), 130, -140, 25, false),
+	zone("Hollowmere", "Hollowmere", "Overworld", V2(-1697, 290), 200, -140, 25, false),
+	zone("GoldenVale", "The Golden Vale", "Overworld", V2(-1267, 312), 450, -100, 400, false),
+	zone("SunscarPlateau", "The Sunscar Plateau", "Overworld", V2(2750, 0), 600, -100, 900, false),
+	{ -- the snow over the northern heights: from the snow line up (WorldTerrain)
+		id = "SnowHeights",
+		name = "The Snow Heights",
+		layer = "Overworld",
+		min = V3(-1600, 330, -3900),
+		max = V3(1600, 1400, -2400),
+		safe = false,
+	},
+} :: { Zone }
+
 -- Zone tiers: how dangerous and how rewarding a place is. 0 = safe (the hub and the Dawn Meadow), 1 = the meadows,
 -- villages and the Wilds, 2 = underground and the far wild sites, 3 = the kingdoms. A zone not named here takes its
 -- layer's default. Combat (owner omivie) reads W.tierAt for enemy strength and loot tier.

@@ -23,11 +23,13 @@ local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
 -- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
 local PHONE_PLACE = UDim2.new(0.5, 0, 0, -44)
 local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which start 12 px under the strip
-local RIBBON_PLACE = UDim2.fromScale(0.5, 0.37) -- below the chapter ribbon while it shows
-local RIBBON_TOP = 62 -- px, on a phone: under the Bag and Settings buttons
+local UNDER_CARD = UDim2.fromScale(0.5, 0.37) -- while a chapter or place card shows
+local CARD_Y, CARD_TALL = 0.24, 0.14 -- of the screen: its middle, and its height
 local STRIP_GAP = 6 -- px between the Chronicler's strip and the toasts under it
 local FADE = 0.35
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
+-- On a phone: the centre x and width a card may take at this screen width (Minimap.lineSpan, set by ZoneDiscovery).
+Banners.lane = nil :: ((screenWidth: number) -> (number?, number))?
 Banners.CHIP_TALL = 26
 Banners.CHIP_WIDTH = 190 -- on a phone; on the map's rim the badge is as wide as its text
 Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line take under the map's rim
@@ -36,7 +38,8 @@ local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
 local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
-local chapterGroup: CanvasGroup? = nil
+type Card = { screen: ScreenGui, group: CanvasGroup, name: TextLabel, rule: Frame, sub: TextLabel }
+local placeCard: Card? = nil
 local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
 local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the badge is built
 
@@ -47,8 +50,8 @@ end
 local function toastPlace(): UDim2
 	if onPhone() then
 		return PHONE_PLACE
-	elseif chapterGroup and chapterGroup.Visible then
-		return RIBBON_PLACE
+	elseif placeCard and placeCard.group.Visible then
+		return UNDER_CARD
 	elseif stripFoot and gui then
 		return UDim2.new(0.5, 0, 0, math.max(TOAST_PLACE.Y.Offset, stripFoot - gui.AbsolutePosition.Y + STRIP_GAP))
 	end
@@ -194,88 +197,94 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	end)
 end
 
--- A chapter banner: a dark glass ribbon across the upper third, faded at both ends, one at a time.
-local chapterGui: ScreenGui? = nil
-local chapterHead: TextLabel? = nil
-local chapterBody: TextLabel? = nil
-local chapterTicket = 0
+-- The one card style, for a chapter, a village and a special zone: a serif name over a thin gold rule and a small line,
+-- straight on the world without a slab.
+local function buildCard(): Card
+	local screen = Theme.screen("ChapterBanner", 16)
+	screen.IgnoreGuiInset = true
+	local group = Instance.new("CanvasGroup")
+	group.BackgroundTransparency = 1
+	group.BorderSizePixel = 0
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.GroupTransparency = 1
+	group.Visible = false
+	local function text(y: number, tall: number, color: Color3, serif: boolean): TextLabel
+		local label = Theme.label(group, "", { title = serif, color = color, alignX = Enum.TextXAlignment.Center })
+		label.Position = UDim2.fromScale(0, y)
+		label.Size = UDim2.fromScale(1, tall)
+		label.TextScaled = true
+		local shade = label:FindFirstChildOfClass("UIShadow")
+		if shade then -- wider and darker than a HUD label's: these words stand on a bright sky
+			shade.BlurRadius = UDim.new(0, 6)
+			shade.Transparency = 0.1
+		end
+		return label
+	end
+	local name = text(0.03, 0.5, Theme.PARCHMENT, true)
+	local sub = text(0.66, 0.31, Theme.TAN_LIGHT, false)
+	local rule = Instance.new("Frame")
+	rule.AnchorPoint = Vector2.new(0.5, 0.5)
+	rule.Position = UDim2.fromScale(0.5, 0.6)
+	rule.Size = UDim2.new(0.3, 0, 0, 1)
+	rule.BackgroundColor3 = Theme.LINE
+	rule.BorderSizePixel = 0
+	local ends = Instance.new("UIGradient")
+	ends.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	ends.Parent = rule
+	rule.Parent = group
+	group.Parent = screen
+	return { screen = screen, group = group, name = name, rule = rule, sub = sub }
+end
 
-function Banners.chapterShows(): boolean
-	return chapterGroup ~= nil and chapterGroup.Visible
+-- False while a card shows, or something that a card would cover or be lost under: the Chronicler's strip, a camera shot.
+function Banners.cardFree(): boolean
+	return not (placeCard and placeCard.group.Visible)
+		and not stripFoot
+		and not Players.LocalPlayer:GetAttribute("Cinematic")
+end
+
+-- Shows a card; the caller has asked cardFree. `quiet`: the name alone, smaller and shorter.
+function Banners.card(title: string, subtitle: string?, quiet: boolean?)
+	local shown = placeCard or buildCard()
+	placeCard = shown
+	local group, view = shown.group, shown.screen.AbsoluteSize
+	Theme.resize(shown.name, math.min(100, view.Y * (if quiet then 0.04 else 0.055)))
+	Theme.resize(shown.sub, math.max(Theme.TEXT_CAPTION, view.Y * 0.024))
+	shown.name.Text, shown.sub.Text = title, subtitle or ""
+	shown.rule.Visible = not quiet
+	local centre: number?, width = nil, 0
+	if Banners.lane then
+		centre, width = Banners.lane(view.X)
+	end
+	-- on a phone in the gap between the map and the menu row, where the quest cards step aside for it
+	group.Position = UDim2.new(if centre then 0 else 0.5, centre or 0, CARD_Y, 0)
+	group.Size = UDim2.new(if centre then 0 else 0.6, width, CARD_TALL, 0)
+	CardsAside.set(Players.LocalPlayer, "chapter", centre ~= nil)
+	group.Visible = true
+	placeToasts()
+	local fadeIn, hold, fadeOut = 0.6, 2.5, 0.8
+	if quiet then
+		fadeIn, hold, fadeOut = 0.3, 0.8, 0.4
+	end
+	TweenService:Create(group, TweenInfo.new(fadeIn, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
+	task.delay(fadeIn + hold, function()
+		TweenService:Create(group, TweenInfo.new(fadeOut, Enum.EasingStyle.Sine), { GroupTransparency = 1 }):Play()
+		task.wait(fadeOut)
+		group.Visible = false
+		CardsAside.set(Players.LocalPlayer, "chapter", false)
+		placeToasts()
+	end)
 end
 
 function Banners.chapter(title: string, subtitle: string)
-	if not chapterGui or not chapterGroup or not chapterHead or not chapterBody then
-		local screen = Theme.screen("ChapterBanner", 16)
-		screen.IgnoreGuiInset = true
-		local group = Instance.new("CanvasGroup")
-		group.BackgroundColor3 = Theme.GLASS
-		group.BorderSizePixel = 0
-		group.AnchorPoint = Vector2.new(0, 0.5)
-		group.Position = UDim2.fromScale(0, 0.3)
-		group.Size = UDim2.fromScale(1, 0.14)
-		group.GroupTransparency = 1
-		group.Visible = false
-		local fade = Instance.new("UIGradient")
-		fade.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.25, Theme.GLASS_ALPHA),
-			NumberSequenceKeypoint.new(0.75, Theme.GLASS_ALPHA),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		fade.Parent = group
-		local head = Theme.label(
-			group,
-			"",
-			{ size = 26, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
-		)
-		head.AnchorPoint = Vector2.new(0.5, 0)
-		head.Position = UDim2.fromScale(0.5, 0.08)
-		head.Size = UDim2.fromScale(0.9, 0.55)
-		head.TextScaled = true
-		head.TextStrokeTransparency = 1
-		local body = Theme.label(group, "", { size = 20, color = Theme.TAN_LIGHT, alignX = Enum.TextXAlignment.Center })
-		body.AnchorPoint = Vector2.new(0.5, 0)
-		body.Position = UDim2.fromScale(0.5, 0.64)
-		body.Size = UDim2.fromScale(0.9, 0.28)
-		body.TextScaled = true
-		body.TextStrokeTransparency = 1
-		group.Parent = screen
-		chapterGui, chapterGroup, chapterHead, chapterBody = screen, group, head, body
-	end
-	local group, head, body = chapterGroup :: CanvasGroup, chapterHead :: TextLabel, chapterBody :: TextLabel
-	chapterTicket += 1
-	local ticket = chapterTicket
-	while stripFoot do -- the Chronicler's strip stands in the same place: one after the other
+	while not Banners.cardFree() do -- one after the other
 		task.wait(0.25)
 	end
-	if ticket ~= chapterTicket then
-		return
-	end
-	head.Text = title
-	body.Text = subtitle
-	if onPhone() then
-		local inset = -(chapterGui :: ScreenGui).AbsolutePosition.Y
-		group.Position = UDim2.new(0, 0, 0.07, inset + RIBBON_TOP) -- 0.07: half its height
-		CardsAside.set(Players.LocalPlayer, "chapter", true) -- the quest cards stand there
-	end
-	group.Visible = true
-	placeToasts()
-	TweenService:Create(group, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
-	task.delay(3.6, function()
-		if ticket ~= chapterTicket then
-			return
-		end
-		local out = TweenService:Create(group, TweenInfo.new(0.8, Enum.EasingStyle.Sine), { GroupTransparency = 1 })
-		out.Completed:Once(function()
-			if ticket == chapterTicket then
-				group.Visible = false
-				CardsAside.set(Players.LocalPlayer, "chapter", false)
-				placeToasts()
-			end
-		end)
-		out:Play()
-	end)
+	Banners.card(title, subtitle)
 end
 
 local function formatCountdown(seconds: number): string

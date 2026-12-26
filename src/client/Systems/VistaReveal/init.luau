@@ -6,16 +6,17 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local CameraShot = require(script.Parent.Parent.CameraShot)
 local LightShaft = require(script.Parent.Parent.LightShaft)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
+local ViewAngle = require(script.Parent.Parent.ViewAngle)
+local Chronicler = require(script.Parent.Chronicler)
 
 local TAG = "VistaLandmark"
 local SHOW = 10 -- seconds a reveal lasts
@@ -24,8 +25,8 @@ local PILLAR_HEIGHT = 900
 local READ_FROM = 1500 -- studs the label can be read from
 local PLAY_PITCH = 10 -- degrees the arrival shot ends looking down, at the usual distance
 local PLAY_DISTANCE = 12.5
-local STEP = "ArrivalReveal"
-local INPUT_GRACE = 0.4 -- s; a click or key still down from the menu does not end the shot
+local INPUT_GRACE = 0.4 -- s; a key still down from the menu does not end the shot
+local LINE_AT = 2 -- s into the shot: the narrator's first sentence starts while the camera comes down
 
 local VistaReveal = {}
 
@@ -114,7 +115,7 @@ end
 
 -- First arrival (server sets FirstArrival): once the title screen is gone, one shot from above and behind looks up the
 -- Book Tower, comes down to the lake, the market and the wall, then eases into the normal play camera. The first
--- input ends it at once, and so does the end of the arrival (a friend's invite moves the body away).
+-- input ends it with a short ease (CameraShot), and so does the end of the arrival (a friend's invite moves the body).
 local function revealArrival(player: Player)
 	while not (player:GetAttribute("FirstArrival") and player:GetAttribute("IntroDone")) do
 		player.AttributeChanged:Wait()
@@ -128,17 +129,16 @@ local function revealArrival(player: Player)
 	local root = character and character:WaitForChild("HumanoidRootPart", 10)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local camera = workspace.CurrentCamera
-	if not root or not root:IsA("BasePart") or not camera or camera.CameraType ~= Enum.CameraType.Custom then
+	local missed = not player:GetAttribute("FirstArrival") -- over before the shot began
+	if missed or not root or not root:IsA("BasePart") or not camera or camera.CameraType ~= Enum.CameraType.Custom then
+		Chronicler.say("firstSteps") -- no shot, but the story still begins
 		return
-	end
-	if not player:GetAttribute("FirstArrival") then
-		return -- over before the shot began
 	end
 
 	local shot = HubLayout.REVEAL
 	local flat = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
-	local at = root.Position - flat * shot.back + Vector3.yAxis * (shot.up - 3) -- the root stands 3 above the ground
-	local level = CFrame.lookAlong(at, flat)
+	local eye = root.Position - flat * shot.back + Vector3.yAxis * (shot.up - 3) -- the root stands 3 above the ground
+	local level = CFrame.lookAlong(eye, flat)
 	local high = level * CFrame.Angles(math.rad(shot.tilt), 0, 0)
 	local from = level * CFrame.Angles(math.rad(shot.low), 0, 0)
 	-- the play camera behind the body where it stands now, not where the shot began
@@ -149,60 +149,32 @@ local function revealArrival(player: Player)
 			* CFrame.new(0, 0, PLAY_DISTANCE)
 	end
 
-	local fov, started = camera.FieldOfView, os.clock()
-	local connections: { RBXScriptConnection } = {}
-	local done = false
-	local function finish()
-		if done then
-			return
-		end
-		done = true
-		RunService:UnbindFromRenderStep(STEP)
-		player:SetAttribute("Cinematic", nil)
-		for _, connection in connections do
-			connection:Disconnect()
-		end
-		camera.CFrame = playView()
-		camera.FieldOfView = fov
-		camera.CameraType = Enum.CameraType.Custom
+	local fov = ViewAngle.base()
+	local function eased(seconds: number, over: number): number
+		local share = math.clamp(seconds / over, 0, 1)
+		return TweenService:GetValue(share, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 	end
-	camera.CameraType = Enum.CameraType.Scriptable
-	player:SetAttribute("Cinematic", true) -- the HUD hides on this: the near water sits low in the frame
-	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, function()
-		local since = os.clock() - started
-		local clock = since - shot.hold
-		local function eased(seconds: number, over: number): number
-			local share = math.clamp(seconds / over, 0, 1)
-			return TweenService:GetValue(share, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
-		end
-		local t = math.clamp((clock - shot.drop - shot.rest) / shot.ease, 0, 1)
-		local away = eased(t, 1)
-		camera.CFrame = if clock < shot.drop
-			then high:Lerp(from, eased(clock, shot.drop))
-			else from:Lerp(playView(), away)
-		camera.FieldOfView = shot.fov + (fov - shot.fov) * away
-		-- a key or thumbstick held since before the shot fires no input event
-		local walking = since >= INPUT_GRACE and humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0
-		if t >= 1 or walking or not root.Parent then
-			finish()
-		end
-	end)
-	local function cancel()
-		if os.clock() - started >= INPUT_GRACE then
-			finish()
-		end
-	end
-	table.insert(connections, player:GetAttributeChangedSignal("FirstArrival"):Connect(finish))
-	table.insert(connections, UserInputService.InputBegan:Connect(cancel))
-	table.insert(
-		connections,
-		UserInputService.InputChanged:Connect(function(input)
-			local stick = input.KeyCode == Enum.KeyCode.Thumbstick1 or input.KeyCode == Enum.KeyCode.Thumbstick2
-			if stick and input.Position.Magnitude > 0.2 then
-				cancel()
-			end
-		end)
-	)
+	task.delay(LINE_AT, Chronicler.say, "firstSteps") -- also after a skip: the sentence is not part of the camera
+	CameraShot.play({
+		name = "Arrival",
+		seconds = shot.hold + shot.drop + shot.rest + shot.ease,
+		view = function(at: number): (CFrame, number)
+			local clock = at - shot.hold
+			local away = eased(clock - shot.drop - shot.rest, shot.ease)
+			local where = if clock < shot.drop
+				then high:Lerp(from, eased(clock, shot.drop))
+				else from:Lerp(playView(), away)
+			return where, shot.fov + (fov - shot.fov) * away
+		end,
+		home = function(): CFrame?
+			return if root.Parent then playView() else nil
+		end,
+		over = function(at: number): boolean
+			-- a key or thumbstick held since before the shot fires no input event
+			local walking = at >= INPUT_GRACE and humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0
+			return walking or not root.Parent or not player:GetAttribute("FirstArrival")
+		end,
+	})
 end
 
 function VistaReveal.start()
