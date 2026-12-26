@@ -162,6 +162,7 @@ local function drawLift(lift: Config.Lift, parent: Instance)
 	foot.Size = Vector3.new(lift.radius * 1.6, 1, lift.radius * 1.6)
 	foot.CFrame = CFrame.new(lift.at.X, lift.base + 1, lift.at.Y)
 	motes(foot, lift.radius * 1.5, 18)
+	foot:AddTag("StandingFx") -- Rays thins it out on a phone
 end
 
 local function groundUnder(character: Model, root: BasePart): number?
@@ -177,6 +178,7 @@ local function rideLoop(home: Instance)
 	trail.Transparency = 1
 	trail.Size = Vector3.new(40, 1, 40)
 	local dust = motes(trail, 60, 2)
+	trail:AddTag("StandingFx")
 	dust.Enabled = false
 	local soft = false -- falls slowly from the first ride until the next landing on the ground
 	local lastGust = 0
