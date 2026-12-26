@@ -1,6 +1,6 @@
 --!strict
 -- Layout of the volcano (SpecialSites builds it): basalt columns and ash slopes in the open ring round Cinderhold, a
--- lava channel with a bridge, a marked walk through the ring, a broken crown on the keep, and the landing on the west
+-- lava fall and channel with a bridge, a marked walk round the ring, an outpost, a broken crown on the keep, and the landing on the west
 -- coast with its marked way to the keep. The keep itself stays as WorldLandmarks builds it, and nothing digs into the
 -- ground: the channel lies on it between kerbs.
 -- Bearings are world angles from the middle of the keep: 0 is east (+X), 90 is south (+Z).
@@ -18,12 +18,14 @@ local BASALT = {
 	lamp = rgb(255, 140, 70),
 }
 
-local WALK_R = 268 -- the walk runs between the obelisks (r 233) and the columns (r 318 and more)
-local CHANNEL = 200 -- bearing of the lava channel
+-- The keep's own pieces the walk goes round (measured on its kit): the moat's kerb ends at r 221, six obelisks stand at
+-- r 254 to 270 on bearings 0, 90, 135, 180, 225 and 270, and the rim closes the ring but for the ramp's side.
+local WALK_R = 238
+local CHANNEL = 100 -- bearing of the lava channel
 local BRIDGE = 7 -- height of the bridge deck
 
 -- Bearing, distance, number of columns and height of the tallest. The gaps are for the ramp (45), the lava channel
--- (200) and the dragon skeleton with the brazier line (300 to 370).
+-- (100) and the dragon skeleton with the brazier line (300 to 370).
 local CLUSTERS = {
 	{ 30, 408, 6, 62 },
 	{ 61, 392, 7, 84 },
@@ -37,6 +39,11 @@ local CLUSTERS = {
 	{ 258, 330, 7, 64 },
 	{ 279, 368, 6, 82 },
 }
+local NO_SLOPE = 3 -- the lowest cluster beside the channel stays bare
+
+-- The second half of the walk, from the keep's middle: past the last obelisk, between the wing and the ribs of the
+-- skeleton, by the outpost and back to the foot of the ramp. 16 studs or more from every bone.
+local BACK = { V2(64, -244), V2(148, -249), V2(192, -232), V2(231, -176), V2(234, -88), V2(291, -16), V2(292, 200) }
 
 local function polar(bearing: number, distance: number): Vector2
 	return V2(math.cos(math.rad(bearing)), math.sin(math.rad(bearing))) * distance
@@ -49,6 +56,13 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		return ground(centre.X + at.X, centre.Y + at.Y)
 	end
 
+	-- The place `along` studs down the ash slope of cluster i: its middle, its way down, its height and length.
+	local slopes: { [number]: { middle: Vector2, down: Vector2, high: number, long: number } } = {}
+	local function onSlope(i: number, along: number): (number, number, number)
+		local s = slopes[i]
+		local at = s.middle + s.down * along
+		return at.X, floor(s.middle + s.down * s.long / 2) + s.high * (1 - along / s.long), at.Y
+	end
 	for i, c in CLUSTERS do
 		local bearing, tallest = c[1], c[4]
 		local middle = polar(bearing, c[2])
@@ -66,26 +80,42 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 				tilt = 3 + Sheet.pick(i, 4, 0, 6) + Sheet.pick(n, 5, -1.5, 1.5),
 			})
 		end
+		if i == NO_SLOPE then
+			continue
+		end
 		-- Ash blown against the foot, out of the middle of the cluster: a slope to walk up, toward the keep or along the ring.
 		local high = Sheet.pick(i, 6, 11, 17)
 		local long = high * 2.4
 		local toKeep = i % 3 ~= 0
 		local step = if toKeep then -polar(bearing, 1) else polar(bearing + 90, 1)
 		local at = middle + step * long / 2
+		slopes[i] = { middle = middle, down = step, high = high, long = long }
 		S.wedge("AshSlope", "Walk", "cap", at.X, floor(at) - 1, at.Y, Sheet.pick(i, 7, 24, 34), high + 1, long, {
 			turn = if toKeep then out else out - 90 + 180,
 		})
 	end
 
-	-- The lava channel from a pool at the foot of the rim to the moat, between kerbs 4 high.
+	-- One matte fall of lava between two broken columns, a pool under it and the channel to the moat, between kerbs 4
+	-- high.
 	local out = 90 - CHANNEL
-	local source, mouth = polar(CHANNEL, 384), polar(CHANNEL, 222)
+	local source = polar(CHANNEL, 364)
 	local y = floor(source)
-	local mid = (source + mouth) / 2
+	local mid = polar(CHANNEL, 284)
+	local rock, fall, lip = polar(CHANNEL, 393), polar(CHANNEL, 385.5), polar(CHANNEL, 390)
+	S.box("FallRock", "Wall", "base", rock.X, y - 2, rock.Y, 26, 46, 12, { turn = out })
+	S.box("FallLip", "Wall", "body", lip.X, y + 43, lip.Y, 18, 5, 14, { turn = out, tilt = -4 })
+	S.box("LavaFall", "Danger", "lava", fall.X, y - 1, fall.Y, 14, 46, 3, { turn = out, loose = true, use = "Lava" })
+	for i, tall in { 55, 40 } do
+		local at = polar(CHANNEL, 388) + polar(CHANNEL + 90, i * 27 - 40.5)
+		S.box("FallColumn", "Wall", if i == 1 then "base" else "body", at.X, y - 3, at.Y, 13, tall + 3, 13, {
+			turn = out + i * 16,
+			tilt = i * 2,
+		})
+	end
 	S.drum("LavaPool", "Danger", "lava", source.X, y - 1, source.Y, 3.4, 40, { loose = true, use = "Lava" })
-	S.box("LavaChannel", "Danger", "lava", mid.X, y - 1, mid.Y, 14, 3, 162, { turn = out, loose = true, use = "Lava" })
+	S.box("LavaChannel", "Danger", "lava", mid.X, y - 1, mid.Y, 14, 3, 124, { turn = out, loose = true, use = "Lava" })
 	for side = -1, 1, 2 do
-		for k = 0, 5 do
+		for k = 0, 4 do
 			local at = polar(CHANNEL, 235 + k * 25.5) + polar(CHANNEL + 90, 9 * side)
 			S.box("ChannelKerb", "Wall", if k % 2 == 0 then "base" else "body", at.X, y - 2, at.Y, 4.5, 6, 27, {
 				turn = out + Sheet.pick(k * 2 + side, 8, -1.5, 1.5),
@@ -93,12 +123,14 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		end
 	end
 	for k = 0, 8 do
-		local at = source + polar(CHANNEL - 128 + k * 32, 21)
-		S.box("PoolKerb", "Wall", "base", at.X, y - 2, at.Y, 13, Sheet.pick(k, 9, 6, 11), 6, {
-			turn = 90 - (CHANNEL - 128 + k * 32),
-		})
+		if k ~= 4 then -- there the lava comes down
+			local at = source + polar(CHANNEL - 128 + k * 32, 21)
+			S.box("PoolKerb", "Wall", "base", at.X, y - 2, at.Y, 13, Sheet.pick(k, 9, 6, 11), 6, {
+				turn = 90 - (CHANNEL - 128 + k * 32),
+			})
+		end
 	end
-	-- The bridge carries the walk over it: deck 16 wide, a ramp at each end.
+	-- The bridge carries the walk over it: deck 16 wide, a kerb on each edge, a ramp at each end.
 	local cross = polar(CHANNEL, WALK_R)
 	S.box("BasaltBridge", "Route", "path", cross.X, y + BRIDGE - 2, cross.Y, 16, 2, 28, { turn = out + 90 })
 	for side = -1, 1, 2 do
@@ -106,6 +138,8 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		S.wedge("BridgeRamp", "Route", "path", at.X, y, at.Y, 16, BRIDGE, 18, {
 			turn = if side == 1 then out + 90 else out - 90,
 		})
+		local kerb = cross + polar(CHANNEL, side * 7.25)
+		S.box("BridgeKerb", "Wall", "cap", kerb.X, y + BRIDGE, kerb.Y, 1.5, 1.5, 28, { turn = out + 90 })
 		for edge = -1, 1, 2 do
 			local post = cross + polar(CHANNEL, edge * 9) + polar(CHANNEL + 90, side * 12)
 			S.box("BridgePost", "Wall", "base", post.X, y, post.Y, 3, if side == edge then 15 else 12, 3, {
@@ -114,16 +148,57 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		end
 	end
 
-	-- The walk: from the foot of the ramp round the ring to the dragon skeleton.
+	-- The walk: a loop from the foot of the ramp round the ring, through the dragon skeleton and back.
 	local walk = { centre + polar(52, 372), centre + polar(66, 312) }
-	for bearing = 78, 288, 6 do
+	for bearing = 78, 270, 6 do
 		table.insert(walk, centre + polar(bearing, WALK_R))
 	end
+	for _, at in BACK do
+		table.insert(walk, centre + at)
+	end
+	table.insert(walk, centre + polar(38, 372))
+	table.insert(walk, walk[1])
 	Sheet.trail(rows, ground, walk, { { at = centre + cross, r = 40 } })
-	local tablet, chest, view = polar(100, 286), polar(173, 300), polar(288, 288)
+	local tablet = polar(200, 254)
 	S.spot("CalderaTablet", "Readable", tablet.X, floor(tablet), tablet.Y, 5, 7, 3)
-	S.spot("AshChest", "SeaChest", chest.X, floor(chest), chest.Y, 4, 3, 3)
-	S.spot("SkeletonView", "PhotoSpot", view.X, floor(view), view.Y, 6, 1.6, 6)
+	local chestX, chestY, chestZ = onSlope(6, 22)
+	S.spot("AshChest", "SeaChest", chestX, chestY - 1, chestZ, 4, 4, 3)
+	local viewX, viewY, viewZ = onSlope(11, 20)
+	S.spot("SkeletonView", "PhotoSpot", viewX, viewY - 1.4, viewZ, 6, 3, 6)
+
+	-- A gate of columns where the walk begins, and two columns that fell into the ring.
+	for i, p in { { 172, 277, 26 }, { 181, 274, 17 }, { 175, 302, 23 }, { 184, 304, 14 } } do
+		local at = V2(p[1], p[2])
+		S.box("GateColumn", "Wall", if i % 2 == 0 then "body" else "base", at.X, floor(at) - 3, at.Y, 8, p[3] + 3, 8, {
+			turn = i * 21,
+			lean = (i - 2.5) * 1.5,
+		})
+	end
+	S.box("GateLintel", "Wall", "cap", 174, floor(V2(174, 289)) + 21, 289.5, 7, 6, 33, { tilt = 3 })
+	for _, p in { { polar(228, 318), polar(236, 288) }, { polar(126, 322), polar(119, 294) } } do
+		local from, to = p[1], p[2]
+		S.beam(
+			"FallenColumn",
+			"Wall",
+			"body",
+			V3(from.X, floor(from) + 3.4, from.Y),
+			V3(to.X, floor(to) + 2.6, to.Y),
+			8.5,
+			8
+		)
+	end
+
+	-- The outpost inside the rim, on the way back: two walls, a stump of a tower and the last page of its log. Its open
+	-- side faces the walk.
+	local post = V2(340, 34)
+	local postAt = V3(centre.X + post.X, floor(post), centre.Y + post.Y)
+	local O = Sheet.new(CFrame.lookAt(postAt, postAt - V3(1, 0, 0)), rows)
+	O.box("OutpostWall", "Wall", "body", 1, -3, 9, 18, 12, 3)
+	O.box("OutpostWall", "Wall", "base", 8.5, -3, 2.5, 3, 8, 11)
+	O.box("OutpostTower", "Wall", "base", -11, -3, 8, 9, 18, 9, { turn = 8, lean = 4 })
+	O.beam("OutpostBeam", "Wall", "cap", V3(-7, 9, 8), V3(-3, 0.4, -8), 1.6, 1.6)
+	O.box("OutpostCrate", "Wall", "cap", 4.2, -0.5, 5.4, 4, 4, 4, { turn = 14 })
+	O.spot("OutpostLog", "Readable", 0, 0, 6.8, 4, 5, 1.6)
 
 	-- The broken crown: seven spikes on the keep's second ledge, one of them a stump.
 	local ledge = floor(V2(0, 0)) + 79

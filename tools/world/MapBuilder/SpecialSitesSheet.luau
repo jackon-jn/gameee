@@ -32,6 +32,7 @@ export type Extra = {
 export type Door = { at: number, w: number, h: number }
 export type Site = { name: string, centre: Vector2, radius: number, tones: { [string]: Color3 }, rows: { Row } }
 export type Ground = (number, number) -> number
+export type Keep = { at: Vector2, r: number, flat: boolean? }
 
 local TRAIL_STEP = 48 -- studs between two flags of a trail: the next one is always in sight
 
@@ -168,13 +169,13 @@ function Sheet.new(frame: CFrame, rows: { Row })
 end
 
 -- A marked way over open ground: flat flags that follow the slope and a post at every second one, on alternating
--- sides. No flag and no post stands inside a `keep` circle (a Waystone, a tree).
-function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: { { at: Vector2, r: number } })
+-- sides. No flag and no post stands inside a `keep` circle (a Waystone, a tree); in a `flat` one the flags stay.
+function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: { Keep })
 	local S = Sheet.new(CFrame.identity, rows)
 	local laid = 0
-	local function free(p: Vector2): boolean
+	local function free(p: Vector2, post: boolean): boolean
 		for _, circle in keep do
-			if (p - circle.at).Magnitude <= circle.r then
+			if (post or not circle.flat) and (p - circle.at).Magnitude <= circle.r then
 				return false
 			end
 		end
@@ -187,7 +188,7 @@ function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: {
 		local steps = math.ceil(long / TRAIL_STEP)
 		for step = 0, if i == #points then steps else steps - 1 do
 			local p = from + dir * (long * step / steps)
-			if free(p) then
+			if free(p, false) then
 				laid += 1
 				local ahead, side = dir * 6, Vector2.new(-dir.Y, dir.X) * 4
 				local function height(offset: Vector2): number
@@ -206,7 +207,7 @@ function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: {
 					solid = true,
 				})
 				local off = side.Unit * (if laid % 4 == 0 then 9 else -9)
-				if laid % 2 == 0 and free(p + off) then
+				if laid % 2 == 0 and free(p + off, true) then
 					local tall = Sheet.pick(laid, 1, 6, 10)
 					local x, z = p.X + off.X, p.Y + off.Y
 					S.box("TrailPost", "Wall", "base", x, ground(x, z) - 1, z, 2.4, tall + 1, 2.4, {
