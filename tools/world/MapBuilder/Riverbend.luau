@@ -15,7 +15,7 @@ return function(Kit: any): string
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	params.IgnoreWater = true
 	-- shortcut: the pond takes its water level from the village centre; a slope there needs a level shelf first.
-	local POND, RADIUS, DEPTH = Vector2.new(0, 122), 80, 3
+	local POND, RADIUS, DEPTH = Vector2.new(0, 122), 80, 4
 	-- The standing height at an offset from the village centre (x east, z south): the water's surface over the pond.
 	local level: number? = nil
 	local function ground(x: number, z: number): Vector3
@@ -44,6 +44,47 @@ return function(Kit: any): string
 		fill(mid, size, -DEPTH, DEPTH + 4, Enum.Material.Air)
 		fill(mid, size, -DEPTH - 4, 4, Enum.Material.Sand)
 		fill(mid, size, -DEPTH, DEPTH, Enum.Material.Water)
+	end
+
+	-- Water `radius` round a world point with its top at `surface`, on a sand bed.
+	local function dig(mid: Vector2, radius: number, surface: number)
+		fill(mid, radius, surface - water - 4, 8, Enum.Material.Air)
+		fill(mid, radius, surface - water - 8, 4, Enum.Material.Sand)
+		fill(mid, radius, surface - water - 4, 4, Enum.Material.Water)
+	end
+
+	-- One channel along the house line joins the six deck pools and runs into the pond at house 3: offsets x, z, half
+	-- width. It keeps off the doors, stalls, meeting place, work and guard spots.
+	local CHANNEL = {
+		{ -81, -53, 6 },
+		{ -83, -28, 4 },
+		{ -80, -6, 5 },
+		{ -80, 18, 4 },
+		{ -76, 42, 6 },
+		{ -52, 60, 4 },
+		{ -28, 66, 6 },
+		{ -2, 62, 7 },
+		{ 24, 60, 4 },
+		{ 48, 52, 5 },
+		{ 69, 44, 6 },
+		{ 80, 28, 4 },
+		{ 97, -4, 5 },
+		{ 96, -40, 4 },
+		{ 77, -73, 6 },
+	}
+	local reaches: { { any } } = {} -- heights are read before anything is dug
+	for i = 1, #CHANNEL - 1 do
+		local a, b = CHANNEL[i], CHANNEL[i + 1]
+		local from, to = Vector2.new(a[1], a[2]), Vector2.new(b[1], b[2])
+		local steps = math.ceil((to - from).Magnitude / 4)
+		for n = 0, steps do
+			local p = from:Lerp(to, n / steps)
+			local surface = math.min(water, ground(p.X, p.Y).Y)
+			table.insert(reaches, { centre + p :: any, a[3] + (b[3] - a[3]) * n / steps, surface })
+		end
+	end
+	for _, r in reaches do
+		dig(r[1], r[2], r[3])
 	end
 
 	local into: Instance = folder -- the slot model being built
@@ -120,10 +161,8 @@ return function(Kit: any): string
 		local reach = math.min(math.max(width, depth) / 2 + 5, run + depth / 2 - 5)
 		local mid2 = Vector2.new(under.X, under.Z)
 		local surface = math.min(water, foot.Y) -- never a block of water standing above its ground
-		fill(mid2, reach, surface - water - 4, 8, Enum.Material.Air)
-		fill(mid2, reach, surface - water - 8, 4, Enum.Material.Sand)
-		fill(mid2, reach, surface - water - 4, 4, Enum.Material.Water)
-		table.insert(pools, { under, frame.RightVector * (width / 2 + 3), surface })
+		dig(mid2, reach, surface)
+		table.insert(pools, { under :: any, frame.RightVector * (width / 2 + 3), surface })
 		into = Kit.slot(folder, "RiverbendHouse", CFrame.lookAt(foot, foot + out))
 		plank(foot, frame * Vector3.new(h[7], 0, -run), 5)
 		box(Vector3.new(width, 1, depth), frame * CFrame.new(0, -0.5, -run - depth / 2), WOOD)
@@ -157,6 +196,25 @@ return function(Kit: any): string
 		hull(cf * CFrame.new(0, 9 + i, 1) * CFrame.Angles(0, math.pi / 2, 0), 11 + i, 6, 2.4, false)
 	end
 
+	-- Plank crossings over the channel where people walk: x, z, width, along (deg from east). The first is the road's.
+	for _, c in
+		{
+			{ -81, -19, 12, 0 },
+			{ -80, 16, 6, 0 },
+			{ -28, 66, 7, 90 },
+			{ 24, 60, 6, 90 },
+			{ 80, 28, 5, 32 },
+			{ 97, -18, 8, 0 },
+		}
+	do
+		local way = Vector2.new(math.cos(math.rad(c[4])), math.sin(math.rad(c[4]))) * 11
+		plank(
+			ground(c[1] - way.X, c[2] - way.Y) + Vector3.yAxis * 0.3,
+			ground(c[1] + way.X, c[2] + way.Y) + Vector3.yAxis * 0.3,
+			c[3]
+		)
+	end
+
 	-- Plank walk along the south bank, with three jetties running out towards the water.
 	local walk = { { -74, 68 }, { -36, 88 }, { 8, 92 }, { 42, 90 }, { 74, 68 } }
 	for i = 1, #walk - 1 do
@@ -188,13 +246,27 @@ return function(Kit: any): string
 			{ -108, 74, 70, 12 },
 		}
 	do
-		local at = ground(b[1], b[2]) + Vector3.yAxis * 1.8
+		-- keel up on land, afloat and right side up on the pond
+		local afloat = (Vector2.new(b[1], b[2]) - POND).Magnitude < RADIUS
+		local at = ground(b[1], b[2]) + Vector3.yAxis * (if afloat then -0.6 else 1.8)
 		hull(
-			CFrame.new(at) * CFrame.Angles(0, math.rad(b[3]), 0) * CFrame.Angles(0, 0, math.pi + 0.15),
+			CFrame.new(at)
+				* CFrame.Angles(0, math.rad(b[3]), 0)
+				* CFrame.Angles(0, 0, if afloat then 0.05 else math.pi + 0.15),
 			b[4] * 1.4,
 			b[4] * 1.4 * 0.36,
 			3.4
 		)
+	end
+
+	-- The big boat under sail out on the pond: from far it says boats and water.
+	local moored = CFrame.new(ground(-10, 156) - Vector3.yAxis) * CFrame.Angles(0, math.rad(70), 0)
+	hull(moored, 34, 11, 5, false)
+	column(moored * Vector3.new(0, 4, -3), 38, 1.4, DARK, false)
+	beam(moored * Vector3.new(0, 40, -3), moored * Vector3.new(0, 24, 13), 0.8, DARK, false)
+	for k = 0, 3 do -- a slanted sail in four cloths, wider toward the foot
+		local drop = 7 + k * 6
+		box(Vector3.new(0.4, drop, 3.8), moored * CFrame.new(0, 40 - k * 4 - drop / 2, -0.9 + k * 3.9), TEAL, false)
 	end
 
 	-- The waterwheel, standing in the pond.
@@ -319,5 +391,16 @@ return function(Kit: any): string
 		beside += if isWater(mid + side, surface) or isWater(mid - side, surface) then 1 else 0
 	end
 
-	return `{count} parts, mast to y {math.round(base.Y + 99)}, water under {under}/{#pools} decks, beside {beside}`
+	-- the open water too: at the wheel, off each jetty head and across the pond, then along the channel
+	local open = { { 58, 96 }, { -36, 130 }, { 8, 146 }, { 42, 122 }, { -46, 122 }, { 0, 108 }, { 46, 140 } }
+	local ponded, flowing = 0, 0
+	for _, p in open do
+		ponded += if isWater(Vector3.new(centre.X + p[1], 0, centre.Y + p[2]), water) then 1 else 0
+	end
+	for _, r in reaches do
+		flowing += if isWater(Vector3.new(r[1].X, 0, r[1].Y), r[3]) then 1 else 0
+	end
+
+	return `{count} parts, mast to y {math.round(base.Y + 99)}, water under {under}/{#pools} decks, beside {beside}, `
+		.. `pond {ponded}/{#open}, channel {flowing}/{#reaches}`
 end
