@@ -1,0 +1,350 @@
+--!strict
+-- Layout of the four places that were only a sign and a Waystone: Hilltop Shrine, Temple Ruins, the Sealed Catacombs
+-- and the Crystal Mine Gate (SpecialSites builds them). The pads are flat already, so no terrain changes here. The
+-- shrine and the temple have their road through the middle: they stand beside it, and the road stays clear.
+local Sheet = require(script.Parent.SpecialSitesSheet)
+
+local rgb, V3, V2 = Color3.fromRGB, Vector3.new, Vector2.new
+
+-- The local frame of a place on its pad, its front towards `out`.
+local function frameAt(ground: Sheet.Ground, centre: Vector2, out: Vector2): CFrame
+	local at = V3(centre.X, ground(centre.X, centre.Y), centre.Y)
+	return CFrame.lookAt(at, at + V3(out.X, 0, out.Y))
+end
+
+local OLD_STONE = {
+	base = rgb(92, 90, 88),
+	body = rgb(168, 158, 138),
+	cap = rgb(206, 196, 172),
+	accent = rgb(142, 62, 58),
+	path = rgb(148, 138, 118),
+	moss = rgb(118, 124, 102),
+	leaf = rgb(98, 130, 62),
+	bark = rgb(112, 92, 72),
+	lamp = rgb(255, 190, 110),
+}
+
+-- A broken sun ring over an altar terrace on one side of the road, a lookout on the other.
+local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
+	local rows: { Sheet.Row } = {}
+	local S = Sheet.new(frameAt(ground, centre, V2(1, 1)), rows)
+
+	S.box("ShrineWay", "Route", "path", 0, -0.4, 18, 10, 0.8, 7)
+	S.wedge("AltarRamp", "Walk", "cap", 0, 0, 25, 22, 4, 8)
+	S.box("AltarTerrace", "Walk", "body", 0, -1, 52.5, 48, 5, 47)
+	S.wedge("UpperRamp", "Walk", "cap", 0, 4, 44, 12, 3, 6)
+	S.box("UpperTerrace", "Walk", "cap", 0, 4, 56, 30, 3, 18)
+	S.spot("RuneTable", "Readable", 0, 7, 51, 8, 4, 4)
+	S.spot("ShrineChest", "SeaChest", 10, 4, 70, 4, 3, 3)
+
+	-- The ring: 14 pieces with the upper right gone, so the outline is a broken sun and not a hoop.
+	local middle, radius = 27, 21
+	for i = 0, 13 do
+		if i ~= 2 and i ~= 3 and i ~= 4 then
+			local a = math.rad(i * 360 / 14 + 6)
+			local x, y = math.sin(a) * radius, middle + math.cos(a) * radius
+			local along = V3(math.cos(a), -math.sin(a), 0) * 5.2
+			local thick = if i % 3 == 0 then 5 else 4
+			local tone = if i % 4 == 1 then "accent" elseif i % 2 == 0 then "body" else "cap"
+			S.beam("SunRing", "Mass", tone, V3(x, y, 59) - along, V3(x, y, 59) + along, 5, thick)
+		end
+	end
+	S.box("RingFoot", "Wall", "base", -12, 7, 59, 11, 7, 8)
+	S.box("RingFoot", "Wall", "base", 13, 7, 59, 9, 5, 8)
+	S.box("RingPiece", "Mass", "cap", 19, 4, 36, 4, 4, 11, { turn = 34, lean = 8 })
+
+	-- Standing stones on both sides of the road, no two alike.
+	for i, p in
+		{
+			{ -38, 24, 22, 0 },
+			{ 38, 27, 14, 1 },
+			{ -52, 46, 31, 0 },
+			{ 54, 44, 8, 1 },
+			{ -31, -24, 17, 0 },
+			{ 30, -27, 27, 0 },
+			{ 54, -30, 11, 1 },
+			{ -56, -30, 25, 0 },
+		}
+	do
+		local x, z, tall, broken = p[1], p[2], p[3], p[4] == 1
+		S.box("StoneFoot", "Wall", "base", x, -1, z, 8, 3.5, 8, { turn = i * 17 })
+		S.drum("StandingStone", "Wall", "body", x, 2, z, tall, 5, { lean = Sheet.pick(i, 4, -5, 5) })
+		if not broken then
+			S.box("StoneCap", "Wall", "cap", x, tall + 1.6, z, 7, 2, 7, { turn = i * 17 })
+		end
+	end
+	S.drum("FallenDrum", "Wall", "cap", 47, 2, 34, 9, 5, { turn = 28, lean = 90 })
+	S.drum("FallenDrum", "Wall", "body", 62, 2, -20, 7, 5, { turn = 71, lean = 90 })
+
+	-- The lookout: down the road to the hub on one hand, the castle on the other.
+	S.wedge("LookoutRamp", "Walk", "cap", 0, 0, -24, 14, 2, 5, { turn = 180 })
+	S.box("Lookout", "Walk", "body", 0, -1, -37, 30, 3, 21)
+	S.box("LookoutKerb", "Wall", "cap", -9.5, 2, -46, 11, 3, 2.5, { turn = 4 })
+	S.box("LookoutKerb", "Wall", "body", 7.5, 2, -46, 14, 2.2, 2.5, { turn = -3 })
+	S.spot("LookoutBench", "PhotoSpot", 0, 2, -40, 7, 1.6, 2.4)
+	S.box("LampPost", "Wall", "base", 13, 2, -31, 1.6, 9, 1.6)
+	S.box("Lamp", "Wall", "lamp", 13, 11, -31, 2.2, 2.6, 2.2, { loose = true, lamp = 26 })
+	S.box("LampPost", "Wall", "base", -21, 4, 33, 1.6, 9, 1.6)
+	S.box("Lamp", "Wall", "lamp", -21, 13, 33, 2.2, 2.6, 2.2, { loose = true, lamp = 26 })
+	return { name = "HilltopShrine", centre = centre, radius = 90, tones = OLD_STONE, rows = rows }
+end
+
+-- A stepped temple north of the road's bend with a great tree through its back; a fallen root is the way out.
+local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
+	local rows: { Sheet.Row } = {}
+	local S = Sheet.new(frameAt(ground, centre, V2(0, 1)), rows)
+
+	S.box("TempleWay", "Route", "path", 0, -0.4, 27, 14, 0.8, 24)
+	S.wedge("GrandStair", "Walk", "cap", 0, 0, 63, 22, 30, 48)
+	S.box("LowerTier", "Walk", "body", 0, -1, 103, 110, 11, 80)
+	S.box("MiddleTier", "Walk", "body", 0, 10, 103, 86, 10, 60)
+	S.box("UpperTier", "Walk", "cap", 0, 20, 103, 58, 10, 40)
+	S.box("StairCheek", "Wall", "base", -13.5, 0, 57, 5, 14, 12)
+	S.box("StairCheek", "Wall", "base", 13.5, 0, 57, 5, 9, 12)
+	S.wedge("BrokenCorner", "Walk", "moss", 50, 0, 57, 22, 10, 13, { turn = -8 })
+	S.wedge("BrokenCorner", "Walk", "moss", 36, 10, 68, 15, 10, 13, { turn = 6 })
+
+	-- The sanctuary: in at the front, out through the side to the root.
+	local floor = 30
+	local a, b = V3(-17, floor, 95), V3(17, floor, 95)
+	local c, d = V3(17, floor, 119), V3(-17, floor, 119)
+	S.wall("SanctuaryWall", "body", a, b, 18, 3, { at = 17, w = 10, h = 13 })
+	S.wall("SanctuaryWall", "body", b, c, 18, 3)
+	S.wall("SanctuaryWall", "base", c, d, 15, 3)
+	S.wall("SanctuaryWall", "body", d, a, 16, 3, { at = 11, w = 8, h = 11 })
+	S.box("Lintel", "Wall", "cap", 1, 48, 95, 39, 4, 6, { lean = 1.5 })
+	S.box("RoofSlab", "Mass", "base", 8, 48, 108, 22, 3, 28, { tilt = -3 })
+	for i, p in { { 16, 15 }, { 9, 9 }, { 3, 4 } } do
+		S.box("RoofComb", "Mass", "body", p[1], 51, 101 + i, 6, p[2], 4, { lean = (i - 2) * 3 })
+	end
+	S.spot("TempleTablet", "Readable", 13, floor, 101, 5, 5, 2)
+	S.spot("TempleChest", "SeaChest", 9, floor, 113, 4, 3, 3)
+	S.beam("RootBridge", "Route", "bark", V3(-27, 28, 108), V3(-94, -3, 114), 8, 5)
+
+	-- The tree: a leaning trunk out of the back of the temple and a crown in four flat masses.
+	S.drum("TreeTrunk", "Mass", "bark", 34, 8, 122, 66, 11, { lean = 6, tilt = -3 })
+	S.beam("TreeRoot", "Mass", "bark", V3(35, 26, 119), V3(52, 8, 88), 6, 5)
+	S.beam("TreeRoot", "Mass", "bark", V3(38, 24, 124), V3(68, -2, 134), 7, 6)
+	S.beam("TreeRoot", "Mass", "bark", V3(31, 34, 118), V3(20, 19, 82), 5, 4)
+	S.drum("TreeCrown", "Mass", "leaf", 27, 66, 118, 12, 46, { lean = 5, loose = true })
+	S.drum("TreeCrown", "Mass", "leaf", 40, 75, 126, 11, 38, { lean = -6, loose = true })
+	S.drum("TreeCrown", "Mass", "moss", 19, 78, 112, 9, 30, { lean = 8, loose = true })
+	S.drum("TreeCrown", "Mass", "leaf", 31, 86, 120, 10, 27, { tilt = 6, loose = true })
+
+	-- The forecourt: a row of columns with a different break in each.
+	for i, p in { { -24, 40, 21 }, { 25, 41, 8 }, { -40, 47, 14 }, { 42, 45, 23 }, { -57, 53, 5 }, { 60, 49, 17 } } do
+		S.box("ColumnFoot", "Wall", "base", p[1], -1, p[2], 9, 3.5, 9, { turn = i * 9 })
+		S.drum("ForecourtColumn", "Wall", "body", p[1], 2, p[2], p[3], 6, { lean = Sheet.pick(i, 5, -3, 3) })
+	end
+	S.drum("FallenDrum", "Wall", "cap", 33, 2.5, 33, 10, 6, { turn = 52, lean = 90 })
+	S.drum("FallenDrum", "Wall", "body", -50, 2.5, 36, 8, 6, { turn = 15, lean = 90 })
+	S.box("StatueFoot", "Wall", "base", -78, -1, 58, 14, 6, 14, { turn = 12 })
+	S.box("BrokenStatue", "Mass", "body", -78, 5, 58, 8, 13, 7, { turn = 12, lean = -4 })
+	S.box("StatueHead", "Mass", "cap", -69, -1, 37, 8, 8, 8, { turn = 40, lean = 24 })
+	S.box("LampPost", "Wall", "base", 14, 0, 35, 1.6, 9, 1.6)
+	S.box("Lamp", "Wall", "lamp", 14, 9, 35, 2.2, 2.6, 2.2, { loose = true, lamp = 28 })
+	S.box("Lamp", "Wall", "lamp", 0, 42, 116, 2.2, 2.6, 2.2, { loose = true, lamp = 26 })
+	return { name = "TempleRuins", centre = centre, radius = 170, tones = OLD_STONE, rows = rows }
+end
+
+local CRYPT = {
+	base = rgb(58, 56, 66),
+	body = rgb(104, 100, 112),
+	cap = rgb(150, 146, 156),
+	accent = rgb(200, 60, 80),
+	path = rgb(128, 122, 124),
+	earth = rgb(96, 98, 84),
+	lamp = rgb(255, 186, 104),
+}
+
+-- A burial hill with one door as high as a house. The door stays shut; the court before it does not.
+local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet.Site
+	local rows: { Sheet.Row } = {}
+	local out = V2(352, -202).Unit
+	local S = Sheet.new(frameAt(ground, centre, out), rows)
+
+	S.box("GraveWay", "Route", "path", 0, -0.4, -80, 12, 0.8, 60)
+	S.wedge("CourtRamp", "Walk", "cap", 0, 0, -48, 22, 2, 4)
+	S.box("Court", "Walk", "body", 0, -1, -9, 54, 3, 74)
+	S.box("CourtWay", "Route", "path", 0, 1.7, -14, 12, 0.6, 60)
+
+	-- The hill rises over the ridge to the east, so its outline is seen from the hub side.
+	S.box("BurialHill", "Mass", "earth", -3, -2, 65, 96, 40, 60, { turn = 3 })
+	S.box("BurialHill", "Mass", "earth", 5, 37, 66, 72, 20, 44, { turn = -6 })
+	S.box("BurialHill", "Mass", "body", -6, 56, 65, 44, 13, 30, { turn = 9 })
+	S.wedge("HillShoulder", "Mass", "earth", 58, -2, 61, 48, 30, 26, { turn = -90 })
+	S.wedge("HillShoulder", "Mass", "earth", -62, -2, 62, 40, 24, 28, { turn = 90 })
+
+	-- The front: a door 24 wide and 30 high between towers of different height.
+	S.wall("CryptFront", "body", V3(-38, 0, 33), V3(38, 0, 33), 40, 8, { at = 38, w = 24, h = 30 })
+	S.box("SealedDoor", "Wall", "base", 0, 0, 34, 24, 30, 4)
+	S.box("DoorSeam", "Wall", "cap", 0, 2, 31.6, 1.4, 28, 1, { loose = true })
+	S.drum("DoorSeal", "Use", "accent", 0, 17, 32.4, 2, 17, { tilt = -90, use = "FrontierSeal" })
+	S.box("Lintel", "Wall", "cap", 0, 30, 28, 40, 6, 6, { lean = -1 })
+	S.wedge("BrokenPediment", "Mass", "body", -14, 40, 33, 8, 14, 30, { turn = 90 })
+	S.wedge("BrokenPediment", "Mass", "body", 20, 40, 33, 8, 7, 18, { turn = -90 })
+	for i, p in { { -29, 34 }, { -18, 38 }, { 18, 27 }, { 29, 36 } } do
+		S.box("Buttress", "Wall", "base", p[1], 0, 27.5, 5, p[2], 5, { tilt = i % 2 })
+	end
+	S.box("TallTower", "Mass", "base", 47, -1, 30, 17, 48, 17)
+	S.box("TallTower", "Mass", "body", 47, 47, 30, 12, 16, 12, { lean = -2 })
+	S.wedge("TowerSpire", "Mass", "base", 47, 62, 33, 10, 22, 6)
+	S.wedge("TowerSpire", "Mass", "base", 47, 62, 27, 10, 22, 6, { turn = 180 })
+	S.box("BrokenTower", "Mass", "base", -47, -1, 30, 17, 29, 17)
+	S.wedge("BrokenTower", "Mass", "body", -48, 28, 30, 13, 9, 14, { turn = 70 })
+
+	-- The lock: three lamps to read round a stone ring, then the side tomb.
+	S.drum("LockRing", "Use", "accent", 0, 2, 9, 0.5, 18, { use = "RuneRing" })
+	for i, p in { { -15, 12, 7 }, { 15, 14, 5 }, { 0, 21, 4 } } do
+		S.spot("LockStone", if i == 3 then "Readable" else "TorchFlicker", p[1], 2, p[2], 4, p[3], 4)
+	end
+	for i = 0, 5 do
+		local z = -106 + i * 17
+		for side = -1, 1, 2 do
+			local n = i * 2 + side
+			S.box(
+				"GraveMarker",
+				"Wall",
+				if (i + side) % 3 == 0 then "cap" else "body",
+				side * Sheet.pick(n, 6, 17, 23),
+				if z > -46 then 1 else -1,
+				z + Sheet.pick(n, 7, -4, 4),
+				Sheet.pick(n, 8, 3.5, 5.5),
+				Sheet.pick(n, 9, 6, 14),
+				2,
+				{ turn = Sheet.pick(n, 10, -16, 16), lean = Sheet.pick(n, 11, -7, 7) }
+			)
+		end
+	end
+	local x0, x1, z0, z1 = -62, -40, -18, 4
+	S.box("TombFloor", "Walk", "cap", (x0 + x1) / 2, -1, (z0 + z1) / 2, 22, 3, 22)
+	S.box("TombStep", "Walk", "cap", -33.5, -1, -7, 13, 3, 12)
+	S.wall("TombWall", "body", V3(x1, 2, z0), V3(x1, 2, z1), 13, 2, { at = 11, w = 8, h = 10 })
+	S.wall("TombWall", "body", V3(x0, 2, z0), V3(x0, 2, z1), 13, 2)
+	S.wall("TombWall", "base", V3(x0, 2, z0), V3(x1, 2, z0), 13, 2)
+	S.wall("TombWall", "base", V3(x0, 2, z1), V3(x1, 2, z1), 13, 2)
+	S.box("TombRoof", "Wall", "cap", -51, 15, -7, 26, 2.5, 26)
+	S.box("TombRoof", "Wall", "body", -52, 17.5, -7, 17, 3, 17, { turn = 5 })
+	S.spot("TombChest", "SeaChest", -59.5, 2, -7, 3, 3, 4)
+	S.box("LampPost", "Wall", "base", 23.5, 2, -6, 1.6, 10, 1.6)
+	S.box("Lamp", "Wall", "lamp", 23.5, 12, -6, 2.2, 2.6, 2.2, { loose = true, lamp = 28 })
+	S.box("Lamp", "Wall", "lamp", -36.5, 13, -7, 2, 2.4, 2, { loose = true, lamp = 24 })
+
+	local start = centre + out * 112
+	Sheet.trail(rows, ground, { road, V2(-881, -392), V2(-930, -335), V2(-985, -288), start }, {})
+	return { name = "Catacombs", centre = centre, radius = 120, tones = CRYPT, rows = rows }
+end
+
+local MINE = {
+	base = rgb(84, 74, 70),
+	body = rgb(132, 118, 108),
+	cap = rgb(176, 160, 142),
+	accent = rgb(142, 128, 186),
+	path = rgb(140, 124, 106),
+	timber = rgb(122, 92, 64),
+	iron = rgb(62, 62, 70),
+	lamp = rgb(255, 190, 110),
+}
+
+-- A mine head on the high shelf: a sealed portal in the rock, a winding tower beside it and crystals through the top.
+local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet.Site
+	local rows: { Sheet.Row } = {}
+	local out = V2(-0.65, 0.76).Unit
+	local S = Sheet.new(frameAt(ground, centre, out), rows)
+
+	S.box("CartWay", "Route", "path", 0, -0.4, -36, 10, 0.8, 126)
+	S.box("MineYard", "Walk", "body", 0, -0.6, 8, 64, 0.8, 36)
+
+	S.box("Bluff", "Mass", "body", 2, -2, 61, 88, 46, 52, { turn = -3 })
+	S.box("Bluff", "Mass", "cap", 8, 43, 64, 62, 18, 38, { turn = 7 })
+	S.box("BluffShoulder", "Mass", "base", 50, -2, 56, 26, 30, 38, { turn = -12 })
+	for i, p in
+		{
+			{ -14, 40, 52, 11, 48, 16, -8 },
+			{ -28, 34, 56, 9, 40, 31, 4 },
+			{ -2, 46, 60, 13, 57, 4, -5 },
+			{ 14, 52, 54, 8, 34, -18, -10 },
+			{ -20, 40, 68, 7, 30, 24, 14 },
+			{ 26, 54, 64, 7, 22, -30, 6 },
+		}
+	do
+		S.box("Crystal", "Mass", "accent", p[1], p[2], p[3], p[4], p[5], p[4], {
+			turn = i * 26,
+			lean = p[6],
+			tilt = p[7],
+		})
+	end
+
+	-- The portal: 28 wide, 32 high, barred.
+	S.box("PortalPost", "Wall", "timber", -18, -1, 31, 8, 39, 10)
+	S.box("PortalPost", "Wall", "timber", 18, -1, 31, 8, 37, 10, { lean = 1.5 })
+	S.box("PortalLintel", "Wall", "timber", 0, 33, 30, 52, 8, 11, { lean = 2 })
+	S.box("PortalLintel", "Wall", "iron", 2, 41, 31, 36, 4, 9, { lean = -1 })
+	S.box("SealedDoor", "Wall", "iron", 0, 0, 34, 28, 33, 4)
+	S.beam("DoorBar", "Wall", "timber", V3(-14, 5, 30.5), V3(14, 27, 30.5), 2, 4)
+	S.beam("DoorBar", "Wall", "timber", V3(14, 6, 30), V3(-14, 25, 30), 3, 3.4)
+	S.drum("DoorSeal", "Use", "accent", 0, 16, 28.5, 3, 13, { tilt = -90, use = "FrontierSeal" })
+
+	-- The winding tower: four legs that lean together, a wheel on top and the cable into the hill.
+	local foot = V3(54, 0, 4)
+	for i, p in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
+		local from = foot + V3(p[1] * 13, -2, p[2] * 13)
+		S.beam("TowerLeg", "Mass", "timber", from, foot + V3(p[1] * 4.5, 60, p[2] * 4.5), 3.4, 3.4)
+		local q = ({ { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 } })[i]
+		local low, high = foot + V3(p[1] * 10.6, 14, p[2] * 10.6), foot + V3(q[1] * 7.6, 36, q[2] * 7.6)
+		S.beam("TowerBrace", "Mass", "timber", low, high, 1.8, 1.8, { loose = true })
+	end
+	S.box("TowerDeck", "Mass", "iron", 54, 59, 4, 14, 2.5, 14, { turn = 3 })
+	S.drum("TowerWheel", "Mass", "iron", 55.5, 70, 4, 3, 20, { lean = 90 })
+	S.beam("TowerCable", "Mass", "iron", V3(52, 78, 8), V3(26, 60, 50), 1, 1, { loose = true })
+
+	-- The old adit: the one part of the mine still open, with ore at its end.
+	local x0, x1, z0, z1 = -66, -48, 14, 42
+	S.box("AditFloor", "Walk", "path", -57, -0.5, 28, 18, 0.8, 28)
+	S.wall("AditFront", "timber", V3(x0 - 5, 0, z0), V3(x1 + 5, 0, z0), 17, 3, { at = 14, w = 10, h = 11 })
+	S.wall("AditWall", "body", V3(x0, 0, z0), V3(x0, 0, z1), 15, 5)
+	S.wall("AditWall", "body", V3(x1, 0, z0), V3(x1, 0, z1), 15, 5)
+	S.wall("AditWall", "body", V3(x0, 0, z1), V3(x1, 0, z1), 15, 5)
+	S.box("AditRoof", "Mass", "body", -57, 14, 30, 30, 9, 32, { turn = 4 })
+	S.box("AditRoof", "Mass", "cap", -60, 22, 32, 20, 7, 21, { turn = -9 })
+	S.spot("AditOre", "Starglass ore", -57, 0, 37.5, 6, 5, 4)
+	S.spot("AditTablet", "Readable", -43, 0, 6, 3, 5, 2)
+
+	-- The spoil heap, carts and the foreman's hut in the yard.
+	S.wedge("SpoilHeap", "Walk", "cap", 48, -1, -56, 34, 13, 30)
+	S.box("SpoilTop", "Walk", "cap", 48, -1, -32, 34, 13, 18)
+	S.wedge("SpoilBack", "Walk", "body", 48, -1, -15, 30, 9, 16, { turn = 180 })
+	for i, p in { { 29, -66, 5 }, { 67, -44, 6 }, { 30, -20, 4 } } do
+		S.spot("SpoilOre", "Ore rock", p[1], -0.5, p[2], p[3], p[3] - 1 + i % 2, p[3])
+	end
+	S.box("OreCart", "Wall", "iron", 11, 1.4, -8, 6, 5, 9, { turn = 6 })
+	S.box("OreCart", "Wall", "iron", -13, 0, -58, 6, 5, 9, { turn = 63, lean = 74 })
+	S.spot("CartChest", "SeaChest", 48, 12, -32, 4, 3, 3)
+	local h0, h1, k0, k1 = -58, -38, -52, -36
+	S.wall("HutWall", "timber", V3(h1, 0, k0), V3(h1, 0, k1), 10, 1.6, { at = 8, w = 7, h = 9 })
+	S.wall("HutWall", "timber", V3(h0, 0, k0), V3(h0, 0, k1), 10, 1.6)
+	S.wall("HutWall", "timber", V3(h0, 0, k0), V3(h1, 0, k0), 10, 1.6)
+	S.wall("HutWall", "timber", V3(h0, 0, k1), V3(h1, 0, k1), 10, 1.6)
+	S.wedge("HutRoof", "Wall", "base", -48, 10, -49.5, 25, 9, 11)
+	S.wedge("HutRoof", "Wall", "base", -48, 10, -38.5, 25, 9, 11, { turn = 180 })
+	S.spot("Foreman", "NPC_Anchor", -28, 0, -52, 3, 6, 3)
+	S.spot("HutFire", "CookingFire", -24, 0, -36, 4, 2, 4)
+	S.box("LampPost", "Wall", "timber", 10, 0, -84, 1.6, 10, 1.6)
+	S.box("Lamp", "Wall", "lamp", 10, 10, -84, 2.2, 2.6, 2.2, { loose = true, lamp = 28 })
+	S.box("Lamp", "Wall", "lamp", 24, 28, 24, 2.4, 3, 2.4, { loose = true, lamp = 30 })
+	S.box("Lamp", "Wall", "lamp", -57, 11.5, 24, 2, 2.4, 2, { loose = true, lamp = 22 })
+
+	local start = centre + out * 104
+	Sheet.trail(rows, ground, { road, start }, {})
+	return { name = "CrystalMineGate", centre = centre, radius = 120, tones = MINE, rows = rows }
+end
+
+return function(ground: Sheet.Ground, L: any): { Sheet.Site }
+	local poi = L.POI
+	return {
+		shrine(ground, poi.hilltopShrine),
+		temple(ground, poi.templeRuins),
+		catacombs(ground, poi.catacombs, V2(-793, -395)),
+		mine(ground, poi.crystalMineGate, V2(1039, -204)),
+	}
+end
