@@ -16,7 +16,7 @@ local ViewAngle = require(script.Parent.ViewAngle)
 local BAR = 0.09 -- of the screen height, each
 local BARS_IN, BARS_OUT = 0.4, 0.6
 local INPUT_GRACE = 0.4 -- s; a click or key still down from before does not end the shot
-local BACK = 0.4 -- s from wherever a cut-short shot stands to the play camera
+local BACK = 0.4 -- s from wherever a cut-short shot stands to the play camera; less near the end of the shot
 local FAR = 120 -- studs: a body carried this far during the shot (a friend's invite) gets a cut, not a flight
 local STICK = 0.2
 local STEP, HOLD_STEP = "CameraShot", "CameraShotHold"
@@ -24,7 +24,7 @@ local ORDER = 62 -- over the HUD, the hint screens and the tome menu; under Sett
 
 export type Shot = {
 	name: string, -- the holder of `Cinematic`
-	seconds: number, -- `view` has reached the play camera by then
+	seconds: number, -- `view` has reached the play camera by then; no shot lasts longer, cut short or not
 	view: (at: number) -> (CFrame, number), -- where the camera stands `at` seconds in, and its field of view
 	home: () -> CFrame?, -- the play camera now; nil once the body is gone
 	over: ((at: number) -> boolean)?, -- true ends the shot early
@@ -95,7 +95,7 @@ function CameraShot.play(shot: Shot): boolean
 	local barsUp = true
 	local skipped, done = false, false
 	local cutAt: number? = nil -- when a shot cut short began its way back ...
-	local cutFrom, cutFov = CFrame.identity, fov -- ... and from where
+	local cutFrom, cutFov, back = CFrame.identity, fov, BACK -- ... from where, and how long that takes
 	local connections: { RBXScriptConnection } = {}
 
 	local function lowerBars()
@@ -183,9 +183,10 @@ function CameraShot.play(shot: Shot): boolean
 			end
 			lowerBars()
 			cutAt, cutFrom, cutFov = os.clock(), camera.CFrame, camera.FieldOfView
+			back = math.min(BACK, shot.seconds - at)
 		end
 		local home = shot.home()
-		local share = (os.clock() - (cutAt :: number)) / BACK
+		local share = (os.clock() - (cutAt :: number)) / back
 		if not moves or share >= 1 or not home or (home.Position - firstHome.Position).Magnitude > FAR then
 			finish()
 			return

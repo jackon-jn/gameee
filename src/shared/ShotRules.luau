@@ -36,34 +36,49 @@ ShotRules.PROMPT_CALM = 15 -- seconds after a prompt: its panel, its harvest or 
 ShotRules.ENTRANCE_RANGE = 130 -- studs: from farther away the camera's way back is a whip
 ShotRules.OTHERS = 60 -- studs: another awake enemy this close could strike during the film
 
--- By BossId, in studs: how far its longest blow lands, and how near it may be for a player who then stands still for the
--- whole film. A boss without a row (the sea's, which only swimmers meet) makes no entrance.
-export type Boss = { reach: number, near: number }
-local function boss(reach: number, chase: number): Boss
-	return { reach = reach, near = reach + ShotRules.FILM * chase }
+-- By BossId: how far its longest blow lands and how near it may be for a player who then stands still for the whole film
+-- (studs), and how long it rises when it wakes (seconds). A boss without a row (the sea's, which only swimmers meet)
+-- makes no entrance.
+export type Boss = { reach: number, near: number, rise: number }
+local function boss(reach: number, chase: number, rise: number): Boss
+	return { reach = reach, near = reach + ShotRules.FILM * chase, rise = rise }
 end
 local golem = Bosses.GOLEM
 local bosses: { [string]: Boss } = {
 	StoneGolem = boss(
 		math.max(golem.attackRange, golem.stompRadius, golem.comboReach + golem.comboRadius),
-		golem.chaseSpeed
+		golem.chaseSpeed,
+		0 -- it never sleeps
 	),
 }
 for id, mini in Bosses.MINI do
-	bosses[id] = boss(math.max(mini.swipeRange, mini.swipeRadius), mini.speed)
+	bosses[id] = boss(math.max(mini.swipeRange, mini.swipeRadius), mini.speed, mini.emergeTime)
 end
 ShotRules.BOSSES = bosses
 
--- What an awake boss in plain sight does: it makes its entrance ("film"), it is too near for one and counts as met
--- ("pass"), or nothing yet. `flat` is the distance its blows are measured by, `sinceBlow` the seconds since the player
--- last hit or was hit.
-function ShotRules.entrance(near: number, distance: number, flat: number, sinceBlow: number): ("film" | "pass")?
+ShotRules.RISE_SEEN = 0.3 -- seconds into a rise after which its film would be too short
+ShotRules.RISE_SLEPT = 2 -- seconds a boss must have slept: a swipe it began before it sank has landed by then
+
+-- Seconds of film left in the rise of a boss that slept for `slept` seconds and woke `risen` seconds ago. Until it is up
+-- it neither moves nor strikes (server RoamingMiniBoss).
+function ShotRules.riseLeft(row: Boss, slept: number, risen: number): number
+	return if slept >= ShotRules.RISE_SLEPT and risen <= ShotRules.RISE_SEEN then row.rise - risen else 0
+end
+
+-- How many seconds of entrance an awake boss in plain sight makes now. 0: it is too near for one and counts as met; nil:
+-- nothing yet. `flat` is the distance its blows are measured by, `sinceBlow` the seconds since the player last hit or was
+-- hit. A film that begins in its rise (`riseLeft` above 0) may begin nearer than `near`, and is over before the rise is.
+function ShotRules.entrance(row: Boss, distance: number, flat: number, sinceBlow: number, riseLeft: number): number?
 	if distance > ShotRules.ENTRANCE_RANGE then
 		return nil
-	elseif flat < near then
-		return "pass"
 	end
-	return if sinceBlow >= ShotRules.CALM then "film" else nil
+	local seconds = 0
+	if riseLeft > 0 and flat >= row.reach then
+		seconds = math.min(riseLeft, ShotRules.FILM)
+	elseif flat >= row.near then
+		seconds = ShotRules.FILM
+	end
+	return if seconds == 0 or sinceBlow >= ShotRules.CALM then seconds else nil
 end
 
 ShotRules.CARD_AGAIN = 180 -- seconds before the same place may show a card again

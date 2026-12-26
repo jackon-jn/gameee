@@ -43,13 +43,43 @@ return function()
 
 	-- the entrance: in range, not too near, and never into a fight
 	local range, calm = ShotRules.ENTRANCE_RANGE, ShotRules.CALM
-	assert(ShotRules.entrance(near, 110, 110, math.huge) == "film", "walking up to a boss")
-	assert(ShotRules.entrance(near, range, near, calm) == "film", "at the edge of every limit")
-	assert(ShotRules.entrance(near, range + 1, near, math.huge) == nil, "too far: later, when it is near")
-	assert(ShotRules.entrance(near, 110, 110, calm - 0.1) == nil, "in a fight: later")
-	assert(ShotRules.entrance(near, near, near - 1, math.huge) == "pass", "too near: met without a film")
-	assert(ShotRules.entrance(near, near, near - 1, 0) == "pass", "met in a fight")
-	assert(ShotRules.entrance(near, range + 1, 5, math.huge) == nil, "far overhead is not near")
+	local stone, film = ShotRules.BOSSES.StoneGolem, ShotRules.FILM
+	assert(ShotRules.entrance(stone, 110, 110, math.huge, 0) == film, "walking up to a boss")
+	assert(ShotRules.entrance(stone, range, near, calm, 0) == film, "at the edge of every limit")
+	assert(ShotRules.entrance(stone, range + 1, near, math.huge, 0) == nil, "too far: later, when it is near")
+	assert(ShotRules.entrance(stone, 110, 110, calm - 0.1, 0) == nil, "in a fight: later")
+	assert(ShotRules.entrance(stone, near, near - 1, math.huge, 0) == 0, "too near: met without a film")
+	assert(ShotRules.entrance(stone, near, near - 1, 0, 0) == 0, "met in a fight")
+	assert(ShotRules.entrance(stone, range + 1, 5, math.huge, 0) == nil, "far overhead is not near")
+
+	-- a mini-boss that somebody wakes alone: its rise is long enough for a film, which is over before it stands
+	local function woken(id: string, slept: number, risen: number, sinceBlow: number): number?
+		-- the server looks every SLEEP_POLL seconds: somebody at 30 studs a second is this far inside the range by then
+		local at = Bosses.MINI[id].emergeRange - 30 * Bosses.SLEEP_POLL
+		local row = ShotRules.BOSSES[id]
+		assert(at < row.near and at > row.reach, `{id}: inside its near limit, outside its reach`)
+		return ShotRules.entrance(row, at, at, sinceBlow, ShotRules.riseLeft(row, slept, risen))
+	end
+	for _, id in { "Mirefang", "Thornmaw", "Ashen Warden" } do
+		local rise = Bosses.MINI[id].emergeTime
+		for _, risen in { 0, 0.15, ShotRules.RISE_SEEN } do
+			local seconds = woken(id, 60, risen, math.huge)
+			assert(seconds and seconds >= 1, `{id} makes its entrance {risen} s into its rise, bars in and out`)
+			assert(risen + seconds <= rise + 1e-9, `{id}: the film is over when it stands`)
+		end
+		assert(woken(id, 60, ShotRules.RISE_SEEN + 0.01, math.huge) == 0, `{id} seen late: met without a film`)
+		assert(woken(id, ShotRules.RISE_SLEPT - 0.1, 0, math.huge) == 0, `{id} just sank: an old swipe may still land`)
+		assert(woken(id, 60, 0, calm - 0.1) == nil, `{id} rises into a fight: not now`)
+		assert(Bosses.MINI[id].swipeWindup < ShotRules.RISE_SLEPT, `{id}: an old swipe has landed by then`)
+	end
+	local mire = ShotRules.BOSSES.Mirefang
+	assert(ShotRules.entrance(mire, 60, mire.reach - 1, math.huge, 1.4) == 0, "within its reach there is never a film")
+	assert(
+		ShotRules.entrance(mire, 100, 100, math.huge, 1.4) == 1.4,
+		"far off, a film begun in the rise ends with it too"
+	)
+	assert(ShotRules.entrance(mire, 100, 100, math.huge, 0) == film, "far off and risen: the whole film")
+	assert(ShotRules.riseLeft(stone, 60, 0) == 0, "the golem never sleeps")
 
 	-- cards: full once, quiet later, never twice within CARD_AGAIN for one place
 	local again = ShotRules.CARD_AGAIN

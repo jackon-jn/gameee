@@ -2,7 +2,8 @@
 -- A boss's entrance (docs/MVP-SPEC.md, "Shots, cards and narrator lines"): the first time this session that an awake
 -- boss stands in sight of a player at peace, two seconds of film. The boss stands dark over a low camera that moves in a
 -- little, a footnote is written, and the camera goes back to the player. A boss that is near enough to strike during the
--- film is met without one (ShotRules). `BossShot` is true on the local player meanwhile (for the sound).
+-- film is met without one, but a mini-boss seen waking up makes a shorter one that ends before it has risen (ShotRules).
+-- `BossShot` is true on the local player meanwhile (for the sound).
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -21,9 +22,9 @@ local Chronicler = require(script.Parent.Parent.Chronicler)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
-local EVERY = 0.25 -- s: a mini-boss wakes at 60 studs, few steps before it is too near for a film
-local SECONDS = ShotRules.FILM
-local PUSH_FROM, PUSH_TO = 0.4, 1.7
+local EVERY = 0.1 -- s: a mini-boss's rise is short, and its film must begin within the first 0.3 s of it
+local PUSH_FROM = 0.4
+local BACK = 0.3 -- s of the camera's way home, at the end
 local PUSH = 4 -- studs
 local EYE_UP = 6 -- studs over the ground
 local HEAD_UP = 1.5 -- studs from the root to the eyes
@@ -38,6 +39,7 @@ local player = Players.LocalPlayer
 local seen: { [string]: boolean } = {}
 local blowAt = -math.huge -- when this player last struck, cast or was struck
 local promptAt = -math.huge -- when this player last used a prompt
+local naps: { [string]: { from: number, till: number } } = {} -- by `seen` key: when the watch saw the boss asleep
 
 local Entrance = {}
 
@@ -130,6 +132,7 @@ end
 
 -- Films it. False: another script has the camera, so it may still come. `reach` is how far the boss strikes.
 local function film(
+	seconds: number,
 	from: CFrame,
 	model: Model,
 	root: BasePart,
@@ -143,6 +146,7 @@ local function film(
 		return if root.Parent then playAt + (root.Position - stoodAt) else nil
 	end
 	local running = true
+	local pushTo = seconds - BACK
 	local dark: ColorCorrectionEffect? = nil
 	if not GuiService.ReducedMotionEnabled then
 		local effect = Instance.new("ColorCorrectionEffect")
@@ -155,7 +159,7 @@ local function film(
 		local effect = dark
 		dark = nil
 		if effect then
-			local back = TweenService:Create(effect, TweenInfo.new(SECONDS - PUSH_TO), { Brightness = 0 })
+			local back = TweenService:Create(effect, TweenInfo.new(BACK), { Brightness = 0 })
 			back.Completed:Once(function()
 				effect:Destroy()
 			end)
@@ -169,17 +173,17 @@ local function film(
 		end
 	end)
 	task.delay(LINE_AT, Chronicler.say, line) -- also after a cut: the player has seen the boss
-	task.delay(PUSH_TO, lighten)
+	task.delay(pushTo, lighten)
 
 	player:SetAttribute("BossShot", true)
 	local played = CameraShot.play({
 		name = "Boss",
-		seconds = SECONDS,
+		seconds = seconds,
 		still = true,
 		view = function(at: number): (CFrame, number)
-			local push = math.clamp((at - PUSH_FROM) / (PUSH_TO - PUSH_FROM), 0, 1)
+			local push = math.clamp((at - PUSH_FROM) / (pushTo - PUSH_FROM), 0, 1)
 			push = TweenService:GetValue(push, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			local back = math.clamp((at - PUSH_TO) / (SECONDS - PUSH_TO), 0, 1)
+			local back = math.clamp((at - pushTo) / BACK, 0, 1)
 			back = TweenService:GetValue(back, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 			return (from * CFrame.new(0, 0, -PUSH * push)):Lerp(home() or from, back), fov
 		end,
@@ -201,6 +205,28 @@ end
 
 local function awake(model: Model, alive: (Model) -> boolean): boolean
 	return model:GetAttribute("Awake") ~= false and model:IsDescendantOf(workspace) and alive(model)
+end
+
+-- Notes a boss that sleeps. Only what the watch sees without a gap counts as one sleep.
+local function noteNap(key: string)
+	local now = os.clock()
+	local nap = naps[key]
+	if nap and now - nap.till < 3 * EVERY then
+		nap.till = now
+	else
+		naps[key] = { from = now, till = now }
+	end
+end
+
+-- Seconds of film left in the rise of a boss that this client saw wake, else 0.
+local function riseLeft(key: string, boss: ShotRules.Boss): number
+	local nap = naps[key]
+	if not nap then
+		return 0
+	end
+	-- The last look at the sleeping boss, not the first at the waking one, and the way of the news: rather too long.
+	local risen = os.clock() - nap.till + player:GetNetworkPing()
+	return ShotRules.riseLeft(boss, nap.till - nap.from, risen)
 end
 
 -- Another awake enemy is near enough to strike a player who stands still.
@@ -250,22 +276,27 @@ function Entrance.watch(bosses: { [Model]: number }, heightOf: (string) -> numbe
 			local event = model:GetAttribute("WorldEvent") == true
 			local key = if event then "event:" .. bossId else bossId
 			local boss = ShotRules.BOSSES[bossId]
-			if not boss or seen[key] or not awake(model, alive) then
+			if not boss or seen[key] then
+				continue
+			elseif model:GetAttribute("Awake") == false then
+				noteNap(key)
+				continue
+			elseif not awake(model, alive) then
 				continue
 			end
 			local distance = (model:GetPivot().Position - root.Position).Magnitude
 			local calm = math.min(os.clock() - blowAt, Chronicler.sinceHurt())
-			local entrance = ShotRules.entrance(boss.near, distance, flatDistance(model, root), calm)
+			local seconds = ShotRules.entrance(boss, distance, flatDistance(model, root), calm, riseLeft(key, boss))
 			local height = heightOf(bossId)
-			if not entrance or not inSight(model, height, root) then
+			if not seconds or not inSight(model, height, root) then
 				continue
-			elseif entrance == "pass" then
+			elseif seconds == 0 then
 				seen[key] = true
 			elseif atPeace(humanoid) and not crowded(model, root, alive) then
 				local from = framing(model, height, root)
 				if from then
 					local line = if event then "eventSeen" else Chronicle.SEEN[bossId]
-					seen[key] = film(from, model, root, line, boss.reach, alive)
+					seen[key] = film(seconds, from, model, root, line, boss.reach, alive)
 					break -- the table may have changed during the shot
 				end
 			end
