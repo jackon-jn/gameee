@@ -1799,7 +1799,7 @@ The hip lantern's beam follows the look: along the camera in first person, towar
 
 ### Rules
 
-- **Townspeople** walk from corner to corner and stop to talk. They stay while whoever spoke to them is close, for a minute at most, so the dialogue box does not close in the middle of a line. Struck, they run for eight seconds. They cannot be hurt.
+- **Townspeople** walk from corner to corner and stop to talk. They stay while whoever spoke to them is close, for a minute at most, so the dialogue box does not close in the middle of a line. Struck, they run for eight seconds. They cannot be hurt. They keep a day: at their door from 6, at work or on the streets from 8, round the plaza 11:30 to 13:30, the plaza or a stall from 17, indoors from 22 behind the five house doors on the west street (`CivilianConfig.HOMES`). Rain or snow leaves only those at a stall out; a storm, an eclipse or a boss within 400 studs of the altar sends everyone in.
 - **Guards** stand at their posts. They chase only a player with a bounty of 50 or more, in sight within 80 studs and inside the hub, and turn back 130 studs from their post. They never act on what one player does to another.
 - **Take-down** at 6 studs, after a shout of "Halt!": the server holds the player on their knees for 2.5 seconds, leads them to the nearest guard post and takes the bounty (what gold is missing becomes debt). No item is taken. Never from the air or water, off a mount faster than 16 studs a second, or within 150 studs of a boss. Dying or leaving while held keeps the bounty. Only the striker is chased. Guards leave alone a player who sits, surfs, travels by waystone, hangs on a vine, is held still, has a spawn shield or is still in the opening scene, and nobody is arrested again for 5 seconds. Someone held by an arrest cannot travel by waystone.
 - A guard that gets nowhere for 2 seconds searches a new path; still stuck, it is put back at its post once nobody can see it or the post.
@@ -1824,7 +1824,7 @@ is simulated only while a player is within 350 studs; else its people are put wh
 Walks are straight, with a path search only when the line is blocked (at most one a tick). Their models carry `Race`,
 `Village` and `Role = "Villager"`; `State = "Gone"` means indoors.
 
-Spoken to, a villager says a line of their people (`src/shared/VillagerLines.luau`, at least 40 each, 90 characters at most) that fits the hour, the sky, a boss near, company, the player's name in town, being new, and what the player did last this visit (player attributes `Deed` and `DeedName`, written by the server). No line is said to the same player twice within five minutes; when nothing fresh fits they only say "...".
+Spoken to, a villager says a line of their people (`src/shared/VillagerLines.luau`, at least 40 each, 90 characters at most) that fits the hour, the sky, a boss near, company, the player's name in town, being new, and what the player did last this visit (player attributes `Deed` and `DeedName`, written by the server). No line is said to the same player twice within five minutes; when nothing fresh fits they only say "...". A boss comes first, then the deed, then, for a Hero, the welcome lines; a Shady or Wanted name hears only the cold ones.
 
 **Meeting spot.** Each village has one thing at its meeting spot, one of three (`shared/MeetingThings`), another one
 each morning. T shows a line about it. No reward, no remote: the server builds it and the client shows the line.

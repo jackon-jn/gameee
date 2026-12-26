@@ -35,4 +35,4 @@ Added `PADS`, `CHASM`, `LAKES`, `RIVERS`, `ROADS`; Cinderhold waystone moved to 
 2026-12-23 (#114, the owner's answer): `WAYSTONES` adds `PilgrimsRamp` ("Pilgrim's Ramp", `NOCTIS` + (366, 154)) south of the Pilgrim Road where it meets the Noctis cathedrals' ramp: past Millbrook the west road had no stone for about 1,200 studs. Built with `MapBuilder("WorldWaystones", "PilgrimsRamp")`.
 
 ## Villages (2026-12-26, docs/spec/PHASE1.md)
-`src/shared/Villages.luau` is the one table for the four villages, keyed by their `WorldLayout.POI` names: race, accent colour, roof, wall, materials, speech style and greeting, daily hours, the answer to order and to chaos, and the spots (centre, radius, meeting place, homes, work, stalls, guard posts; world X and Z on walkable ground, read by the village builders and the people in them).
+`src/shared/Villages.luau` is the one table for the four villages, keyed by their `WorldLayout.POI` names: race, accent colour, roof, daily hours and the spots (centre, radius, meeting place, homes, work, stalls, guard posts; world X and Z on walkable ground, read by the village builders and the people in them).
