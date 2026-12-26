@@ -91,11 +91,14 @@ local function unwatch(root: Instance)
 	end
 end
 
+local dirty = false -- `set` was called since the last pass: something may still be faded out
+
 local function update()
 	local camera = workspace.CurrentCamera
-	if not camera then
+	if not camera or not (from or dirty) then
 		return
 	end
+	dirty = false
 	local eye = camera.CFrame.Position
 	for _, unit in units do
 		local hidden = 0
@@ -116,7 +119,7 @@ local FarCull = {}
 
 -- The distance past which small scenery fades out; nil shows it all again.
 function FarCull.set(distance: number?)
-	from = distance
+	from, dirty = distance, true
 end
 
 function FarCull.start()

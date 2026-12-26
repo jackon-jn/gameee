@@ -229,6 +229,7 @@ local function plate(model: Model, bossId: string)
 
 	local title = Theme.label(gui, name, { size = 18, bold = true, alignX = Enum.TextXAlignment.Center })
 	title.Size = UDim2.new(1, 0, 0, 22)
+	title.Visible = not model:GetAttribute("WorldEvent") -- its EventPlate (WorldEvent) names it
 
 	local row = Instance.new("Frame")
 	row.BackgroundTransparency = 1

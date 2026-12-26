@@ -175,6 +175,21 @@ local function buildMore()
 	button.Activated:Connect(function()
 		holder.Visible = not holder.Visible
 	end)
+	UserInputService.InputBegan:Connect(function(input: InputObject)
+		local kind = input.UserInputType
+		if not holder.Visible or (kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1) then
+			return
+		end
+		local playerGui = holder:FindFirstAncestorOfClass("PlayerGui")
+		if playerGui then
+			for _, hit in playerGui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y) do
+				if hit == button or hit == holder or hit:IsDescendantOf(holder) then
+					return
+				end
+			end
+		end
+		holder.Visible = false
+	end)
 end
 
 function Menu.build(screen: ScreenGui)

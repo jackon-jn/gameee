@@ -10,7 +10,7 @@ export type Fish = {
 	rarity: string,
 	waters: { Water },
 	time: string?, -- "Day" or "Night"; nil bites at any hour
-	weather: { string }?, -- WorldClock weather ids; nil bites in any weather
+	weather: { string }?, -- WorldClock weather ids, or "Eclipse"; nil bites in any weather
 	minG: number, -- lightest and heaviest catch, whole grams
 	maxG: number,
 	value: number, -- gold for one of average weight; the price grows with weight
@@ -38,7 +38,11 @@ for _, r in FishData.RARITIES do
 end
 FishData.LUCKY_RANK = 3 -- a luck meal multiplies the weight of Rare and better
 
+-- Relative odds of Rare and better while this weather holds.
+FishData.WEATHER_BONUS = { Rain = 1.1, Storm = 1.1, Fog = 1.15, Starfall = 1.15 } :: { [string]: number }
+
 local RAIN = { "Rain", "Storm" }
+local ECLIPSE = { "Eclipse" }
 
 FishData.LIST = {
 	-- still water, rivers and lakes
@@ -142,7 +146,7 @@ FishData.LIST = {
 		weather = { "Fog" },
 		minG = 4000,
 		maxG = 25000,
-		value = 22,
+		value = 21,
 	},
 	{
 		id = "MoonCarp",
@@ -173,6 +177,16 @@ FishData.LIST = {
 		minG = 5000,
 		maxG = 40000,
 		value = 200,
+	},
+	{
+		id = "BlackSunBream",
+		name = "Black Sun Bream",
+		rarity = "Rare",
+		waters = { "Pond", "River", "Lake" },
+		weather = ECLIPSE,
+		minG = 1500,
+		maxG = 9000,
+		value = 10,
 	},
 	-- the sea, down to FishingConfig.DEEP_AT
 	{ id = "TideSprat", name = "Tide Sprat", rarity = "Common", waters = { "Sea" }, minG = 50, maxG = 200, value = 2 },
@@ -236,6 +250,16 @@ FishData.LIST = {
 		maxG = 400000,
 		value = 200,
 	},
+	{
+		id = "UmbraRibbon",
+		name = "Umbra Ribbonfish",
+		rarity = "Epic",
+		waters = { "Sea" },
+		weather = ECLIPSE,
+		minG = 20000,
+		maxG = 100000,
+		value = 24,
+	},
 	-- the deep sea
 	{
 		id = "HollowCod",
@@ -255,7 +279,7 @@ FishData.LIST = {
 		maxG = 14000,
 		value = 4,
 	},
-	{ id = "RiftEel", name = "Rift Eel", rarity = "Rare", waters = { "Deep" }, minG = 8000, maxG = 40000, value = 10 },
+	{ id = "RiftEel", name = "Rift Eel", rarity = "Rare", waters = { "Deep" }, minG = 8000, maxG = 40000, value = 9 },
 	{
 		id = "Bellwhale",
 		name = "Bellwhale Calf",
@@ -263,7 +287,7 @@ FishData.LIST = {
 		waters = { "Deep" },
 		minG = 80000,
 		maxG = 400000,
-		value = 25,
+		value = 21,
 	},
 	{
 		id = "DrownedKing",
@@ -272,6 +296,16 @@ FishData.LIST = {
 		waters = { "Deep" },
 		minG = 150000,
 		maxG = 600000,
+		value = 80,
+	},
+	{
+		id = "CoronaAngler",
+		name = "Corona Angler",
+		rarity = "Legendary",
+		waters = { "Deep" },
+		weather = ECLIPSE,
+		minG = 100000,
+		maxG = 500000,
 		value = 80,
 	},
 	{
@@ -291,7 +325,7 @@ for _, fish in FishData.LIST do
 	FishData.BY_ID[fish.id] = fish
 end
 
--- `conditions` is the server's WorldClock.conditions(): "Night" when it is night, and the weather when not Clear.
+-- `conditions` is the server's WorldClock.conditions(): "Night", the weather when not Clear, and "Eclipse".
 function FishData.bites(fish: Fish, water: string, conditions: { string }): boolean
 	if not table.find(fish.waters :: { any }, water) then
 		return false
@@ -311,7 +345,7 @@ function FishData.bites(fish: Fish, water: string, conditions: { string }): bool
 	return false
 end
 
--- What can bite now, with each species' chance (they add up to 1). `luck` >= 1 favours Rare and better.
+-- What can bite now, with each species' chance (they add up to 1). `luck` >= 1 and the weather favour Rare and better.
 function FishData.odds(water: string, conditions: { string }, luck: number): { { fish: Fish, chance: number } }
 	local byRarity: { [string]: { Fish } } = {}
 	for _, fish in FishData.LIST do
@@ -320,6 +354,9 @@ function FishData.odds(water: string, conditions: { string }, luck: number): { {
 			table.insert(group, fish)
 			byRarity[fish.rarity] = group
 		end
+	end
+	for _, condition in conditions do
+		luck *= FishData.WEATHER_BONUS[condition] or 1
 	end
 	local result, total = {}, 0
 	for _, rarity in FishData.RARITIES do

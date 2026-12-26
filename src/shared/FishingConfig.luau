@@ -27,7 +27,7 @@ FishingConfig.USE_RANGE = 10 -- studs: the prompts' reach
 FishingConfig.SERVER_RANGE = 16 -- what the server accepts (prompt reach + slack)
 
 -- How well the meter was timed. Best first; `from` is the lowest charge that earns it and `wait` multiplies the wait.
--- The client says which one it got: a cheater only waits as long as someone who times every cast well.
+-- The server reads it from how far the cast goes: a cheater only waits as long as someone who times every cast well.
 export type Cast = { id: string, from: number, wait: number }
 FishingConfig.CASTS = {
 	{ id = "Perfect", from = 0.92, wait = 0.85 },
@@ -60,6 +60,15 @@ end
 function FishingConfig.charge(held: number): number
 	local phase = (held / FishingConfig.CHARGE_TIME) % 2
 	return if phase <= 1 then phase else 2 - phase
+end
+
+-- Studs ahead of the player a charge throws the bobber, and the charge behind such a throw.
+function FishingConfig.reach(charge: number): number
+	return FishingConfig.MIN_CAST + (FishingConfig.MAX_CAST - FishingConfig.MIN_CAST) * charge
+end
+
+function FishingConfig.chargeOf(reach: number): number
+	return (reach - FishingConfig.MIN_CAST) / (FishingConfig.MAX_CAST - FishingConfig.MIN_CAST)
 end
 
 -- The rating a charge earns.

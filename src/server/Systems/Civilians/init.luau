@@ -46,6 +46,8 @@ type Townsperson = {
 local rng = Random.new()
 local people: { Townsperson } = {}
 local walkers: { [Player]: Body.Walker } = {} -- every living player, made anew each tick
+-- who has had a blow on someone accepted this session: "IntroDone" is only the client's word
+local struckHere: { [Player]: true } = setmetatable({}, { __mode = "k" }) :: any
 
 local function rootOf(character: Model?): BasePart?
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
@@ -69,7 +71,7 @@ local function walkerOf(player: Player): Body.Walker?
 			or humanoid.Sit
 			or player:GetAttribute("Surfing") ~= nil
 			or player:GetAttribute("Travelling") ~= nil
-			or player:GetAttribute("IntroDone") ~= true -- still in the opening scene
+			or Config.sheltered(player:GetAttribute("IntroDone"), struckHere[player] ~= nil)
 			or character:GetAttribute("OnVine") ~= nil
 			or character:FindFirstChildOfClass("ForceField") ~= nil,
 	}
@@ -309,6 +311,7 @@ end
 local function struck(from: Vector3, victim: Body.Person?): Player?
 	local player = strikerAt(from)
 	if player then
+		struckHere[player] = true
 		local news = Reputation.struck(player)
 		if news then
 			Net.fire("Civilians.News", player, news, Reputation.bounty(player))

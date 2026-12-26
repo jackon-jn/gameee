@@ -118,7 +118,7 @@ local function tiltOnArrival(player: Player)
 	end
 	local root = character:WaitForChild("HumanoidRootPart", 10)
 	local camera = workspace.CurrentCamera
-	if not root or not root:IsA("BasePart") or not camera then
+	if not root or not root:IsA("BasePart") or not camera or camera.CameraType ~= Enum.CameraType.Custom then
 		return
 	end
 	local flat = root.CFrame.LookVector * Vector3.new(1, 0, 1)

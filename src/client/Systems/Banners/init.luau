@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -255,7 +256,7 @@ function Banners.chapter(title: string, subtitle: string)
 	if onPhone() then
 		local inset = -(chapterGui :: ScreenGui).AbsolutePosition.Y
 		group.Position = UDim2.new(0, 0, 0.07, inset + RIBBON_TOP) -- 0.07: half its height
-		Players.LocalPlayer:SetAttribute("CardsAside", true) -- the quest cards stand there
+		CardsAside.set(Players.LocalPlayer, "chapter", true) -- the quest cards stand there
 	end
 	group.Visible = true
 	placeToasts()
@@ -268,7 +269,7 @@ function Banners.chapter(title: string, subtitle: string)
 		out.Completed:Once(function()
 			if ticket == chapterTicket then
 				group.Visible = false
-				Players.LocalPlayer:SetAttribute("CardsAside", nil)
+				CardsAside.set(Players.LocalPlayer, "chapter", false)
 				placeToasts()
 			end
 		end)
