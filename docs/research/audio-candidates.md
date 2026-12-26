@@ -336,10 +336,10 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 |  | 9112852668 | Rain Continuous Drizzle 1 (SFX) | ProSoundEffects | 36 |
 |  | 9112852739 | Rain Continuous Drizzle 3 (SFX) | ProSoundEffects | 52 |
 
-## Blizzard (candidate)
+## Blizzard
 
 | | id | title | creator | s |
 |---|---|---|---|---|
 |  | 9113286969 | Barstow Wind Light Blustery Low Howl 2 (SFX) | ProSoundEffects | 37 |
-|  | 9113287001 | Barstow Wind Light Blustery Low Howl 3 (SFX) | ProSoundEffects | 27 |
+| * | 9113287001 | Barstow Wind Light Blustery Low Howl 3 (SFX) | ProSoundEffects | 27 |
 |  | 9114057104 | Desert Wind Whistley Light Gusts 1 (SFX) | ProSoundEffects | 37 |

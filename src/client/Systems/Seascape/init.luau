@@ -7,6 +7,7 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Underwater = require(script.Parent.Underwater)
 local Wake = require(script.Wake)
@@ -25,7 +26,7 @@ local TILE_COLOUR = Color3.fromRGB(140, 220, 215)
 -- Full from the cliff line out, so the coast band matches the tiles wherever the coast can be seen through the haze.
 local SEA_WATER = Color3.fromRGB(0, 190, 220)
 local SEA_WATER_CLARITY = 0.55 -- Terrain.WaterTransparency at full blend
-local WATER_FROM, WATER_FULL = WorldLayout.PLAY_HALF - 1000, WorldLayout.PLAY_HALF
+local WATER_FROM, WATER_FULL = 1100, 100 -- studs inland of the waterline (Islands.shore): the blend starts, is full
 local WATER_BLEND_SECONDS = 3 -- a waystone arrival eases in instead of popping
 -- Sun glints: a sheet of sparkles on the water between the camera and the sun, by day near the coast.
 local GLINT_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
@@ -46,7 +47,8 @@ local WHIRLPOOL: { { any } } = { -- radius, height above the ocean top (tenths o
 -- Jagged rim wedges: angle round the rift, height, yaw offset.
 local RIM = { { 0.2, 420, 0 }, { 1.5, 320, 0.4 }, { 2.7, 500, -0.3 }, { 3.9, 380, 0.2 }, { 5.2, 460, -0.5 } }
 local RIM_RADIUS = 520
-local RIM_COLOUR = Color3.fromRGB(62, 56, 76)
+local RIM_SHADE = Color3.fromRGB(150, 96, 62)
+local RIM_COLOUR = Color3.fromRGB(170, 122, 76) -- the plateau's sandstone: these crags are its view out to sea
 -- Broken columns: x, z, poke height out of the water, yaw, lean from vertical (radians).
 local RUINS = {
 	{ 4300, 400, 40, 0.3, 0.25 },
@@ -145,7 +147,13 @@ function Seascape.start()
 	end
 	for _, r in RIM do
 		local pos = RIFT + Vector3.new(math.cos(r[1]), 0, math.sin(r[1])) * RIM_RADIUS
-		newCrag(folder, CFrame.new(pos.X, SEA_Y - 4, pos.Z) * CFrame.Angles(0.2, r[1] + r[3], 0), 320, r[2], RIM_COLOUR)
+		-- a broken stack, not one triangle: the Plateau's lookout sees these against the sky
+		local along = Vector3.new(-math.sin(r[1]), 0, math.cos(r[1]))
+		for i, c in { { -90, 170, 0.45 }, { 0, 190, 0.7 }, { 75, 110, 0.35 }, { 130, 80, 0.2 } } do
+			local foot = CFrame.new(pos + along * c[1] + Vector3.new(0, SEA_Y - 4, 0))
+			local turned = foot * CFrame.Angles(0.06, r[1] + r[3] + i * 0.9, 0)
+			newCrag(folder, turned, c[2], r[2] * c[3], if i % 2 == 0 then RIM_COLOUR else RIM_SHADE)
+		end
 	end
 	for _, c in RUINS do
 		local lean = c[5]
@@ -199,11 +207,7 @@ function Seascape.start()
 		local step = sinceWrite
 		sinceWrite = 0
 		local camPos = camera.CFrame.Position
-		local coast = math.clamp(
-			(math.max(math.abs(camPos.X), math.abs(camPos.Z)) - WATER_FROM) / (WATER_FULL - WATER_FROM),
-			0,
-			1
-		)
+		local coast = math.clamp((WATER_FROM - Islands.shore(camPos.X, camPos.Z)) / (WATER_FROM - WATER_FULL), 0, 1)
 		local blend = if seaBlend < 0
 			then coast
 			else seaBlend + math.clamp(coast - seaBlend, -step / WATER_BLEND_SECONDS, step / WATER_BLEND_SECONDS)

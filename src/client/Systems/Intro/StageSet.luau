@@ -306,6 +306,7 @@ return function(home: CFrame): (Model, Handles)
 	spot(Vector3.new(-1.5, 10, 5.2), head, MOON, 2, true)
 	spot(Vector3.new(6, 7, 4), head, MOON, 1.1, false)
 	spot(Vector3.new(-5, 6.5, -9), head, WARM, 0.7, false)
+	spot(Vector3.new(2.5, 5, -10), head, WARM, 1.2, false) -- the camera's side: the face is never left black
 
 	-- The aura: a glow on the floor and slow wisps rising from it; both off until a bloodline is known.
 	local wispHolder = part(

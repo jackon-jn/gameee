@@ -6,8 +6,11 @@
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
 
+local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Sounds = require(script.Parent.Parent.Sounds)
@@ -18,8 +21,10 @@ local SHOW = 10 -- seconds a reveal lasts
 local FADE = 1.5
 local PILLAR_HEIGHT = 900
 local READ_FROM = 1500 -- studs the label can be read from
-local TILT = math.rad(16) -- camera pitch on first arrival
-local TILT_DISTANCE = 14 -- studs behind the character
+local PLAY_PITCH = 10 -- degrees the arrival shot ends looking down, at the usual distance
+local PLAY_DISTANCE = 12.5
+local STEP = "ArrivalReveal"
+local INPUT_GRACE = 0.4 -- s; a click or key still down from the menu does not end the shot
 
 local VistaReveal = {}
 
@@ -49,7 +54,7 @@ local function show(part: BasePart, seconds: number)
 	gui.StudsOffset = Vector3.new(0, 60, 0)
 	gui.Parent = part
 	local name = Theme.label(gui, tostring(part:GetAttribute("Label") or ""), {
-		size = 26,
+		size = Theme.TEXT_TITLE,
 		title = true,
 		color = Theme.PARCHMENT,
 		alignX = Enum.TextXAlignment.Center,
@@ -58,7 +63,7 @@ local function show(part: BasePart, seconds: number)
 	name.TextTransparency = 1
 	name.TextStrokeTransparency = 1
 	local hint = Theme.label(gui, tostring(part:GetAttribute("Hint") or ""), {
-		size = 17,
+		size = Theme.TEXT_BODY,
 		color = Theme.GOLD,
 		alignX = Enum.TextXAlignment.Center,
 	})
@@ -105,30 +110,88 @@ local function reveal(id: string)
 	end
 end
 
--- First arrival (server sets FirstArrival): once the title screen is gone, tilts the camera up a single time so the
--- whole Book Tower fits above the city. Nothing is locked: the player's first drag or turn takes over.
-local function tiltOnArrival(player: Player)
+-- First arrival (server sets FirstArrival): once the title screen is gone, one shot from above and behind looks up the
+-- Book Tower, comes down to the lake, the market and the wall, then eases into the normal play camera. The first
+-- input ends it at once.
+local function revealArrival(player: Player)
 	while not (player:GetAttribute("FirstArrival") and player:GetAttribute("IntroDone")) do
 		player.AttributeChanged:Wait()
 	end
 	task.wait(0.1) -- after Intro has handed the camera back
-	local character = player.Character or player.CharacterAdded:Wait()
-	while not character:GetAttribute("OnHill") do
-		character.AttributeChanged:Wait() -- the server is still moving them from the pads
+	local character = player.Character
+	while not (character and character:GetAttribute("OnHill")) do
+		task.wait(0.1) -- the server is still moving them from the pads, and may give them a new body meanwhile
+		character = player.Character
 	end
-	local root = character:WaitForChild("HumanoidRootPart", 10)
+	local root = (character :: Model):WaitForChild("HumanoidRootPart", 10)
 	local camera = workspace.CurrentCamera
-	if not root or not root:IsA("BasePart") or not camera then
+	if not root or not root:IsA("BasePart") or not camera or camera.CameraType ~= Enum.CameraType.Custom then
 		return
 	end
-	local flat = root.CFrame.LookVector * Vector3.new(1, 0, 1)
-	local look = flat.Unit * math.cos(TILT) + Vector3.yAxis * math.sin(TILT)
+
+	local shot = HubLayout.REVEAL
+	local flat = (root.CFrame.LookVector * Vector3.new(1, 0, 1)).Unit
+	local at = root.Position - flat * shot.back + Vector3.yAxis * (shot.up - 3) -- the root stands 3 above the ground
+	local level = CFrame.lookAlong(at, flat)
+	local high = level * CFrame.Angles(math.rad(shot.tilt), 0, 0)
+	local from = level * CFrame.Angles(math.rad(shot.low), 0, 0)
+	local down = math.rad(PLAY_PITCH)
+	local look = flat * math.cos(down) - Vector3.yAxis * math.sin(down)
 	local focus = root.Position + Vector3.new(0, 1.5, 0)
-	camera.CFrame = CFrame.lookAt(focus - look * TILT_DISTANCE, focus)
+	local goal = CFrame.lookAt(focus - look * PLAY_DISTANCE, focus)
+
+	local fov, started = camera.FieldOfView, os.clock()
+	local connections: { RBXScriptConnection } = {}
+	local done = false
+	local function finish()
+		if done then
+			return
+		end
+		done = true
+		RunService:UnbindFromRenderStep(STEP)
+		player:SetAttribute("Cinematic", nil)
+		for _, connection in connections do
+			connection:Disconnect()
+		end
+		camera.CFrame = goal
+		camera.FieldOfView = fov
+		camera.CameraType = Enum.CameraType.Custom
+	end
+	camera.CameraType = Enum.CameraType.Scriptable
+	player:SetAttribute("Cinematic", true) -- the HUD hides on this: the near water sits low in the frame
+	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, function()
+		local clock = os.clock() - started - shot.hold
+		local function eased(seconds: number, over: number): number
+			local share = math.clamp(seconds / over, 0, 1)
+			return TweenService:GetValue(share, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
+		end
+		local t = math.clamp((clock - shot.drop - shot.rest) / shot.ease, 0, 1)
+		local away = eased(t, 1)
+		camera.CFrame = if clock < shot.drop then high:Lerp(from, eased(clock, shot.drop)) else from:Lerp(goal, away)
+		camera.FieldOfView = shot.fov + (fov - shot.fov) * away
+		if t >= 1 or not root.Parent then
+			finish()
+		end
+	end)
+	local function cancel()
+		if os.clock() - started >= INPUT_GRACE then
+			finish()
+		end
+	end
+	table.insert(connections, UserInputService.InputBegan:Connect(cancel))
+	table.insert(
+		connections,
+		UserInputService.InputChanged:Connect(function(input)
+			local stick = input.KeyCode == Enum.KeyCode.Thumbstick1 or input.KeyCode == Enum.KeyCode.Thumbstick2
+			if stick and input.Position.Magnitude > 0.2 then
+				cancel()
+			end
+		end)
+	)
 end
 
 function VistaReveal.start()
-	task.spawn(tiltOnArrival, Players.LocalPlayer)
+	task.spawn(revealArrival, Players.LocalPlayer)
 	-- Waystones.Unlocked fires only for a fresh find, never for saved stones loading in, and names the stone's label.
 	Net.onClient("Waystones.Unlocked", function(label: string)
 		for _, stone in WorldLayout.WAYSTONES do

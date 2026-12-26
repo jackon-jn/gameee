@@ -6,10 +6,13 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
+local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OmenConfig = require(ReplicatedStorage.Shared.OmenConfig)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Banners = {}
@@ -104,6 +107,10 @@ local function dismiss(slot: Frame)
 		slot:Destroy()
 		return
 	end
+	local edge = card:FindFirstChildOfClass("UIStroke")
+	if edge then
+		TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = 1 }):Play()
+	end
 	local out =
 		TweenService:Create(card, TweenInfo.new(FADE), { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
 	out.Completed:Once(function()
@@ -116,6 +123,12 @@ local toastCount = 0
 
 -- `big` makes a taller, gold-edged toast for rare events.
 function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
+	if Players.LocalPlayer:GetAttribute("Cinematic") then -- shown when the camera shot is over, not lost under it
+		Players.LocalPlayer:GetAttributeChangedSignal("Cinematic"):Once(function()
+			Banners.toast(title, body, color, big)
+		end)
+		return
+	end
 	local _, list = ensureGui()
 	local phone = onPhone()
 	if phone and #active > 0 then
@@ -142,7 +155,8 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	card.Position = UDim2.fromOffset(0, -14)
 	card.GroupTransparency = 1
 	Theme.corner(card)
-	Theme.stroke(card, Theme.GOLD, if big then 2 else 1, if big then 0 else 0.25)
+	-- A CanvasGroup's own stroke is drawn outside it and ignores GroupTransparency, so it fades by itself.
+	local edge = Theme.stroke(card, if big then Theme.GOLD else Theme.EDGE, if big then 2 else 1, 1)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)
@@ -168,6 +182,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	card.Parent = slot
 	slot.Parent = list
 	table.insert(active, slot)
+	TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = if big then 0 else Theme.EDGE_ALPHA }):Play()
 	TweenService:Create(card, TweenInfo.new(FADE, Enum.EasingStyle.Quad), {
 		GroupTransparency = 0,
 		Position = UDim2.fromOffset(0, 0),
@@ -212,7 +227,7 @@ function Banners.chapter(title: string, subtitle: string)
 		local head = Theme.label(
 			group,
 			"",
-			{ size = 40, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+			{ size = 26, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 		)
 		head.AnchorPoint = Vector2.new(0.5, 0)
 		head.Position = UDim2.fromScale(0.5, 0.08)
@@ -242,7 +257,7 @@ function Banners.chapter(title: string, subtitle: string)
 	if onPhone() then
 		local inset = -(chapterGui :: ScreenGui).AbsolutePosition.Y
 		group.Position = UDim2.new(0, 0, 0.07, inset + RIBBON_TOP) -- 0.07: half its height
-		Players.LocalPlayer:SetAttribute("CardsAside", true) -- the quest cards stand there
+		CardsAside.set(Players.LocalPlayer, "chapter", true) -- the quest cards stand there
 	end
 	group.Visible = true
 	placeToasts()
@@ -255,7 +270,7 @@ function Banners.chapter(title: string, subtitle: string)
 		out.Completed:Once(function()
 			if ticket == chapterTicket then
 				group.Visible = false
-				Players.LocalPlayer:SetAttribute("CardsAside", nil)
+				CardsAside.set(Players.LocalPlayer, "chapter", false)
 				placeToasts()
 			end
 		end)
@@ -283,6 +298,12 @@ local function phaseName(clockTime: number, isNight: boolean): string
 end
 
 local function weatherName(id: string): string
+	local character = Players.LocalPlayer.Character
+	local root = character and character.PrimaryPart
+	-- too hot to snow in Draconic: Ambience drops rain there
+	if id == "Snow" and root and Kingdoms.realmAt(WorldLayout.ZONES, root.Position) == "RealmDraconic" then
+		id = "Rain"
+	end
 	local weather = WorldClock.WEATHER[id]
 	return if weather then weather.name else id
 end
@@ -329,8 +350,6 @@ local function buildChip()
 	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets -- same screen space as the minimap
 	local box = Theme.panel(screen, "Chip")
 	box.AnchorPoint = Vector2.new(0.5, 0.5)
-	Theme.gem(box, 0, 0.5, 8)
-	Theme.gem(box, 1, 0.5, 8)
 	local function line(parent: Instance, size: number, color: Color3?): TextLabel
 		local label =
 			Theme.label(parent, "", { size = size, bold = true, color = color, alignX = Enum.TextXAlignment.Center })
@@ -342,8 +361,6 @@ local function buildChip()
 	timeLabel, nextLabel = line(box, 13), line(screen, 12, Theme.PARCHMENT)
 	timeLabel.AnchorPoint = Vector2.new(0.5, 0.5)
 	timeLabel.Position = UDim2.fromScale(0.5, 0.5)
-	nextLabel.TextStrokeColor3 = Theme.INK -- readable over bright sky
-	nextLabel.TextStrokeTransparency = 0
 	timeLabel:GetPropertyChangedSignal("TextBounds"):Connect(fitChip)
 	chip = box
 	fitChip()
@@ -488,7 +505,7 @@ function Banners.start()
 		local nextAt = workspace:GetAttribute("NextWeatherAt")
 		local info = if type(nextId) == "string" then WorldClock.WEATHER[nextId] else nil
 		if info and type(nextAt) == "number" and nextAt > now then
-			nextLabel.Text = `{info.name} in {formatCountdown(nextAt - now)}`
+			nextLabel.Text = `{weatherName(nextId :: string)} in {formatCountdown(nextAt - now)}`
 		else
 			nextLabel.Text = ""
 		end

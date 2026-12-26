@@ -5,6 +5,7 @@
 -- Cosmetic, on this client only; Systems/Combat owns it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
 local WeaponGuard = require(ReplicatedStorage.Shared.WeaponGuard)
 local WeaponPowers = require(ReplicatedStorage.Shared.WeaponPowers)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
@@ -13,6 +14,9 @@ local Client = script.Parent.Parent.Parent
 local SandKit = require(Client.WeaponFx.SandKit)
 local SoulKit = require(Client.WeaponFx.SoulKit)
 local WeaponModels = require(Client.WeaponModels)
+local WeaponPacks = require(Client.WeaponPacks)
+
+local Back = require(script.Parent.Back)
 
 local Look = {}
 
@@ -21,6 +25,8 @@ export type Look = {
 	id: string,
 	folder: Folder,
 	root: BasePart, -- the handle: +Y is the blade
+	left: BasePart?, -- the handle in the left hand, for a pair or a bow (WeaponPacks.Pack.left)
+	hold: Weld?, -- what joins that one to the torso
 	solid: { BasePart }, -- the real sword
 	form: Piece?, -- the blade of light it forms from
 	veiled: { BasePart }, -- hidden for real until the first frame: the camera script clears LocalTransparencyModifier once
@@ -122,8 +128,32 @@ function Look.show(
 	look.fill += math.clamp(goal - look.fill, -step * 2, step)
 	if look.aura then
 		-- soul fire would blind in first person, sand does not
-		local seenNear = not near or look.id == SandKit.ID
+		local pack = WeaponPacks.of(look.id)
+		local seenNear = not near or look.id == SandKit.ID or (pack ~= nil and pack.eyes == true)
 		look.aura.step(dt, if formed > 0.5 and seenNear and not bare then 1 else 0, Look.power(look), pose)
+	end
+end
+
+-- The one in the left hand: it hangs on the torso, and `second` moves it.
+local function leftOne(look: Look, id: string, char: Instance?): Model?
+	local torso = char and char:FindFirstChild("Torso")
+	if not (torso and torso:IsA("BasePart")) then
+		return nil
+	end
+	local root = unseen("LeftHandle", Vector3.one * 0.2)
+	look.hold = weld(torso, root, CFrame.new())
+	root.Parent = look.folder
+	look.left = root
+	return WeaponModels.attach(id, root, CFrame.new(), look.folder, "left")
+end
+
+-- Puts the left one into the hand of `leftArm` (Torso space), or on the back crossed with the right one, which is at
+-- `right`: `backed` 0..1 says how far it is on the way.
+function Look.second(look: Look, leftArm: CFrame, wrist: number, right: CFrame, backed: number)
+	local pack, hold = WeaponPacks.of(look.id), look.hold
+	if pack and pack.left and hold then
+		local at = leftArm * WeaponAnims.grip(wrist) * pack.left
+		hold.C0 = if backed > 0 then at:Lerp(Back.mirror(right), backed) else at
 	end
 end
 
@@ -145,7 +175,7 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 		solid = {},
 		veiled = {},
 		fill = 0,
-		aura = if id == SandKit.ID then nil else aura(handle, id, scale, folder),
+		aura = if id == SandKit.ID or WeaponPacks.of(id) then nil else aura(handle, id, scale, folder),
 	}
 	for _, part in tool:GetChildren() do
 		if part:IsA("BasePart") and part ~= handle then
@@ -157,11 +187,17 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 		if not folder.Parent then
 			return -- put away meanwhile
 		end
-		local model = if loaded then WeaponModels.attach(id, handle, CFrame.new(), folder) else nil
+		local pack = WeaponPacks.of(id)
+		local model = if loaded then WeaponModels.attach(id, handle, CFrame.new(), folder, "right") else nil
+		local second = if loaded and pack and pack.left then leftOne(look, id, tool.Parent) else nil
 		if not model then
 			look.solid = standIn(style, handle, folder)
 		else
-			for _, part in model:GetChildren() do
+			local parts = model:GetChildren()
+			if second then
+				table.move(second:GetChildren(), 1, #second:GetChildren(), #parts + 1, parts)
+			end
+			for _, part in parts do
 				if part:IsA("BasePart") then
 					part.Transparency = 1
 					table.insert(look.solid, part)
@@ -171,11 +207,16 @@ function Look.wear(tool: Tool, id: string, scale: number, ready: (first: boolean
 			local blade = model:FindFirstChild("Blade")
 			if id == SandKit.ID then
 				look.aura = SandKit.wear(model, handle)
-			elseif blade and blade:IsA("BasePart") then
+			elseif pack and pack.wear and tool.Parent and tool.Parent:IsA("Model") then
+				look.aura =
+					pack.wear({ char = tool.Parent, root = handle, left = look.left, scale = scale }, model, second)
+			end
+			if id ~= SandKit.ID and blade and blade:IsA("BasePart") then
 				local light = blade:Clone()
 				light:ClearAllChildren()
 				light.Name = "Form"
-				light.Material, light.Color, light.CastShadow = Enum.Material.Neon, SoulKit.TEAL, false
+				light.Material, light.Color, light.CastShadow =
+					Enum.Material.Neon, if pack then pack.form or style.glow else SoulKit.TEAL, false
 				look.form = { part = light, size = light.Size, weld = weld(handle, light, CFrame.new()) }
 				light.Parent = model
 				table.insert(look.veiled, light)
@@ -191,6 +232,9 @@ end
 function Look.drop(look: Look?)
 	if look then
 		look.folder:Destroy()
+		if look.aura then
+			look.aura.drop() -- what an aura hangs outside the model
+		end
 	end
 end
 

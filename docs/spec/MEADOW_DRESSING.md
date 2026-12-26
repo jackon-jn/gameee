@@ -20,7 +20,8 @@ change the table, never the place.
 
 ## 2. Ground: rolling hills
 
-- Meadow ground is terrain `Grass`. Rock shows only where the slope is steeper than `hub_green_hills.luau`'s
+- Meadow ground is terrain `Grass`. Where a view must stay open (the arrival pad and the wedge to the lake,
+  `tools/world/MapBuilder/ArrivalTerrain.luau`) it is `LeafyGrass`, which grows no blades. Rock shows only where the slope is steeper than `hub_green_hills.luau`'s
   `MAX_SLOPE`.
 - Hills roll: crest to crest 150 to 400 studs, 15 to 60 studs high, slopes mostly 8 to 25 degrees. These are also the
   sword-surf runs (see section 6).
@@ -28,8 +29,8 @@ change the table, never the place.
 
 ## 3. Grass that moves
 
-- Terrain grass: `Terrain.Decoration` on (a place setting: check it in Studio), `GrassLength` 0.85
-  (`VisualDirection.GRASS_LENGTH`), and it sways with `workspace.GlobalWind` (`VisualDirection.WIND`, set by server
+- Terrain grass: `Terrain.Decoration` on (a place setting: check it in Studio), `GrassLength` 0.4
+  (a place setting: at 0.85 the blades stood at the shoulders and hid the arrival view), and it sways with `workspace.GlobalWind` (`VisualDirection.WIND`, set by server
   `LightingSetup`).
 - Tufts and flowers: `tools/world/place_groundcover.luau`. Tag tall tufts `WindSway`. The `WindSway` system leans up to
   600 parts per step within 180 studs, so keep its tagged parts to the near ground.

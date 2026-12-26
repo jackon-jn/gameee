@@ -30,7 +30,7 @@ WeatherConfig.MAX_PC, WeatherConfig.MAX_PHONE = 400, 100 -- the brief's caps, ch
 WeatherConfig.SNOW_FROM, WeatherConfig.SNOW_FULL, WeatherConfig.SNOW_CEILING = 290, 330, 1500
 
 -- Lean from straight down, radians, at full weather.
-WeatherConfig.LEAN = { Rain = math.rad(6), Storm = math.rad(18), Snow = math.rad(15), Blizzard = math.rad(62) }
+WeatherConfig.LEAN = { Rain = math.rad(3), Storm = math.rad(6), Snow = math.rad(15), Blizzard = math.rad(62) }
 
 local function smooth(a: number, b: number, v: number): number
 	local t = math.clamp((v - a) / (b - a), 0, 1)
@@ -80,16 +80,35 @@ function WeatherConfig.sway(strength: number): (number, number)
 	return math.min(2.2, 1 + extra * 0.6), math.min(1.8, 1 + extra * 0.3)
 end
 
--- Loudness 0..1 of the rain bed: a storm is louder than rain, snow is silent, a roof muffles it. It comes back quickly
--- to a player who steps out.
-function WeatherConfig.rainSound(rain: number, storm: number, snow: number, shelter: number): number
-	return math.clamp(0.45 * rain + storm, 0, 1) * (1 - snow) * (1 - 0.6 * shelter)
+-- Loudness 0..1 of the four weather beds: drizzle (Rain), downpour (Storm), snow wind (Rain falling as snow) and
+-- blizzard (Storm on snow). A roof muffles them all; it comes back quickly to a player who steps out.
+function WeatherConfig.bedSounds(
+	rain: number,
+	storm: number,
+	snow: number,
+	shelter: number
+): (number, number, number, number)
+	local open = 1 - 0.6 * shelter
+	local wet = math.clamp(rain, 0, 1) * (1 - math.clamp(storm, 0, 1)) -- a storm takes over from the drizzle
+	local downpour = math.clamp(storm, 0, 1)
+	return 0.45 * wet * (1 - snow) * open,
+		downpour * (1 - snow) * open,
+		math.clamp(rain, 0, 1) * (1 - math.clamp(storm, 0, 1)) * snow * open,
+		downpour * snow * open
 end
 
 -- How much louder and higher the wind bed plays: volume multiplier, PlaybackSpeed. A blizzard howls most.
 function WeatherConfig.windSound(rain: number, storm: number, snow: number, shelter: number): (number, number)
 	local force = math.clamp(0.25 * rain + 0.8 * storm + 0.2 * storm * snow, 0, 1)
 	return (1 + 1.5 * force) * (1 - 0.5 * shelter * force), 1 + 0.18 * force
+end
+
+-- How wet the ground is, 0..1, `dt` seconds later: rain soaks it in seconds, and it dries slowly once the rain stops.
+WeatherConfig.SOAK_SECONDS = 8
+WeatherConfig.DRY_SECONDS = 45
+function WeatherConfig.soak(now: number, rain: number, storm: number, snow: number, dt: number): number
+	local goal = math.clamp(1.2 * rain + storm, 0, 1) * (1 - snow)
+	return now + math.clamp(goal - now, -dt / WeatherConfig.DRY_SECONDS, dt / WeatherConfig.SOAK_SECONDS)
 end
 
 -- The share of full particle rates this device runs, for the weather and the realms' own particles alike.

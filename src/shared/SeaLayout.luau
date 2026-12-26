@@ -3,7 +3,8 @@
 -- pure ground height the Edit-mode builder (tools/world/MapBuilder/WorldSea) writes as terrain. North = -Z, so the
 -- sea runs from the south beach (about z 3,900) out to SOUTH. Docs: docs/MVP-SPEC.md "Southern Sea".
 -- No requires, so the Edit tools can require a parentless clone of it (as PBRMaterialRegistry): the two WorldLayout
--- numbers it needs are copied here, and SeaLayout.spec checks they still match.
+-- numbers it needs are copied here, and SeaLayout.spec checks they still match. Game code asks Islands for the world's
+-- bounds and coast; Islands takes the sea's edges from here.
 local HALF = 4096 -- WorldLayout.HALF
 local SEA_Y = -8 -- WorldLayout.SEA_Y
 
@@ -129,6 +130,7 @@ S.CHESTS = {
 	{ id = "MarginaliaChest", at = V2(2672, 4896), gold = 100 }, -- beside the wreck
 	{ id = "ScriptoriumChest", at = V2(3050, 5052), gold = 200 }, -- at the foot of the great book
 } :: { Chest }
+S.SHARK_CHEST = "MarginaliaChest" -- its opener also gets the shark (Shared.MountConfig)
 S.CHEST_RANGE = 12 -- studs from the chest model the server accepts an open (the prompt reaches 8)
 
 local function smooth(e0: number, e1: number, x: number): number

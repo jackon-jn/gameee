@@ -6,6 +6,7 @@
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local Realms = require(ReplicatedStorage.Shared.Realms)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local WorldEventConfig = require(ReplicatedStorage.Shared.WorldEventConfig)
@@ -21,6 +22,9 @@ for _, chest in SeaLayout.CHESTS do
 	GOLD[chest.id] = chest.gold
 end
 for _, chest in Realms.CHESTS do
+	GOLD[chest.id] = chest.gold
+end
+for _, chest in PlateauLayout.CHESTS do
 	GOLD[chest.id] = chest.gold
 end
 local WILD: { [string]: boolean } = {} -- chest ids that pay through Loot
@@ -39,6 +43,7 @@ local function publish(player: Player, opened: { [string]: boolean })
 	end
 	table.sort(ids)
 	player:SetAttribute("SeaChests", table.concat(ids, ","))
+	player:SetAttribute("SharkUnlocked", opened[SeaLayout.SHARK_CHEST])
 end
 
 local function onTriggered(model: Model, player: Player)

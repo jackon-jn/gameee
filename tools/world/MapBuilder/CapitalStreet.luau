@@ -77,8 +77,6 @@ local KITS: { [string]: HK.KitSpec } = {
 			MusicStage = 520,
 			Signpost = 560,
 			FounderStatue = 600,
-			Windmill = 640,
-			WindmillSails = 680,
 			CrateSet = 720,
 			BarrelSet = 760,
 			Bunting = 800,
@@ -376,18 +374,6 @@ function BUILD.Planter(_Kit, parent, b, y)
 	local base = P.cf(b.c.X, y, b.c.Y)
 	asset("StonePlanter", parent, base, Vector3.one * (b.size.X / 18))
 	tree(parent, base * CFrame.new(0, 2, 0), if b.size.X > 17 then "Oak_A" else "Oak_C", b.height - 2)
-end
-
--- Its front with the sails faces the plaza; HubFx turns them around their pivot's y axis.
-function BUILD.Mill(Kit, parent, b, y, low)
-	local base = P.cf(b.c.X, y, b.c.Y, 90)
-	asset("Windmill", parent, base)
-	foundation(Kit, parent, b, y, low, 0)
-	local hub = base * CFrame.new(0, b.height - 13, 0.8 - b.size.X / 2) -- the end of the mesh's axle
-	local sails = asset("WindmillSails", parent, hub)
-	sails.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0)
-	sails.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- a sail that streams in late would keep a wrong angle
-	Kit.tag(sails, "Hover", { Hover = true, Spin = 20, HoverRange = 1400 })
 end
 
 -- Two arms for people coming out of the gatehouse: the forge street to the left, the shrine and the inn to the right.

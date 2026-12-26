@@ -15,6 +15,7 @@ local Items = require(ReplicatedStorage.Shared.Items)
 local MiningConfig = require(ReplicatedStorage.Shared.MiningConfig)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Banners = require(script.Parent.Banners)
 local Hotbar = require(script.Parent.Hotbar)
 local Feel = require(script.Parent.Parent.Feel)
@@ -164,8 +165,12 @@ function Forge.upgrade(): (string?, boolean)
 		add(`{need} {Items[id].name}`, Hotbar.counts()[id] or 0, need)
 	end
 	local gold = player:GetAttribute("Gold")
-	add(`{tier.gold} gold`, if type(gold) == "number" then gold else nil, tier.gold)
+	local price = ReputationConfig.shown(player, tier.gold)
 	local name = `{tier.name} {tool.Name}`
+	if not price then
+		return `{name}: the smith will not serve you`, false
+	end
+	add(`{price} gold`, if type(gold) == "number" then gold else nil, price)
 	if #missing > 0 then
 		return `{name} needs {table.concat(missing, ", ")}`, false
 	end
@@ -630,7 +635,7 @@ function Forge.start()
 	if player.Character then
 		watchCharacter(player.Character)
 	end
-	for _, attribute in { "PickaxeTier", "AxeTier", "Gold" } do
+	for _, attribute in { "PickaxeTier", "AxeTier", "Gold", "Reputation", "Bounty", "Debt" } do
 		player:GetAttributeChangedSignal(attribute):Connect(paintPrompts)
 	end
 	Hotbar.changed:Connect(paintPrompts)

@@ -1,5 +1,7 @@
 --!strict
 -- Lighting looks as pure data: the golden afternoon, and the royal capital's noon, night and rain. Ambience blends them in.
+local VisualDirection = require(script.Parent.VisualDirection)
+
 local LightingPresetConfig = {}
 
 LightingPresetConfig.HERO_CLOCK = 16.5 -- the middle of the golden hour: the sun stands about 22 degrees over the west road
@@ -11,11 +13,11 @@ LightingPresetConfig.GOLDEN_TO = 17.2
 -- open land use it; lairs, far landmarks and the night keep their own dark moods (Ambience/Moods, Kingdoms).
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
-		density = 0.22,
-		color = Color3.fromRGB(242, 206, 160), -- honey-cream haze near the ground
-		decay = Color3.fromRGB(240, 196, 160), -- pale peach horizon: far hills fade to cream, not terracotta
-		glare = 0.9,
-		haze = 1.2,
+		density = 0.28,
+		color = Color3.fromRGB(228, 188, 160), -- pale peach: on screen it lands a step redder
+		decay = Color3.fromRGB(230, 192, 160), -- peach horizon, soft on the sea's edge
+		glare = 0.3,
+		haze = 2,
 	},
 	lighting = {
 		brightness = 2.8,
@@ -29,8 +31,8 @@ LightingPresetConfig.GOLDEN = {
 		tint = Color3.fromRGB(255, 240, 216),
 	},
 	sunRays = { intensity = 0.2 },
-	-- thick, puffy, sun-lit cumulus in ivory; the blue sky still shows between them
-	sky = { cover = 0.6, cloudDensity = 0.72, cloudColor = Color3.fromRGB(255, 236, 218), motes = 26 },
+	-- warm cloud over most of the sky, so the top of the picture is warm too; patches of blue stay
+	sky = { cover = 0.78, cloudDensity = 0.55, cloudColor = Color3.fromRGB(235, 238, 235), motes = 26 },
 }
 
 -- The royal capital's own looks (keys of Ambience/Palettes.Look), blended over the world's by Moods.capital. Dawn, the
@@ -61,10 +63,10 @@ LightingPresetConfig.CAPITAL = {
 		atmoColor = Color3.fromRGB(58, 70, 104),
 		decay = Color3.fromRGB(42, 52, 84),
 		tint = Color3.fromRGB(216, 224, 246),
-		ambient = Color3.fromRGB(70, 82, 112),
-		outdoor = Color3.fromRGB(78, 92, 128),
+		ambient = Color3.fromRGB(112, 122, 158), -- a step under the open land's night, so the lanterns stand out
+		outdoor = Color3.fromRGB(100, 114, 156),
 	},
-	rain = {
+	rain = { -- noon only, on top of Palettes.OVERLAYS.Rain (the rain everywhere else and at every other hour)
 		brightness = 1.2,
 		exposure = 0.15,
 		density = 0.38,
@@ -78,7 +80,69 @@ LightingPresetConfig.CAPITAL = {
 		ambient = Color3.fromRGB(104, 114, 134),
 		outdoor = Color3.fromRGB(124, 136, 158),
 	},
+	-- Rainy dusk (lantern towns, rain, about 17.8 to 19): colder and bluer than the day's rain, so the warm amber lamps
+	-- are the brightest thing on the street. The lamps themselves are not touched.
+	dusk = {
+		brightness = 0.9,
+		exposure = 0.35,
+		density = 0.39, -- the spec's limit is 0.4: the next street stays readable
+		haze = 2.6,
+		saturation = -0.08,
+		contrast = 0.1,
+		cover = 0.95,
+		cloudColor = Color3.fromRGB(96, 106, 128),
+		atmoColor = Color3.fromRGB(112, 126, 154),
+		decay = Color3.fromRGB(78, 90, 116),
+		tint = Color3.fromRGB(216, 226, 248),
+		ambient = Color3.fromRGB(96, 108, 134),
+		outdoor = Color3.fromRGB(128, 142, 172),
+	},
 }
+
+-- Eclipse (client look only; Ambience eases to it while workspace attribute `Eclipse` is up): a deep red sky, a black sun
+-- ringed in thin red, orange-red light on the ground. Measured from the reference clip: sky about (82, 0, 3), grass in the
+-- light about (120, 44, 9). Values are final (the base grade is not added on top), and weather cannot grey it out.
+LightingPresetConfig.ECLIPSE = {
+	ambient = Color3.fromRGB(105, 42, 30),
+	outdoor = Color3.fromRGB(150, 62, 40),
+	brightness = 1.1,
+	exposure = 0,
+	density = 0.36,
+	haze = 2.2,
+	atmoColor = VisualDirection.ECLIPSE_HAZE,
+	decay = VisualDirection.ECLIPSE_DECAY,
+	glare = 0,
+	tint = Color3.fromRGB(255, 130, 115),
+	saturation = 0.12,
+	contrast = 0.12,
+	cover = 1, -- the whole sky red: the default skybox is blue
+	cloudDensity = 0.75,
+	cloudColor = Color3.fromRGB(60, 2, 4),
+	rays = 0,
+	motes = 0,
+	bloom = 0.4,
+}
+LightingPresetConfig.ECLIPSE_SUN_SHIFT = Color3.fromRGB(48, 14, 4) -- Lighting.ColorShift_Top: a small warm red
+LightingPresetConfig.ECLIPSE_SECONDS = 4 -- the ease in and out
+
+-- 0 before 17.0, 1 from 17.8 to 19.0, 0 again by 20.0 (smooth): how much of the rainy dusk look shows. No dawn twin.
+function LightingPresetConfig.duskShare(clock: number): number
+	local s = math.clamp(math.min((clock - 17) / 0.8, 20 - clock), 0, 1)
+	return s * s * (3 - 2 * s)
+end
+
+-- A clear dusk and night never fall under this blue: the sun is down by 18:00 while the night look only arrives at 19.5,
+-- so the hours between had the least light of the day and the ground went black under a bright sky.
+LightingPresetConfig.NIGHT_FLOOR = Color3.fromRGB(100, 114, 150) -- Ambient / OutdoorAmbient; the lantern towns' own night
+LightingPresetConfig.NIGHT_EXPOSURE = 0.3 -- Lighting.ExposureCompensation is never under this
+
+-- 0 by day, 1 from 18.0 to 5.5: how much of the night floor holds.
+function LightingPresetConfig.nightFloorShare(clock: number): number
+	if clock >= 12 then
+		return math.clamp((clock - 17.2) / 0.8, 0, 1)
+	end
+	return math.clamp((6.2 - clock) / 0.7, 0, 1)
+end
 
 -- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
 LightingPresetConfig.LANTERN_TOWNS =

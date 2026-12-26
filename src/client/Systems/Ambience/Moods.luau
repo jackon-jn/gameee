@@ -21,6 +21,21 @@ Moods.BASE_SATURATION = VisualDirection.GRADE_SATURATION -- muted golden hour (n
 Moods.BASE_HAZE = 0.25 -- extra haze everywhere for depth
 
 Moods.BY_ZONE = {
+	-- The golden sandstone plateau (#238). Not a zone box: Ambience fades it in by PlateauLayout.weight. The day's final
+	-- numbers (haze and saturation lose the base added later); nothing of its own at night.
+	Plateau = {
+		weight = 1,
+		look = {
+			tint = c(255, 238, 206),
+			brightness = 3,
+			exposure = 0,
+			density = 0.2,
+			haze = 1.8 - Moods.BASE_HAZE,
+			saturation = 0.2 - Moods.BASE_SATURATION,
+			cover = 0.25,
+		},
+		night = { weight = 0, look = {} },
+	},
 	-- A roaming mini-boss's lair. Not a zone box: Ambience fades it in by distance to each WorldLayout.MINIBOSSES home,
 	-- so a new player reads ash-red haze and drained colour well before the boss wakes (emergeRange 60).
 	Lair = {
@@ -251,14 +266,21 @@ function Moods.apply(look: Palettes.Look, zoneId: string?, amount: number): Pale
 	return Palettes.lerp(look, goal, weight * amount)
 end
 
--- The royal capital's noon and rain by `capital` (0..1), and its lantern-lit night by `town` (0..1; villages share it).
+-- The royal capital's noon and rain by `capital` (0..1), and its rainy dusk and lantern-lit night by `town` (0..1;
+-- villages share them).
 -- The night goes last: rain after dark keeps the night's light, not the grey daylight of a wet noon.
 function Moods.capital(look: Palettes.Look, capital: number, town: number, rain: number): Palettes.Look
 	local clock = Lighting.ClockTime
 	local looks = LightingPresetConfig.CAPITAL
 	look = Palettes.lerp(look, target(look, looks.day), capital * LightingPresetConfig.noonShare(clock))
-	look = Palettes.lerp(look, target(look, looks.rain), capital * rain)
+	look = Palettes.lerp(look, target(look, looks.rain), capital * rain * LightingPresetConfig.noonShare(clock))
+	look = Palettes.lerp(look, target(look, looks.dusk), town * rain * LightingPresetConfig.duskShare(clock))
 	return Palettes.lerp(look, target(look, looks.night), town * Moods.nightAt(clock))
+end
+
+-- The eclipse look at `weight` (0..1); its numbers are final, so call this after every other grade is added.
+function Moods.eclipse(look: Palettes.Look, weight: number): Palettes.Look
+	return Palettes.lerp(look, target(look, LightingPresetConfig.ECLIPSE), weight)
 end
 
 return Moods

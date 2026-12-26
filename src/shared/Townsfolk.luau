@@ -104,6 +104,46 @@ for _, person in Townsfolk.PEOPLE do
 	Townsfolk.BY_ID[person.id] = person
 end
 
+export type Passerby = {
+	id: string, -- the `Giver` attribute of the NPC_Anchor they stand on
+	name: string,
+	title: string,
+	skin: Color3,
+	shirt: Color3,
+	trousers: Color3,
+	chat: { string }, -- one is said at each talk, in turn
+}
+
+-- People who only talk: no request, no choices.
+Townsfolk.PASSERSBY = {
+	hilltraveller = {
+		id = "hilltraveller",
+		name = "Wim",
+		title = "the Traveller",
+		skin = Color3.fromRGB(198, 150, 116),
+		shirt = Color3.fromRGB(122, 98, 66),
+		trousers = Color3.fromRGB(66, 62, 54),
+		chat = {
+			"Blisters on both feet. The view had better be worth it.",
+			"I left before the bread was out. Don't tell my sister.",
+			"Wind picks up past the bend. Hold on to your hat.",
+		},
+	},
+	stallkeeper = {
+		id = "stallkeeper",
+		name = "Odile",
+		title = "the Stallkeeper",
+		skin = Color3.fromRGB(232, 194, 160),
+		shirt = Color3.fromRGB(120, 58, 52),
+		trousers = Color3.fromRGB(58, 48, 44),
+		chat = {
+			"Pears went first today. They always do.",
+			"Mind the crate, it's only got three good corners.",
+			"If the rain holds off I might break even.",
+		},
+	},
+} :: { [string]: Passerby }
+
 -- A line with its {n}, {goal} and {gold} filled in.
 function Townsfolk.fill(line: string, n: number, goal: number, gold: number): string
 	return (line:gsub("{n}", tostring(math.floor(n))):gsub("{goal}", tostring(goal)):gsub("{gold}", tostring(gold)))

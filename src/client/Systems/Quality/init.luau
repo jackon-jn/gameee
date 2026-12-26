@@ -41,6 +41,13 @@ function Quality.tier(): string
 	return chosen
 end
 
+-- The setting this session restored from: the panel saves to the same one, whatever input is in hand later.
+local saveKey = "QualityPc"
+
+function Quality.savedKey(): string
+	return saveKey
+end
+
 function Quality.start()
 	local player = Players.LocalPlayer
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -54,6 +61,21 @@ function Quality.start()
 	local index = startingIndex()
 	local terrain = workspace.Terrain
 	local wave, reflect = terrain.WaterWaveSize, terrain.WaterReflectance -- the place's own water
+	-- A game script may not write Terrain.Decoration, but it may move a material slot off Grass: LeafyGrass in the same
+	-- colour has no blades, and steps, surfing and the breeze already read it as grass.
+	local grassSlots: { [number]: boolean } = {} -- the slots the place built on Grass
+	local function setBlades(on: boolean)
+		local want = if on then Enum.Material.Grass else Enum.Material.LeafyGrass
+		for slot = 2, 63 do
+			local base, variant, color = (terrain :: any):GetMaterialSlot(slot)
+			if base == Enum.Material.Grass and variant == "" then
+				grassSlots[slot] = true
+			end
+			if grassSlots[slot] and base ~= want then
+				(terrain :: any):SetMaterialSlot(slot, want, "", color)
+			end
+		end
+	end
 	local function apply()
 		local tier = VisualDirection.TIERS[player:GetAttribute("QualityTier") :: string]
 		if not tier then
@@ -62,7 +84,9 @@ function Quality.start()
 		dof.Enabled = tier.dof
 		terrain.WaterWaveSize = if tier.flatWater then 0 else wave
 		terrain.WaterReflectance = if tier.flatWater then reflect / 2 else reflect
-		FarCull.set(tier.cull)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		FarCull.set(tier.cull, VisualDirection.treeCull(tier, touch))
+		setBlades(VisualDirection.blades(tier, touch))
 	end
 	FarCull.start()
 	-- from the attribute, so tools/perf/measure.luau can force a tier by setting it
@@ -74,9 +98,8 @@ function Quality.start()
 	-- The choice saved for this kind of device (server Settings): 1, 2, 3 = the tier in TIER_ORDER, 0 or missing = Auto.
 	-- It arrives after the data loads; once the player has pressed the button, their press wins.
 	local pressed = false
-	local key = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		then "Setting_QualityPhone"
-		else "Setting_QualityPc"
+	saveKey = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "QualityPhone" else "QualityPc"
+	local key = "Setting_" .. saveKey
 	local function restore()
 		local saved = player:GetAttribute(key)
 		local name = if type(saved) == "number" then VisualDirection.TIER_ORDER[saved] else nil

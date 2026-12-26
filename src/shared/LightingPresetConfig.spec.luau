@@ -28,11 +28,29 @@ return function()
 		assert(look.haze >= 0 and look.haze <= 3 and math.abs(look.exposure) <= 1, name .. " haze and exposure")
 		assert(math.abs(look.saturation) <= 1 and look.cover >= 0 and look.cover <= 1, name .. " grade and clouds")
 	end
+	local eclipse = LightingPresetConfig.ECLIPSE
+	assert(eclipse.atmoColor.R > 3 * eclipse.atmoColor.B, "the eclipse sky is red")
+	assert(eclipse.density < 0.4 and eclipse.brightness > 0, "the eclipse stays readable")
+	local sunShift = LightingPresetConfig.ECLIPSE_SUN_SHIFT
+	assert(math.max(sunShift.R, sunShift.G, sunShift.B) < 0.25, "the eclipse sun shift is a tint")
+	assert(LightingPresetConfig.ECLIPSE_SECONDS > 0, "the eclipse eases")
 	local night = LightingPresetConfig.CAPITAL.night
 	assert(night.ambient.B > night.ambient.R and night.outdoor.B > night.outdoor.R, "the capital's night shade is blue")
 	local noon = LightingPresetConfig.noonShare
 	assert(noon(9.5) == 1 and noon(12) == 1 and noon(15.2) > 0.999, "the capital's noon look is full at noon")
 	assert(noon(0) == 0 and noon(7) == 0 and noon(LightingPresetConfig.HERO_CLOCK) == 0 and noon(22) == 0, "noon only")
+	local dusk, share = LightingPresetConfig.CAPITAL.dusk, LightingPresetConfig.duskShare
+	assert(dusk.ambient.B > dusk.ambient.R and dusk.outdoor.B > dusk.outdoor.R, "the rainy dusk shade is blue")
+	assert(share(17) == 0 and share(17.8) == 1 and share(19) == 1 and share(20) == 0, "dusk rises and falls")
+	assert(share(6) == 0 and share(12) == 0 and share(23) == 0, "no dawn or noon twin")
+	local floorShare = LightingPresetConfig.nightFloorShare
+	assert(floorShare(12) == 0 and floorShare(17.2) == 0 and floorShare(6.2) == 0, "no night floor by day")
+	assert(
+		floorShare(18) == 1 and floorShare(18.4) == 1 and floorShare(0) == 1 and floorShare(5.5) == 1,
+		"full at night"
+	)
+	local blue = LightingPresetConfig.NIGHT_FLOOR
+	assert(blue.B > blue.G and blue.G > blue.R and blue.G > 0.4, "the night floor is blue and readable")
 	local zones = {}
 	for _, zone in WorldLayout.ZONES do
 		zones[zone.id] = true

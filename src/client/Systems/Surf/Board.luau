@@ -6,19 +6,38 @@
 -- Scanned at 10 Hz; the board is removed when the attribute clears, the character goes or the player walks far off.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 
 local PARCHMENT = Color3.fromRGB(236, 222, 182)
 local GOLD = Color3.fromRGB(255, 205, 120)
 local STEEL = Color3.fromRGB(196, 204, 214)
 local BRASS = Color3.fromRGB(201, 164, 92)
 local LEATHER = Color3.fromRGB(74, 50, 36)
-local GRASS_BITS = Color3.fromRGB(150, 196, 84)
-local DUST = Color3.fromRGB(214, 192, 152)
+local BLADE_GREENS = { Color3.fromRGB(112, 168, 62), Color3.fromRGB(158, 200, 84), Color3.fromRGB(214, 190, 100) }
+local DUST_BARE = Color3.fromRGB(176, 160, 134)
+-- Dust takes the ground's colour; a material not listed here kicks DUST_BARE.
+local DUST_COLORS: { [Enum.Material]: Color3 } = {
+	[Enum.Material.Sand] = Color3.fromRGB(226, 204, 156),
+	[Enum.Material.Sandstone] = Color3.fromRGB(214, 176, 130),
+	[Enum.Material.Snow] = Color3.fromRGB(242, 246, 252),
+	[Enum.Material.Glacier] = Color3.fromRGB(226, 238, 248),
+	[Enum.Material.Ice] = Color3.fromRGB(226, 238, 248),
+	[Enum.Material.Mud] = Color3.fromRGB(120, 94, 70),
+	[Enum.Material.Grass] = Color3.fromRGB(184, 176, 124),
+	[Enum.Material.LeafyGrass] = Color3.fromRGB(184, 176, 124),
+}
+local GRASSY = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
 local KICK_MIN_SPEED = 10
-local KICK_RATE = 0.9 -- particles per second per stud/s of speed
+local DUST_RATE = 0.5 -- sword dust per second per stud/s (96 studs/s: 48/s, about 38 alive)
+local BLADE_RATE = 0.3 -- grass blades per second per stud/s, per side (both sides at 96 studs/s: 58/s, about 66 alive)
+local TURN_BOOST = 0.5 -- extra blades at a full turn (the root's yaw spin of 2 rad/s or more)
+local GROUND_LOOK = 14 -- studs the downward ray reaches under the rider
+local GROUND_EVERY = 0.2 -- seconds between those rays, per rider
+local GROUND_RANGE = 200 -- studs from the camera within which a rider gets its ground looked at
 local PUFF = "rbxasset://textures/particles/smoke_main.dds"
 local SCAN_SECONDS = 0.1
 local TRAIL_MIN_SPEED = 8
@@ -32,12 +51,19 @@ type Entry = {
 	mode: string,
 	root: BasePart,
 	folder: Folder,
-	spray: { ParticleEmitter }, -- page: bow spray; sword: grass and dust kicked up behind
+	spray: { ParticleEmitter }, -- page: bow spray
+	blades: { ParticleEmitter }, -- sword: grass blades flung up to both sides
+	dust: ParticleEmitter?, -- sword: low soft tail behind
+	ground: Enum.Material?, -- sword: the material last seen under it (nil: air or water, nothing is kicked up)
+	nextLook: number,
 	glints: ParticleEmitter?,
 	trails: { Trail },
 }
 
 local Board = {}
+Board.GRASSY = GRASSY
+local rayParams = RaycastParams.new()
+rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local entries: { [Player]: Entry } = {}
 
 -- Root height above the water while riding, for any character (own or another player's).
@@ -126,25 +152,90 @@ local function trail(parent: BasePart, x: number): Trail
 	return t
 end
 
--- Grass bits or dust thrown back and up from the tail of the sword.
-local function kickEmitter(parent: BasePart, color: Color3, size: number, speed: number): ParticleEmitter
+-- A low soft tail of dust behind the sword; its colour follows the ground.
+local function dustEmitter(parent: BasePart): ParticleEmitter
 	local attach = Instance.new("Attachment")
-	attach.CFrame = CFrame.new(0, 0, 3.4) * CFrame.Angles(1, 0, 0) -- local Y (the emit direction) leans back and up
+	attach.CFrame = CFrame.new(0, 0, 3.4) * CFrame.Angles(1.2, 0, 0) -- local Y (the emit direction) leans back, low
 	attach.Parent = parent
 	local e = Instance.new("ParticleEmitter")
 	e.Texture = PUFF
 	e.Rate = 0
 	e.Enabled = false
-	e.Lifetime = NumberRange.new(0.4, 0.8)
-	e.Speed = NumberRange.new(speed * 0.6, speed)
-	e.SpreadAngle = Vector2.new(35, 25)
-	e.Acceleration = Vector3.new(0, -25, 0)
+	e.Lifetime = NumberRange.new(0.6, 1)
+	e.Speed = NumberRange.new(5, 9)
+	e.SpreadAngle = Vector2.new(30, 20)
+	e.Acceleration = Vector3.new(0, -4, 0)
 	e.Drag = 2
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size), NumberSequenceKeypoint.new(1, size * 1.6) })
-	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 1) })
-	e.Color = ColorSequence.new(color)
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 3) })
+	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+	e.Color = ColorSequence.new(DUST_BARE)
 	e.Parent = attach
 	return e
+end
+
+-- Grass blades: a thin tumbling sliver (as Breeze's leaves, no upload) flung up and out to one side, falling back.
+local function bladeEmitter(parent: BasePart, x: number): ParticleEmitter
+	local attach = Instance.new("Attachment")
+	attach.CFrame = CFrame.new(x * 0.8, 0.3, 2.6) * CFrame.Angles(0.45, 0, if x < 0 then 0.9 else -0.9)
+	attach.Parent = parent
+	local e = Instance.new("ParticleEmitter")
+	e.Texture = DROPLET
+	e.Rate = 0
+	e.Enabled = false
+	e.Lifetime = NumberRange.new(0.9, 1.4)
+	e.Speed = NumberRange.new(12, 24)
+	e.SpreadAngle = Vector2.new(25, 25)
+	e.Acceleration = Vector3.new(0, -40, 0)
+	e.Size = NumberSequence.new(0.55, 0.4)
+	e.Squash = NumberSequence.new(-1.2)
+	e.Rotation = NumberRange.new(0, 360)
+	e.RotSpeed = NumberRange.new(-420, 420)
+	e.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(0.75, 0.1),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	e.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, BLADE_GREENS[1]),
+		ColorSequenceKeypoint.new(0.5, BLADE_GREENS[2]),
+		ColorSequenceKeypoint.new(1, BLADE_GREENS[3]),
+	})
+	e.LightInfluence = 1
+	e.Parent = attach
+	return e
+end
+
+-- The sword's grass blades and dust follow the ground under it, looked at 5 times a second.
+local function kickUp(entry: Entry, speed: number, camera: Camera, kick: number, now: number)
+	if now >= entry.nextLook then
+		entry.nextLook = now + GROUND_EVERY
+		local root = entry.root
+		entry.ground = nil
+		if (root.Position - camera.CFrame.Position).Magnitude <= GROUND_RANGE then
+			rayParams.FilterDescendantsInstances = { entry.folder.Parent or entry.folder }
+			local hit = workspace:Raycast(root.Position, Vector3.new(0, -GROUND_LOOK, 0), rayParams)
+			if hit and hit.Material ~= Enum.Material.Water then -- the ray stops at the water's surface
+				entry.ground = hit.Material
+				local dust = entry.dust
+				if dust then
+					dust.Color = ColorSequence.new(DUST_COLORS[hit.Material] or DUST_BARE)
+				end
+			end
+		end
+	end
+	local ground = entry.ground
+	local moving = ground ~= nil and speed > KICK_MIN_SPEED
+	local grassy = ground ~= nil and moving and GRASSY[ground] == true
+	local turn = math.min(math.abs(entry.root.AssemblyAngularVelocity.Y) / 2, 1)
+	for _, e in entry.blades do
+		e.Enabled = grassy
+		e.Rate = speed * BLADE_RATE * (1 + TURN_BOOST * turn) * kick
+	end
+	local dust = entry.dust
+	if dust then
+		dust.Enabled = moving
+		dust.Rate = speed * DUST_RATE * kick
+	end
 end
 
 local function weldAll(root: BasePart, folder: Folder, parts: { BasePart })
@@ -180,7 +271,11 @@ local function buildSword(char: Model, root: BasePart): Entry
 		mode = "Sword",
 		root = root,
 		folder = folder,
-		spray = { kickEmitter(blade, GRASS_BITS, 0.5, 16), kickEmitter(blade, DUST, 1.6, 10) },
+		spray = {},
+		blades = { bladeEmitter(blade, -1), bladeEmitter(blade, 1) },
+		dust = dustEmitter(blade),
+		ground = nil,
+		nextLook = 0,
 		glints = nil,
 		trails = { trail(blade, -0.5), trail(blade, 0.5) },
 	}
@@ -215,6 +310,10 @@ local function build(char: Model, root: BasePart, mode: string): Entry
 		root = root,
 		folder = folder,
 		spray = { sprayEmitter(board, -1.1), sprayEmitter(board, 1.1) },
+		blades = {},
+		dust = nil,
+		ground = nil,
+		nextLook = 0,
 		glints = glintEmitter(board),
 		trails = { trail(board, -1), trail(board, 1) },
 	}
@@ -232,9 +331,12 @@ end
 
 local function scan()
 	local camera = workspace.CurrentCamera
+	local now = os.clock()
 	local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
 		or VisualDirection.TIERS.Ultra
 	local scale = 0.4 + 0.6 * tier.motes -- Performance throws less spray (as Seascape's Wake)
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local kick = WeatherConfig.particleScale(tier.weather, touch) -- the sword's grass and dust: about a third on a phone
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -263,8 +365,11 @@ local function scan()
 			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
 			local sword = entry.mode == "Sword"
 			for _, e in entry.spray do
-				e.Enabled = speed > (if sword then KICK_MIN_SPEED else SPRAY_MIN_SPEED)
-				e.Rate = speed * (if sword then KICK_RATE else SPRAY_RATE) * scale
+				e.Enabled = speed > SPRAY_MIN_SPEED
+				e.Rate = speed * SPRAY_RATE * scale
+			end
+			if sword and camera then
+				kickUp(entry, speed, camera, kick, now)
 			end
 			local glints = entry.glints
 			if glints then

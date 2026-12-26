@@ -4,11 +4,15 @@
 -- begin(mode) starts it, setMotion() feeds it, finish() fades it all out (restoring the field of view it began from)
 -- and tears itself down. crash() bursts dust, grass and sparks where a sword rider hit a wall.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local SoundService = game:GetService("SoundService")
+local UserInputService = game:GetService("UserInputService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local Debris = game:GetService("Debris")
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
@@ -23,6 +27,10 @@ local PUFF = "rbxasset://textures/particles/smoke_main.dds"
 local FADE = 4 -- per second, for the volume and speed smoothing
 local FOV_EASE = 6
 local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a gallop
+local WIND_FROM = 1 / 3 -- fraction of full speed where the wind lines start
+local WIND_RATE = 70 -- lines per second in all, at full speed (before the quality scale)
+local WIND_SOFT = "rbxasset://textures/glow.png" -- built-in soft dot; stretched it is a soft line
+local WIND_SIDE = 11 -- studs left and right of the view's centre line where the strips sit
 local FOV_FROM = 0.3 -- fraction of full speed where the field of view starts to widen
 local BANK = 0.05 -- radians of camera roll per radian per second of turning (the body leans 0.15)
 local MAX_BANK = math.rad(6)
@@ -36,8 +44,8 @@ local active = false
 local targetSpeed, shownSpeed = 0, 0
 local targetTurn, shownBank = 0, 0
 local startFov = 70
-local wind: Part? = nil
-local windEmitter: ParticleEmitter? = nil
+local wind: { Part } = {} -- two strips, left and right, so the middle where the player looks stays clear
+local windEmitters: { ParticleEmitter } = {}
 local folder: Folder? = nil
 local players: { [string]: AudioPlayer } = {}
 local mode: Mode = MODES.Page
@@ -52,12 +60,8 @@ local function makeLoop(name: string): AudioPlayer?
 	p.Asset = asset
 	p.Looping = true
 	p.Volume = 0
-	local output = Instance.new("AudioDeviceOutput")
-	local w = Instance.new("Wire")
-	w.SourceInstance, w.TargetInstance = p, output
 	p.Parent = folder
-	output.Parent = p
-	w.Parent = p
+	Sounds.wire(p)
 	p:Play()
 	return p
 end
@@ -73,33 +77,37 @@ local function build()
 			players[name] = p
 		end
 	end
-	local part = Instance.new("Part")
-	part.Name = "SurfWind"
-	part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-	part.Transparency = 1
-	part.Size = Vector3.new(30, 14, 30)
-	local e = Instance.new("ParticleEmitter")
-	e.Rate = 0
-	e.Enabled = false
-	e.Shape = Enum.ParticleEmitterShape.Box
-	e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	e.Orientation = Enum.ParticleOrientation.VelocityParallel
-	e.Lifetime = NumberRange.new(0.3, 0.5)
-	e.Speed = NumberRange.new(70, 90)
-	e.EmissionDirection = Enum.NormalId.Front
-	e.SpreadAngle = Vector2.new(4, 4)
-	e.Size = NumberSequence.new(1.2)
-	e.Squash = NumberSequence.new(-0.9)
-	e.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.3, 0.6),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	e.LightEmission = 0.4
-	e.Color = ColorSequence.new(Color3.fromRGB(235, 245, 255))
-	e.Parent = part
-	part.Parent = workspace.CurrentCamera
-	wind, windEmitter = part, e
+	for _ = 1, 2 do
+		local part = Instance.new("Part")
+		part.Name = "SurfWind"
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+		part.Transparency = 1
+		part.Size = Vector3.new(9, 14, 30)
+		local e = Instance.new("ParticleEmitter")
+		e.Texture = WIND_SOFT
+		e.Rate = 0
+		e.Enabled = false
+		e.Shape = Enum.ParticleEmitterShape.Box
+		e.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
+		e.Orientation = Enum.ParticleOrientation.VelocityParallel
+		e.Lifetime = NumberRange.new(0.3, 0.5)
+		e.Speed = NumberRange.new(70, 90)
+		e.EmissionDirection = Enum.NormalId.Front
+		e.SpreadAngle = Vector2.new(2, 2)
+		e.Size = NumberSequence.new(7) -- long
+		e.Squash = NumberSequence.new(-0.97) -- and thin
+		e.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.3, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
+		})
+		e.LightEmission = 0.5
+		e.Color = ColorSequence.new(Color3.fromRGB(240, 246, 255))
+		e.Parent = part
+		part.Parent = workspace.CurrentCamera
+		table.insert(wind, part)
+		table.insert(windEmitters, e)
+	end
 end
 
 local function teardown()
@@ -113,10 +121,11 @@ local function teardown()
 		folder = nil
 	end
 	table.clear(players)
-	if wind then
-		wind:Destroy()
-		wind, windEmitter = nil, nil
+	for _, part in wind do
+		part:Destroy()
 	end
+	table.clear(wind)
+	table.clear(windEmitters)
 end
 
 -- After the camera script (as Feel's shake): roll the camera it placed into the turn.
@@ -133,19 +142,24 @@ local function step(dt: number)
 	local k = 1 - math.exp(-FADE * dt)
 	shownSpeed += ((if active then targetSpeed else 0) - shownSpeed) * k
 	local frac = math.clamp(shownSpeed / full, 0, 1)
-	local fast = active and frac > 0.5
+	local fast = active and frac > WIND_FROM and Players.LocalPlayer:GetAttribute("InTome") ~= true -- not in the menu
 	local goal = startFov + mode.fovAdd * math.clamp((frac - FOV_FROM) / (1 - FOV_FROM), 0, 1)
 	local base = ViewAngle.base()
 	base += (goal - base) * (1 - math.exp(-FOV_EASE * dt))
 	ViewAngle.setBase(base)
 
-	if wind and windEmitter then
-		local look = camera.CFrame
-		wind.CFrame = look
-			* CFrame.new(0, 0, -6) -- ahead of the camera, streaming toward it
-			* CFrame.Angles(0, math.pi, 0)
-		windEmitter.Enabled = fast
-		windEmitter.Rate = if fast then 40 * shownSpeed / full else 0
+	if #wind == 2 then
+		local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
+			or VisualDirection.TIERS.Ultra
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local rate = WIND_RATE * frac * WeatherConfig.particleScale(tier.weather, touch) / 2 -- per strip
+		for i, part in wind do
+			part.CFrame = camera.CFrame
+				* CFrame.new(if i == 1 then -WIND_SIDE else WIND_SIDE, 0, -6) -- ahead of the camera, streaming toward it
+				* CFrame.Angles(0, math.pi, 0)
+			windEmitters[i].Enabled = fast
+			windEmitters[i].Rate = if fast then rate else 0
+		end
 	end
 
 	local gain = Sounds.ambienceGain()

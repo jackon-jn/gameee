@@ -1,0 +1,136 @@
+{
+ "ClassName": "Folder",
+ "Children": [
+  {
+   "Name": "Gauntlet",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://77204926860493",
+    "RoughnessMapContent": "rbxassetid://124115864704600",
+    "NormalMapContent": "rbxassetid://129531820023405",
+    "MetalnessMapContent": "rbxassetid://140277974448995",
+    "EmissiveMaskContent": "rbxassetid://86528557294590",
+    "EmissiveStrength": 2.1,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "GauntletL",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://77204926860493",
+    "RoughnessMapContent": "rbxassetid://124115864704600",
+    "NormalMapContent": "rbxassetid://129531820023405",
+    "MetalnessMapContent": "rbxassetid://140277974448995",
+    "EmissiveMaskContent": "rbxassetid://86528557294590",
+    "EmissiveStrength": 2.1,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Arm",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://109733444755096",
+    "RoughnessMapContent": "rbxassetid://100501684186056",
+    "NormalMapContent": "rbxassetid://94832614140132",
+    "MetalnessMapContent": "rbxassetid://73628210861237",
+    "EmissiveMaskContent": "rbxassetid://81224257855169",
+    "EmissiveStrength": 2.1,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "ArmL",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://109733444755096",
+    "RoughnessMapContent": "rbxassetid://100501684186056",
+    "NormalMapContent": "rbxassetid://94832614140132",
+    "MetalnessMapContent": "rbxassetid://73628210861237",
+    "EmissiveMaskContent": "rbxassetid://81224257855169",
+    "EmissiveStrength": 2.1,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Fist",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://70569112604872",
+    "RoughnessMapContent": "rbxassetid://75325788222548",
+    "NormalMapContent": "rbxassetid://94814134003647",
+    "MetalnessMapContent": "rbxassetid://110485599652064",
+    "EmissiveMaskContent": "rbxassetid://73996472926294",
+    "EmissiveStrength": 2.1,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "FistL",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://70569112604872",
+    "RoughnessMapContent": "rbxassetid://75325788222548",
+    "NormalMapContent": "rbxassetid://94814134003647",
+    "MetalnessMapContent": "rbxassetid://110485599652064",
+    "EmissiveMaskContent": "rbxassetid://73996472926294",
+    "EmissiveStrength": 2.1,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Digit",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://86834737612853",
+    "RoughnessMapContent": "rbxassetid://138127974094920",
+    "NormalMapContent": "rbxassetid://71190332820152"
+   }
+  },
+  {
+   "Name": "Talon",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://97880696257587",
+    "RoughnessMapContent": "rbxassetid://107397428912095",
+    "NormalMapContent": "rbxassetid://138270333407893",
+    "MetalnessMapContent": "rbxassetid://109781535021123"
+   }
+  },
+  {
+   "Name": "Fangs",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://82061752188636",
+    "RoughnessMapContent": "rbxassetid://108309731566720",
+    "NormalMapContent": "rbxassetid://71004455458861",
+    "MetalnessMapContent": "rbxassetid://95560535512616"
+   }
+  }
+ ]
+}

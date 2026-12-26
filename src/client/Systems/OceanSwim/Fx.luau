@@ -83,17 +83,17 @@ end
 local splashAt: Attachment? = nil
 local splashEmitter: ParticleEmitter? = nil
 
-function Fx.splash(at: Vector3)
+-- `size`: of a swimmer's splash, which is 1. `volume`: the cue's own when left out; 0 is silent.
+function Fx.splash(at: Vector3, size: number?, volume: number?)
+	local big = size or 1
 	if not splashAt or not splashEmitter then
 		local anchor = Instance.new("Attachment")
 		anchor.Name = "SwimSplash"
 		local burst = Instance.new("ParticleEmitter")
 		burst.Texture = DISC
 		burst.Color = ColorSequence.new(FOAM)
-		burst.Size = NumberSequence.new(0.8, 0.1)
 		burst.Transparency = NumberSequence.new(0.25, 1)
 		burst.Lifetime = NumberRange.new(0.5, 1)
-		burst.Speed = NumberRange.new(10, 24)
 		burst.SpreadAngle = Vector2.new(38, 38)
 		burst.Acceleration = Vector3.new(0, -40, 0)
 		burst.Rate = 0
@@ -103,8 +103,12 @@ function Fx.splash(at: Vector3)
 	end
 	if splashAt and splashEmitter then
 		splashAt.WorldPosition = at
-		splashEmitter:Emit(math.round(SPLASH_PARTICLES * quality()))
-		Sounds.play("Splash", at)
+		splashEmitter.Size = NumberSequence.new(0.8 * big, 0.1 * big)
+		splashEmitter.Speed = NumberRange.new(10 * big, 24 * big)
+		splashEmitter:Emit(math.round(SPLASH_PARTICLES * big * quality()))
+		if volume ~= 0 then
+			Sounds.play("Splash", at, volume)
+		end
 	end
 end
 
@@ -217,11 +221,7 @@ local function build(): Breath
 	heart.PlaybackSpeed = 0.45
 	heart.Volume = 0
 	heart.Parent = screen
-	local out = Instance.new("AudioDeviceOutput")
-	out.Parent = screen
-	local wire = Instance.new("Wire")
-	wire.SourceInstance, wire.TargetInstance = heart, out
-	wire.Parent = screen
+	Sounds.wire(heart)
 
 	bar.Parent = screen.Parent
 	return { bar = bar, fill = fill, edges = edges, heart = heart }

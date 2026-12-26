@@ -12,7 +12,7 @@ local Minimap = require(script.Parent.Minimap)
 local Moods = require(script.Parent.Ambience.Moods)
 local Palettes = require(script.Parent.Ambience.Palettes)
 local Theme = require(script.Parent.Parent.Theme)
-local depthAt = require(script.Parent.Parent.WaterDepth)
+local depthAt = require(ReplicatedStorage.Shared.WaterDepth)
 
 local GAUGE_SECONDS = 0.2
 local CARD = Vector2.new(148, 46)
@@ -72,7 +72,6 @@ local function makeGauge(): (number?) -> ()
 	local card = Theme.panel(screen, "Card")
 	card.Size = UDim2.fromOffset(CARD.X, CARD.Y)
 	card.Visible = false
-	Theme.stroke(card, Theme.GOLD, 2, 0)
 	local metres = Theme.label(card, "", { size = Theme.TEXT_BODY, bold = true })
 	metres.Position = UDim2.fromOffset(10, 4)
 	metres.Size = UDim2.new(1, -20, 0, 18)

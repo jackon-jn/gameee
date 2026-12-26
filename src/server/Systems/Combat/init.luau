@@ -29,6 +29,8 @@ local shove = require(script.Shove)
 
 local SLACK = 0.1 -- seconds of network jitter forgiven between clicks
 local LIFT = 18 -- upward speed added to a finisher push
+local PULL_TIME = 0.2 -- seconds a pull lasts
+local PULL_ROOM = 4 -- studs a pull leaves between the wielder and what it drags
 local AIM_KEEPS = 0.6 -- seconds an aim counts; after that a shot goes where the body faces
 local HOLD_MARGIN = 0.15 -- seconds a drained enemy stays held after the last cut
 local STORM_TALL = 18 -- studs from the bottom of a storm to its top
@@ -137,7 +139,8 @@ local function strike(
 end
 
 -- One click's hit of the combo: it can strike more than once (Weapons.strokes).
-type Blow = { step: number, full: boolean, struck: boolean, hold: number? }
+-- `deal`: the damage of the next `wound` in place of the step's own.
+type Blow = { step: number, full: boolean, struck: boolean, hold: number?, deal: number? }
 
 -- Who of `found` (Weapons.inBox) a blow of `weapon` may hurt. Townspeople feel it (they flee) but take no damage.
 local function hurtable(character: Model, found: { Model }, weapon: string, step: number): { Model }
@@ -148,6 +151,19 @@ local function hurtable(character: Model, found: { Model }, weapon: string, step
 		end
 	end
 	return Harm.only(character, found)
+end
+
+-- Drags a struck target along the floor toward the wielder, never into it.
+local function drag(character: Model, target: Model, speed: number)
+	local mine, root = rootOf(character), rootOf(target)
+	if not mine or not root or root.Anchored then
+		return
+	end
+	local way = (mine.Position - root.Position) * Vector3.new(1, 0, 1)
+	local room = way.Magnitude - PULL_ROOM
+	if room > 0 then
+		shove(root, way.Unit * math.min(speed, room / PULL_TIME), PULL_TIME)
+	end
 end
 
 -- One stroke of it strikes `targets` in the box `frame`, `size`, pushing them along `away`. A drawn weapon adds its
@@ -166,11 +182,14 @@ local function wound(
 	local step, burst = blow.step, blow.full and last
 	local push = if step == data.hits and last then data.push else data.nudge
 	for _, target in targets do
-		local damage = data.damage[step] + (if burst then WeaponPowers.burstDamage(weapon) else 0)
-		damage *= Powers.scale(weapon, target) * Limbs.weaponMultiplier(character) -- a broken right arm hits softer
+		local damage = blow.deal or (data.damage[step] + (if burst then WeaponPowers.burstDamage(weapon) else 0))
+		damage *= Powers.scale(character, weapon, target) * Limbs.weaponMultiplier(character) -- a broken right arm hits softer
 		local done = strike(character, target, damage, weapon, step, reached(target, frame, size), away, push)
 		if done > 0 then
 			Powers.struck(character, target, weapon, damage, done, blow.full and not last)
+			if data.pull and step < data.hits then
+				drag(character, target, data.pull)
+			end
 			if blow.hold then
 				stun(target, blow.hold)
 			end
@@ -179,18 +198,53 @@ local function wound(
 	blow.struck, blow.hold = blow.struck or #targets > 0, nil
 end
 
--- The box in front of the root strikes.
-local function land(root: BasePart, character: Model, data: Weapons.Weapon, weapon: string, blow: Blow, last: boolean)
-	local size, z = Weapons.box(data, blow.step)
-	local frame = root.CFrame * CFrame.new(0, 0, -z)
-	local targets = hurtable(character, Weapons.inBox(character, frame, size, true), weapon, blow.step)
-	wound(character, data, weapon, blow, last, targets, root.CFrame.LookVector, frame, size)
-end
-
 -- Drags one caught by a storm to `spot` on the floor, throws it `high` studs up, tumbling, and drives it into the ground
 -- when `delay` is over (times: StormLift). One caught too late for the throw is only held on the spot until then. A body that a script moves is only told where it ends up.
 local lifted: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
-local function lift(target: Model, spot: Vector3, high: number, delay: number)
+
+-- While `grip` drags it, a body without a player passes through people as players do (Systems/PlayerCollision): several
+-- bodies pulled in at once would shove the wielder away.
+local function passThrough(target: Model, grip: Instance)
+	local solid: { BasePart } = {}
+	for _, part in target:GetDescendants() do
+		if part:IsA("BasePart") and part.CollisionGroup == "Default" then
+			part.CollisionGroup = "PlayerBody"
+			table.insert(solid, part)
+		end
+	end
+	grip.Destroying:Once(function()
+		for _, part in solid do
+			part.CollisionGroup = "Default"
+		end
+	end)
+end
+
+-- The storm that throws nobody up: dragged to `spot` and held there, on its feet, until the last blow falls.
+local function hold(target: Model, root: BasePart, spot: Vector3, delay: number)
+	local grip = Instance.new("Attachment")
+	grip.Name = "StormLift"
+	local move = Instance.new("AlignPosition")
+	move.Mode = Enum.PositionAlignmentMode.OneAttachment
+	move.Attachment0 = grip
+	move.MaxForce, move.Responsiveness = math.huge, 200
+	move.Position = spot + Vector3.new(0, 3, 0)
+	move.MaxVelocity = math.max((move.Position - root.Position).Magnitude / StormLift.PULL, StormLift.DRAG)
+	move.Parent = grip
+	local turn = Instance.new("AlignOrientation")
+	turn.Mode = Enum.OrientationAlignmentMode.OneAttachment
+	turn.Attachment0 = grip
+	turn.MaxTorque, turn.Responsiveness = math.huge, 60
+	turn.CFrame = root.CFrame.Rotation
+	turn.Parent = grip
+	grip.Parent = root
+	passThrough(target, grip)
+	task.delay(delay - 0.03, function() -- free again just before the blow, which throws it back
+		grip:Destroy()
+		lifted[target] = nil
+	end)
+end
+
+local function lift(target: Model, spot: Vector3, high: number, delay: number, how: string?)
 	if lifted[target] or StormLift.heavy(target) then
 		return
 	end
@@ -204,6 +258,10 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 		return -- a practice dummy: each client shows it by itself
 	end
 	lifted[target] = true
+	if how then
+		hold(target, root, spot, delay)
+		return
+	end
 	Ragdoll.knock(target, whole + StormLift.UP) -- limp until it is upright: stiff legs would push it off the floor
 	local humanoid = target:FindFirstChildOfClass("Humanoid")
 	if humanoid then
@@ -229,6 +287,7 @@ local function lift(target: Model, spot: Vector3, high: number, delay: number)
 	tumble.Enabled = false
 	tumble.Parent = grip
 	grip.Parent = root
+	passThrough(target, grip)
 	if delay >= StormLift.PULL + StormLift.RISE + StormLift.SLAM then
 		task.delay(StormLift.PULL, function()
 			move.Position = spot + Vector3.new(0, high, 0)
@@ -281,15 +340,35 @@ local function storm(
 	weapon: string,
 	blow: Blow,
 	at: Vector3,
-	raised: WeaponPowers.Storm
+	raised: WeaponPowers.Storm,
+	total: number -- damage of all its blows together
 )
 	local size = Vector3.new(raised.radius * 2, STORM_TALL, raised.radius * 2)
 	local frame = CFrame.new(at)
 	local ends = os.clock() + raised.delay
 	local caught = StormLift.order(Harm.only(character, Weapons.inBox(character, frame, size, true)), at)
 	local ground, high = StormLift.room(at, caught)
+	local function spotOf(i: number, target: Model): Vector3
+		if raised.held == "still" then
+			local place = target:GetPivot().Position
+			return Vector3.new(place.X, ground.Y, place.Z)
+		end
+		return ground + StormLift.spot(i, #caught)
+	end
 	for i, target in caught do
-		lift(target, ground + StormLift.spot(i, #caught), high, raised.delay)
+		lift(target, spotOf(i, target), high, raised.delay, raised.held)
+	end
+	local beats: { number } = raised.beats or {}
+	local share = total / (#beats + 1)
+	for _, beat in beats do
+		task.delay(beat, function()
+			for _, target in caught do
+				if character.Parent and target.Parent then
+					blow.deal = share
+					wound(character, data, weapon, blow, false, { target }, Vector3.zero, frame, size)
+				end
+			end
+		end)
 	end
 	task.spawn(function()
 		while ends - os.clock() > StormLift.PULL + 0.1 do -- later than that nobody could be dragged in any more
@@ -298,7 +377,7 @@ local function storm(
 				local root = rootOf(target)
 				if root and not root.Anchored and not table.find(caught, target) then
 					table.insert(caught, target)
-					lift(target, ground + StormLift.spot(#caught, #caught), high, ends - os.clock())
+					lift(target, spotOf(#caught, target), high, ends - os.clock(), raised.held)
 				end
 			end
 		end
@@ -312,11 +391,39 @@ local function storm(
 				table.insert(caught, target)
 			end
 		end
+		local from = character:GetPivot().Position
+		local away = if raised.held then at - from else Vector3.zero -- thrown up: into the ground, not away
 		for _, target in caught do
-			blow.hold = nil -- the storm held them
-			wound(character, data, weapon, blow, true, { target }, Vector3.zero, frame, size) -- into the ground, not away
+			blow.hold, blow.deal = nil, share -- the storm held them
+			wound(character, data, weapon, blow, true, { target }, away, frame, size)
 		end
 	end)
+end
+
+-- The box in front of the root strikes. The last cut of a full blade that struck someone raises its storm round them.
+local function land(root: BasePart, character: Model, data: Weapons.Weapon, weapon: string, blow: Blow, last: boolean)
+	local size, z = Weapons.box(data, blow.step)
+	local frame = root.CFrame * CFrame.new(0, 0, -z)
+	local targets = hurtable(character, Weapons.inBox(character, frame, size, true), weapon, blow.step)
+	local raised = if blow.full and last then WeaponPowers.DATA[weapon].burst.storm else nil
+	if raised then
+		blow.deal = data.damage[blow.step]
+	end
+	wound(character, data, weapon, blow, last and not raised, targets, root.CFrame.LookVector, frame, size)
+	if raised and blow.struck then
+		local first = StormLift.order(targets, root.Position)[1]
+		local at = if first then first:GetPivot().Position else frame.Position
+		Net.fireAll("Combat.Storm", character, weapon, at)
+		storm(
+			character,
+			data,
+			weapon,
+			{ step = blow.step, full = true, struck = true },
+			at,
+			raised,
+			WeaponPowers.burstDamage(weapon)
+		)
+	end
 end
 
 -- A shot leaves; it strikes where it ends.
@@ -342,7 +449,8 @@ local function throw(
 			local first = not blow.struck
 			local raised = if blow.full and last then WeaponPowers.DATA[weapon].burst.storm else nil
 			if raised then
-				storm(character, data, weapon, blow, at, raised)
+				local total = data.damage[blow.step] + WeaponPowers.burstDamage(weapon)
+				storm(character, data, weapon, blow, at, raised, total)
 				return
 			end
 			local size = Vector3.one * math.max((shot.blast or shot.radius) * 2, 4)
@@ -356,6 +464,7 @@ local function throw(
 end
 
 -- One click with `expected` (a Tool, or the character itself for bare hands), if the character still fights with it.
+local queued: { [Instance]: true } = setmetatable({}, { __mode = "k" }) :: any
 local function swing(character: Model, expected: Instance)
 	local key, data, name = held(character)
 	if not (key and data) or key ~= expected or not alive(character) or heldBack(character) then
@@ -364,9 +473,20 @@ local function swing(character: Model, expected: Instance)
 	local full = Powers.full(key, name)
 	local speed = Weapons.speed(character, data)
 	local step = Weapons.next(comboOf(key), data, os.clock(), SLACK, full, speed)
+	if not step and key ~= character and not queued[key] then
+		-- the client holds a Tool's early click until it may strike, and so must the server
+		local left = Weapons.busy(comboOf(key), data, os.clock(), speed)
+		if left < Weapons.EARLY then
+			queued[key] = true
+			task.delay(left, function()
+				queued[key] = nil
+				swing(character, expected)
+			end)
+		end
+	end
 	if step then
 		announce(character, name, step)
-		local strokes = Weapons.strokes(data, step, speed)
+		local strokes = Weapons.strokes(data, step, Weapons.pace(data, full, speed))
 		local blow: Blow = { step = step, full = full, struck = false }
 		if full then
 			blow.hold = strokes[#strokes] - strokes[1] + HOLD_MARGIN -- it hangs on the blade until the last cut lands
@@ -486,6 +606,7 @@ end
 
 function Combat.start()
 	Net.declare("Combat.Hit")
+	Net.declare("Combat.Storm")
 	Net.declare("Combat.Shot")
 	Net.on("Combat.Aim", { check = isWay, perSecond = 20 }, function(player: Player, way: Vector3)
 		aims[player] = { way = way.Unit, at = os.clock() }

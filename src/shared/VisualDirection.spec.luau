@@ -4,6 +4,13 @@ local VisualDirection = require(script.Parent.VisualDirection)
 
 return function()
 	local V = VisualDirection
+	local T = V.TIERS
+	assert(V.blades(T.Ultra, false) and V.blades(T.Ultra, true), "High draws the blades everywhere")
+	assert(V.blades(T.Balanced, false) and not V.blades(T.Balanced, true), "Balanced: no blades on touch")
+	assert(not V.blades(T.Performance, false) and not V.blades(T.Performance, true), "Low: no blades")
+	assert(V.treeCull(T.Ultra, true) == nil, "High keeps every tree")
+	assert(V.treeCull(T.Balanced, false) == nil and V.treeCull(T.Balanced, true) == V.TREE_CULL, "Balanced: touch only")
+	assert(V.treeCull(T.Performance, false) == V.TREE_CULL and V.TREE_CULL >= 250, "Low hides far trees")
 	assert(V.ENV_DIFFUSE > 0 and V.ENV_DIFFUSE <= 1, "diffuse scale in 0..1")
 	assert(V.ENV_SPECULAR > 0 and V.ENV_SPECULAR <= 1, "specular scale in 0..1")
 	assert(V.AMBIENT_SCALE > 0.3 and V.AMBIENT_SCALE <= 1, "ambient scale keeps some fill")

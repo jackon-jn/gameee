@@ -160,8 +160,11 @@ return function()
 				if stone.id == site.id then
 					local d = stone.at - site.at
 					found = math.abs(d.X) < site.half and math.abs(d.Y) < site.half
-					local boss = Bosses.MINI[WorldEventConfig.BOSS[site.id]]
-					local reach = WorldEventConfig.ARENA_RADIUS + WorldEventConfig.LEASH + boss.swipeRadius
+					local swipe = 0
+					for _, boss in WorldEventConfig.BOSSES[site.id] do
+						swipe = math.max(swipe, Bosses.MINI[boss].swipeRadius)
+					end
+					local reach = WorldEventConfig.ARENA_RADIUS + WorldEventConfig.LEASH + swipe
 					assert(d.Magnitude > reach + 5, `{site.id} waystone out of the boss's reach and swipe`)
 				end
 			end
