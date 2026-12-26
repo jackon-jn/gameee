@@ -37,6 +37,7 @@ return function()
 
 	-- bounds
 	assert(C.GAP >= 0.4, "no more than 3 flashes a second")
+	assert(C.GAP > C.ATTACKER_WINDOW, "one parry stops its attacker once, however often the blow hits")
 	for name, look: C.Look in C.LOOKS :: { [string]: C.Look } do
 		assert(look.sparks.touch < look.sparks.full, `{name}: phones draw fewer sparks`)
 		assert(look.sparks.full + look.afterimages <= C.STREAKS, `{name}: fits the pool`)

@@ -357,6 +357,21 @@ local function startClip(char: Model, name: string, step: number)
 	end
 end
 
+-- Which of the moments of its blow an attacker is in, and all of them. Only a full blade's stab and the moment it is torn
+-- out again count on their own, because they come before the cut; any other blow is in its last one.
+local function momentOf(s: CharState?, data: Weapons.Weapon, step: number): (number, { number })
+	local moments = Weapons.strokes(data, step)
+	local moment = #moments
+	if s and s.whole and step == data.hits then
+		for i, when in moments do
+			if math.abs(s.t - when) < math.abs(s.t - moments[moment]) then
+				moment = i
+			end
+		end
+	end
+	return moment, moments
+end
+
 -- Sparks, sound and (for the local attacker) hit-stop and shake where `target` was struck. `flows`: no hit-stop, because
 -- a summon goes on by the clock and a stopped fighter would fall behind it.
 local function hitFx(attacker: Model, target: Model, name: string, step: number, flows: boolean?)
@@ -374,16 +389,7 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number,
 	local away = if toward.Magnitude > 1e-3 then -toward.Unit else aRoot.CFrame.LookVector
 	local at = center - away * 0.4 + Vector3.new(0, 0.4, 0)
 	local s = states[attacker]
-	local moments = Weapons.strokes(data, step)
-	-- the full blade: its stab and the moment it is torn out again come before the cut
-	local moment = #moments
-	if s and s.whole and step == data.hits then
-		for i, when in moments do
-			if math.abs(s.t - when) < math.abs(s.t - moments[moment]) then
-				moment = i
-			end
-		end
-	end
+	local moment, moments = momentOf(s, data, step)
 	local stab = moment < #moments
 	local heavy = isHeavy(data, step) and not stab
 	local scale = tierScale()
@@ -600,6 +606,21 @@ function Combat.freeze(char: Model, seconds: number)
 end
 function Combat.frozen(char: Model): boolean
 	return os.clock() < (stillUntil[char] or 0)
+end
+
+-- For other systems: whether a hit may stop its attacker, by the rules of the hit-stop in `hitFx`: no stab, no shot, no
+-- extra hit of a passive (it has no hit-stop) and no blow that raises a summon.
+function Combat.stops(attacker: Model, name: string, step: number): boolean
+	local data, s = Weapons.DATA[name], states[attacker]
+	if not data or data.shots or not data.hitstop[step] then
+		return false
+	elseif data.bare then
+		return true
+	elseif not s or s.step ~= step or (data.summons and s.whole) then -- a summon strikes on after its blow is over
+		return false
+	end
+	local moment, moments = momentOf(s, data, step)
+	return moment == #moments
 end
 
 -- The sand of a Sun Spear in the hand: "calm", or "full" when the next hit is the Sandstorm.

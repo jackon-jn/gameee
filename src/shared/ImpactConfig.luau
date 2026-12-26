@@ -29,7 +29,7 @@ local DODGE: Look = {
 }
 ImpactConfig.LOOKS = { Parry = PARRY, Dodge = DODGE }
 
-ImpactConfig.GAP = 0.4 -- seconds before the same character shows another picture
+ImpactConfig.GAP = 0.4 -- seconds before the same character shows another picture or stands still again
 ImpactConfig.ATTACKER_WINDOW = 0.2 -- seconds after a parry in which Combat.Hit names who was parried
 ImpactConfig.CANVAS = 12 -- studs: the side of the billboard everything is drawn on
 ImpactConfig.STREAKS = 10 -- in the pool of one picture: sparks and afterimages together
