@@ -12,7 +12,7 @@ local Minimap = require(script.Parent.Minimap)
 local Moods = require(script.Parent.Ambience.Moods)
 local Palettes = require(script.Parent.Ambience.Palettes)
 local Theme = require(script.Parent.Parent.Theme)
-local depthAt = require(script.Parent.Parent.WaterDepth)
+local depthAt = require(ReplicatedStorage.Shared.WaterDepth)
 
 local GAUGE_SECONDS = 0.2
 local CARD = Vector2.new(148, 46)

@@ -22,6 +22,7 @@ type Piece = {
 	color: Color3?,
 	material: Enum.Material?,
 	bones: number?,
+	hand: string?, -- "left" or "right": only on that one of a pair (nil: on both)
 }
 
 local SAND = Color3.fromRGB(255, 158, 58)
@@ -100,7 +101,20 @@ local MODELS: { [string]: { Piece } } = {
 local built: { [string]: { MeshPart } } = {}
 local building: { [string]: boolean } = {}
 
-local function make(id: string, piece: Piece): MeshPart
+-- The pieces of `id` and the folder of their skins: here, or in its pack (client WeaponPacks, `Pieces` and `Skins`).
+local function modelOf(id: string): ({ Piece }?, Instance?)
+	if MODELS[id] then
+		return MODELS[id], script:FindFirstChild(id)
+	end
+	local pack = script.Parent.WeaponPacks:FindFirstChild(id)
+	local pieces = pack and pack:FindFirstChild("Pieces")
+	if not (pack and pieces) then
+		return nil, nil
+	end
+	return (require :: any)(pieces) :: { Piece }, pack:FindFirstChild("Skins")
+end
+
+local function make(piece: Piece, skins: Instance?): MeshPart
 	local part = AssetService:CreateMeshPartAsync(
 		Content.fromAssetId(piece.mesh),
 		{ CollisionFidelity = Enum.CollisionFidelity.Box }
@@ -108,8 +122,7 @@ local function make(id: string, piece: Piece): MeshPart
 	if piece.color then
 		part.Color, part.Material = piece.color, piece.material or Enum.Material.SmoothPlastic
 	else
-		local skins = script:FindFirstChild(id) :: Instance
-		local skin = skins:FindFirstChild(piece.name) :: Instance
+		local skin = (skins :: Instance):FindFirstChild(piece.name) :: Instance
 		skin:Clone().Parent = part
 	end
 	for i = 0, (piece.bones or 0) - 1 do
@@ -124,6 +137,7 @@ local function make(id: string, piece: Piece): MeshPart
 	part.Size *= scale
 	part.Transparency = piece.veil
 	part:SetAttribute("Veil", piece.veil)
+	part:SetAttribute("Hand", piece.hand)
 	part:SetAttribute("Middle", piece.middle * scale)
 	part.CanCollide, part.CanTouch, part.CanQuery, part.Massless = false, false, false, true
 	part.CastShadow = piece.color == nil and piece.name ~= "Tendrils"
@@ -140,16 +154,28 @@ function WeaponModels.load(id: string): boolean
 	while next(building) do -- one at a time, so two never fill the memory together
 		task.wait()
 	end
-	local model = MODELS[id]
+	local model, skins = modelOf(id)
 	if built[id] or not model then
 		return built[id] ~= nil
 	end
 	building[id] = true
 	local ok, result = pcall(function(): { MeshPart }
-		local parts = {}
-		for _, piece in model do
-			table.insert(parts, make(id, piece))
+		local parts: { MeshPart }, left, fault = {}, #model, nil :: any
+		for i, piece in model do -- all at once: one after the other took seconds after a cold start
+			task.spawn(function()
+				local made, part = pcall(make, piece, skins)
+				if made then
+					parts[i] = part
+				else
+					fault = part
+				end
+				left -= 1
+			end)
 		end
+		while left > 0 do
+			task.wait()
+		end
+		assert(not fault, fault)
 		ContentProvider:PreloadAsync(parts) -- a mesh is grey until its picture is there
 		return parts
 	end)
@@ -163,13 +189,13 @@ function WeaponModels.load(id: string): boolean
 end
 
 -- A copy of a loaded weapon (or `only` some of its pieces) welded to `root` at `offset`, inside a Model named "Look"
--- under `parent`.
+-- under `parent`. `only` as "left" or "right" leaves out the pieces of the other hand.
 function WeaponModels.attach(
 	id: string,
 	root: BasePart,
 	offset: CFrame,
 	parent: Instance,
-	only: { [string]: boolean }?
+	only: ({ [string]: boolean } | string)?
 ): Model?
 	local pieces = built[id]
 	if not pieces then
@@ -178,7 +204,11 @@ function WeaponModels.attach(
 	local look = Instance.new("Model")
 	look.Name = "Look"
 	for _, piece in pieces do
-		if only and not only[piece.Name] then
+		if type(only) == "table" and not only[piece.Name] then
+			continue
+		end
+		local hand = piece:GetAttribute("Hand")
+		if type(only) == "string" and hand and hand ~= only then
 			continue
 		end
 		local copy = piece:Clone()

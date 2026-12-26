@@ -4,10 +4,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local StarterPlayer = game:GetService("StarterPlayer")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
+local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
@@ -18,7 +18,8 @@ local Fx = require(script.Fx)
 local R6Pose = require(script.Parent.Parent.R6Pose)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Vortex = require(script.Vortex)
-local depthAt = require(script.Parent.Parent.WaterDepth)
+local depthAt = require(ReplicatedStorage.Shared.WaterDepth)
+local jumpAction = require(script.Parent.Parent.JumpAction)
 
 local TICK = 0.2
 local RANGE = 150 -- studs from the camera within which swimmers are posed
@@ -97,6 +98,7 @@ local function push(
 			or humanoid.SeatPart
 			or not root:IsDescendantOf(workspace)
 			or player:GetAttribute("Surfing") ~= nil
+			or player:GetAttribute("Riding") == true
 			or (here - at).Magnitude > SurfConfig.TELEPORT_JUMP
 		then
 			return stop()
@@ -186,19 +188,13 @@ local function onRing(ring: SwimConfig.Ring)
 	end
 end
 
--- The jump action of the engine's own controls: one Pressed per press of Space, the gamepad's A or the touch jump
--- button. JumpRequest repeats while held, so a quick double tap could not be told from one press.
 local function watchJump()
-	local at: Instance? = StarterPlayer
-	for _, name in { "PlayerModule", "InputContexts", "CharacterContext", "JumpAction" } do
-		at = at and at:WaitForChild(name, 10)
-	end
-	if not at or not at:IsA("InputAction") then
-		warn("OceanSwim: JumpAction not found, no spin dash")
+	local action = jumpAction()
+	if not action then
 		return
 	end
 	local lastPress = 0
-	at.Pressed:Connect(function()
+	action.Pressed:Connect(function()
 		local now = os.clock()
 		if now - lastPress <= SwimConfig.DOUBLE_TAP then
 			lastPress = 0
@@ -276,11 +272,14 @@ local function refresh(who: Player)
 		and who:GetAttribute("Surfing") == nil
 		and who:GetAttribute("Riding") ~= true
 		and character:GetAttribute("Ragdolled") == nil
-	local depth = if free then depthAt(at) else nil
+	local depth = if free or MountConfig.ridden(who) == "Water" then depthAt(at) else nil
 	-- another client's humanoid state is not to be relied on; the water around them is
-	local swims = if who == player
-		then free and humanoid:GetState() == Enum.HumanoidStateType.Swimming
-		else depth ~= nil and depth > SWIM_DEPTH
+	local swims = free
+		and (
+			if who == player
+				then humanoid:GetState() == Enum.HumanoidStateType.Swimming
+				else depth ~= nil and depth > SWIM_DEPTH
+		)
 	if swims ~= here.swims then
 		here.swims = swims
 		local speed = if swims then here.fall else velocity.Y
@@ -304,7 +303,7 @@ local function refresh(who: Player)
 		then 0
 		else math.sqrt(velocity.Y ^ 2 + 2 * workspace.Gravity * math.max(0, at.Y - here.surface))
 
-	local under = if swims and depth then depth - (head.Position.Y - at.Y) else 0
+	local under = if depth and (swims or not free) then depth - (head.Position.Y - at.Y) else 0
 	Fx.bubbles(head, if under > 0 then under else nil)
 	if os.clock() >= here.spinUntil then -- a pose begun now would cover the spin
 		setPose(

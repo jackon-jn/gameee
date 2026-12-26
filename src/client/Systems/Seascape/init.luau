@@ -47,7 +47,7 @@ local WHIRLPOOL: { { any } } = { -- radius, height above the ocean top (tenths o
 -- Jagged rim wedges: angle round the rift, height, yaw offset.
 local RIM = { { 0.2, 420, 0 }, { 1.5, 320, 0.4 }, { 2.7, 500, -0.3 }, { 3.9, 380, 0.2 }, { 5.2, 460, -0.5 } }
 local RIM_RADIUS = 520
-local RIM_COLOUR = Color3.fromRGB(62, 56, 76)
+local RIM_COLOUR = Color3.fromRGB(170, 122, 76) -- the plateau's sandstone: these crags are its view out to sea
 -- Broken columns: x, z, poke height out of the water, yaw, lean from vertical (radians).
 local RUINS = {
 	{ 4300, 400, 40, 0.3, 0.25 },

@@ -1,0 +1,88 @@
+{
+ "ClassName": "Folder",
+ "Children": [
+  {
+   "Name": "Body",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://76586838121450",
+    "MetalnessMapContent": "rbxassetid://76155098546197",
+    "RoughnessMapContent": "rbxassetid://133958629522271",
+    "NormalMapContent": "rbxassetid://124210617097144"
+   }
+  },
+  {
+   "Name": "WingR",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://76586838121450",
+    "MetalnessMapContent": "rbxassetid://76155098546197",
+    "RoughnessMapContent": "rbxassetid://133958629522271",
+    "NormalMapContent": "rbxassetid://124210617097144"
+   }
+  },
+  {
+   "Name": "WingL",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://76586838121450",
+    "MetalnessMapContent": "rbxassetid://76155098546197",
+    "RoughnessMapContent": "rbxassetid://133958629522271",
+    "NormalMapContent": "rbxassetid://124210617097144"
+   }
+  },
+  {
+   "Name": "Post",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://76586838121450",
+    "MetalnessMapContent": "rbxassetid://76155098546197",
+    "RoughnessMapContent": "rbxassetid://133958629522271",
+    "NormalMapContent": "rbxassetid://124210617097144"
+   }
+  },
+  {
+   "Name": "GlassTop",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://128301180622354",
+    "EmissiveMaskContent": "rbxassetid://126063444594300",
+    "EmissiveStrength": 1.2,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "GlassLow",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://128301180622354",
+    "EmissiveMaskContent": "rbxassetid://126063444594300",
+    "EmissiveStrength": 1.2,
+    "EmissiveTint": [
+     1,
+     1,
+     1
+    ]
+   }
+  },
+  {
+   "Name": "Wall",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://129422697314908"
+   }
+  },
+  {
+   "Name": "Surf",
+   "ClassName": "SurfaceAppearance",
+   "Properties": {
+    "ColorMapContent": "rbxassetid://129422697314908",
+    "Color": [0.25, 0.86, 1]
+   }
+  }
+ ]
+}

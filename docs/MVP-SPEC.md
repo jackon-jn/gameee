@@ -1700,35 +1700,35 @@ The Journal gets "Ores and wood" and "Herbs and poisons", read from the two save
 - A modified client can read a plant's species. It gains nothing but not being poisoned.
 - The server ignores a pick from outside the prompt's distance, a second pick of the same plant, an examine without a lit lantern or a campfire, and a tool forge whose materials are gone at the end.
 
-## Mount (#138, #184, #192)
+## Mount (#138, #184, #192, #221)
 
-A mount carries its rider across the world. Each one is a row of data; how it moves is one client file per kind: `Land` today, `Water` and `Air` with their own stages of #184. The rune stag is earned at the stable (Player attribute `MountUnlocked`, step 4 of the story). The horse is bought there for 500 gold and comes with four coats: black, white, brown and zebra.
+A mount carries its rider across the world. Each one is a row of data; how it moves is one client file per kind: `Land` and `Water` today, `Air` with its own stage of #184. The rune stag is earned at the stable (Player attribute `MountUnlocked`, step 4 of the story). The horse is bought there for 500 gold and comes with four coats: black, white, brown and zebra. The shark, the first sea mount, comes with the sea chest in the Marginalia (`SeaLayout.SHARK_CHEST`): opening it, now or in an older save, sets Player attribute `SharkUnlocked`.
 
 ### Numbers and where they live
 
 `Shared.MountConfig`: `MOUNTS`, one row per mount (kind, what unlocks it, trot, gallop, turning, jump, seat height, sounds, skins), and what every mount shares (the slope it climbs, ranges, the wait). The stag trots at 30 and gallops at 52; the horse trots at 30, gallops at 55 and turns wider at a gallop. `Shared.MountGuard`: how the server judges a ride.
 
-A new mount of a kind that exists is one row in `MOUNTS` and a look for each of its skins: an `Ecosystem.LOOK` recipe, which an EcoKit model of the same name replaces, or a `coat`, a picture on the one skinned horse mesh (`art/mounts/horse.py` makes the mesh, the pictures and `Shared.HorseBones`; `Systems/Mount/Horse` poses its bones on each client). A new coat is one picture and one row. No land mount reaches the surfing sword's 58 (spec).
+A new mount of a kind that exists is one row in `MOUNTS` and a look for each of its skins: an `Ecosystem.LOOK` recipe, which an EcoKit model of the same name replaces, or a `coat`, a picture on the one skinned horse mesh (`art/mounts/horse.py` makes the mesh, the pictures and `Shared.HorseBones`; `Systems/Mount/Horse` poses its bones on each client). A new coat is one picture and one row. No land mount reaches the surfing sword's 58 (spec); a sea mount may pass it, because it leaves the water only in a leap. The shark swims at 40 and races at 78. `Shared.WaterDepth` says for client and server alike where there is water.
 
 ### Remotes
 
 | Remote | Way | Payload | Server checks |
 |---|---|---|---|
-| `Mount.Call` | toServer | none | owns a mount (the row's unlock attribute, or `Mounts.owned`), alive, not surfing, swimming, seated or ragdolled, 3 s since the last call, 10 s after a mount was taken away. Calls the selected mount to the player's side, or sends away one that waits within 16 studs |
+| `Mount.Call` | toServer | none | owns a mount (the row's unlock attribute, or `Mounts.owned`), alive, not surfing, seated or ragdolled, nor swimming for a land mount, 3 s since the last call, 10 s after a mount was taken away. Calls the selected mount to the player's side, or sends away one that waits within 16 studs. In or on water at least 4 studs deep it calls the sea mount the player owns, and nothing without one |
 | `Mount.Ride` | toServer | boolean | true: the player's own mount is called and within 16 studs, and the checks above. false: always |
-| `Mount.Rear` | toServer | none | riding, and 2.5 s since the last rear. Stamps Player attribute `MountRear` with the server time, which the other clients play |
+| `Mount.Rear` | toServer | none | riding a land mount, and 2.5 s since the last rear. Stamps Player attribute `MountRear` with the server time, which the other clients play |
 | `Mount.Buy` | toServer | mount id | the mount exists, has a price and is not owned; not riding; within 24 studs of a `MountStable` part; the gold is there. Takes the gold once, then adds the mount, chooses it and saves it |
 | `Mount.Choose` | toServer | mount id, skin id | the mount is owned and has that skin; not riding; within 24 studs of a `MountStable` part |
 | `Mount.Stable` | toClient | what the player owns, a line to show, whether to open the window | |
 
 ### Saved data
 
-`Mounts` = `{ owned: {[id]: true}, selected: id, skins: {[id]: skin} }`, written only by the Mount server. An id or skin that no longer exists falls back to an owned mount and to the row's own default skin.
+`Mounts` = `{ owned: {[id]: true}, selected: id, skins: {[id]: skin} }`, written only by the Mount server. `selected` is a land mount; the sea mount is the one the player owns (a choice between several comes with the second one). An id or skin that no longer exists falls back to an owned mount and to the row's own default skin.
 
 ### Rules
 
 - `Y` calls the mount to the player's side; a prompt only its owner sees ("Ride", T) mounts. It waits 60 s, or until its owner is 120 studs away.
-- While riding, Player attribute `Riding` is true. `MountId` and `MountSkin` say on what and, on foot, what a call would bring (absent while the player owns no mount). The server writes all three, `Riding` last. Every client draws that mount under the player, hung from the rider's root by a `Motor6D`, and seats the figure. Systems that only care whether someone rides read `Riding` alone.
+- While riding, Player attribute `Riding` is true. `MountId` and `MountSkin` say on what and, on foot, what a call would bring (absent while the player owns no mount). `SeaMount` says what a call at sea would bring. The server writes all three, `Riding` last. Every client draws that mount under the player, hung from the rider's root by a `Motor6D`, and seats the figure. Systems that only care whether someone rides read `Riding` alone.
 - While riding: Shift gallops, Space jumps, E rears (land mounts, on the ground, standing still for 1.4 s), holding R looks back, Q or Y gets off. Abilities are off while riding, on the client and the server, so Q, E and R are free then; on foot they are ability keys again.
 - The stable has one prompt per player: the story's "Claim rune stag" while step 4 waits for it, else "Mounts", which opens the window.
 - Hoofbeats follow the feet and take the floor's own step sounds. A mount more than 150 studs from the camera has no dust, sound or leg movement; past 350 it is not drawn.
@@ -1736,11 +1736,21 @@ A new mount of a kind that exists is one row in `MOUNTS` and a look for each of 
 - Allowed in the hub: it is no faster than sprinting there feels, and it has no weapon.
 - Abuse: position is the client's, so four times a second the server compares it with the mount's own row. Ground covered may not outrun the gallop (15% slack, and up to 2 s of it saved up for a network stall), and a land mount may not be higher above its last footing than its jump, or the crest of the steepest ground it climbs, can throw it; the realms' lifts and the wind columns count as footing. A rider who breaks either is put back where they last were in order, and that is a strike; at the third the mount is taken away for 10 s. 30 s of riding in order clear the strikes; getting off and on does not. A jump too far to be a stall is a teleport and only ends the ride; within 30 s of being put back it costs the 10 s too. Not caught: gliding level through the air, stepping up onto a roof (it is ground), a Blink of up to 60 studs, and anything done on foot. Riding adds no damage, drop or reward.
 
+### Water mounts
+
+- **Surface.** The shark's back stands out of the water and its rider with it. Shift races. Space leaps (about 12 studs high). It bobs a little when it stands still.
+- **Dive.** Holding `C` (gamepad X, on touch the "Dive" button) goes down at 34 studs a second, and holding Space goes up. With neither held it keeps its depth. Reaching the surface with Space held is a breach: it leaps as from the surface. It stays 3 studs over the floor, and rock, islands and wrecks stop it.
+- **Depth is the diver's risk.** The rider's 60 s of breath count under water as a swimmer's do. On the surface sea monsters leave the rider alone, as they leave a boat; a diver is bitten.
+- **Shallows.** Where less than 4 studs of water are ahead or under it, the ride ends and the rider is let off at walking speed ("Too shallow for the shark"). At the world's edge it stops, as the surfing page does.
+- **Getting off at sea** leaves the shark waiting beside the rider: on the surface, also from a leap, or at the diver's depth from a dive, where the diver can reach it. Where there is no deep water it does not wait.
+- **Abuse.** The server judges the race speed and the leap as for a land mount, with water as the footing. In water there is no height limit but the surface. Out of the water for more than 2 s ends the ride, so a shark cannot be ridden over land or held in the air. Breath and monsters judge the position, not the ride.
+- **Look.** Every client draws the shark, its tail beat by its speed, its foam wake at the surface, a splash where it goes in or out, and a trail of bubbles under water. The distances of the land mounts apply: past 150 studs no effects or motion, past 350 not drawn.
+
 ### Screens (client `Mount`)
 
 - The stable's window: a row per mount with its coats (owned, the chosen one in gold), its price, or how it is earned, and the player's gold.
 - On touch, a button with the mount's name in the touch row calls it and reads "Ride" while it waits; it then gets on.
-- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and the mount's button stand on foot: gallop (tap on, tap off), look back (held) and get off, and a fourth on the skill arc, where the hidden ability circles stand on foot: rear. Roblox's jump button jumps. Wind streaks from 85% of full speed, and one shock ring when the mount reaches it; neither with reduced motion. The camera widens a little at a gallop.
+- A key bar at the bottom centre while riding; on touch, three buttons in the touch row, where Dash, Surf and the mount's button stand on foot: gallop (tap on, tap off), look back (held) and get off, and a fourth on the skill arc, where the hidden ability circles stand on foot: rear. Roblox's jump button jumps. A sea mount has "Dive" (held) where rear stands, its keys read race, leap, dive, look back and get off, and in deep water the call button carries the shark's name. Wind streaks from 85% of full speed, and one shock ring when the mount reaches it; neither with reduced motion. The camera widens a little at a gallop.
 
 ## Ocean swim (#138)
 

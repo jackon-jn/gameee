@@ -34,13 +34,14 @@ export type Ride = {
 	vy: number,
 	onGround: boolean,
 	hopping: boolean,
+	diving: boolean, -- a sea mount under the surface
 	rearing: number, -- os.clock until which it stands on its hind legs
 	lastPos: Vector3,
 	charactersAt: number,
 	conns: { RBXScriptConnection },
 }
--- What the rider holds. `stopped`: a menu or a scene has the keys.
-export type Held = { gallop: boolean, lookBack: boolean, stopped: boolean }
+-- What the rider holds. `dive` and `rise` steer a sea mount; `stopped`: a menu or a scene has the keys.
+export type Held = { gallop: boolean, lookBack: boolean, dive: boolean, rise: boolean, stopped: boolean }
 
 local water = RaycastParams.new()
 water.FilterType = Enum.RaycastFilterType.Include
@@ -49,6 +50,32 @@ water.FilterDescendantsInstances = { workspace.Terrain }
 local function flat(v: Vector3): Vector3
 	local f = Vector3.new(v.X, 0, v.Z)
 	return if f.Magnitude > 0.01 then f.Unit else Vector3.zero
+end
+
+-- Where the rider steers to, or zero. Looking back, the mount holds its line.
+function Land.wish(r: Ride, held: Held): Vector3
+	local move = r.hum.MoveDirection
+	if held.stopped or os.clock() < r.rearing or move.Magnitude < 0.1 then
+		return Vector3.zero
+	end
+	return if held.lookBack then r.heading else flat(move)
+end
+
+-- Pulls up at a wall met head-on, with the nose just short of it, and slides along any other.
+function Land.meet(r: Ride, wall: RaycastResult, nose: number)
+	if -wall.Normal:Dot(r.heading) > HEAD_ON then
+		r.speed = math.min(r.speed, math.max(0, wall.Distance - nose) / BRAKE)
+	else
+		local slide = flat(r.heading - wall.Normal * r.heading:Dot(wall.Normal))
+		r.heading = if slide == Vector3.zero then r.heading else slide
+	end
+end
+
+function Land.leap(r: Ride)
+	r.onGround, r.hopping = false, true
+	r.vy = r.row.jump
+	local cry = r.row.sounds.jump
+	Sounds.play(cry, r.root, AudioMix.CUES[cry].volume / 2)
 end
 
 -- The wall ahead, or nil. Each height looks twice, a stud apart: a stair's upper look goes deeper, a wall's does not.
@@ -90,11 +117,8 @@ function Land.step(r: Ride, held: Held, dt: number): string?
 	end
 	r.onGround = gap <= 1.5 and not r.hopping
 
-	-- where to: looking back, the mount holds its line
 	local was = r.heading
-	local move = r.hum.MoveDirection
-	local still = held.stopped or os.clock() < r.rearing or move.Magnitude < 0.1
-	local wish = if still then Vector3.zero elseif held.lookBack then was else flat(move)
+	local wish = Land.wish(r, held)
 	if r.onGround then
 		local wanted = if wish == Vector3.zero then 0 else MountConfig.topSpeed(row, held.gallop)
 		r.speed = MountConfig.nextSpeed(row, r.speed, wanted, dt)
@@ -103,12 +127,7 @@ function Land.step(r: Ride, held: Held, dt: number): string?
 
 	local wall = wallAhead(r, pos, NOSE + r.speed * BRAKE)
 	if wall then
-		if -wall.Normal:Dot(r.heading) > HEAD_ON then -- pull up with the nose just short of it
-			r.speed = math.min(r.speed, math.max(0, wall.Distance - NOSE) / BRAKE)
-		else -- along it
-			local slide = flat(r.heading - wall.Normal * r.heading:Dot(wall.Normal))
-			r.heading = if slide == Vector3.zero then r.heading else slide
-		end
+		Land.meet(r, wall, NOSE)
 	end
 
 	local climb: number
@@ -149,10 +168,7 @@ end
 
 function Land.jump(r: Ride)
 	if r.onGround and os.clock() >= r.rearing then
-		r.onGround, r.hopping = false, true
-		r.vy = r.row.jump
-		local cry = r.row.sounds.jump
-		Sounds.play(cry, r.root, AudioMix.CUES[cry].volume / 2)
+		Land.leap(r)
 	end
 end
 

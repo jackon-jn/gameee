@@ -5,6 +5,7 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local Realms = require(ReplicatedStorage.Shared.Realms)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
@@ -60,6 +61,13 @@ local function onChanged()
 			for _, chest in SeaLayout.CHESTS do
 				if chest.id == id and ready then
 					Banners.toast("Sea chest", `+{chest.gold} gold`, Theme.GOLD)
+					if id == SeaLayout.SHARK_CHEST then
+						Banners.toast(
+							`{MountConfig.MOUNTS.Shark.name} found`,
+							"Call it with Y in deep water",
+							Theme.GOLD
+						)
+					end
 					Sounds.play("Reveal")
 				end
 			end

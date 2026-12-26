@@ -7,7 +7,7 @@ local MountConfig = {}
 export type Mount = {
 	name: string, -- on the prompt
 	short: string, -- on the touch button, and in lower case in toasts
-	kind: "Land", -- the client file that moves it (src/client/Systems/Mount/<kind>.luau)
+	kind: "Land" | "Water", -- the client file that moves it (src/client/Systems/Mount/<kind>.luau)
 	unlock: string?, -- Player attribute that grants it; nil = only the save's `owned` does
 	price: number?, -- gold at the stable; nil = not for sale
 	trot: number, -- studs a second (a runner outside the hub does 16 to 26)
@@ -16,8 +16,9 @@ export type Mount = {
 	turnRate: number, -- radians a second at a trot
 	gallopTurn: number, -- share of that turn rate at a full gallop
 	jump: number, -- upward studs a second
-	seat: number, -- studs from the ground to the rider's root (the client seats the legs on the back)
-	sounds: { call: string, jump: string, rear: string }, -- Sounds ids
+	dive: number?, -- sea mounts: studs a second down and up under water
+	seat: number, -- studs from the ground, or from a sea mount's water line, to the rider's root
+	sounds: { call: string, jump: string, rear: string? }, -- Sounds ids
 	-- One of the two: look = a key of Ecosystem.LOOK, which Ecosystem.Visuals builds; coat = an image on the horse mesh.
 	skins: { [string]: { look: string?, coat: string? } },
 	skin: string, -- worn until another is chosen
@@ -62,6 +63,23 @@ MountConfig.MOUNTS = {
 		},
 		skin = "Brown",
 	},
+	Shark = {
+		name = "Inkfin shark",
+		short = "Shark",
+		kind = "Water",
+		unlock = "SharkUnlocked", -- SeaTreasure sets it for the chest SeaLayout.SHARK_CHEST
+		trot = 40,
+		gallop = 78, -- a page surfs at 58, a boat sails at 46
+		accel = 45,
+		turnRate = 2.4,
+		gallopTurn = 0.6,
+		jump = 70,
+		dive = 34,
+		seat = 2.8, -- over 1.5: sea monsters bite what is lower (SeaMonsterData.swims)
+		sounds = { call = "Splash", jump = "Splash" },
+		skins = { Ink = { coat = "rbxassetid://134449412474258" } },
+		skin = "Ink",
+	},
 } :: { [string]: Mount }
 MountConfig.DEFAULT = "Stag"
 
@@ -79,6 +97,7 @@ MountConfig.SERVER_RANGE = 16 -- what the server accepts (prompt reach + slack)
 MountConfig.DRAW_RANGE = 350 -- studs from the camera within which other riders' mounts are drawn
 MountConfig.DETAIL_RANGE = 150 -- and within which their legs move, kick up dust and sound
 MountConfig.STABLE_RANGE = 24 -- studs from the stable's prompt within which the server sells and changes mounts
+MountConfig.WATER_DEPTH = 4 -- studs of water a sea mount needs under its water line
 MountConfig.REAR_TIME = 1.4 -- seconds a mount stands on its hind legs
 MountConfig.REAR_COOLDOWN = 2.5 -- seconds from one rear to the next
 
@@ -104,12 +123,17 @@ function MountConfig.refuse(saved: Saved, id: string, granted: (attribute: strin
 	return nil
 end
 
--- The mount and skin a player calls: the one they selected, else the first they own; nil when they own none.
-function MountConfig.chosen(saved: Saved, granted: (attribute: string) -> boolean): (string?, string?)
-	local id: string? = if MountConfig.owns(saved, saved.selected, granted) then saved.selected else nil
+-- The mount and skin a player calls, at sea or elsewhere: the one they selected, else the first they own of those that
+-- can come there; nil when they own none.
+-- shortcut: `selected` is a land mount, save a second choice when there is a second sea mount to choose from.
+function MountConfig.chosen(saved: Saved, granted: (attribute: string) -> boolean, sea: boolean): (string?, string?)
+	local function comes(id: string): boolean
+		return MountConfig.owns(saved, id, granted) and (MountConfig.MOUNTS[id].kind == "Water") == sea
+	end
+	local id: string? = if comes(saved.selected) then saved.selected else nil
 	if not id then
 		for other in MountConfig.MOUNTS do
-			if MountConfig.owns(saved, other, granted) and (not id or other < id) then
+			if comes(other) and (not id or other < id) then
 				id = other
 			end
 		end
@@ -137,6 +161,13 @@ end
 function MountConfig.maxTurn(row: Mount, speed: number, dt: number): number
 	local share = math.clamp(speed / row.gallop, 0, 1)
 	return row.turnRate * (1 - (1 - row.gallopTurn) * share) * dt
+end
+
+-- The kind of mount a player rides now, or nil on foot.
+function MountConfig.ridden(player: Player): string?
+	local id = if player:GetAttribute("Riding") == true then player:GetAttribute("MountId") else nil
+	local row = MountConfig.MOUNTS[id :: any]
+	return row and row.kind
 end
 
 return MountConfig
