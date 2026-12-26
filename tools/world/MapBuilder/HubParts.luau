@@ -176,6 +176,7 @@ function P.sparks(part: BasePart)
 	e.EmissionDirection = Enum.NormalId.Top
 	e.SpreadAngle = Vector2.new(25, 25)
 	e.Parent = part
+	part:AddTag("StandingFx") -- client Rays runs only the nearest few on a phone
 end
 
 -- Small text sign on a part's front (-Z) face.

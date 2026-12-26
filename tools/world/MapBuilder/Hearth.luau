@@ -2,7 +2,8 @@
 -- Cel flame fire and two-layer lights for the map builders and the WorldHearth pass (numbers: Shared.VisualDirection
 -- FIRE and FILL_LIGHT, flame colour: Shared.GlowConfig.FLAME).
 --   Hearth.flame(part, size)  three looping cel flipbook layers (core, flame, smoke) on an attachment at the part's
---                             centre, sized like a legacy Fire of that Size; re-running replaces them
+--                             centre, sized like a legacy Fire of that Size; re-running replaces them. The part is
+--                             tagged StandingFx: client Rays runs only the nearest few of those on a phone
 --   Hearth.fill(light)        makes a PointLight the short bright core of a two-layer light and adds a wide, dim,
 --                             shadowless FillLight sibling with the same colour; a second call does nothing
 local RS = game:GetService("ReplicatedStorage")
@@ -86,6 +87,7 @@ function Hearth.flame(part: BasePart, size: number, tint: Color3?)
 	smoke.Parent = at
 
 	at.Parent = part
+	part:AddTag("StandingFx")
 end
 
 function Hearth.fill(light: PointLight): PointLight?

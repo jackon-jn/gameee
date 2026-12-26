@@ -23,6 +23,7 @@ WeatherConfig.RATES = {
 	Blizzard = { drops = 0, flakes = 110, splashes = 0, mist = 6 }, -- Storm on cold ground
 } :: { [string]: Rates }
 
+WeatherConfig.BLEND_SECONDS = 6 -- one weather fades into the next
 WeatherConfig.TOUCH_SCALE = 0.28 -- a phone never emits more than this share, whatever its tier
 WeatherConfig.MAX_PC, WeatherConfig.MAX_PHONE = 400, 100 -- the brief's caps, checked by the spec
 
