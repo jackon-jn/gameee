@@ -166,8 +166,8 @@ trees 70k, landmarks 60k, props 30k. They are ceilings, not shares to fill: char
 about 60k, so the five together stay under 440k in any one view.
 
 S3 measures, with one script (`tools/perf/measure.luau`) that every session may run. In Play mode, never in Edit mode, at
-the same five camera points before and after: the first arrival on the hill, the capital plaza, the finished street, the
-meadow outside the west gate, the Noctis road.
+the same six camera points before and after: the first arrival on the hill, the hill looking west over the catacombs, the
+capital plaza, the finished street, the meadow outside the west gate, the Noctis road.
 Each row states device, tier, triangles, draw calls, FPS and memory. A number from a PC in phone emulation is labelled so;
 it proves triangles, not phone FPS.
 
