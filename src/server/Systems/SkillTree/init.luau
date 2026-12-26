@@ -24,6 +24,9 @@ function SkillTree.has(player: Player, id: string): boolean
 	return data ~= nil and table.find(data.SkillTree.taken, id) ~= nil
 end
 
+-- Here and not in start(): its rule for a landing blow must come before the one that saves a dying fighter (Cast.start).
+require(script.Effects)(SkillTree.has)
+
 local function publish(player: Player, tree: Rules.Saved)
 	player:SetAttribute("SkillNodes", table.concat(tree.taken, ","))
 	player:SetAttribute("SkillResetFree", not tree.freeUsed)
@@ -51,14 +54,16 @@ function SkillTree.start()
 		publish(player, data.SkillTree)
 	end)
 
-	Harm.onDealt(function(attacker, target)
+	local function blow(attacker: Model?, target: Model)
 		for _, side in { attacker and Harm.master(attacker), target } do
 			local player = Players:GetPlayerFromCharacter(side)
 			if player then
 				task.spawn(fight, player)
 			end
 		end
-	end)
+	end
+	Harm.onDealt(blow)
+	Harm.onParry(blow)
 	Players.PlayerRemoving:Connect(function(player)
 		fightEnds[player] = nil
 	end)
