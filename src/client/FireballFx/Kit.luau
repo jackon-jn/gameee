@@ -128,6 +128,7 @@ local SOUNDS: { [string]: { Variant } } = {
 	sand_wind = { { 123812440037767, 0.4, 0.8, 0.84, 5, 0 } }, -- a loop
 	sand_rumble = { { 9125893431, 1, 0.9, 0.96, 2.7, 0.5 } }, -- what comes down again afterwards
 	sand_strike = { { 101966110139059, 0.45, 0.88, 0.94, 1.4, 0.1 } },
+	sand_glass = { { 77897897178502, 1.05, 0.88, 0.92, 3.4, 0.04 } }, -- the hourglass of its block breaks
 	soul_block = {
 		{ 92188315735827, 0.5, 0.8, 0.86, 0.75, 0.03 },
 		{ 645750958, 0.35, 0.78, 0.84, 0.6, 0.08 },

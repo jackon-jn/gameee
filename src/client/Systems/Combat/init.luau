@@ -711,7 +711,7 @@ local function onGuard(char: Model, s: CharState)
 		if pack and held and pack.block then
 			pack.block(held, kind, mine)
 		else
-			WeaponFx.block.hit(s.name, root, kind, tierScale(), mine)
+			WeaponFx.block.hit(s.name, char, root, kind, tierScale())
 		end
 	end
 	if mine then
@@ -865,8 +865,8 @@ function Combat.bodyPose(
 			local pack, held = packOf(char)
 			if pack and held and pack.raise then
 				pack.raise(held)
-			else
-				WeaponFx.block.raise(root)
+			elseif s.name then
+				WeaponFx.block.raise(s.name, char, root)
 			end
 			if pack and held and pack.voice and pack.voice.raise then
 				pack.voice.raise(held)

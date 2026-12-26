@@ -224,6 +224,7 @@ The same rule as above for the uploads of other users. The ones marked PSE are f
 | Sand rises in the first draw (`sand_rise`) | 138478996666049 |
 | Stones come down (`sand_rumble`) | PSE 9125893431 |
 | The giant spear lands (`sand_strike`) | 101966110139059 |
+| The hourglass of the block breaks (`sand_glass`) | 77897897178502 |
 
 ### Dawnbreaker
 
