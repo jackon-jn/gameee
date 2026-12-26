@@ -20,6 +20,7 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
+local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
@@ -387,6 +388,7 @@ function Ambience.start()
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
 	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
 	local seaWeight = 0 -- the same, for the coast
+	local plateauWeight = 0 -- the same, for the sandstone plateau
 	local capitalWeight, townWeight = 0, 0 -- the same, for the capital and for every lantern town (Moods.capital)
 	local realmFx: { [string]: ParticleEmitter } = {}
 	local realmParts: { Part } = {}
@@ -615,6 +617,13 @@ function Ambience.start()
 		if seaWeight > 0.001 then
 			look = Moods.apply(look, "Sea", seaWeight)
 		end
+		-- rain, storm, fog, snow and starfall look the same here as everywhere else
+		local clearSky = math.max(0, 1 - rain - weights.Storm - weights.Fog - weights.Snow - weights.Starfall)
+		local plateau = PlateauLayout.weight(camPos.X, camPos.Z) * clearSky
+		plateauWeight += math.clamp(plateau - plateauWeight, -zoneStep, zoneStep)
+		if plateauWeight > 0.001 then
+			look = Moods.apply(look, "Plateau", plateauWeight)
+		end
 		local lair = 0
 		if camPos.Y > WorldLayout.UNDER_Y / 2 then -- overworld only: the Crimson Mire cave lies under Thornmaw's home
 			local camXZ = Vector2.new(camPos.X, camPos.Z)
@@ -690,9 +699,19 @@ function Ambience.start()
 		local paint = math.round(eclipseWeight * 20) / 20
 		if paint ~= grassPaint then
 			grassPaint = paint
-			workspace.Terrain:SetMaterialColor(
-				Enum.Material.Grass,
-				VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
+			local terrain: any = workspace.Terrain
+			local color = VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
+			terrain:SetMaterialColor(Enum.Material.Grass, color)
+			-- Quality may hold these two slots on LeafyGrass (no blades): each keeps the material it has now.
+			-- Grass's colour reaches neither the default slot then, nor the arrival view's lime slot at all.
+			local slot = VisualDirection.DEFAULT_GRASS_SLOT
+			terrain:SetMaterialSlot(slot, terrain:GetMaterialSlot(slot), "", color)
+			local lime = VisualDirection.ARRIVAL_GRASS_SLOT
+			terrain:SetMaterialSlot(
+				lime,
+				terrain:GetMaterialSlot(lime),
+				"",
+				VisualDirection.ARRIVAL_GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
 			)
 		end
 		if eclipsed then
@@ -720,11 +739,15 @@ function Ambience.start()
 		local open = openAir(camPos)
 
 		local floor = FLOOR:Lerp(VisualDirection.WET_NIGHT_FLOOR, Moods.nightAt(clockTime) * wet * ground)
+		-- a wet night keeps its own floor above, and the eclipse its own red
+		local nightFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * (1 - wet) * (1 - eclipseWeight)
+		floor = floor:Lerp(LightingPresetConfig.NIGHT_FLOOR, nightFill)
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient, floor), skyFill)
 		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor, floor), skyFill)
 		Lighting.Brightness = look.brightness
 		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet * ground * (1 - eclipseWeight)))
 		Lighting.ExposureCompensation = look.exposure
+			+ math.max(0, LightingPresetConfig.NIGHT_EXPOSURE - look.exposure) * nightFill * skyFill
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
 		-- the clear foreground belongs to thin daytime haze; thick fog (lairs, fog weather) starts at the camera

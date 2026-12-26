@@ -782,14 +782,19 @@ return function(Kit: any, mode: string, flag: number?): string
 	local function sightMode(fix: boolean): string
 		local landmarks = area:FindFirstChild("Landmarks")
 		local dress = area:FindFirstChild("KitDress")
-		local villages = dress and dress:FindFirstChild("Ruins") -- ruin arches, village wells and cottages
+		local villages = dress and dress:FindFirstChild("Ruins") -- ruin arches
 		local viaducts = area:FindFirstChild("Viaducts")
 		local deckParams = RaycastParams.new()
 		deckParams.FilterType = Enum.RaycastFilterType.Include
 		deckParams.FilterDescendantsInstances = { viaducts }
 		local function objects(): { { pos: Vector3, top: Vector3, name: string, r: number } }
 			local list = {}
-			for _, folder in { landmarks, poiRoot, wkRoot, villages } do
+			local folders = { landmarks, poiRoot, wkRoot, villages }
+			for _, name in { "Millbrook", "Ashford", "Pinehollow", "Riverbend" } do
+				local village = (workspace :: any).Map:FindFirstChild(name)
+				table.insert(folders, village and village:FindFirstChild("Grey"))
+			end
+			for _, folder in folders do
 				if folder then
 					for _, m in folder:GetChildren() do
 						if m:IsA("Model") then

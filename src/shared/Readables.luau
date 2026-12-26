@@ -9,6 +9,25 @@ export type Page = { action: string, title: string, lines: { string }, grant: st
 Readables.GRANTS = { ShrineWindSlash = true } :: { [string]: boolean }
 
 Readables.PAGES = {
+	PlateauGate = {
+		action = "Read",
+		title = "Cut into the Leaning Stone",
+		lines = {
+			"Water east: follow the pale sand and keep it under your feet.",
+			"Where it forks under the arch, the chest side gets the morning shade.",
+		},
+		lore = true,
+	},
+	PlateauCistern = {
+		action = "Read",
+		title = "Scratched on the Cistern Rim",
+		lines = {
+			"Five rope marks on the north side, each worn two fingers deep.",
+			"Under them a count in short strokes: forty-one days below the third course.",
+			"And smaller: the pool up the river bed never once went dry.",
+		},
+		lore = true,
+	},
 	NarratorBook = {
 		action = "Read",
 		title = "The Narrator's Book",

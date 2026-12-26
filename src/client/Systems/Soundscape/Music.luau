@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
+local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
@@ -90,6 +91,10 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 		capital = inCapital and CloudAtmosphereConfig.groundShare(at.Y) > 0.5, -- not on the sky isles above
 		night = night,
 	})
+	-- the plateau at night is wind only; a fight or a tavern still has its music
+	if night and not bossNear and PlateauLayout.weight(at.X, at.Z) > 0.5 then
+		wanted = nil
+	end
 	if wanted then
 		track(wanted, folder)
 	end

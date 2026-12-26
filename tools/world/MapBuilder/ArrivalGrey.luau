@@ -1,0 +1,670 @@
+--!strict
+-- The first walk, finished looks: the west gate and its wall, the clock tower, the stone arch, the lake's bridge, the
+-- market street, the cart and the signpost. Ground read by raycast. Run MapBuilder("ArrivalGrey"); it rebuilds Workspace.Map.ArrivalPlan.Grey and touches nothing else.
+local P = require(script.Parent.HubParts)
+
+local V3 = Vector3.new
+local C = Color3.fromRGB
+
+type Finish = { look: string, tones: { Color3 } }
+-- The capital's painted materials. The tints keep the wall warmer and darker than the Book Tower and the clock tower.
+local STONE: Finish = { look = "CastleAshlar", tones = { C(222, 206, 184), C(214, 199, 178), C(228, 211, 188) } }
+local DRESSED: Finish = { look = "CastleAshlar", tones = { C(255, 244, 226), C(246, 235, 216) } }
+local MENDED: Finish = { look = "CastleAshlar", tones = { C(255, 222, 168), C(250, 212, 160) } }
+local DEEP: Finish = { look = "CastleAshlar", tones = { C(164, 142, 122) } } -- every second stone of the gate's arch
+local PALE: Finish = { look = "HMarble", tones = { C(255, 250, 240) } }
+local PAVING: Finish = { look = "PlazaPaving", tones = { C(222, 220, 216), C(214, 211, 206) } }
+local SLATE: Finish = { look = "SlateRoof", tones = { C(255, 255, 255) } }
+local VERDIGRIS: Finish = { look = "CreamPlaster", tones = { C(108, 196, 170) } } -- its map is smooth, like old copper
+local TIMBER: Finish = { look = "DarkTimber", tones = { C(255, 255, 255), C(236, 226, 218) } }
+local PLANK: Finish = { look = "WoodPlanks", tones = { C(236, 214, 190), C(222, 200, 178) } }
+local IRON: Finish = { look = "Iron", tones = { C(84, 82, 84) } }
+local BRONZE: Finish = { look = "Iron", tones = { C(255, 190, 112) } }
+local DIAL: Finish = { look = "CreamPlaster", tones = { C(255, 252, 242) } }
+local DARK: Finish = { look = "NightStone", tones = { C(46, 40, 44) } }
+local IVY: Finish = { look = "Moss", tones = { C(88, 114, 58), C(74, 100, 52), C(100, 124, 62) } }
+local CRIMSON: Finish = { look = "Cloth", tones = { C(150, 40, 46) } }
+local IVORY: Finish = { look = "Cloth", tones = { C(234, 224, 198) } }
+
+return function(Kit: any): string
+	local H = Kit.shared("HubLayout")
+	local Glow = Kit.shared("GlowConfig")
+	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
+	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
+	local folder = Kit.folder(Kit.area("ArrivalPlan", "jackon-jn"), "Grey")
+	Kit.clear(folder)
+
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	params.IgnoreWater = true
+	local function ground(x: number, z: number): Vector3
+		local hit = workspace:Raycast(V3(x, 600, z), V3(0, -900, 0), params)
+		return V3(x, if hit then hit.Position.Y else 0, z)
+	end
+
+	local into: Instance = folder -- the slot model being built
+	local count = 0
+	local function paint(part: BasePart, finish: Finish): BasePart
+		Kit.apply(part, finish.look)
+		part.CanTouch = false
+		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
+		count += 1
+		return part
+	end
+	-- Parts that are never looked at: the far stand-in, the NPC spots and the windmill's marker.
+	local function plain(name: string, size: Vector3, cf: CFrame, grey: number): BasePart
+		local part = Kit.part(into, name, size, cf, "HStone", false)
+		part.Material = Enum.Material.SmoothPlastic
+		part.MaterialVariant = ""
+		part.Color = C(grey, grey, grey)
+		count += 1
+		return part
+	end
+	local function box(name: string, size: Vector3, cf: CFrame, finish: Finish, collide: boolean?): BasePart
+		return paint(Kit.part(into, name, size, cf, finish.look, collide or false), finish)
+	end
+	local function trim(name: string, size: Vector3, cf: CFrame, finish: Finish): BasePart
+		return Kit.small(folder, box(name, size, cf, finish))
+	end
+	-- A cylinder along the frame's X axis.
+	local function round(name: string, length: number, across: number, cf: CFrame, finish: Finish): BasePart
+		local part = box(name, V3(length, across, across), cf, finish) :: Part
+		part.Shape = Enum.PartType.Cylinder
+		return part
+	end
+	local function column(name: string, at: Vector3, height: number, width: number, finish: Finish, collide: boolean?)
+		return paint(Kit.column(into, name, at, height, width, finish.look, collide or false), finish)
+	end
+	-- A slope whose high side looks along the frame's +Z.
+	local function slope(name: string, size: Vector3, cf: CFrame, finish: Finish): BasePart
+		return paint(Kit.wedge(into, name, size, cf, finish.look, false), finish)
+	end
+	-- The same slope upside down: a bracket under a flat edge, its deep side along +Z.
+	local function bracket(name: string, size: Vector3, cf: CFrame, finish: Finish): BasePart
+		return slope(name, size, cf * CFrame.Angles(0, 0, math.pi), finish)
+	end
+	-- A pointed roof on `eaves`: four corner wedges, whose peak is at their local +X/-Z corner.
+	local function spire(name: string, eaves: CFrame, across: number, high: number, finish: Finish)
+		for quarter = 0, 3 do
+			local part = Instance.new("CornerWedgePart")
+			part.Name = name
+			part.Anchored = true
+			part.CanCollide = true
+			part.Size = V3(across / 2, high, across / 2)
+			part.CFrame = eaves
+				* CFrame.Angles(0, quarter * math.pi / 2, 0)
+				* CFrame.new(-across / 4, high / 2, across / 4)
+			paint(part, finish)
+			part.Parent = into
+		end
+	end
+	-- Dark glass by day, lit by NightGlow after dusk.
+	local function pane(name: string, size: Vector3, cf: CFrame): BasePart
+		local part = box(name, size, cf, PANE)
+		P.night(part, Glow.NIGHT_WINDOW)
+		return part
+	end
+	local function lantern(at: Vector3, size: number, range: number)
+		local glass = box("Lantern", V3(size, size * 1.4, size), CFrame.new(at), PANE)
+		P.night(glass, Glow.NIGHT_LAMP)
+		Kit.light(glass, Glow.NIGHT_LAMP, range, 1.4)
+		trim("LanternCap", V3(size + 0.8, 0.5, size + 0.8), CFrame.new(at + Vector3.yAxis * (size * 0.7 + 0.25)), IRON)
+	end
+	local OUT = CFrame.Angles(0, math.pi / 2, 0) -- a slope that rises towards the city (+x)
+	local function yaw(side: number): CFrame -- +Z of a slope turned to z = side
+		return CFrame.Angles(0, if side > 0 then 0 else math.pi, 0)
+	end
+	-- A long cloth that hangs from a pole and looks at the hill, with a lozenge and a forked end.
+	local function banner(top: Vector3, long: number, wide: number)
+		box("BannerPole", V3(0.9, 0.9, wide + 2.4), CFrame.new(top), TIMBER)
+		box("Banner", V3(0.5, long, wide), CFrame.new(top - Vector3.yAxis * long / 2), CRIMSON)
+		local mark = CFrame.new(top + V3(-0.1, -long * 0.3, 0)) * CFrame.Angles(math.pi / 4, 0, 0)
+		box("BannerMark", V3(0.5, wide * 0.5, wide * 0.5), mark, IVORY)
+		for _, side in { -1, 1 } do
+			local tail = CFrame.new(top + V3(0, -long - wide * 0.35, side * wide / 4))
+			bracket("BannerTail", V3(0.5, wide * 0.7, wide / 2), tail * yaw(side), CRIMSON)
+		end
+	end
+	local hill = H.HILL.at
+
+	-- A far landmark is one model that every client keeps.
+	local function landmark(name: string, pivot: Vector3): Model
+		local m = Kit.slot(folder, name, CFrame.new(pivot))
+		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		return m
+	end
+	-- The great wall on the hub edge and its west gate: two heavy gate towers over a 24 stud opening, then buttressed
+	-- curtain wall. The two sides are unlike: turrets at unequal gaps, a tall tower at another distance and height, and
+	-- runs stepped towards the hill (-x) or back, with a corner turret at each step.
+	local WALL, TOWER, PIECES = 70, 110, 13 -- 13 pieces of 40 studs carry each side out to about 550
+	-- -1 is the north side, 1 the south. `step` is a piece's x offset; a turret stands after a piece. `looks` names each
+	-- piece's face, from the gate outwards: Slits, Hoarding, Ivy or Banner. No two neighbours match.
+	local SIDES: { [number]: any } = {
+		[-1] = {
+			turrets = { [1] = true },
+			great = 4,
+			height = TOWER - 8,
+			width = 22,
+			step = { [8] = -7, [9] = -7 },
+			looks = { "S", "I", "H", "S", "B", "H", "S", "I", "S", "H", "B", "S", "H" },
+		},
+		[1] = {
+			turrets = {},
+			great = 9,
+			height = TOWER + 30,
+			width = 28,
+			step = { [3] = -6, [4] = -6, [5] = -6, [12] = 6, [13] = 6 },
+			looks = { "H", "S", "B", "S", "H", "I", "S", "H", "I", "S", "H", "S", "B" },
+		},
+	}
+	local stands: { { at: Vector3, height: number, width: number } } = {} -- the wall's towers, for the far stand-in
+	-- `slits` are heights as a share of the tower's.
+	local function tower(at: Vector3, height: number, width: number, slits: { number })
+		column("Tower", at, height, width, STONE, true)
+		column("TowerCollar", at + Vector3.yAxis * (height - 6), 6, width + 4, DRESSED, true)
+		local eaves = CFrame.new(at + Vector3.yAxis * height)
+		local rise = width * 1.05
+		if width > 20 then -- a second pyramid, turned, rounds the roof of the four big ones
+			spire("TowerRoof", eaves, width + 4, rise, SLATE)
+			spire("TowerRoof", eaves * CFrame.Angles(0, math.pi / 4, 0), width + 4, rise, SLATE)
+		else
+			spire("TowerRoof", eaves, width + 5, rise, SLATE)
+		end
+		for _, share in slits do
+			pane("TowerSlit", V3(0.9, 8, 2), CFrame.new(at + V3(-width / 2, height * share, 0)))
+		end
+		table.insert(stands, { at = at, height = height, width = width })
+	end
+
+	-- The faces of a wall piece whose ground centre is `at`; its outer face is at x -4 and the buttress at z 13 to 19.
+	local FACES: { [string]: (Vector3) -> () } = {}
+	local function merlons(at: Vector3, places: { number })
+		for _, z in places do
+			box("Merlon", V3(3.5, 6.5, 6), CFrame.new(at + V3(-2.75, WALL + 3.25, z)), STONE)
+		end
+	end
+	local function course(at: Vector3)
+		box("Course", V3(9.2, 1.4, 40), CFrame.new(at + Vector3.yAxis * 30), DRESSED)
+	end
+	local function slit(at: Vector3, z: number)
+		box("SlitFrame", V3(1, 12, 4), CFrame.new(at + V3(-4, 46, z)), DRESSED)
+		pane("Slit", V3(1, 9, 1.6), CFrame.new(at + V3(-4.2, 46, z)))
+	end
+	function FACES.S(at: Vector3)
+		course(at)
+		merlons(at, { -15, -5, 5, 15 })
+		for _, z in { -13, -3, 7 } do
+			slit(at, z)
+		end
+	end
+	-- Two blind arches, and a roofed timber gallery hung over them in place of the crenels.
+	function FACES.H(at: Vector3)
+		merlons(at, { 15 })
+		for _, z in { -18.6, -3.3, 12 } do
+			box("Pilaster", V3(1.4, 44, 2.4), CFrame.new(at + V3(-4, 30, z)), DRESSED)
+		end
+		for _, bay in { -10.95, 4.35 } do
+			for _, side in { -1, 1 } do
+				local head = CFrame.new(at + V3(-4, 48.5, bay + side * 3.25)) * yaw(side)
+				bracket("BlindArch", V3(1.2, 7, 6.5), head, DRESSED)
+			end
+		end
+		box("ArchBand", V3(1.6, 3, 33), CFrame.new(at + V3(-4, 53.5, -3.3)), DRESSED)
+		for _, z in { -16, 9.5 } do
+			bracket("GalleryBracket", V3(1.6, 7, 6), CFrame.new(at + V3(-7, 58.5, z)) * OUT, TIMBER)
+		end
+		box("GalleryFloor", V3(7.4, 1, 31), CFrame.new(at + V3(-7.6, 62.4, -3.3)), PLANK)
+		box("Gallery", V3(6.4, 9, 30), CFrame.new(at + V3(-7.2, 67.2, -3.3)), TIMBER)
+		slope("GalleryRoof", V3(32, 6.5, 11), CFrame.new(at + V3(-6.2, 74.9, -3.3)) * OUT, SLATE)
+		for _, z in { -12.3, -3.3, 5.7 } do
+			pane("GalleryWindow", V3(0.6, 3, 3.4), CFrame.new(at + V3(-10.4, 67.8, z)))
+		end
+	end
+	-- A breach closed with paler stone, and one broken merlon.
+	local function mended(at: Vector3)
+		course(at)
+		merlons(at, { -15, 5, 15 })
+		box("BrokenMerlon", V3(3.5, 2.6, 6), CFrame.new(at + V3(-2.75, WALL + 1.3, -5)), STONE)
+		box("Mend", V3(1.2, 25, 24), CFrame.new(at + V3(-4.1, 20.5, -5)), MENDED)
+		box("Mend", V3(1, 17, 13), CFrame.new(at + V3(-4.1, 40, -11.5)), MENDED)
+	end
+	function FACES.I(at: Vector3)
+		mended(at)
+		slit(at, 6)
+		-- clumps set on a corner climb out of the breach: height, place along the wall, size, turn
+		for _, leaf in
+			{
+				{ 6, -13, 13, 0.7 },
+				{ 16, -15, 11, 0.95 },
+				{ 26, -12, 10, 0.6 },
+				{ 35, -14.5, 8, 0.85 },
+				{ 43, -12.5, 6, 0.7 },
+			}
+		do
+			local cf = CFrame.new(at + V3(-4.9, leaf[1], leaf[2])) * CFrame.Angles(leaf[4], 0, 0)
+			box("Ivy", V3(1, leaf[3], leaf[3]), cf, IVY)
+		end
+	end
+	function FACES.B(at: Vector3)
+		mended(at)
+		banner(at + V3(-5.6, 60, 2), 34, 9)
+	end
+
+	local gate = ground(-552, 0)
+	local westGate = landmark("WestGate", gate)
+	for _, side in { -1, 1 } do
+		into = westGate
+		tower(ground(-552, side * 23), TOWER, 22, { 0.28, 0.88 })
+		local plan = SIDES[side]
+		for i = 1, PIECES do -- one WallSection each
+			local dx = plan.step[i] or 0
+			local at = ground(-552 + dx, side * (34 + i * 40 - 20))
+			into = Kit.slot(folder, "WallSection", CFrame.new(at))
+			box("Wall", V3(8, WALL, 40), CFrame.new(at + Vector3.yAxis * WALL / 2), STONE, true)
+			box("Buttress", V3(5, WALL - 16, 6), CFrame.new(at + V3(-6, (WALL - 16) / 2, 16)), DRESSED, true)
+			slope("ButtressCap", V3(6, 7, 4.5), CFrame.new(at + V3(-6.25, WALL - 12.5, 16)) * OUT, SLATE)
+			box("Parapet", V3(11, 3, 40), CFrame.new(at + Vector3.yAxis * (WALL - 5)), DRESSED)
+			slope("Plinth", V3(40, 8, 3), CFrame.new(at + V3(-5.5, 4, 0)) * OUT, DRESSED)
+			FACES[plan.looks[i]](at)
+			local after = if i == PIECES then dx else plan.step[i + 1] or 0
+			local corner = ground(-552 + (dx + after) / 2, side * (34 + i * 40))
+			if i == plan.great then
+				tower(corner, plan.height, plan.width, { 0.32, 0.58, 0.85 })
+			elseif i == PIECES then
+				tower(corner, WALL + 28, 18, { 0.62 })
+			elseif after ~= dx or plan.turrets[i] then
+				tower(corner, WALL + 16, 14, { 0.6 })
+			end
+		end
+	end
+	into = westGate
+	box("GateArch", V3(10, 20, 26), CFrame.new(gate + Vector3.yAxis * 36), STONE, true)
+	box("GateCrown", V3(12, 6, 30), CFrame.new(gate + Vector3.yAxis * 49), DRESSED)
+	for _, z in { -8.5, 0, 8.5 } do
+		box("Merlon", V3(3.5, 5.5, 5), CFrame.new(gate + V3(-4.2, 54.75, z)), STONE)
+	end
+	for _, face in { -5, 5 } do -- the arch springs at the lintel's foot, so all of the opening under it stays free
+		for i = -4, 4 do
+			local key = i == 0
+			local size = V3(if i % 2 == 0 then 1.9 else 1.5, if key then 4.8 else 3.2, 4.6)
+			local cf = CFrame.new(gate + V3(face, 26, 0)) * CFrame.Angles(math.rad(i * 20), 0, 0)
+			local finish = if key then PALE elseif i % 2 == 0 then DRESSED else DEEP
+			box("Voussoir", size, cf * CFrame.new(0, if key then 14.1 else 13.4, 0), finish)
+		end
+	end
+	box("GateShade", V3(0.6, 7.4, 19.6), CFrame.new(gate + V3(-5, 29.7, 0)), DARK)
+	box("GateShade", V3(0.6, 4, 11.4), CFrame.new(gate + V3(-5, 35.4, 0)), DARK)
+	for _, z in { -8, -4, 0, 4, 8 } do -- the raised portcullis, its points just under the lintel
+		local top = if math.abs(z) > 5 then 34 else 38
+		box("Portcullis", V3(0.7, top - 24.4, 0.8), CFrame.new(gate + V3(-5.5, (top + 24.4) / 2, z)), IRON)
+	end
+	for _, y in { 27.4, 31.4 } do
+		box("Portcullis", V3(0.6, 0.8, 20), CFrame.new(gate + V3(-5.6, y, 0)), IRON)
+	end
+	for _, side in { -1, 1 } do
+		-- the leaf stands open towards the hill, between its tower and the market
+		local leaf = CFrame.new(gate + V3(-5, 11.5, side * 12.8)) * CFrame.Angles(0, side * 0.6, 0)
+		box("GateDoor", V3(10, 23, 0.9), leaf * CFrame.new(-5, 0, 0), PLANK)
+		for _, y in { -8, 0, 8 } do
+			trim("DoorStrap", V3(9.4, 1.2, 1.3), leaf * CFrame.new(-5, y, 0), IRON)
+		end
+		banner(gate + V3(-11.7, 89, side * 23), 40, 8.5)
+		-- a fire basket on the tower's shoulder, over the door
+		local basket = gate + V3(-10.8, 28, side * 14.2)
+		local arm = CFrame.lookAt(basket, gate + V3(0, 28, side * 23)) * CFrame.new(0, -0.6, -2.4)
+		trim("BasketArm", V3(0.8, 0.8, 4), arm, IRON)
+		column("FireBasket", basket - Vector3.yAxis * 1.2, 2.4, 4.8, IRON)
+		local coals = box("Coals", V3(3, 0.8, 3), CFrame.new(basket + Vector3.yAxis * 1.4), EMBER)
+		Kit.light(coals, Glow.FLAME, 45, 2)
+		P.fire(coals, 8)
+	end
+
+	-- The wall's line and towers, hidden inside them: it is what a far player still sees when the pieces are not sent.
+	into = landmark("WallSkyline", gate)
+	for _, side in { -1, 1 } do
+		local step = SIDES[side].step
+		local first = 1
+		for i = 1, PIECES do
+			if i == PIECES or (step[i] or 0) ~= (step[i + 1] or 0) then -- one box per straight run
+				local length = (i - first + 1) * 40
+				local at = ground(-552 + (step[i] or 0), side * (34 + (first - 1) * 40 + length / 2))
+				local size = V3(6, WALL - 4, length)
+				plain("Line", size, CFrame.new(at + Vector3.yAxis * (WALL - 4) / 2), 132).CastShadow = false
+				first = i + 1
+			end
+		end
+	end
+	for _, stand in stands do
+		local at, height, width = stand.at, stand.height, stand.width
+		local thick = if math.abs(at.Z) < 30 then 16 else width * 0.65 -- the gate's two cores stay as they were
+		local size = V3(thick, height - 2, thick)
+		plain("Core", size, CFrame.new(at + Vector3.yAxis * size.Y / 2), 140).CastShadow = false
+	end
+
+	-- The clock tower behind the wall, south of the avenue: from the hill it stands clear of the Book Tower. Pale stone
+	-- and a green copper roof, which nothing else on that skyline has.
+	local clock = ground(-470, 74)
+	into = landmark("ClockTower", clock)
+	local function up(y: number): CFrame
+		return CFrame.new(clock + Vector3.yAxis * y)
+	end
+	box("ClockTower", V3(30, 112, 30), up(56), PALE, true)
+	box("ClockPlinth", V3(34, 6, 34), up(3), DRESSED)
+	for _, y in { 36, 74 } do
+		box("ClockBand", V3(32.6, 2, 32.6), up(y), DRESSED)
+	end
+	box("ClockBand", V3(33, 4, 33), up(114), DRESSED)
+	Kit.tag(box("ClockBelfry", V3(36, 4, 36), up(118), PALE), "AmbientLoop", { Loop = "BellTower" })
+	for quarter = 0, 3 do
+		-- one side of the tower; -X looks out of it, and the third quarter looks at the road
+		local face = up(0) * CFrame.Angles(0, quarter * math.pi / 2, 0)
+		box("ClockQuoin", V3(4, 106, 4), face * CFrame.new(-14, 59, -14), DRESSED)
+		round("ClockRim", 0.8, 24, face * CFrame.new(-15.2, 93, 0), BRONZE)
+		P.night(round("ClockFace", 0.8, 21.6, face * CFrame.new(-15.5, 93, 0), DIAL), Glow.NIGHT_LAMP)
+		for hour = 0, 5 do -- a bar across the dial is two hour marks
+			local turn = face * CFrame.new(-15.8, 93, 0) * CFrame.Angles(math.rad(hour * 30), 0, 0)
+			box("HourMark", V3(0.4, 20, if hour % 3 == 0 then 1.8 else 0.9), turn, DARK)
+		end
+		P.night(round("ClockFace", 0.8, 14.6, face * CFrame.new(-15.8, 93, 0), DIAL), Glow.NIGHT_LAMP)
+		for _, hand in { { 305, 5.4, 1.6 }, { 60, 8.6, 1 } } do -- ten past ten
+			local turn = face * CFrame.new(-16.3, 93, 0) * CFrame.Angles(math.rad(hand[1]), 0, 0)
+			box("ClockHand", V3(0.4, hand[2], hand[3]), turn * CFrame.new(0, hand[2] / 2 - 0.8, 0), DARK)
+		end
+		for _, y in { 22, 55 } do
+			box("SlitFrame", V3(1, 13, 5), face * CFrame.new(-15, y, 0), DRESSED)
+			pane("Slit", V3(1, 10, 2.4), face * CFrame.new(-15.2, y, 0))
+		end
+		-- the open belfry: a pier, a pointed arch and a low wall on every side
+		box("BelfryPier", V3(6, 18, 6), face * CFrame.new(-13, 129, -13), PALE)
+		box("BelfryWall", V3(1.6, 3, 20), face * CFrame.new(-14.6, 121.5, 0), DRESSED)
+		for _, side in { -1, 1 } do
+			bracket("BelfryArch", V3(3, 7, 10), face * CFrame.new(-13.5, 134.5, side * 5) * yaw(side), PALE)
+		end
+	end
+	box("ClockDoor", V3(8, 12, 1), CFrame.new(clock + V3(0, 6, -17)), TIMBER)
+	box("ClockBand", V3(34, 3, 34), up(139.5), DRESSED)
+	spire("ClockSpire", up(141), 39, 23, VERDIGRIS)
+	box("ClockFinial", V3(1.2, 6, 1.2), up(165), BRONZE)
+	box("BellBeam", V3(26, 1.6, 1.6), up(137), TIMBER)
+	column("Bell", clock + Vector3.yAxis * 134, 2, 4.4, BRONZE)
+	column("Bell", clock + Vector3.yAxis * 128, 6, 7.4, BRONZE)
+	column("Bell", clock + Vector3.yAxis * 126, 2, 10, BRONZE)
+	lantern(clock + Vector3.yAxis * 122, 2.4, 40)
+
+	-- Stone arch over the path, the lake's bridge, the market street up to the gate, a fruit cart. The path and the
+	-- water are terrain (ArrivalTerrain).
+	into = folder
+	local arch = ground(-815, 3)
+	for _, side in { -1, 1 } do
+		local foot = ground(-815, 3 + side * 13)
+		column("ArchPier", foot, 18, 5, STONE, true)
+		box("ArchFoot", V3(6.6, 2.4, 6.6), CFrame.new(foot + Vector3.yAxis * 1.2), DRESSED)
+		box("ArchCap", V3(6.4, 1.4, 6.4), CFrame.new(foot + Vector3.yAxis * 16.3), DRESSED)
+		bracket("ArchHaunch", V3(4, 5, 8), CFrame.new(arch + V3(0, 14.5, side * 6.5)) * yaw(side), STONE)
+		slope("ArchBack", V3(5, 3, 15.5), CFrame.new(arch + V3(0, 22.5, side * 7.75)) * yaw(-side), STONE)
+		for _, leaf in { { 17, 1, 3.6 }, { 13.6, 1.7, 2.8 }, { 10.8, 1, 2 } } do
+			local cf = CFrame.new(foot + V3(-0.7, leaf[1] + side, side * leaf[2])) * CFrame.Angles(0.8, 0, 0)
+			trim("Ivy", V3(5.6, leaf[3], leaf[3]), cf, IVY)
+		end
+	end
+	box("Arch", V3(5, 4, 31), CFrame.new(arch + Vector3.yAxis * 19), STONE)
+	box("ArchKey", V3(6.2, 6.4, 2.6), CFrame.new(arch + Vector3.yAxis * 19.4), DRESSED)
+	trim("Ivy", V3(5.4, 1.4, 11), CFrame.new(arch + V3(0, 22.6, -9)) * CFrame.Angles(-0.19, 0, 0), IVY)
+
+	-- An arched deck of six segments over broad piers, so the hill reads arches and not a plank.
+	local water = V3(-676, H.LAKE.y + 0.5, 6)
+	local DECK, RUN = 20, 20 -- deck and ramp width; a ramp's least run
+	local SEGMENTS, HALF, END, RISE = 6, 42, 5, 5 -- half span; the deck's height at its ends and how much the middle adds
+	local function deck(dx: number): Vector3 -- a point on the deck's top
+		return water + V3(dx, END + RISE * (1 - (dx / HALF) ^ 2), 0)
+	end
+	into = Kit.slot(folder, "StoneArchBridge", CFrame.lookAt(water, water + Vector3.xAxis))
+	local function parapet(a: Vector3, b: Vector3) -- `a` and `b` are on the floor's edge
+		local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, 1.75, 0)
+		box("BridgeParapet", V3(1.2, 3.5, (b - a).Magnitude + 0.3), cf, STONE, true).CastShadow = false
+		box("BridgeCoping", V3(1.9, 0.6, (b - a).Magnitude + 0.3), cf * CFrame.new(0, 2, 0), DRESSED).CastShadow = false
+	end
+	local edge = V3(0, 0, DECK / 2 - 0.6)
+	for i = 1, SEGMENTS do
+		local a, b = deck(-HALF + (i - 1) * 2 * HALF / SEGMENTS), deck(-HALF + i * 2 * HALF / SEGMENTS)
+		local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -1, 0)
+		box("Bridge", V3(DECK, 2, (b - a).Magnitude + 0.3), cf, PAVING, true)
+		parapet(a + edge, b + edge)
+		parapet(a - edge, b - edge)
+	end
+	for _, side in { -1, 1 } do -- a ramp up to the deck at each end: its top face runs from the ground to the deck's
+		local top = deck(side * HALF)
+		-- low ground at the foot lengthens the ramp, so it stays under 25 degrees
+		local foot = ground(top.X + side * RUN, water.Z)
+		local run = math.max(RUN, (top.Y - foot.Y) / math.tan(math.rad(24)))
+		foot = ground(top.X + side * run, water.Z)
+		local ramp = CFrame.lookAt((top + foot) / 2, top) * CFrame.new(0, -0.5, 0)
+		box("BridgeRamp", V3(DECK, 1, (top - foot).Magnitude), ramp, PAVING, true)
+		parapet(foot + edge, top + edge)
+		parapet(foot - edge, top - edge)
+		for _, z in { -11.8, 11.8 } do -- lantern posts outside the parapets, on the end piers
+			local stand = top + V3(0, -2, z)
+			box("BridgePost", V3(3.6, 12, 3.6), CFrame.new(stand + Vector3.yAxis * 6), DRESSED)
+			box("BridgePostCap", V3(4.8, 1, 4.8), CFrame.new(stand + Vector3.yAxis * 12.5), PALE)
+			lantern(stand + Vector3.yAxis * 14.7, 2.4, 32)
+		end
+	end
+	for _, dx in { -HALF, -HALF / 3, HALF / 3, HALF } do
+		local high = deck(dx).Y - 2 - (water.Y - 6)
+		local at = V3(water.X + dx, water.Y - 6 + high / 2, water.Z)
+		box("BridgePier", V3(8, high, DECK + 5), CFrame.new(at), STONE)
+	end
+	for _, middle in { -2 * HALF / 3, 0, 2 * HALF / 3 } do -- an arch ring and its spandrels on both sides of each span
+		local rise = deck(middle).Y - 2.8 - water.Y
+		for _, z in { -10.2, 10.2 } do
+			local spring = CFrame.new(water + V3(middle, 0, z))
+			for _, side in { -1, 1 } do
+				-- from inside the deck down to the ring, which it touches at its shoulder
+				local top = deck(middle + side * 10).Y - 1 - water.Y
+				local foot = 0.41 * rise
+				local wide = 10 * (top - foot) / rise
+				local corner = spring * CFrame.new(side * (10 - wide / 2), (top + foot) / 2, 0)
+				local turn = if side > 0 then OUT else OUT:Inverse()
+				Kit.small(folder, bracket("Spandrel", V3(1, top - foot, wide), corner * turn, STONE))
+			end
+			for i = 1, 7 do
+				local t = math.rad(i * 22.5)
+				local cf = spring * CFrame.new(-10 * math.cos(t), rise * math.sin(t), 0)
+				local lean = CFrame.Angles(0, 0, math.atan2(rise * math.cos(t), 10 * math.sin(t)))
+				trim("ArchRing", V3(3.6, 1.6, 1.8), cf * lean, DRESSED)
+			end
+		end
+	end
+
+	-- A market street: each stall turned to the road and a little to the hill, on corner posts. South of the road a low
+	-- pair and, past them, one tall gabled stall with a pennant.
+	into = folder
+	local CREAM = C(238, 228, 204)
+	-- `along` runs from -1 to 1 over the counter; `size` is length, height, depth.
+	local function good(shape: string, along: number, size: Vector3, colour: Color3)
+		return { shape = shape, along = along, size = size, colour = colour }
+	end
+	local STALLS: { any } = {
+		{
+			at = { -640, -13 },
+			width = 9,
+			high = 9,
+			cloth = { C(178, 44, 40), CREAM },
+			lamp = true,
+			goods = {
+				good("box", -0.55, V3(3, 1.2, 2), C(168, 124, 84)),
+				good("ball", -0.75, V3(1.3, 1.9, 1.3), C(186, 46, 36)),
+				good("ball", -0.35, V3(1.3, 1.9, 1.3), C(204, 70, 40)),
+				good("box", 0.5, V3(3, 1.6, 2), C(112, 150, 62)),
+			},
+		},
+		{
+			at = { -610, 21 },
+			width = 13,
+			high = 10.5,
+			cloth = { C(44, 88, 152), CREAM },
+			lamp = true,
+			goods = { -- bolts of cloth
+				good("roll", -0.6, V3(4, 1.5, 1.5), C(196, 142, 46)),
+				good("roll", 0, V3(3.6, 1.5, 1.5), C(150, 44, 70)),
+				good("roll", 0.6, V3(4, 1.5, 1.5), C(70, 124, 96)),
+			},
+		},
+		{
+			at = { -592, 19 },
+			width = 8,
+			high = 7.5,
+			cloth = { C(220, 164, 48), C(132, 48, 40) },
+			goods = { -- loaves and a cheese
+				good("roll", -0.6, V3(2.4, 1.1, 1.1), C(196, 136, 76)),
+				good("roll", 0, V3(2.4, 1.1, 1.1), C(178, 118, 62)),
+				good("jar", 0.65, V3(2, 1, 2), C(236, 198, 104)),
+			},
+		},
+		{
+			at = { -574, 20 },
+			width = 15,
+			high = 14,
+			cloth = { C(46, 124, 78), CREAM },
+			gabled = true,
+			lamp = true,
+			goods = { -- pots
+				good("jar", -0.7, V3(1.9, 2.8, 1.9), C(186, 98, 62)),
+				good("jar", -0.4, V3(1.5, 1.7, 1.5), C(214, 150, 98)),
+				good("jar", 0.1, V3(2.2, 2.2, 2.2), C(76, 112, 138)),
+				good("jar", 0.6, V3(1.7, 3.2, 1.7), C(186, 98, 62)),
+			},
+		},
+		{
+			at = { -536, -18 },
+			width = 11,
+			high = 8.5,
+			cloth = { C(214, 104, 38), CREAM },
+			goods = { -- cheeses and a box
+				good("jar", -0.6, V3(2.4, 1.2, 2.4), C(232, 190, 92)),
+				good("jar", -0.1, V3(2, 2, 2), C(222, 206, 160)),
+				good("box", 0.6, V3(2.6, 1.4, 1.8), C(140, 100, 70)),
+			},
+		},
+		{
+			at = { -512, 17 },
+			width = 9,
+			high = 10,
+			cloth = { C(116, 66, 142), CREAM },
+			goods = { -- boxed books and a flask
+				good("box", -0.5, V3(2.8, 1.6, 2), C(120, 44, 46)),
+				good("box", 0.1, V3(1.6, 2.2, 2), C(52, 78, 116)),
+				good("jar", 0.65, V3(1.3, 2.2, 1.3), C(74, 130, 110)),
+			},
+		},
+	}
+	-- A striped cloth on `top`, `wide` along X and 9 deep, with a hem over its front edge.
+	local function awning(top: CFrame, wide: number, stripes: number, pair: { Color3 })
+		box("StallAwning", V3(wide, 0.8, 9), top, { look = "Cloth", tones = { pair[1] } })
+		box("StallHem", V3(wide, 1.7, 0.4), top * CFrame.new(0, -0.6, -4.5), { look = "Cloth", tones = { pair[1] } })
+		local band = wide / (stripes * 2 + 1)
+		for i = 1, stripes do
+			local x = -wide / 2 + band * (2 * i - 0.5)
+			box("StallStripe", V3(band, 1.1, 9.3), top * CFrame.new(x, 0, 0), { look = "Cloth", tones = { pair[2] } })
+		end
+	end
+	for _, stall in STALLS do
+		local width, high, gabled = stall.width, stall.high, stall.gabled
+		local at = ground(stall.at[1], stall.at[2])
+		local frame = CFrame.lookAt(at, at + V3(-0.35, 0, -math.sign(stall.at[2])))
+		box("Stall", V3(width, 3.5, 3), frame * CFrame.new(0, 1.75, -2), PLANK, true)
+		trim("StallTop", V3(width + 0.8, 0.4, 3.8), frame * CFrame.new(0, 3.6, -2), TIMBER)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local post = high + (if sz > 0 and not gabled then 2.5 else 0)
+				box("StallPost", V3(0.8, post, 0.8), frame * CFrame.new(sx * width / 2, post / 2, sz * 3.5), TIMBER)
+			end
+		end
+		if gabled then
+			for _, s in { -1, 1 } do
+				local lean = CFrame.new(s * (width / 4 + 0.4), high + 2, 0) * CFrame.Angles(0, 0, -s * 0.48)
+				awning(frame * lean, width / 2 + 2, 2, stall.cloth)
+			end
+			box("StallPost", V3(0.6, 9, 0.6), frame * CFrame.new(0, high + 7.5, 0), TIMBER)
+			box("StallPennant", V3(5, 2.6, 0.3), frame * CFrame.new(2.8, high + 10.5, 0), CRIMSON)
+		else
+			local lean = CFrame.new(0, high + 1.25, 0) * CFrame.Angles(-math.atan(2.5 / 7), 0, 0)
+			awning(frame * lean, width + 2, 3, stall.cloth)
+		end
+		for _, item in stall.goods do
+			local shape, along, size, colour = item.shape, item.along, item.size, item.colour
+			local spot = frame * CFrame.new(along * (width / 2 - 1), 3.8, -2)
+			local finish: Finish = { look = if shape == "roll" then "Cloth" else "CreamPlaster", tones = { colour } }
+			if shape == "box" then
+				trim("Goods", size, spot * CFrame.new(0, size.Y / 2, 0), finish)
+			elseif shape == "roll" then
+				Kit.small(folder, round("Goods", size.X, size.Y, spot * CFrame.new(0, size.Y / 2, 0), finish))
+			elseif shape == "jar" then
+				Kit.small(folder, column("Goods", spot.Position, size.Y, size.X, finish))
+			else
+				local ball =
+					Kit.ball(folder, "Goods", spot.Position + Vector3.yAxis * size.Y / 2, size.X, finish.look, false)
+				Kit.small(folder, paint(ball, finish))
+			end
+		end
+		if stall.lamp then
+			lantern((frame * CFrame.new(-width / 2 + 1.2, high - 3, -3.2)).Position, 1.2, 24)
+		end
+	end
+
+	-- The cart's solid box stays and is not seen; a two-wheeled barrow of apples fills it.
+	local cart = ground(-762, 23)
+	local solid = box("Cart", V3(10, 6, 6), CFrame.new(cart + Vector3.yAxis * 3), TIMBER, true)
+	solid.Transparency = 1
+	solid.CastShadow = false
+	local bed = CFrame.new(cart + Vector3.yAxis * 2.8)
+	box("CartBed", V3(9, 0.6, 5), bed, PLANK)
+	for _, side in { -1, 1 } do
+		box("CartBoard", V3(9, 2, 0.4), bed * CFrame.new(0, 1.2, side * 2.5), PLANK)
+		box("CartBoard", V3(0.4, 2, 5), bed * CFrame.new(side * 4.4, 1.2, 0), TIMBER)
+		box("CartShaft", V3(5, 0.5, 0.5), bed * CFrame.new(-6.6, 0, side * 1.9), TIMBER)
+		local wheel = bed * CFrame.new(0.8, -0.3, side * 3.1) * CFrame.Angles(0, math.pi / 2, 0)
+		round("CartWheel", 0.6, 5, wheel, TIMBER)
+		round("CartHub", 1, 1.4, wheel, IRON)
+	end
+	box("CartLoad", V3(8.4, 1.6, 4.6), bed * CFrame.new(0, 1, 0), { look = "CreamPlaster", tones = { C(150, 44, 34) } })
+	local APPLES: Finish = { look = "CreamPlaster", tones = { C(188, 46, 36), C(206, 74, 42), C(170, 38, 36) } }
+	local function apple(at: Vector3, size: number)
+		Kit.small(folder, paint(Kit.ball(folder, "Apple", at, size, "CreamPlaster", false), APPLES))
+	end
+	for _, a in { { -3, -4 }, { -1.5, -4.6 }, { 0.5, -4.2 } } do -- apples spilt on the path side
+		apple(cart + V3(a[1], 0.6, a[2]), 1.2)
+	end
+	for _, a in { { -2.8, -1 }, { -0.6, 0.9 }, { 1.2, -1.1 }, { 3, 0.6 } } do -- the top of the load
+		apple(cart + V3(a[1], 4.7, a[2]), 1.8)
+	end
+
+	-- The signpost on the way down, a traveller by it and a keeper at the first stall. Their words are data elsewhere.
+	local post = ground(-880, -30)
+	box("SignpostPole", V3(0.8, 7, 0.8), CFrame.new(post + Vector3.yAxis * 3.5), TIMBER, true).CastShadow = false
+	local board = CFrame.new(post + Vector3.yAxis * 6)
+	Kit.tag(box("Signpost", V3(0.4, 2, 6), board, PLANK), "Readable", { Page = "HillSignpost" })
+	trim("SignpostTip", V3(0.38, 1.41, 1.41), board * CFrame.new(0, 0, 3) * CFrame.Angles(math.pi / 4, 0, 0), PLANK)
+	trim("SignpostCap", V3(1.2, 0.5, 1.2), board * CFrame.new(0, 1.2, 0), IRON)
+	for _, line in { { 0.45, 4.2, -0.2 }, { -0.4, 3, -0.8 } } do -- carved writing, so the board is not blank
+		trim("SignpostLine", V3(0.5, 0.22, line[2]), board * CFrame.new(0, line[1], line[3]), DARK)
+	end
+	for _, npc in
+		{
+			{ x = -874, z = -27, label = "Traveller", giver = "hilltraveller" },
+			{ x = -640, z = -8, label = "Stallkeeper", giver = "stallkeeper" },
+		}
+	do
+		local at = ground(npc.x, npc.z) + Vector3.yAxis * 2.5
+		local anchor = plain("NpcAnchor", V3(2, 5, 2), CFrame.new(at), 180)
+		anchor.Transparency = 1
+		Kit.tag(anchor, "NPC_Anchor", { Role = "Townsfolk", Label = npc.label, Giver = npc.giver })
+	end
+
+	-- The windmill stands on its hill already; the unseen marker says which way it must face the path.
+	local mill = ground(-1043, 8)
+	plain("WindmillFace", V3(1, 1, 30), CFrame.new(mill + V3(20, 40, 0)), 90).Transparency = 1
+
+	return `{count} parts, path {math.round((-440 - hill.X))} studs`
+end

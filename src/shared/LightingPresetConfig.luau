@@ -80,6 +80,23 @@ LightingPresetConfig.CAPITAL = {
 		ambient = Color3.fromRGB(104, 114, 134),
 		outdoor = Color3.fromRGB(124, 136, 158),
 	},
+	-- Rainy dusk (lantern towns, rain, about 17.8 to 19): colder and bluer than the day's rain, so the warm amber lamps
+	-- are the brightest thing on the street. The lamps themselves are not touched.
+	dusk = {
+		brightness = 0.9,
+		exposure = 0.35,
+		density = 0.39, -- the spec's limit is 0.4: the next street stays readable
+		haze = 2.6,
+		saturation = -0.08,
+		contrast = 0.1,
+		cover = 0.95,
+		cloudColor = Color3.fromRGB(96, 106, 128),
+		atmoColor = Color3.fromRGB(112, 126, 154),
+		decay = Color3.fromRGB(78, 90, 116),
+		tint = Color3.fromRGB(216, 226, 248),
+		ambient = Color3.fromRGB(96, 108, 134),
+		outdoor = Color3.fromRGB(128, 142, 172),
+	},
 }
 
 -- Eclipse (client look only; Ambience eases to it while workspace attribute `Eclipse` is up): a deep red sky, a black sun
@@ -107,6 +124,25 @@ LightingPresetConfig.ECLIPSE = {
 }
 LightingPresetConfig.ECLIPSE_SUN_SHIFT = Color3.fromRGB(48, 14, 4) -- Lighting.ColorShift_Top: a small warm red
 LightingPresetConfig.ECLIPSE_SECONDS = 4 -- the ease in and out
+
+-- 0 before 17.0, 1 from 17.8 to 19.0, 0 again by 20.0 (smooth): how much of the rainy dusk look shows. No dawn twin.
+function LightingPresetConfig.duskShare(clock: number): number
+	local s = math.clamp(math.min((clock - 17) / 0.8, 20 - clock), 0, 1)
+	return s * s * (3 - 2 * s)
+end
+
+-- A clear dusk and night never fall under this blue: the sun is down by 18:00 while the night look only arrives at 19.5,
+-- so the hours between had the least light of the day and the ground went black under a bright sky.
+LightingPresetConfig.NIGHT_FLOOR = Color3.fromRGB(100, 114, 150) -- Ambient / OutdoorAmbient; the lantern towns' own night
+LightingPresetConfig.NIGHT_EXPOSURE = 0.3 -- Lighting.ExposureCompensation is never under this
+
+-- 0 by day, 1 from 18.0 to 5.5: how much of the night floor holds.
+function LightingPresetConfig.nightFloorShare(clock: number): number
+	if clock >= 12 then
+		return math.clamp((clock - 17.2) / 0.8, 0, 1)
+	end
+	return math.clamp((6.2 - clock) / 0.7, 0, 1)
+end
 
 -- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
 LightingPresetConfig.LANTERN_TOWNS =

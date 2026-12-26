@@ -103,7 +103,7 @@ return function()
 		local ground = HubLayout.groundY(blocks[i].c.X, blocks[i].c.Y)
 		for _, corner in { V2(a.x0, a.z0), V2(a.x1, a.z0), V2(a.x0, a.z1), V2(a.x1, a.z1) } do
 			-- a pier stands on its own foundation, a house needs level ground
-			local slack = if blocks[i].kind == "Pier" or blocks[i].kind == "Mill" then 3 else 1
+			local slack = if blocks[i].kind == "Pier" then 3 else 1
 			assert(math.abs(HubLayout.groundY(corner.X, corner.Y) - ground) < slack, `{a.id} hangs over a slope`)
 		end
 	end
