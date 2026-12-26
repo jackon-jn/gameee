@@ -138,7 +138,7 @@ return function(Kit: any): string
 	local STEM: Finish = { look = "Cloth", tones = { rgb(128, 150, 74), rgb(160, 164, 88), rgb(104, 132, 66) } }
 	local STONE: Finish = { look = "HRock", tones = { rgb(176, 164, 140) } }
 	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
-	local FALL: Finish = { look = "Glass", tones = { rgb(206, 236, 244), rgb(232, 246, 250), rgb(176, 218, 232) } }
+	local FALL: Finish = { look = "Glass", tones = { rgb(206, 236, 244) } }
 	local FOAM: Finish = { look = "Cloth", tones = { rgb(232, 243, 244) } }
 	local PAINTS: { Finish } = {
 		{ look = "WoodPlanks", tones = { rgb(178, 82, 58) } },
@@ -496,28 +496,55 @@ return function(Kit: any): string
 		fill(reaches[n], reaches[n].radius, -DEPTH, DEPTH + 4, M.Air)
 		fill(reaches[n], reaches[n].radius, -DEPTH, DEPTH, M.Water)
 	end
-	-- The fall: four strips that leave the big rock close together under a small one and spread on the way down, a stud
-	-- clear of the rock. x at the top and at the foot from the rock's middle, width, top over the water, tilt (deg).
+	-- The fall: two thin sheets that leave the rock under a small stone and hang a stud clear of it, and the water that
+	-- runs down the wide one. No glow in either emitter, so both go dark with the night.
 	rock(-77.5, -109.5, 4.5, 11)
-	local face = Vector3.new(centre.X - 77, water + 1, centre.Y - 116)
-	for _, f in
-		{
-			{ -1.6, -2.9, 1.3, 11.5, 30 },
-			{ 0.2, 0.6, 1.9, 11, 27 },
-			{ -3, -4.8, 1, 8, 20 },
-			{ 1.8, 3.3, 0.9, 6.5, 16 },
-		}
-	do
-		local tilt = math.rad(f[5])
-		local function on(x: number, y: number): Vector3
-			return face + Vector3.new(x, y - 1, (14.2 - (y - 1) * math.sin(tilt)) / math.cos(tilt))
-		end
-		local a, b = on(f[1], f[4]), on(f[2], -0.5)
-		box(Vector3.new(f[3], 0.4, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), FALL, false).Transparency = 0.3
+	local function onFall(x: number, y: number): Vector3
+		return Vector3.new(centre.X + x, water + y, centre.Y - 104.6 + (11.2 - y) * 0.27)
 	end
-	for i, f in { { -79.4, -98.4, 6.5 }, { -75.2, -99.2, 4.5 } } do
+	local lip, foot = onFall(-77.2, 11.2), onFall(-77.2, -0.5)
+	local sheet = box(Vector3.new(2.4, 0.3, (foot - lip).Magnitude), CFrame.lookAt((lip + foot) / 2, foot), FALL, false)
+	sheet.Transparency = 0.55
+	beam(onFall(-79.5, 8.6), onFall(-79.5, -0.5), 0.3, FALL, false).Transparency = 0.6
+	local streaks = Instance.new("ParticleEmitter")
+	streaks.Name = "Streaks"
+	streaks.Texture = "rbxasset://textures/whiteCircle.png"
+	streaks.EmissionDirection = Enum.NormalId.Back -- in from the sheet's top edge
+	streaks.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
+	streaks.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
+	streaks.Speed = NumberRange.new(4, 7)
+	streaks.Acceleration = (foot - lip).Unit * 40
+	streaks.Lifetime = NumberRange.new(0.58, 0.64) -- the drop takes 0.65 s
+	streaks.Rate = 25
+	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
+	streaks.Size = NumberSequence.new(0.5, 0.8)
+	streaks.Squash = NumberSequence.new(-2) -- a dot drawn out along its motion
+	streaks.Transparency = NumberSequence.new(0.35, 0.7)
+	streaks.Color = ColorSequence.new(rgb(232, 246, 250))
+	streaks.LightEmission = 0.1
+	streaks.LightInfluence = 1
+	streaks.ZOffset = 0.3
+	streaks.Parent = sheet
+	for i, f in { { -78.8, -100.2, 5.5 }, { -75.6, -100.6, 4 } } do
 		local at = centre + Vector2.new(f[1], f[2])
-		paint(Kit.disc(folder, "Foam", at, water + 0.1 * i, f[3], 0.3, FOAM.look, false), FOAM)
+		local foam = paint(Kit.disc(folder, "Foam", at, water + 0.1 * i, f[3], 0.3, FOAM.look, false), FOAM)
+		if i == 1 then
+			local mist = Instance.new("ParticleEmitter")
+			mist.Name = "Mist"
+			mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
+			mist.EmissionDirection = Enum.NormalId.Right -- up: a disc stands on its side
+			mist.Speed = NumberRange.new(0.5, 1.5)
+			mist.SpreadAngle = Vector2.new(60, 60)
+			mist.Lifetime = NumberRange.new(2, 3.5)
+			mist.Rate = 6
+			mist.Rotation = NumberRange.new(0, 360)
+			mist.RotSpeed = NumberRange.new(-10, 10)
+			mist.Size = NumberSequence.new(2, 6)
+			mist.Transparency = NumberSequence.new(0.75, 1)
+			mist.Color = ColorSequence.new(rgb(232, 246, 250))
+			mist.LightInfluence = 1
+			mist.Parent = foam
+		end
 	end
 
 	-- The point where the water ends, going from x, z along a heading (deg).
