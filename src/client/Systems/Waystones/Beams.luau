@@ -175,7 +175,7 @@ function Beams.start()
 			host.Position = beside.Position
 		end
 		motes.Rate = EffectBudget.rate("StoneMotes", scale)
-		motes.Enabled = beside ~= nil
+		motes.Enabled = beside ~= nil and motes.Rate > 0
 		if ringNow ~= ringOn then
 			ringOn = ringNow
 			LightShaft.fade(ring, if ringOn then RING_LIGHT else 0, RING_FADE)

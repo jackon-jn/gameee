@@ -1,14 +1,68 @@
 --!strict
--- A waystone at every WorldLayout.WAYSTONES site except the hub's own: marble base, the hero rune obelisk, glow orb,
--- and a campfire at the Dawn Meadow camp. A hidden part in the obelisk is the tagged part (tag Waystone; attributes
--- WaystoneId, Label, Landing, Layer) the Waystones system reads. With an id (MapBuilder("WorldWaystones", "SouthShore"))
--- only that stone is (re)built, so stones later passes dressed or copied (vista_hook's Meadowgate) are kept. A wild
--- site's stone (a world-event beacon) stands on the terrain as graded round its arena, and lands arrivals on its far
--- side from the arena, so they never land in the event boss's reach.
+-- A waystone at every WorldLayout.WAYSTONES site except the hub's own: marble base, the hero rune obelisk, a crystal in
+-- gold claws on its cap, and a campfire at the Dawn Meadow camp. A hidden part in the obelisk is the tagged part (tag
+-- Waystone; attributes WaystoneId, Label, Landing, Layer) the Waystones system reads. With an id
+-- (MapBuilder("WorldWaystones", "SouthShore")) only that stone is (re)built, so stones later passes dressed or copied
+-- (vista_hook's Meadowgate) are kept. A wild site's stone (a world-event beacon) stands on the terrain as graded round
+-- its arena, and lands arrivals on its far side from the arena, so they never land in the event boss's reach. "Tops"
+-- builds no stone: it only sets the crystal on each one that stands (whatever a later pass made of it); safe to repeat.
 local HK = require(script.Parent.HubHeroKit)
 local P = require(script.Parent.HubParts)
 
+local TOP = { "Orb", "Cradle", "Crystal", "Core" } -- what may stand on the cap; "Orb" was a white Neon ball
+local BURIED = { "HMarble", "DarkStone", "HRune" } -- pieces of the rune circle that lie wholly inside the base and step
+local CRYSTAL = Color3.fromRGB(104, 120, 124) -- smoky, matte
+local HEART = Color3.fromRGB(220, 178, 118)
+
+-- One named piece of a kit asset, `up` studs above the tagged part.
+local function piece(stone: BasePart, asset: string, keep: string, name: string, up: number, scale: Vector3): BasePart
+	local whole = HK.place(asset, stone.Parent :: Instance, stone.CFrame * CFrame.new(0, up, 0), scale)
+	local part = whole:FindFirstChild(keep) :: BasePart
+	part.Name = name
+	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
+	part.Parent = stone.Parent
+	whole:Destroy()
+	return part
+end
+
+-- Four gold claws grow out of the obelisk's gold cap round a smoky crystal, with a slim heart of light inside it that
+-- carries the stone's one light.
+local function setTop(Kit: any, stone: BasePart)
+	local model = stone.Parent :: Instance
+	for _, name in TOP do
+		local old = model:FindFirstChild(name)
+		if old then
+			old:Destroy()
+		end
+	end
+	local circle = model:FindFirstChild("RuneCircle") :: Instance
+	for _, name in BURIED do
+		local hidden = circle:FindFirstChild(name)
+		if hidden then
+			hidden:Destroy()
+		end
+	end
+	local cap = (model:FindFirstChild("RuneObelisk") :: Instance):FindFirstChild("HGold") :: BasePart
+	local cradle = piece(stone, "HubBrazier", "HGold", "Cradle", 4.68, Vector3.new(0.5, 0.9, 0.5))
+	cradle.Material, cradle.MaterialVariant, cradle.Color = cap.Material, cap.MaterialVariant, cap.Color -- one gold
+	local crystal = piece(stone, "HubShrineCrystalCyan", "Crystal", "Crystal", 10.61, Vector3.one * 0.33)
+	crystal.Material, crystal.MaterialVariant, crystal.Color = Enum.Material.SmoothPlastic, "", CRYSTAL
+	crystal.Transparency = 0.25
+	local core = piece(stone, "HubShrineCrystalCyan", "Crystal", "Core", 11.24, Vector3.new(0.125, 0.24, 0.125))
+	core.Material, core.MaterialVariant, core.Color = Enum.Material.Neon, "", HEART
+	Kit.light(core, HEART, 24, 1)
+end
+
 return function(Kit: any, only: string?): string
+	if only == "Tops" then
+		local stones = Kit.folder(Kit.area("OpenWorld", "jackon-jn"), "Waystones")
+		local n = 0
+		for _, model in stones:GetChildren() do
+			setTop(Kit, model:FindFirstChild("Obelisk") :: BasePart)
+			n += 1
+		end
+		return `{n} waystone tops; {Kit.tally(stones)}`
+	end
 	local H = require(script.Parent.WorldHeight)(Kit)
 	local W = Kit.shared("WorldLayout")
 	local Sea = Kit.shared("SeaLayout") -- stones on the Southern Sea islands stand on its ground, not WorldHeight's
@@ -64,9 +118,7 @@ return function(Kit: any, only: string?): string
 			local stone =
 				Kit.part(model, "Obelisk", Vector3.new(3.2, 11, 3.2), CFrame.new(x, y + 7.2, z), "Rune", false)
 			stone.Transparency = 1
-			local orb = Kit.ball(model, "Orb", Vector3.new(x, y + 22.6, z), 3, "Glow", false)
-			orb.Color = Color3.fromRGB(150, 210, 255)
-			Kit.light(orb, Color3.fromRGB(150, 210, 255), 40, 1.6)
+			setTop(Kit, stone)
 			model.PrimaryPart = stone
 			Kit.tag(stone, "Waystone", {
 				WaystoneId = site.id,
@@ -94,5 +146,5 @@ return function(Kit: any, only: string?): string
 			end
 		end
 	end
-	return `{n} waystones`
+	return `{n} waystones; {Kit.tally(folder)}`
 end

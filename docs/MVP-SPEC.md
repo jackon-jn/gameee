@@ -377,11 +377,13 @@ Blockout prototype. Unlocks last for this session only (no saving). Friends are 
   - the friends list: each name and the stone they are near
 - Choosing a stone fires `Waystones.Travel`.
 - `Waystones.Go` turns controls off and sets the camera to Scriptable, then plays three stages:
-  1. Ascent: three quick rises, each with a shake and a whoosh, as the atmosphere thickens, ending in a bird's-eye view.
+  1. Ascent: three quick rises, each with a shake and a whoosh, as the atmosphere thickens, ending in a bird's-eye view. The view widens by 12 degrees in the last 0.35 s, just before the wipe.
   2. Pan: high above, from the start to the target, with a cloud wipe that covers the screen at its middle. The move and the streaming happen behind it.
-  3. Descent: three drops, the last one behind the shoulder at the landing. Before the last drop, it waits for the character to be near the landing (at most 3 s more).
+  3. Descent: the view narrows back in 0.25 s; three drops, the last one behind the shoulder at the landing. Before the last drop, it waits for the character to be near the landing (at most 3 s more).
+  - Under reduced motion there is no shake and no change of the view angle.
 - After the descent, the camera and controls come back. If the character is removed mid-trip, they come back at once.
-- `Waystones.Burst` plays a rune ring, a light beam and a 3D sound at the position, for clients whose camera is within 300 studs.
+- `Waystones.Burst` plays a flat ring of light on the ground and a 3D sound, for clients whose camera is within 300 studs. "Depart": the ring opens (4 to 24 studs in 0.5 s) and streaks fly up (24, on a phone 10). "Arrive": the ring closes in. `Waystones.Unlocked` plays the opening ring and the streaks at the stone, with a shaft of light from its crystal.
+- Resonance (`Waystones/Beams.luau`): a soft shaft of light stands over the nearest stones not found yet (6, on a phone 3) in the camera's own layer, and fades out between 400 and 60 studs; nothing shows while the save loads. Within 30 studs of any stone but the hub's, a ring turns round its foot (still under reduced motion), with 4 motes a second (none on a phone). All of it takes only the beams the other effects leave (`EffectBudget.waystones`).
 
 ## Frontier (2026-12-14): regions, week locks, dev bypass
 
