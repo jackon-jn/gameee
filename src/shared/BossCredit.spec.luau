@@ -134,4 +134,18 @@ return function()
 	for n = 2, 8 do
 		assert(BossCredit.scale(n) / n < BossCredit.scale(n - 1) / (n - 1), `{n} fighters are quicker than {n - 1}`)
 	end
+
+	-- one player's error costs nobody else their pay, and each is paid once
+	local paid: { [string]: number } = {}
+	local failed: { string } = {}
+	BossCredit.each({ a = 1, b = 1, c = 1 }, function(who: string, part: number)
+		if who == "b" then
+			error("no bag")
+		end
+		paid[who] = (paid[who] or 0) + part
+	end, function(who: string)
+		table.insert(failed, who)
+	end)
+	assert(paid.a == 1 and paid.c == 1 and paid.b == nil, "the others are still paid, once")
+	assert(#failed == 1 and failed[1] == "b", "the one who errored is reported")
 end

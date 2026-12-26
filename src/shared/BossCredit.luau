@@ -125,4 +125,14 @@ function BossCredit.shares(ledger: Ledger): { [number]: number }
 	return shares
 end
 
+-- Hands each earner their reward. One who errors is reported and costs nobody else theirs.
+function BossCredit.each<K>(earned: { [K]: number }, give: (K, number) -> (), report: (K, any) -> ())
+	for who, part in earned do
+		local ok, err: any = pcall(give, who, part)
+		if not ok then
+			report(who, err)
+		end
+	end
+end
+
 return BossCredit

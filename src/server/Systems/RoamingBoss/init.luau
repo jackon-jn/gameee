@@ -101,13 +101,13 @@ local function headingTo(from: Vector3, to: Vector3): number
 end
 
 local function pay(ledger: BossCredit.Ledger, model: Model, position: Vector3, called: boolean)
-	for player, part in Credit.earned(ledger, position) do
+	Credit.pay(ledger, position, RULES.name, function(player, part)
 		BodyGear.winGold(player, math.round(RULES.gold * part))
 		Inventory.add(player, RULES.item, RULES.itemCount)
 		Limbs.bossFelled(player, "Golem", model)
 		Journal.count(player, "golem", 1)
 		MemoryBook.record(player, "boss:StoneGolem", RULES.name)
-	end
+	end)
 	Told.fell(RULES.name, position, ledger, nil, called)
 end
 

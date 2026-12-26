@@ -76,7 +76,7 @@ function Keepers.start(folder: Folder, now: number, struck: (Vector3, Body.Perso
 			end
 			last[player] = os.clock()
 			local wary = (tonumber(body.model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
-			if wary or (tonumber(player:GetAttribute("Bounty")) or 0) > 0 then
+			if wary then
 				Net.fire("Civilians.News", player, "NoSale", 0)
 			else
 				Net.fire("Civilians.News", player, buy(player, race))
