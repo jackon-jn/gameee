@@ -99,7 +99,8 @@ end
 -- A stepped temple north of the road's bend with a great tree through its back; a fallen root is the way out.
 local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	local rows: { Sheet.Row } = {}
-	local S = Sheet.new(frameAt(ground, centre, V2(0, 1)), rows)
+	local frame = frameAt(ground, centre, V2(0, 1))
+	local S = Sheet.new(frame, rows)
 
 	S.box("TempleWay", "Route", "path", 0, -0.4, 27, 14, 0.8, 24)
 	S.wedge("GrandStair", "Walk", "cap", 0, 0, 61, 22, 30, 44)
@@ -126,7 +127,14 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	end
 	S.spot("TempleTablet", "Readable", 13, floor, 101, 5, 5, 2)
 	S.spot("TempleChest", "SeaChest", 9, floor, 113, 4, 3, 3)
-	S.beam("RootBridge", "Route", "bark", V3(-27, 28, 108), V3(-94, -3, 114), 8, 5)
+	-- The hill rises where the root ends: its top comes out on the highest ground across that end, so nobody walks into
+	-- earth. 2.3 is half its thickness on this slope.
+	local hill = -math.huge
+	for z = 109, 119 do
+		local p = frame * V3(-95, 0, z)
+		hill = math.max(hill, ground(p.X, p.Z) - frame.Y)
+	end
+	S.beam("RootBridge", "Route", "bark", V3(-27, 28, 108), V3(-94, hill + 0.2 - 2.3, 114), 8, 5)
 
 	-- The tree: a leaning trunk out of the back of the temple and a crown in four flat masses.
 	S.drum("TreeTrunk", "Mass", "bark", 34, 8, 122, 66, 11, { lean = 6, tilt = -3 })
@@ -181,15 +189,15 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	end
 
 	-- The hill: three tiers off each other's middle, with slopes where the outline would step.
-	S.box("BurialHill", "Mass", "earth", -3, -2, 56, 90, 38, 40, { turn = 3 })
-	S.box("BurialHill", "Mass", "earth", 9, 35, 58, 62, 20, 32, { turn = -6 })
-	S.box("BurialHill", "Mass", "body", -4, 54, 54, 36, 13, 22, { turn = 9 })
-	S.wedge("HillShoulder", "Mass", "earth", 53, -2, 56, 40, 30, 26, { turn = -90 })
+	S.box("BurialHill", "Mass", "earth", -6, -2, 56, 84, 38, 40, { turn = 3 })
+	S.box("BurialHill", "Mass", "earth", 5, 35, 58, 62, 20, 32, { turn = -6 })
+	S.box("BurialHill", "Mass", "body", -7, 54, 54, 36, 13, 22, { turn = 9 })
+	S.wedge("HillShoulder", "Mass", "earth", 49, -2, 56, 40, 30, 26, { turn = -90 })
 	S.wedge("HillShoulder", "Mass", "earth", -60, -2, 55, 36, 22, 28, { turn = 90 })
-	S.wedge("HillShoulder", "Mass", "earth", -34, 35, 58, 28, 17, 24, { turn = 90 })
-	S.wedge("HillShoulder", "Mass", "body", 24, 54, 55, 22, 10, 20, { turn = -90 })
+	S.wedge("HillShoulder", "Mass", "earth", -37, 35, 58, 28, 17, 24, { turn = 90 })
+	S.wedge("HillShoulder", "Mass", "body", 21, 54, 55, 22, 10, 20, { turn = -90 })
 
-	-- The front: a door 24 wide and 30 high between towers of different height. The seal hangs low enough to read.
+	-- The front: a door 24 wide and 30 high. The seal hangs low enough to read.
 	S.wall("CryptFront", "body", V3(-38, 0, 33), V3(38, 0, 33), 40, 8, { at = 38, w = 24, h = 30 })
 	S.box("SealedDoor", "Wall", "base", 0, 0, 34, 24, 30, 4)
 	S.box("DoorSeam", "Wall", "cap", 0, 2, 31.6, 1.4, 28, 1, { loose = true })
@@ -200,12 +208,14 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	for i, p in { { -29, 34 }, { -18, 38 }, { 18, 27 }, { 29, 36 } } do
 		S.box("Buttress", "Wall", "base", p[1], 0, 27.5, 5, p[2], 5, { tilt = i % 2 })
 	end
-	S.box("TallTower", "Mass", "base", 47, -1, 30, 17, 48, 17)
-	S.box("TallTower", "Mass", "body", 47, 47, 30, 12, 16, 12, { lean = -2 })
-	S.wedge("TowerSpire", "Mass", "base", 47, 62, 33, 10, 22, 6)
-	S.wedge("TowerSpire", "Mass", "base", 47, 62, 27, 10, 22, 6, { turn = 180 })
-	S.box("BrokenTower", "Mass", "base", -47, -1, 30, 17, 29, 17)
-	S.wedge("BrokenTower", "Mass", "body", -48, 28, 30, 13, 9, 14, { turn = 70 })
+	-- Two towers clear of the hill on both sides, so the road sees three shapes with sky between them: a tall one with a
+	-- split top behind the hill's east end, a broken one that leans out over the court's west side.
+	S.box("TallTower", "Mass", "base", 81, -1, 66, 15, 50, 15)
+	S.box("TallTower", "Mass", "body", 81, 49, 66, 12, 16, 12, { lean = -2 })
+	S.wedge("TowerSpire", "Mass", "base", 81, 64, 69, 10, 22, 6)
+	S.wedge("TowerSpire", "Mass", "base", 81, 64, 63, 10, 22, 6, { turn = 180 })
+	S.box("BrokenTower", "Mass", "base", -50, -1, 0, 16, 47, 16, { turn = 25, lean = 6 })
+	S.wedge("BrokenTower", "Mass", "body", -50, -1, 0, 16, 15, 16, { turn = 25, lean = 6, up = 47 })
 
 	-- The lock: two burning stones and a written one round a ring. The written one names the tomb.
 	S.drum("LockRing", "Walk", "cap", 0, 2, 9, 0.5, 18)
@@ -292,7 +302,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 
 	S.box("Bluff", "Mass", "body", -2, -2, 61, 88, 46, 52, { turn = 3 })
 	S.box("Bluff", "Mass", "cap", -8, 43, 64, 62, 18, 38, { turn = -7 })
-	S.box("BluffShoulder", "Mass", "base", -50, -2, 56, 26, 30, 38, { turn = 12 })
+	S.box("BluffShoulder", "Mass", "base", -38, -2, 56, 22, 30, 36, { turn = 12 })
 	for i, p in
 		{
 			{ 14, 40, 52, 11, 48, -16, -8 },
@@ -329,17 +339,17 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.spot("LockPlate", "Readable", 0, 5, 27.8, 7, 7, 1.4)
 
 	-- The winding tower: four legs that lean together, a wheel on top and the cable into the hill.
-	local foot = V3(-54, 0, 4)
+	local foot = V3(-68, 0, 4)
 	for i, p in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
 		local from = foot + V3(p[1] * 13, -2, p[2] * 13)
-		S.beam("TowerLeg", "Mass", "timber", from, foot + V3(p[1] * 4.5, 60, p[2] * 4.5), 3.4, 3.4)
+		S.beam("TowerLeg", "Frame", "timber", from, foot + V3(p[1] * 4.5, 60, p[2] * 4.5), 3.4, 3.4)
 		local q = ({ { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 } })[i]
 		local low, high = foot + V3(p[1] * 10.6, 14, p[2] * 10.6), foot + V3(q[1] * 7.6, 36, q[2] * 7.6)
-		S.beam("TowerBrace", "Mass", "timber", low, high, 1.8, 1.8, { loose = true })
+		S.beam("TowerBrace", "Frame", "timber", low, high, 1.8, 1.8, { loose = true })
 	end
-	S.box("TowerDeck", "Mass", "iron", -54, 59, 4, 14, 2.5, 14, { turn = -3 })
-	S.drum("TowerWheel", "Mass", "iron", -55.5, 70, 4, 3, 20, { lean = 90 })
-	S.beam("TowerCable", "Mass", "iron", V3(-52, 78, 8), V3(-26, 60, 50), 1, 1, { loose = true })
+	S.box("TowerDeck", "Frame", "iron", -68, 59, 4, 14, 2.5, 14, { turn = -3 })
+	S.drum("TowerWheel", "Frame", "iron", -69.5, 70, 4, 3, 20, { lean = 90 })
+	S.beam("TowerCable", "Frame", "iron", V3(-66, 78, 8), V3(-40, 44, 46), 1, 1, { loose = true })
 
 	-- The old adit: the one part of the mine still open. In at the front, past the ore, out at the back.
 	local x0, x1, z0, z1 = 48, 68, 14, 42
