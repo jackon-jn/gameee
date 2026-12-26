@@ -11,6 +11,15 @@ local rgb = Color3.fromRGB
 local M = Enum.Material
 
 type Paint = { Color3 } -- lit, mid, shadow
+-- a pocket cave: `stands` are crystal clusters and `giants` pillars, each { x, z from the middle, size }
+type Pocket = {
+	glass: Paint,
+	rock: Paint,
+	wall: Color3,
+	veil: Color3,
+	stands: { { number } },
+	giants: { { number } },
+}
 
 local EMBER: Paint = { rgb(142, 114, 138), rgb(88, 68, 98), rgb(50, 40, 64) }
 local CRIMSON, VIOLET, COAL = rgb(200, 60, 80), rgb(150, 110, 220), rgb(255, 140, 70)
@@ -324,8 +333,9 @@ return function(Kit: any, only: string?): string
 	-- A mouth of rock round an opening `w` wide and `h` high, seen from +Z of `cf` (its sill): stepped jambs, a brow with
 	-- two horns, teeth hanging into the opening above head height. The same shape on both sides of a way.
 	local function mouth(parent: Instance, cf: CFrame, w: number, h: number, tones: Paint, small: boolean?)
+		local jambs: { number } = if small then { h * 1.12, h * 0.66 } else { h * 1.12, h * 0.8, h * 0.45 }
 		for _, s in { -1, 1 } do
-			for i, tall in if small then { h * 1.12, h * 0.66 } else { h * 1.12, h * 0.8, h * 0.45 } do
+			for i, tall in jambs do
 				local wide = w * (0.2 + 0.04 * i)
 				-- a small door's first jamb stands upright, close to the veil: no gap beside it, nothing in the opening
 				local upright = small and i == 1
@@ -1151,40 +1161,39 @@ return function(Kit: any, only: string?): string
 
 	-- AMETHYST HOLLOW and CRIMSON MIRE: one leaning crystal over the way out, and round it the same mouth as the Gate.
 	function places.pockets()
-		for id, look in
-			{
-				AmethystHollow = {
-					glass = { rgb(224, 196, 252), rgb(172, 130, 228), rgb(108, 80, 164) },
-					rock = { rgb(150, 126, 196), rgb(108, 90, 152), rgb(68, 56, 104) },
-					wall = rgb(168, 146, 218),
-					veil = rgb(40, 24, 66),
-					stands = {
-						{ -38, -176, 46 },
-						{ 62, -96, 26 },
-						{ -58, 4, 30 },
-						{ 62, 88, 38 },
-						{ -190, -120, 40 },
-						{ 180, -110, 44 },
-					},
-					giants = { { -92, -70, 20 }, { 118, 20, 26 }, { -140, 96, 24 }, { 84, -168, 18 } },
+		local looks: { [string]: Pocket } = {
+			AmethystHollow = {
+				glass = { rgb(224, 196, 252), rgb(172, 130, 228), rgb(108, 80, 164) },
+				rock = { rgb(150, 126, 196), rgb(108, 90, 152), rgb(68, 56, 104) },
+				wall = rgb(168, 146, 218),
+				veil = rgb(40, 24, 66),
+				stands = {
+					{ -38, -176, 46 },
+					{ 62, -96, 26 },
+					{ -58, 4, 30 },
+					{ 62, 88, 38 },
+					{ -190, -120, 40 },
+					{ 180, -110, 44 },
 				},
-				CrimsonMire = {
-					glass = { rgb(255, 178, 172), rgb(222, 92, 108), rgb(140, 50, 78) },
-					rock = { rgb(186, 122, 138), rgb(134, 84, 104), rgb(82, 50, 72) },
-					wall = rgb(214, 140, 152),
-					veil = rgb(58, 18, 32),
-					stands = {
-						{ 46, -150, 34 },
-						{ -66, -108, 40 },
-						{ 54, 20, 24 },
-						{ -50, 92, 32 },
-						{ 170, -60, 48 },
-						{ -180, 30, 36 },
-					},
-					giants = { { 88, -90, 26 }, { -112, 40, 20 }, { 134, 110, 22 }, { -98, -176, 24 } },
+				giants = { { -92, -70, 20 }, { 118, 20, 26 }, { -140, 96, 24 }, { 84, -168, 18 } },
+			},
+			CrimsonMire = {
+				glass = { rgb(255, 178, 172), rgb(222, 92, 108), rgb(140, 50, 78) },
+				rock = { rgb(186, 122, 138), rgb(134, 84, 104), rgb(82, 50, 72) },
+				wall = rgb(214, 140, 152),
+				veil = rgb(58, 18, 32),
+				stands = {
+					{ 46, -150, 34 },
+					{ -66, -108, 40 },
+					{ 54, 20, 24 },
+					{ -50, 92, 32 },
+					{ 170, -60, 48 },
+					{ -180, 30, 36 },
 				},
-			}
-		do
+				giants = { { 88, -90, 26 }, { -112, 40, 20 }, { 134, 110, 22 }, { -98, -176, 24 } },
+			},
+		}
+		for id, look in looks do
 			local place = at("UndergroundStarlight/" .. id)
 			drop(place, { "AmethystCrystal", "BloodCrystal", "ExitPost" })
 			local out = art(place)
