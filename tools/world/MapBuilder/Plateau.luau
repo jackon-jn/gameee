@@ -625,6 +625,28 @@ return function(Kit: any): string
 	local east = at.EastLookout
 	-- aside, so the view east over the sea stays open
 	pillar("LookoutStone", east.X + 6, east.Y + 22, Vector3.new(5, 24, 5), 0.3, 0.12)
+	-- "stand here": a worn round paving with its lip toward the sea
+	local top = ground(east.X, east.Y)
+	local disc = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, 0, math.pi / 2)
+	box("LookoutPaving", Vector3.new(1, 18, 18), disc, CARVED).Shape = Enum.PartType.Cylinder
+	for i = -2, 2 do
+		local turn = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, i * 0.34, 0)
+		box("LookoutLip", Vector3.new(2, 1.6 + (i % 2) * 0.5, 2.8), turn * CFrame.new(9, 1, 0), BANDS[i % #BANDS + 1])
+	end
+	-- the crowns east of it stood above the eye: take out the tall ones in the view so the sea and crags show
+	local foliage = workspace.Map:FindFirstChild("OpenWorld")
+	foliage = foliage and foliage:FindFirstChild("FoliageClusters")
+	for _, cluster in if foliage then foliage:GetChildren() else {} do
+		for _, plant in cluster:GetChildren() do
+			if plant:IsA("Model") then
+				local cf, size = plant:GetBoundingBox()
+				local ahead, aside = cf.X - east.X, math.abs(cf.Z - east.Y)
+				if ahead > 0 and ahead < 160 and aside < 20 + ahead * 0.5 and cf.Y + size.Y / 2 > top - 24 then
+					plant:Destroy()
+				end
+			end
+		end
+	end
 	-- the plateau's shore is sand all the way down into the shallows: whatever else was painted read as a brown gap
 	local sea = Kit.shared("WorldLayout").SEA_Y
 	for z0 = -1536, 1344, 64 do
