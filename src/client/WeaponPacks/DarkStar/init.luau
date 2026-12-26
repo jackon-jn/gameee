@@ -133,7 +133,7 @@ function Pack.hit(held: Worn.Held, target: Model, at: Vector3, step: number, _st
 		Kit.shoot(Gravity.NEBULA, Kit.facing(floor.position + Vector3.new(0, 0.4, 0), -away), floor.color, 4, 12, 24)
 	end
 	Worn.kick(held.char, if heavy then 0.8 else 0.45)
-	Feel.hitstop(if heavy then 0.07 else 0.055, { held.char, target })
+	Feel.hitstop(if step >= LAST then 0.07 else 0.055, { held.char, target })
 	task.delay(GULP, function()
 		might *= if ViewAngle.first() then (if heavy then 0.4 else 0.55) else 1
 		Gravity.star(front, GOLD, 1.35 * might)
