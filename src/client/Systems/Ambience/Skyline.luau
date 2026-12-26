@@ -12,7 +12,8 @@
 -- shows a copy only while its model is in view, and its hill only while the hill's outline is. The landmark that
 -- carries a floating one (the Book Tower, under its cloud) is one tapered outline with a darker foot, tinted with the
 -- sky's haze, instead of a Frame per part; only its Neon accents and the parts with a SkylineOwn attribute (its bands,
--- upper shaft and cloud collar; the number is their ZIndex) keep their own. A tree (its Impostor holds LobeClump
+-- upper shaft and cloud collar; the number is their ZIndex) keep their own. A model whose Impostor holds only such
+-- parts (the rest of that shaft) has no outline, just those. A tree (its Impostor holds LobeClump
 -- parts) gets the same treatment for its wood: trunk and roots are one outline tapering in four steps with a wedge at each side of
 -- the foot, each limb a thin bar from it, and each leaf lobe three overlapping ellipses in two golds (light above,
 -- darker below). The engine hazes all of it, so a tree's copy is brighter and less tinted than a tower's. With the sun
@@ -93,7 +94,7 @@ type Slope = {
 
 -- The tapered outline: two slopes, and the colour of the part that tops the tower (a tree: of its trunk).
 type Taper = {
-	slopes: { Slope }, -- top to foot: two for a tower, four for a tree
+	slopes: { Slope }, -- top to foot: two for a tower, four for a tree, none for a model of SkylineOwn parts only
 	roots: { Frame }, -- a tree's two wedges, left and right
 	colour: Color3,
 }
@@ -104,6 +105,7 @@ type Impostor = {
 	foot: number, -- world height of the model's lowest point
 	snowy: boolean,
 	floating: boolean, -- nothing holds it up, so no hill is drawn under it
+	aloft: boolean, -- SkylineOwn parts only, high over the ground: the copy hides by the distance along the ground
 	anchor: Part,
 	gui: BillboardGui,
 	pieces: { Piece },
@@ -345,7 +347,7 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 		local out, inner = trunkHalf * TREE_ROOT, trunkHalf * TREE_WIDTHS[#taper.slopes] -- starts inside the trunk
 		placeFlank(taper.roots[1], trunkMiddle - out, rootHeight, trunkMiddle - inner, trunkFoot, true)
 		placeFlank(taper.roots[2], trunkMiddle + inner, rootHeight, trunkMiddle + out, trunkFoot, false)
-	elseif taper then
+	elseif taper and taper.slopes[1] then
 		local middle, topHalf = (crownLeft + crownRight) / 2, (crownRight - crownLeft) / 2
 		local waist = crownTop + (bottom - crownTop) * TAPER_WAIST
 		local waistHalf = topHalf * TAPER_WAIST_WIDTH
@@ -409,26 +411,31 @@ end
 
 -- The bounds of the hidden greybox in a kit-mesh landmark's Impostor folder, so a tall beacon beam beside it does not
 -- inflate the radius (and with it the distance inside which the copy hides); the whole model when it has none.
--- SkylineOwn parts don't count either: they are drawn past the billboard's edge, which doesn't clip.
-local function bounds(model: Model): (CFrame, Vector3)
+-- SkylineOwn parts don't count either: they are drawn past the billboard's edge, which doesn't clip. The third value is
+-- true for an Impostor of nothing else (the Book Tower's shaft between its drum and the cloud): those bound themselves.
+local function bounds(model: Model): (CFrame, Vector3, boolean)
 	local source = model:FindFirstChild("Impostor")
-	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
-	local parts: { Instance } = if source then source:GetDescendants() else {}
-	for _, part in parts do
-		if part:IsA("BasePart") and not part:GetAttribute("SkylineOwn") then
-			local h, r = drawnSize(part) / 2, part.CFrame
-			local e = Vector3.new(
-				math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z,
-				math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z,
-				math.abs(r.XVector.Z) * h.X + math.abs(r.YVector.Z) * h.Y + math.abs(r.ZVector.Z) * h.Z
-			)
-			lo, hi = lo:Min(r.Position - e), hi:Max(r.Position + e)
+	if source then
+		for _, own in { false, true } do
+			local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+			for _, part in source:GetDescendants() do
+				if part:IsA("BasePart") and (own or not part:GetAttribute("SkylineOwn")) then
+					local h, r = drawnSize(part) / 2, part.CFrame
+					local e = Vector3.new(
+						math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z,
+						math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z,
+						math.abs(r.XVector.Z) * h.X + math.abs(r.YVector.Z) * h.Y + math.abs(r.ZVector.Z) * h.Z
+					)
+					lo, hi = lo:Min(r.Position - e), hi:Max(r.Position + e)
+				end
+			end
+			if lo.X <= hi.X then
+				return CFrame.new((lo + hi) / 2), hi - lo, own
+			end
 		end
 	end
-	if lo.X > hi.X then
-		return model:GetBoundingBox()
-	end
-	return CFrame.new((lo + hi) / 2), hi - lo
+	local cf, size = model:GetBoundingBox()
+	return cf, size, false
 end
 
 -- the parts a tree's trunk outline is shaped from and stands in for
@@ -442,7 +449,7 @@ local function add(model: Instance)
 	if impostors[model] or not model:IsA("Model") then
 		return
 	end
-	local cf, size = bounds(model)
+	local cf, size, ownOnly = bounds(model)
 	local anchor = Instance.new("Part")
 	anchor.Name = "SkylineImpostor"
 	anchor.Anchored = true
@@ -467,7 +474,7 @@ local function add(model: Instance)
 	local source = model:FindFirstChild("Impostor")
 	local pieces = {}
 	local peaked = false
-	local tapered = false
+	local tapered = ownOnly -- hazed like the tower it goes on from, but with no slopes of its own
 	for _, child in model:GetChildren() do
 		tapered = tapered or child:GetAttribute("SkylineFloating") == true
 	end
@@ -545,7 +552,7 @@ local function add(model: Instance)
 	local taper: Taper?
 	if tapered or tree then
 		local slopes = {}
-		for index = 1, if tree then #TREE_WIDTHS - 1 else 2 do
+		for index = 1, if tree then #TREE_WIDTHS - 1 elseif ownOnly then 0 else 2 do
 			slopes[index] = newSlope(gui, 3)
 		end
 		local roots = if tree then { newFlank(gui, 3), newFlank(gui, 3) } else {}
@@ -558,7 +565,8 @@ local function add(model: Instance)
 		radius = size.Magnitude / 2,
 		foot = foot,
 		snowy = foot > SNOW_LINE,
-		floating = model:GetAttribute("SkylineFloating") == true,
+		floating = ownOnly or model:GetAttribute("SkylineFloating") == true,
+		aloft = ownOnly,
 		anchor = anchor,
 		gui = gui,
 		pieces = pieces,
@@ -700,7 +708,9 @@ function Skyline.update(eye: Vector3, light: Color3)
 		end
 		local offset = impostor.centre - eye
 		local distance = offset.Magnitude
-		local show = distance > impostor.radius * HIDE_RADII
+		-- along the ground for one aloft: from its foot it is far off, but the real one stands right there
+		local away = if impostor.aloft then Vector2.new(offset.X, offset.Z).Magnitude else distance
+		local show = away > impostor.radius * HIDE_RADII
 		impostor.far = show -- cull turns the copy on and off
 		if show then
 			-- The billboard covers exactly the model's bounding sphere as seen from the eye.

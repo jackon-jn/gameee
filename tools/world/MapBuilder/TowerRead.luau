@@ -90,8 +90,17 @@ local CLOUD_TONE = C(236, 236, 244)
 
 -- The far copy's own parts: invisible, drawn only by Skyline.luau. Its hidden greybox ends with the drum at 1750, but
 -- the real shaft goes on (tower_rise's six copies, 186 wide) until the cloud crown swallows it, whose own copy starts
--- at 4336. Several pieces, because each is drawn as wide as it looks at its middle, and the shaft narrows upward.
-local FAR_SHAFT = { foot = 1740, top = 4380, r = 93, pieces = 6 }
+-- at 4336. A far copy is a flat board at its model's middle, so what is high above that middle drifts up and sideways on
+-- the screen when a player looks up: all of the shaft on the drum's board stood above the cloud. So the drum's board
+-- carries only the first 600 studs, and two Skyline models of their own the rest. The three overlap, because the boards
+-- drift apart, and they are 6 studs slimmer than the shaft, so nothing shows beside it. Several pieces each, because
+-- one is drawn as wide as it looks at its middle, and the shaft narrows upward.
+local FAR_SHAFT_R = 87
+local FAR_SHAFT: { { name: string?, foot: number, top: number, pieces: number } } = {
+	{ foot = 1740, top = 2340, pieces = 2 },
+	{ name = "FarShaftLow", foot = 1900, top = 3200, pieces = 3 },
+	{ name = "FarShaftHigh", foot = 2900, top = 4250, pieces = 3 },
+}
 -- The collar as it stands: 548 across, 1635 to 1764 high. Bearing, distance from the axis, height, width, thickness.
 local FAR_CLOUD: { { number } } = {
 	{ -90, 164, 1699, 220, 126 },
@@ -108,12 +117,18 @@ return function(Kit: any): string
 	local Glow = Kit.shared("GlowConfig")
 	local P = require(script.Parent.HubParts)
 	local hub = Kit.area("SpawnHub", "jackon-jn")
-	local tower: Instance = hub.LandmarkGreybox.TowerGreybox
-	local impostor: any = tower:FindFirstChild("Impostor")
+	local greybox = hub:FindFirstChild("LandmarkGreybox")
+	local tower = greybox and greybox:FindFirstChild("TowerGreybox")
+	local impostor: any = tower and tower:FindFirstChild("Impostor")
+	if not (impostor and tower:FindFirstChild("Kit")) then
+		return "no tower kit, nothing painted: run landmark_dress first" -- a new map: HubAll goes on without it
+	end
 	for _, home in { tower, impostor } do
-		local old = home:FindFirstChild("TowerRead")
-		if old then
-			old:Destroy()
+		for _, name in { "TowerRead", "FarShaftLow", "FarShaftHigh" } do
+			local old = home:FindFirstChild(name)
+			if old then
+				old:Destroy()
+			end
 		end
 	end
 	local model = Kit.model(tower, "TowerRead")
@@ -230,10 +245,18 @@ return function(Kit: any): string
 		local at = V3(axis.X, band.y - 5, axis.Z)
 		own(Kit.column(far, "FarBand", at, 10, band.r * 2, BAND.look, false), 4, BAND.tone)
 	end
-	local piece = (FAR_SHAFT.top - FAR_SHAFT.foot) / FAR_SHAFT.pieces
-	for i = 0, FAR_SHAFT.pieces - 1 do
-		local at = V3(axis.X, FAR_SHAFT.foot + i * piece, axis.Z)
-		own(Kit.column(far, "FarShaft", at, piece, FAR_SHAFT.r * 2, HIGH.look, false), 4, stone)
+	for _, plan in FAR_SHAFT do
+		local board: any = plan.name and Kit.model(tower, plan.name)
+		local drawn = if board then Kit.folder(board, "Impostor") else far
+		local piece = (plan.top - plan.foot) / plan.pieces
+		for i = 0, plan.pieces - 1 do
+			local at = V3(axis.X, plan.foot + i * piece, axis.Z)
+			own(Kit.column(drawn, "FarShaft", at, piece, FAR_SHAFT_R * 2, HIGH.look, false), 4, stone)
+		end
+		if board then
+			board.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+			board:AddTag("Skyline") -- last, so its copy is made from all the pieces
+		end
 	end
 	for _, plan in FAR_CLOUD do
 		local puff: Part = Kit.part(
