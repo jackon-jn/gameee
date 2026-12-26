@@ -9,7 +9,9 @@
 -- than the copy and hide it. A ViewportFrame inside a BillboardGui draws nothing, so the copy is built from plain
 -- Frames; a flank is a Frame cut along its diagonal by a hard-edged UIGradient. A BillboardGui faces the screen, not
 -- the eye, so a copy far off to one side is drawn huge and can reach into view while its model is out of it: cull
--- shows a copy only while its model is in view, and its hill only while the hill's outline is.
+-- shows a copy only while its model is in view, and its hill only while the hill's outline is. The landmark that
+-- carries a floating one (the Book Tower, under its cloud) is one tapered outline, tinted with the sky's haze, instead
+-- of a Frame per part; only its Neon accents keep their own.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
@@ -34,6 +36,10 @@ local HIDE_RADII = 1.5 -- nearer than this the outlines stop matching the model;
 local MOVE_STUDS = 2 -- outlines are recomputed after the camera moves this far (at least; grows with distance)
 local MOVE_SHARE = 0.03 -- ...or this share of the camera-to-impostor distance
 local LIGHT_STEP = 0.01 -- recolour only when the outdoor ambient moved more than this in a channel
+local TAPER_WAIST = 0.62 -- where the tower's outline starts to flare, as a share of its height from the top
+local TAPER_WAIST_WIDTH = 1.25 -- its width there, times the top's
+local TAPER_FOOT_WIDTH = 0.9 -- its width at the foot, as a share of all its parts' width
+local TAPER_HAZE = 0.6 -- share of the sky's haze colour in the tapered copy
 
 -- Transparent before the middle, opaque after it: with the gradient turned across the frame's diagonal, the frame
 -- keeps one triangle.
@@ -59,6 +65,13 @@ type Slope = {
 	right: Frame,
 }
 
+-- The tapered outline: two slopes, and the colour of the part that tops the tower.
+type Taper = {
+	upper: Slope,
+	lower: Slope,
+	colour: Color3,
+}
+
 type Impostor = {
 	centre: Vector3,
 	radius: number,
@@ -68,6 +81,7 @@ type Impostor = {
 	anchor: Part,
 	gui: BillboardGui,
 	pieces: { Piece },
+	taper: Taper?,
 	peaked: boolean, -- its pieces are peaks, layered by distance from the camera
 	hill: Slope,
 	snow: Slope,
@@ -211,6 +225,7 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 		end
 	end
 	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
+	local crownLeft, crownTop, crownRight = 0, math.huge, 0
 	for _, piece in impostor.pieces do
 		local shape: typeof(outline) = if piece.round then ellipseOutline else outline
 		local minU, minV, maxU, maxV = shape(piece.part, view, scale)
@@ -218,11 +233,25 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 			local middle, spread = (minU + maxU) / 2, (maxV - minV) * piece.spread
 			placeFlank(piece.frames[1], middle - spread, minV, middle, maxV, true)
 			placeFlank(piece.frames[2], middle, minV, middle + spread, maxV, false)
-		else
+		elseif piece.frames[1] then
 			place(piece.frames[1], minU, minV, maxU, maxV)
+		end
+		local taper = impostor.taper
+		if taper and minV < crownTop then
+			crownLeft, crownTop, crownRight = minU, minV, maxU
+			taper.colour = piece.part.Color
 		end
 		left, top, right, bottom =
 			math.min(left, minU), math.min(top, minV), math.max(right, maxU), math.max(bottom, maxV)
+	end
+	local taper = impostor.taper
+	if taper then
+		local middle, topHalf = (crownLeft + crownRight) / 2, (crownRight - crownLeft) / 2
+		local waist = crownTop + (bottom - crownTop) * TAPER_WAIST
+		local waistHalf = topHalf * TAPER_WAIST_WIDTH
+		placeSlope(taper.upper, middle, crownTop, waist, topHalf, waistHalf)
+		local footHalf = math.max((right - left) / 2 * TAPER_FOOT_WIDTH, waistHalf)
+		placeSlope(taper.lower, middle, waist, bottom, waistHalf, footHalf)
 	end
 	-- Hill: from the model's foot down to sea level GROUND_STUDS out, widening, so no sky shows between it and the
 	-- farthest terrain low quality still draws. That nearer terrain hides the rest of the hill.
@@ -322,6 +351,10 @@ local function add(model: Instance)
 	local source = model:FindFirstChild("Impostor")
 	local pieces = {}
 	local peaked = false
+	local tapered = false
+	for _, child in model:GetChildren() do
+		tapered = tapered or child:GetAttribute("SkylineFloating") == true
+	end
 	for _, part in (source or model):GetDescendants() do
 		if part:IsA("BasePart") and (source ~= nil or part.Transparency < 1) then
 			-- see-through discs and smoke stay see-through
@@ -334,9 +367,12 @@ local function add(model: Instance)
 			if type(layer) == "number" then
 				frames = { newFlank(gui, 3), newFlank(gui, 3) } -- layered in reshape
 				peaked = true
+			elseif tapered and part.Material ~= Enum.Material.Neon then
+				layer = 0
+				frames = {} -- inside the tapered outline
 			else
 				layer = 0
-				frames = { newFrame(gui, 3) }
+				frames = { newFrame(gui, if tapered then 4 else 3) }
 				local mesh = sphereMesh(part)
 				if
 					part:IsA("Part") and part.Shape == Enum.PartType.Ball
@@ -372,6 +408,9 @@ local function add(model: Instance)
 		anchor = anchor,
 		gui = gui,
 		pieces = pieces,
+		taper = if tapered
+			then { upper = newSlope(gui, 3), lower = newSlope(gui, 3), colour = Color3.new(1, 1, 1) }
+			else nil,
 		peaked = peaked,
 		hill = newSlope(gui, 1),
 		snow = newSlope(gui, 2),
@@ -444,6 +483,7 @@ end
 -- Called at Ambience's lighting rate with the camera position and the current outdoor ambient.
 function Skyline.update(eye: Vector3, light: Color3)
 	local sun = Lighting:GetSunDirection()
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	for _, impostor in impostors do
 		local offset = impostor.centre - eye
 		local distance = offset.Magnitude
@@ -477,7 +517,7 @@ function Skyline.update(eye: Vector3, light: Color3)
 					if #piece.frames == 2 then
 						piece.frames[1].BackgroundColor3 = shade(part.Color, light, if sunRight then SHADOWED else LIT)
 						piece.frames[2].BackgroundColor3 = shade(part.Color, light, if sunRight then LIT else SHADOWED)
-					else
+					elseif piece.frames[1] then
 						-- Neon glows at its own colour whatever the light, so the gold and cyan accents still read at dusk
 						piece.frames[1].BackgroundColor3 = if part.Material == Enum.Material.Neon
 							then part.Color
@@ -486,6 +526,18 @@ function Skyline.update(eye: Vector3, light: Color3)
 				end
 				colourSlope(impostor.hill, HILL_COLOUR, light, sunRight)
 				colourSlope(impostor.snow, SNOW_COLOUR, light, sunRight)
+			end
+			-- every time, as the haze colour moves on its own; 6 Frames
+			local taper = impostor.taper
+			if taper then
+				for _, slope in { taper.upper, taper.lower } do
+					colourSlope(slope, taper.colour, light, sun:Dot(impostor.right) > 0)
+					if atmosphere then
+						for _, frame in { slope.middle, slope.left, slope.right } do
+							frame.BackgroundColor3 = frame.BackgroundColor3:Lerp(atmosphere.Color, TAPER_HAZE)
+						end
+					end
+				end
 			end
 		end
 	end
