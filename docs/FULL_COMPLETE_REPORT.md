@@ -53,7 +53,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Surf sword over long grass | Rides 1.2 studs higher | #318 | NOT CHECKED |
 | Far players skip pose math | 0.108 to 0.069 ms per player (Ultra) | #260 | HARNESS (2 clients, Performance range only) |
 | Sleeping bosses | Golem 4 steps/s; others poll every 0.5 s | #266 | HARNESS (saving at normal server speed not measured) |
-| Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes. At 18.2 h the crowns are flat gold (small leftover) | #324 | NOT CHECKED (computed drawing; no before and after game picture) |
+| Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes. By day it reads as a tree with rounded, flat crowns; at 18.2 h the crowns are flat gold-yellow with a pink trunk (small leftover) | #324 | HARNESS (seen in a test copy, PC only: `p1-capital\polish\f_worldtree_hill_13h.jpg`, `f_worldtree_close_13h.jpg`, `f_worldtree_close_18h2.jpg`, `f_hill_10h_after_hillplants.jpg`, `f_hill_16h5_pc.jpg`; no phone picture) |
 | Far Book Tower outline | One tapered outline in the sky's haze. At dusk its top is still a flat gold block | #305 | HARNESS (PC, pictures) |
 | Eclipse repaint skips a grass slot an older map lacks | No error on each eclipse step | #326 | NOT CHECKED (the five checks only) |
 
