@@ -625,8 +625,15 @@ local function toneTree(impostor: Impostor, haze: Color3, low: number, leafDim: 
 				and not (source and part:IsDescendantOf(source))
 			then
 				impostor.leaves[part] = part.Color
-				impostor.toned = nil -- paint the newcomer
 			end
+		end
+	end
+	-- every time, not only when the light moved: FarGlow (Ambience) switches the crowns to and from Neon by distance,
+	-- and up close they keep their own material and colour
+	for part, colour in impostor.leaves do
+		local tone = colour:Lerp(haze, LEAF_HAZE * low):Lerp(Color3.new(), leafDim)
+		if part.Material == Enum.Material.Neon and moved(part.Color, tone) then
+			part.Color = tone
 		end
 	end
 	local last = impostor.toned
@@ -639,9 +646,6 @@ local function toneTree(impostor: Impostor, haze: Color3, low: number, leafDim: 
 		return
 	end
 	impostor.toned = { low = low, dim = leafDim, haze = haze }
-	for part, colour in impostor.leaves do
-		part.Color = colour:Lerp(haze, LEAF_HAZE * low):Lerp(Color3.new(), leafDim)
-	end
 	for _, piece in impostor.pieces do
 		if #piece.frames == 3 then
 			for index, frame in piece.frames do
