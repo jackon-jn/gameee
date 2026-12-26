@@ -153,23 +153,35 @@ Before (`main`, full map copy, PC 1128x548, render quality Level04, 16.5 h, clea
 
 After the full map rebuild and #327 (fresh Play, 16.5 to 17.7 h, Clear, PC window). Studio's render quality level changes every triangle number, so each one names its level. Triangles / draw calls:
 
-| Point | Low, Level08 | High, Level08 | Low, Level21 | High, Level21 | Level04 |
-|---|---|---|---|---|---|
-| hill | 519k / 691 | 1,228k / 830 | 2,148k / 2,334 | 5,502k / 2,812 | PENDING |
-| square | 797k / 954 | 1,177k / 1,008 | 2,846k / 2,991 | 5,065k / 3,342 | PENDING |
-| gate street | 569k / 844 | 1,112k / 957 | 2,357k / 2,674 | 5,413k / 3,148 | PENDING |
-| Ashford east | 202k / 423 | 635k / 462 | 904k / 1,273 | 1,948k / 1,379 | PENDING |
-| west meadow | PENDING | PENDING | PENDING | PENDING | PENDING |
-| Noctis road | PENDING | PENDING | PENDING | PENDING | PENDING |
+| Point | Low, Level08 | High, Level08 | Low, Level21 | High, Level21 |
+|---|---|---|---|---|
+| hill | 519k / 691 | 1,228k / 830 | 2,148k / 2,334 | 5,502k / 2,812 |
+| square | 797k / 954 | 1,177k / 1,008 | 2,846k / 2,991 | 5,065k / 3,342 |
+| gate street | 569k / 844 | 1,112k / 957 | 2,357k / 2,674 | 5,413k / 3,148 |
+| Ashford east | 202k / 423 | 635k / 462 | 904k / 1,273 | 1,948k / 1,379 |
+
+After, on build 6a263b0a at Level04, the same measuring script and window size as "Before" (PC, 1127x547, Clear, 16.6 to 17.1 h; the lookout at 18.4 h). Triangles / draws / FPS / memory in MB:
+
+| Point | High | Balanced | Low |
+|---|---|---|---|
+| hill | 1,103k / 774 / 58 / 2,847 | 1,052k / 771 / 60 / 2,802 | 597k / 679 / 58 / 2,813 |
+| plaza (square) | 677k / 676 / 56 / 2,917 | 673k / 684 / 54 / 2,958 | 607k / 663 / 40 / 2,964 |
+| street | 584k / 410 / 36 / 2,987 | 585k / 415 / 46 / 2,985 | 256k / 396 / 47 / 2,776 |
+| west meadow | 653k / 444 / 46 / 2,795 | 630k / 457 / 49 / 2,797 | 311k / 393 / 43 / 2,805 |
+| Noctis road | 448k / 379 / 46 / 2,864 | 422k / 391 / 44 / 2,939 | 381k / 398 / 54 / 2,935 |
+| Ashford east | 385k / 314 / 56 / 2,985 | 400k / 323 / 41 / 2,992 | 188k / 308 / 52 / 2,977 |
+| gate street | 635k / 682 / 54 / 3,033 | 632k / 713 / 42 / 3,048 | 452k / 654 / 48 / 3,039 |
+| plateau lookout | 267k / 479 / 52 / 3,064 | 267k / 467 / 59 / 3,058 | 183k / 463 / 50 / 3,069 |
+
+- Against "Before", Low now draws 53 % fewer triangles on the hill, 21 % on the plaza, 44 % on the street, 47 % on the west meadow and 24 % on the Noctis road. High draws 12 % fewer on the hill and the plaza, but the street (+22 % and more) and the west meadow (+12 %) are heavier than before: the capital street and the meadow have more in them.
+- FPS on this PC in Studio stays in the same 36 to 60 band as before. It moves by 10 to 15 between readings, so it proves no gain. Memory is about 0.7 to 0.9 GB lower, but it was read in another Studio session, so treat that as an indication.
 
 - The finished plateau at Level04 (builder's measurement, triangles / draws): phone size 844x390 simulated on this PC, Low: East Lookout 196k / 473, eye height 172k / 444, oasis 145k / 311. PC, High, 1530x548: 363k / 513, 306k / 488, 274k / 394.
 - Phone target: 500,000 triangles, judged on Low at Level08. **The hill (519k), the gate street (569k) and the square (797k) are over it**; Ashford east (202k) is under.
 - Why: on the hill the largest parts are the houses (92k), the west district (70k) and the kit dressing (67k), measured before the last cuts at a level that was not written down. Houses were kept on purpose: lighter house meshes need an upload, and fewer houses would leave the capital bare. No split was measured for the square or the gate street.
 - Lone oaks now fade out far away: hill Low 536k to 494k, 20 draws fewer (level not written down).
-- Earlier numbers for this map (hill 538k, square 611k, gate 492k, Ashford 171k on Low) did not record the level and are replaced by this table. Compare the "Before" table only with the Level04 column.
+- Earlier numbers for this map (hill 538k, square 611k, gate 492k, Ashford 171k on Low) did not record the level and are replaced by this table. Compare the "Before" table only with the Level04 table.
 - At Level01 (Studio had fallen to it after a crash) the town and the Book Tower are not drawn from the hill.
-- PENDING: FPS and memory after, at every point.
-- PENDING: Balanced on PC, after.
 - PENDING: Low, Balanced and High on a phone, after.
 - Single changes, measured before the rebuild on other camera points: hiding far trees 899k to 742k (#317); grass blades off 928k to 603k (#320).
 - #323 (hide more small parts) was closed: it saved nothing (Low 552k with it, 553k without).
