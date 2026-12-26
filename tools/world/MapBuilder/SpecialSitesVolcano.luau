@@ -125,7 +125,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.spot("AshChest", "SeaChest", chest.X, floor(chest), chest.Y, 4, 3, 3)
 	S.spot("SkeletonView", "PhotoSpot", view.X, floor(view), view.Y, 6, 1.6, 6)
 
-	-- The broken crown: seven spikes on the keep's second ledge, one of them a stump, one fallen on the ledge below.
+	-- The broken crown: seven spikes on the keep's second ledge, one of them a stump.
 	local ledge = floor(V2(0, 0)) + 79
 	local crown = CFrame.new(centre.X, ledge, centre.Y) * CFrame.Angles(0, math.rad(-135), 0) * CFrame.new(0, 0, 25)
 	local K = Sheet.new(crown, rows)

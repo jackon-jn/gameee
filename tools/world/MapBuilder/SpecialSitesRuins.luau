@@ -34,23 +34,27 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.box("AltarTerrace", "Walk", "body", 0, -1, 52.5, 48, 5, 47)
 	S.wedge("UpperRamp", "Walk", "cap", 0, 4, 44, 12, 3, 6)
 	S.box("UpperTerrace", "Walk", "cap", 0, 4, 56, 30, 3, 18)
-	S.spot("RuneTable", "Readable", 0, 7, 51, 8, 4, 4)
+	S.spot("RuneTable", "Readable", -6, 7, 51, 8, 4, 4)
 	S.spot("ShrineChest", "SeaChest", 10, 4, 70, 4, 3, 3)
 
-	-- The ring: 14 pieces with the upper right gone, so the outline is a broken sun and not a hoop.
+	-- The ring: 14 pieces with the upper right gone, so the outline is a broken sun and not a hoop. It stands half turned
+	-- to the road: square to the terrace, everybody who comes along the road would see it edge-on.
 	local middle, radius = 27, 21
+	local ringTurn = 48
+	local across = V3(math.cos(math.rad(ringTurn)), 0, -math.sin(math.rad(ringTurn)))
 	for i = 0, 13 do
-		if i ~= 2 and i ~= 3 and i ~= 4 then
+		if i ~= 2 and i ~= 3 then
 			local a = math.rad(i * 360 / 14 + 6)
 			local x, y = math.sin(a) * radius, middle + math.cos(a) * radius
-			local along = V3(math.cos(a), -math.sin(a), 0) * 5.2
+			local at = V3(0, y, 59) + across * x
+			local along = (across * math.cos(a) - V3(0, math.sin(a), 0)) * 5.2
 			local thick = if i % 3 == 0 then 5 else 4
 			local tone = if i % 4 == 1 then "accent" elseif i % 2 == 0 then "body" else "cap"
-			S.beam("SunRing", "Mass", tone, V3(x, y, 59) - along, V3(x, y, 59) + along, 5, thick)
+			S.beam("SunRing", "Mass", tone, at - along, at + along, 5, thick)
 		end
 	end
-	S.box("RingFoot", "Wall", "base", -12, 7, 59, 11, 7, 8)
-	S.box("RingFoot", "Wall", "base", 13, 7, 59, 9, 5, 8)
+	S.box("RingFoot", "Wall", "base", across.X * -12, 7, 59 + across.Z * -12, 11, 7, 8, { turn = ringTurn })
+	S.box("RingFoot", "Wall", "base", across.X * 13, 7, 59 + across.Z * 13, 9, 5, 8, { turn = ringTurn })
 	S.box("RingPiece", "Mass", "cap", 19, 4, 36, 4, 4, 11, { turn = 34, lean = 8 })
 
 	-- Standing stones on both sides of the road, no two alike.
