@@ -31,13 +31,23 @@ return function(Kit: any): string
 		end
 		return y
 	end
+	-- small lights: many of them read as a trail down here, one wide one as a grey haze
+	local LAMP_RANGE, LAMP_BRIGHT = 28, 2.6
+	-- worn sea stone in flat colour: `k` is its value (0.75 dark foot, 1 body, 1.12 light cap)
+	local SEA_STONE = Color3.fromRGB(150, 156, 148)
+	local function worn(p: BasePart, k: number): BasePart
+		p.Material, p.MaterialVariant = Enum.Material.SmoothPlastic, ""
+		p.Color = Color3.new(SEA_STONE.R * k, SEA_STONE.G * k, SEA_STONE.B * k)
+		return p
+	end
 	local function lamp(model: Model, at: Vector3, size: number, color: Color3, range: number): BasePart
 		local ball = Kit.ball(model, "Lamp", at, size, "Firelight", false)
 		ball.Color = color
-		Kit.light(ball, color, range, 2)
+		Kit.light(ball, color, math.min(range, LAMP_RANGE), LAMP_BRIGHT)
 		return ball
 	end
 
+	local lighthouse = (require :: any)(script.Parent.Lighthouse)
 	local build: { [string]: (Model, Vector2, Random) -> () } = {}
 
 	-- A gilded bell in a small frame on a float; the lantern under its cap comes on at night (NightGlow).
@@ -54,7 +64,7 @@ return function(Kit: any): string
 		end
 		Kit.column(model, "Bell", Vector3.new(c.X, y + 5, c.Y), 3, 3, "HGold", false)
 		local lantern = Kit.ball(model, "Lantern", Vector3.new(c.X, y + 13, c.Y), 2.4, "Firelight", false)
-		Kit.light(lantern, WARM, 45, 2)
+		Kit.light(lantern, WARM, LAMP_RANGE, 2)
 		Kit.tag(lantern, "NightGlow", { GlowColor = WARM })
 		Kit.column(model, "Cap", Vector3.new(c.X, y + 14.2, c.Y), 0.8, 3.6, "HGold", false)
 		model.PrimaryPart = float
@@ -65,13 +75,7 @@ return function(Kit: any): string
 	-- The Inkdeep Light: a lighthouse on the corner stack, and a sea wind up its south face (as WorldCoast's).
 	function build.Beacon(model, c)
 		local y = lowest(c.X, c.Y, 12)
-		Kit.part(model, "Plinth", Vector3.new(26, 10, 26), CFrame.new(c.X, y + 1, c.Y), "DarkAshlar", true)
-		Kit.column(model, "Tower", Vector3.new(c.X, y + 6, c.Y), 62, 15, "Marble", true)
-		Kit.column(model, "Band", Vector3.new(c.X, y + 30, c.Y), 2, 16, "HGold", false)
-		Kit.column(model, "Gallery", Vector3.new(c.X, y + 68, c.Y), 2.5, 21, "DarkAshlar", false)
-		Kit.column(model, "Lantern", Vector3.new(c.X, y + 70.5, c.Y), 9, 10, "Crystal", false)
-		lamp(model, Vector3.new(c.X, y + 75, c.Y), 6, WARM, 60)
-		Kit.ball(model, "Dome", Vector3.new(c.X, y + 79.5, c.Y), 11, "HGold", false)
+		lighthouse(Kit, model, CFrame.new(c.X, y, c.Y), 62)
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- the mark for the whole eastern sea
 
 		local near, far, low, high = c.Y + 28, c.Y + 72, S.SEA_Y - 10, y + 24
@@ -163,8 +167,34 @@ return function(Kit: any): string
 			local y = lowest(x, z, width / 2) - 1
 			local whole = i % 3 ~= 0
 			local tall = if whole then h else h * rng:NextNumber(0.3, 0.6)
-			Kit.column(model, "Base", Vector3.new(x, y, z), 3, width * 1.5, "DarkAshlar", true)
-			Kit.column(model, "Column", Vector3.new(x, y + 3, z), tall, width, "Marble", true)
+			worn(Kit.column(model, "Base", Vector3.new(x, y, z), 3, width * 1.5, "DarkAshlar", true), 0.72)
+			worn(
+				Kit.column(model, "Column", Vector3.new(x, y + 3, z), tall, width, "DarkAshlar", true),
+				0.94 + i % 2 * 0.1
+			)
+			worn(Kit.column(model, "Collar", Vector3.new(x, y + 2.6, z), 1.4, width * 1.22, "DarkAshlar", false), 1.14)
+			if whole then
+				worn(
+					Kit.column(
+						model,
+						"Collar",
+						Vector3.new(x, y + 1.6 + tall, z),
+						1.4,
+						width * 1.26,
+						"DarkAshlar",
+						false
+					),
+					1.14
+				)
+			else -- the break: two leaning splinters, so no stump ends in a flat cut
+				for side = 0, 1 do
+					local stump = CFrame.new(x, y + 3 + tall + width * 0.35, z) * CFrame.Angles(0, a + side * 2.4, 0)
+					local splinter = Vector3.new(width * 0.62, width * (0.9 - side * 0.35), width * 0.7)
+					local wedge =
+						Kit.wedge(model, "Break", splinter, stump * CFrame.new(0, 0, width * 0.08), "DarkAshlar")
+					worn(wedge, 1.02)
+				end
+			end
 			if whole then
 				tops[i] = Vector3.new(x, y + 3 + tall, z)
 			end
@@ -174,7 +204,7 @@ return function(Kit: any): string
 			if nextTop then
 				local span = (nextTop - top).Magnitude + width
 				local cf = CFrame.lookAt((top + nextTop) / 2 + Vector3.new(0, 1.5, 0), nextTop + Vector3.new(0, 1.5, 0))
-				Kit.part(model, "Lintel", Vector3.new(width * 1.2, 3, span), cf, "DarkAshlar", true)
+				worn(Kit.part(model, "Lintel", Vector3.new(width * 1.2, 3, span), cf, "DarkAshlar", true), 0.86)
 			end
 		end
 	end
@@ -183,7 +213,8 @@ return function(Kit: any): string
 		ring(model, c, 34, 8, 26, 5, rng)
 		local y = ground(c.X + 8, c.Y - 6)
 		local drum = CFrame.new(c.X + 8, y + 2, c.Y - 6) * CFrame.Angles(0, 0.7, 0)
-		local fallen = Kit.part(model, "FallenColumn", Vector3.new(18, 5, 5), drum, "Marble", true)
+		local fallen =
+			worn(Kit.part(model, "FallenColumn", Vector3.new(18, 5, 5), drum, "DarkAshlar", true), 0.9) :: Part
 		fallen.Shape = Enum.PartType.Cylinder
 		for _, dx in { -14, 14 } do
 			local at = Vector3.new(c.X + dx, ground(c.X + dx, c.Y + 8), c.Y + 8)
