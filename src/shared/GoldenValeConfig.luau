@@ -23,8 +23,8 @@ GoldenValeConfig.GOLEM_EASE = { 10, 140 }
 
 -- The Pilgrim Road leaves the village west through the arch; the pillars stand either side of it and of the low sun.
 GoldenValeConfig.PILLARS = {
-	{ x = -1475, z = 158, wide = 0.75, tall = 1.2 }, -- scales of the kit's 200-stud mesa
-	{ x = -1485, z = 545, wide = 0.78, tall = 1.05 },
+	{ x = -1475, z = 158, wide = 0.28, top = 84, turn = 0.4 }, -- wide scales the kit's mesa; top is its height in the world
+	{ x = -1485, z = 545, wide = 0.45, top = 56, turn = 2.9 },
 }
 GoldenValeConfig.ARCH = { x = -1475, z = 347.5, half = 46, rise = 66, rocks = 13, rock = 32 } -- half span and crown height
 GoldenValeConfig.WINDMILLS = {
@@ -35,23 +35,6 @@ GoldenValeConfig.SAIL_SPIN = 20 -- degrees per second
 GoldenValeConfig.SAIL_RANGE = 1400 -- studs from the camera within which the sails turn
 
 GoldenValeConfig.PLAZA = { x = -1267, z = 312, r = 38 } -- packed-dirt square round the waystone; NPCs stand here
-GoldenValeConfig.HOUSES = { -- half-timbered, doors toward the plaza (`door` is the z side)
-	{ x = -1231, z = 250, w = 30, d = 22, door = 1 },
-	{ x = -1290, z = 236, w = 26, d = 20, door = 1 },
-	{ x = -1350, z = 266, w = 24, d = 20, door = 1 },
-}
--- Kit props round the plaza, clear of the road through it: `yaw` in degrees.
-GoldenValeConfig.PROPS = {
-	{ asset = "Cart_A", x = -1246, z = 277, yaw = 25 },
-	{ asset = "Cart_A", x = -1318, z = 300, yaw = -70 },
-	{ asset = "HayBale_A", x = -1309, z = 286, yaw = 10 },
-	{ asset = "Crates_A", x = -1262, z = 268, yaw = -15 },
-	{ asset = "Barrels_A", x = -1272, z = 256, yaw = 0 },
-	{ asset = "MarketStall_A", x = -1286, z = 286, yaw = 180 },
-	{ asset = "BrokenStoneWall", x = -1222, z = 280, yaw = 65 },
-	{ asset = "Fence_A", x = -1256, z = 236, yaw = 90 },
-	{ asset = "Fence_A", x = -1320, z = 246, yaw = 90 },
-}
 -- Round clumped trees in groups, along the road and on the hills' shoulders (never on the crests: those stay open).
 GoldenValeConfig.GROVES = {
 	{ x = -905, z = 95, n = 5 },

@@ -51,9 +51,9 @@ local PALE = Color3.fromRGB(226, 220, 176)
 local WHITE = Color3.fromRGB(234, 232, 224)
 local CHAR = Color3.fromRGB(72, 62, 58)
 local BIOMES: { [string]: Biome } = {
-	-- mixed oak and pine, golden grass and wildflowers, open meadows between groves
+	-- oaks only (one tree family in the arrival view), golden grass and wildflowers, open meadows between groves
 	Dawn = {
-		trees = { "GnarledOak_A", "GnarledOak_B", "WindsweptPine", "Oak_B", "WindsweptPine" },
+		trees = { "GnarledOak_A", "GnarledOak_B", "Oak_B", "Oak_B", "Oak_B" },
 		grass = { "GoldenTallGrass", "WildflowerPatch", "GoldenTallGrass", "GoldenTallGrass" },
 		fern = { "FernBush" },
 		rocks = { "MossyBoulderCluster" },
