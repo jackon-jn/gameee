@@ -385,8 +385,7 @@ local function onPromptShown(prompt: ProximityPrompt)
 	local function say()
 		local race = tostring(model:GetAttribute("Race"))
 		local wary = (tonumber(model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
-		local refused = wary or (tonumber(player:GetAttribute("Bounty")) or 0) > 0 -- the server's own two refusals
-		local price = if refused then nil else ReputationConfig.shown(player, Limbs.KIT_PRICE, race)
+		local price = if wary then nil else ReputationConfig.shown(player, Limbs.KIT_PRICE, race) -- nil when wanted
 		prompt.ActionText = if price then `Buy first-aid kit ({price} gold)` else "Won't sell to you"
 	end
 	say()

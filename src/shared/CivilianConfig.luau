@@ -329,4 +329,9 @@ function CivilianConfig.positionAt(
 	return from:Lerp(to, share), share < 1
 end
 
+-- The opening scene keeps a player out of arrests, until they have struck someone and so are clearly playing.
+function CivilianConfig.sheltered(introDone: unknown, hasStruck: boolean): boolean
+	return introDone ~= true and not hasStruck
+end
+
 return CivilianConfig

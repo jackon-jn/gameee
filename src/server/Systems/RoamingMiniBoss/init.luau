@@ -89,12 +89,12 @@ local function pay(id: string, ledger: BossCredit.Ledger, model: Model, position
 	local spec = Bosses.MINI[id]
 	local scale = Omen.bossScale(spec.name)
 	local gold = spec.gold * scale.gold * (if Eclipse.wide() then WorldEventConfig.ECLIPSE.gold else 1)
-	for player, part in Credit.earned(ledger, position) do
+	Credit.pay(ledger, position, spec.name, function(player, part)
 		BodyGear.winGold(player, math.round(gold * part))
 		Inventory.add(player, spec.item, spec.itemCount * scale.item)
 		Limbs.bossFelled(player, "Warden", model)
 		MemoryBook.record(player, "mini:" .. id, spec.name)
-	end
+	end)
 	Told.fell(spec.name, position, ledger, nil, called)
 end
 

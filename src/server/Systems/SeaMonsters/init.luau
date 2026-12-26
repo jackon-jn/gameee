@@ -60,7 +60,7 @@ end
 -- Everyone who earned it gets a reward of their own; nothing lies in the water to be taken by another. The server's book
 -- hears of a boss.
 local function pay(kind: Data.Kind, ledger: BossCredit.Ledger, p: Vector3)
-	for player, part in Credit.earned(ledger, p) do
+	Credit.pay(ledger, p, kind.name, function(player, part)
 		BodyGear.winGold(player, math.round(kind.gold * part))
 		if kind.item then
 			Inventory.add(player, kind.item, 1)
@@ -68,7 +68,7 @@ local function pay(kind: Data.Kind, ledger: BossCredit.Ledger, p: Vector3)
 		if kind.boss then
 			MemoryBook.record(player, "mini:" .. kind.name, kind.name)
 		end
-	end
+	end)
 	if kind.boss then
 		Told.fell(kind.name, p, ledger)
 	end
@@ -84,8 +84,7 @@ local function bite(kind: Data.Kind, mark: Vector3)
 end
 
 -- One life, from its first swim to its pay.
-local function live(kind: Data.Kind, home: Vector3, seed: number)
-	local model = Body.build(kind)
+local function live(model: Model, kind: Data.Kind, home: Vector3, seed: number)
 	local root = model.PrimaryPart :: BasePart
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	model:PivotTo(CFrame.new(home))
@@ -170,7 +169,6 @@ local function live(kind: Data.Kind, home: Vector3, seed: number)
 	model:SetAttribute("Alive", false)
 	pay(kind, ledger, root.Position)
 	task.wait(0.5) -- the clients' death burst
-	model:Destroy()
 end
 
 local SeaMonsters = {}
@@ -180,7 +178,18 @@ function SeaMonsters.start()
 		local kind = Data.KINDS[spawn.kind]
 		task.spawn(function()
 			while true do
-				live(kind, spawn.home, i)
+				local model: Model? = nil
+				local ok, err: any = pcall(function()
+					local body = Body.build(kind)
+					model = body
+					live(body, kind, spawn.home, i)
+				end)
+				if not ok then
+					warn(`[SeaMonsters] {kind.name}: {err}`)
+				end
+				if model then
+					model:Destroy()
+				end
 				task.wait(kind.respawn)
 			end
 		end)

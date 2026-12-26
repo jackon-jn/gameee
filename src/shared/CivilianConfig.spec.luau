@@ -95,4 +95,8 @@ return function()
 		assert(CivilianConfig.inVillage(Vector3.new(village.centre.X, 0, village.centre.Y)), `{id}: inside`)
 	end
 	assert(not CivilianConfig.inVillage(Vector3.zero), "the hub is no village")
+
+	local sheltered = CivilianConfig.sheltered
+	assert(sheltered(nil, false) and not sheltered(true, false), "the opening scene shelters")
+	assert(not sheltered(nil, true), "not someone who has struck")
 end

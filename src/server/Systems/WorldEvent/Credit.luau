@@ -53,6 +53,13 @@ function Credit.earned(ledger: BossCredit.Ledger, at: Vector3): { [Player]: numb
 	return earned
 end
 
+-- Pays everyone `earned` names through `give`; `boss` names the fight in the warning when one player's pay errors.
+function Credit.pay(ledger: BossCredit.Ledger, at: Vector3, boss: string, give: (Player, number) -> ())
+	BossCredit.each(Credit.earned(ledger, at), give, function(player: Player, err: any)
+		warn(`[Credit] {boss}: pay for {player.UserId} failed: {err}`)
+	end)
+end
+
 -- `helper` gives a limb of `patient`, who stands at `at`, `restored` health back (Limbs checked and charged it): it
 -- counts for every boss that stands within HELP_RANGE.
 function Credit.mended(helper: Player, patient: Player, at: Vector3, restored: number)
