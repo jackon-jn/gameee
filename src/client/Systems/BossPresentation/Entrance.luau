@@ -3,7 +3,8 @@
 -- boss stands in sight of a player at peace, two seconds of film. The boss stands dark over a low camera that moves in a
 -- little, a footnote is written, and the camera goes back to the player. A boss that is near enough to strike during the
 -- film is met without one, but a mini-boss seen waking up makes a shorter one that ends before it has risen (ShotRules).
--- `BossShot` is true on the local player meanwhile (for the sound).
+-- `BossShot` is true on the local player meanwhile (for the sound). With another player near there is no film, only thin
+-- bars and the footnote: that player could strike one who stands still. The theme comes by itself (Soundscape).
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
@@ -28,8 +29,6 @@ local BACK = 0.3 -- s of the camera's way home, at the end
 local PUSH = 4 -- studs
 local EYE_UP = 6 -- studs over the ground
 local HEAD_UP = 1.5 -- studs from the root to the eyes
-local AWAY, AWAY_HEIGHTS = 45, 1.2 -- the camera stands this many studs from the boss, or heights of a taller one ...
-local BEHIND = 8 -- ... but this many studs nearer to it than the player
 local AIM = 0.45 -- of its height
 local PROBE = 20 -- studs over the ground where the search for the camera's footing starts
 local LINE_AT = 0.7
@@ -110,9 +109,9 @@ end
 local function framing(model: Model, height: number, root: BasePart): CFrame?
 	local foot = model:GetPivot().Position
 	local flat = (root.Position - foot) * Vector3.new(1, 0, 1)
-	local away = math.min(math.max(AWAY, height * AWAY_HEIGHTS), flat.Magnitude - BEHIND)
-	if away <= 0 then
-		return nil -- straight above or below it
+	local away = ShotRules.cameraAway(height, flat.Magnitude)
+	if not away then
+		return nil
 	end
 	local params = rayParams(model)
 	local over = foot + flat.Unit * away
@@ -229,19 +228,28 @@ local function riseLeft(key: string, boss: ShotRules.Boss): number
 	return ShotRules.riseLeft(boss, nap.till - nap.from, risen)
 end
 
--- Another awake enemy is near enough to strike a player who stands still.
-local function crowded(boss: Model, root: BasePart, alive: (Model) -> boolean): boolean
+-- Every other enemy and player on this client, for ShotRules.staging.
+local function others(boss: Model, root: BasePart, alive: (Model) -> boolean): { ShotRules.Other }
+	local list: { ShotRules.Other } = {}
+	local function add(model: Model, isPlayer: boolean)
+		table.insert(list, {
+			distance = (model:GetPivot().Position - root.Position).Magnitude,
+			alive = awake(model, alive),
+			player = isPlayer,
+			bossId = model:GetAttribute("BossId") :: string?,
+		})
+	end
 	for _, enemy in CollectionService:GetTagged("Enemy") do
-		if
-			enemy ~= boss
-			and enemy:IsA("Model")
-			and (enemy:GetPivot().Position - root.Position).Magnitude < ShotRules.OTHERS
-			and awake(enemy, alive)
-		then
-			return true
+		if enemy ~= boss and enemy:IsA("Model") then
+			add(enemy, false)
 		end
 	end
-	return false
+	for _, other in Players:GetPlayers() do
+		if other ~= player and other.Character then
+			add(other.Character, true)
+		end
+	end
+	return list
 end
 
 -- `bosses` is BossPresentation's own table of the bosses on this client, `heightOf` and `alive` its helpers.
@@ -292,12 +300,18 @@ function Entrance.watch(bosses: { [Model]: number }, heightOf: (string) -> numbe
 				continue
 			elseif seconds == 0 then
 				seen[key] = true
-			elseif atPeace(humanoid) and not crowded(model, root, alive) then
-				local from = framing(model, height, root)
+			elseif atPeace(humanoid) then
+				local staging = ShotRules.staging(others(model, root, alive))
+				local from = if staging == "full" then framing(model, height, root) else nil
+				local line = if event then "eventSeen" else Chronicle.SEEN[bossId]
 				if from then
-					local line = if event then "eventSeen" else Chronicle.SEEN[bossId]
 					seen[key] = film(seconds, from, model, root, line, boss.reach, alive)
 					break -- the table may have changed during the shot
+				elseif staging == "soft" then
+					seen[key] = true
+					task.delay(LINE_AT, Chronicler.say, line)
+					CameraShot.thinBars()
+					break
 				end
 			end
 		end

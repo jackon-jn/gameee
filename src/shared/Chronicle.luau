@@ -32,7 +32,7 @@ Chronicle.LINES = {
 	},
 	golemSeen = {
 		style = "prose",
-		text = "The ground spoke first. Then the Shard of Oryndal rose from it, a mountain that had learned to walk.",
+		text = "[Footnote: the birds left the trees before it stepped.]",
 	},
 	golemFell = { style = "fable", text = "[Fable, 'One Who Surpassed the Dawn Giant,' has begun its first line.]" },
 	wardenFell = { style = "fable", text = "[Fable, 'Breaker of {arg},' has begun its first line.]" },

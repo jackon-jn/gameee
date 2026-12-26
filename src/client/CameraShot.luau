@@ -1,7 +1,8 @@
 --!strict
 -- Camera shots (docs/MVP-SPEC.md, "Shots, cards and narrator lines"): the one owner of `Cinematic` on the local player,
 -- which CombatHud hides the HUD on, and the runner of every short film: bars, a skip on any input, and an eased way back
--- to the play camera. With reduced motion the camera stays the player's and only the bars fade in and out.
+-- to the play camera. With reduced motion the camera stays the player's and only the bars fade in and out. `thinBars` is
+-- the soft version, for a moment that must leave the player the camera, the HUD and the controls.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,12 +16,14 @@ local ViewAngle = require(script.Parent.ViewAngle)
 
 local BAR = 0.09 -- of the screen height, each
 local BARS_IN, BARS_OUT = 0.4, 0.6
+local THIN, THIN_UP = 0.04, 1 -- a thin bar, and the seconds until it goes again
 local INPUT_GRACE = 0.4 -- s; a click or key still down from before does not end the shot
 local BACK = 0.4 -- s from wherever a cut-short shot stands to the play camera; less near the end of the shot
 local FAR = 120 -- studs: a body carried this far during the shot (a friend's invite) gets a cut, not a flight
 local STICK = 0.2
 local STEP, HOLD_STEP = "CameraShot", "CameraShotHold"
 local ORDER = 62 -- over the HUD, the hint screens and the tome menu; under Settings (70)
+local THIN_ORDER = -1 -- under the HUD and the touch controls, which stay in use
 
 export type Shot = {
 	name: string, -- the holder of `Cinematic`
@@ -35,6 +38,7 @@ local player = Players.LocalPlayer
 local holders: { [string]: true } = {}
 local running = false
 local bars: { Frame } = {}
+local barsGui: ScreenGui? = nil
 
 local CameraShot = {}
 
@@ -51,9 +55,10 @@ function CameraShot.release(name: string)
 	hold(name, false)
 end
 
-local function showBars(on: boolean)
-	if #bars == 0 then
-		local gui = Theme.screen("ShotBars", ORDER)
+local function showBars(on: boolean, thin: boolean?)
+	local gui = barsGui or Theme.screen("ShotBars", ORDER)
+	if not barsGui then
+		barsGui = gui
 		gui:SetAttribute("ShotScreen", true) -- HudFade leaves it alone
 		gui.ScreenInsets = Enum.ScreenInsets.None -- to the glass edge, past a notch and the top bar
 		for y = 0, 1 do
@@ -68,17 +73,32 @@ local function showBars(on: boolean)
 			table.insert(bars, bar)
 		end
 	end
+	gui.DisplayOrder = if thin then THIN_ORDER else ORDER
+	local tall = if thin then THIN else BAR
 	local reduced = GuiService.ReducedMotionEnabled
 	for _, bar in bars do
 		if on then
-			bar.Size = UDim2.fromScale(1, if reduced then BAR else 0)
+			bar.Size = UDim2.fromScale(1, if reduced then tall else 0)
 			bar.BackgroundTransparency = if reduced then 1 else 0
 		end
 		local goal: { [string]: any } = if reduced
 			then { BackgroundTransparency = if on then 0 else 1 }
-			else { Size = UDim2.fromScale(1, if on then BAR else 0) }
+			else { Size = UDim2.fromScale(1, if on then tall else 0) }
 		TweenService:Create(bar, TweenInfo.new(if on then BARS_IN else BARS_OUT, Enum.EasingStyle.Quad), goal):Play()
 	end
+end
+
+-- Shows only the thin bars and returns when they are gone. Nothing, while a shot runs.
+function CameraShot.thinBars()
+	if running then
+		return
+	end
+	running = true
+	showBars(true, true)
+	task.wait(THIN_UP)
+	showBars(false, true)
+	task.wait(BARS_OUT)
+	running = false
 end
 
 -- Plays one shot and returns when the camera is the player's again. False: another script or shot has the camera.

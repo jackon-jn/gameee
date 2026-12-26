@@ -34,7 +34,7 @@ ShotRules.FILM = 2 -- seconds of a boss's entrance, in which the player stands s
 ShotRules.CALM = 8 -- seconds since the last blow, given or taken, before a boss may take the camera
 ShotRules.PROMPT_CALM = 15 -- seconds after a prompt: its panel, its harvest or its talk still has the player
 ShotRules.ENTRANCE_RANGE = 130 -- studs: from farther away the camera's way back is a whip
-ShotRules.OTHERS = 60 -- studs: another awake enemy this close could strike during the film
+ShotRules.OTHERS = 60 -- studs: another awake enemy, or another player, this close could strike during the film
 
 -- By BossId: how far its longest blow lands and how near it may be for a player who then stands still for the whole film
 -- (studs), and how long it rises when it wakes (seconds). A boss without a row (the sea's, which only swimmers meet)
@@ -79,6 +79,34 @@ function ShotRules.entrance(row: Boss, distance: number, flat: number, sinceBlow
 		seconds = ShotRules.FILM
 	end
 	return if seconds == 0 or sinceBlow >= ShotRules.CALM then seconds else nil
+end
+
+-- Somebody else around the player. `alive`: it could strike, so also awake; `bossId` where it is a boss.
+export type Other = { distance: number, alive: boolean, player: boolean, bossId: string? }
+
+-- How an entrance is staged among `others`. "none": wait, another enemy could strike during the film. "soft": so could
+-- another player, but a group always has one near, so it gets the bars, the theme and the footnote and keeps its hands.
+function ShotRules.staging(others: { Other }): "full" | "soft" | "none"
+	local staging: "full" | "soft" = "full"
+	for _, other in others do
+		local row = if other.bossId then ShotRules.BOSSES[other.bossId] else nil
+		if other.alive and other.distance < math.max(ShotRules.OTHERS, if row then row.near else 0) then
+			if not other.player then
+				return "none"
+			end
+			staging = "soft"
+		end
+	end
+	return staging
+end
+
+local AWAY, AWAY_HEIGHTS = 45, 1.2 -- the camera stands this many studs from the boss, or heights of a taller one ...
+local BEHIND = 8 -- ... but this many studs nearer to it than the player
+
+-- How far from the boss the film's camera stands, `flat` being the player's distance; nil where it would be in the body.
+function ShotRules.cameraAway(height: number, flat: number): number?
+	local away = math.min(math.max(AWAY, height * AWAY_HEIGHTS), flat - BEHIND)
+	return if away >= height then away else nil
 end
 
 ShotRules.CARD_AGAIN = 180 -- seconds before the same place may show a card again

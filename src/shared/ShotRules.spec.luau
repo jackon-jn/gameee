@@ -81,6 +81,31 @@ return function()
 	assert(ShotRules.entrance(mire, 100, 100, math.huge, 0) == film, "far off and risen: the whole film")
 	assert(ShotRules.riseLeft(stone, 60, 0) == 0, "the golem never sleeps")
 
+	-- how it is staged: the film, only bars and a footnote with another player near, or nothing yet
+	local function other(distance: number, isPlayer: boolean, alive: boolean?, bossId: string?): ShotRules.Other
+		return { distance = distance, alive = alive ~= false, player = isPlayer, bossId = bossId }
+	end
+	assert(ShotRules.staging({}) == "full", "alone: the film")
+	assert(ShotRules.staging({ other(59, true) }) == "soft", "a player at 59 could strike")
+	assert(ShotRules.staging({ other(61, true) }) == "full", "a player at 61 could not")
+	assert(ShotRules.staging({ other(5, true, false) }) == "full", "nor could a dead one")
+	assert(ShotRules.staging({ other(59, false) }) == "none", "another enemy near: later")
+	assert(ShotRules.staging({ other(61, false), other(5, false, false) }) == "full", "a far or a sleeping one")
+	assert(ShotRules.staging({ other(5, true), other(59, false) }) == "none", "a player and an enemy near: later")
+	assert(ShotRules.staging({ other(59, false), other(5, true) }) == "none", "in either order")
+	assert(ShotRules.staging({ other(near - 1, false, true, "StoneGolem") }) == "none", "a golem strikes from farther")
+	assert(ShotRules.staging({ other(near, false, true, "StoneGolem") }) == "full", "but not from its own limit")
+	assert(ShotRules.staging({ other(59, false, true, "Thornmaw") }) == "none", "no boss counts for less than an enemy")
+
+	-- where its camera stands: never in the boss's body, and always somewhere for a boss met at its limit
+	assert(ShotRules.cameraAway(golem.height, near) == golem.height * 1.2, "a golem from 1.2 of its heights")
+	assert(ShotRules.cameraAway(20, 100) == 45, "a smaller boss from 45 studs")
+	assert(ShotRules.cameraAway(20, 28) == 20 and ShotRules.cameraAway(20, 27) == nil, "never nearer than it is tall")
+	assert(ShotRules.cameraAway(golem.height, 0) == nil, "straight above it there is no place to stand")
+	for id, mini in Bosses.MINI do
+		assert(ShotRules.cameraAway(mini.height, ShotRules.BOSSES[id].near), `{id} can be filmed from its limit`)
+	end
+
 	-- cards: full once, quiet later, never twice within CARD_AGAIN for one place
 	local again = ShotRules.CARD_AGAIN
 	assert(ShotRules.card(true, nil) == "full" and ShotRules.card(false, nil) == "quiet", "first and later entries")
