@@ -30,7 +30,6 @@ return function(Kit: any): string
 	end
 	local STONE, DARK = Color3.fromRGB(132, 130, 126), Color3.fromRGB(94, 93, 92)
 	local ROCK, SLATE = Color3.fromRGB(112, 112, 106), Color3.fromRGB(70, 74, 80)
-	local PALE = Color3.fromRGB(196, 188, 176)
 	local COPPER: Color3 = V.accent -- doors and banners only
 
 	-- A box by its size and the position of its centre in a building's own frame (front is -Z, y from the ground).
@@ -58,9 +57,9 @@ return function(Kit: any): string
 	-- width, depth, wall height, twist (deg), chimney side and height, second roof slab
 	local HOUSES: { { any } } = {
 		{ 22, 18, 10, 4, 1, 14, true },
-		{ 15, 16, 19, -3, 1, 9, false }, -- two storeys
+		{ 15, 16, 19, -18, 1, 9, false }, -- two storeys, turned out of its row
 		{ 20, 15, 9.5, 5, -1, 17, false },
-		{ 17, 20, 11.5, -4, -1, 11, true },
+		{ 17, 20, 11.5, 16, -1, 11, true }, -- turned out of its row
 		{ 24, 16, 9, 3, 1, 12, false }, -- half buried, with its own hearth
 		{ 18, 19, 9.5, -5, -1, 15, true },
 	}
@@ -123,16 +122,25 @@ return function(Kit: any): string
 		bank(forge, Vector3.new(13, 9, 3), Vector3.new(s * 16, 4.5, 5), -s * math.pi / 2)
 		box(forge, Vector3.new(3, 8, 0.3), Vector3.new(s * 12.5, 11, -11.7), COPPER, nil, false) -- banners
 	end
-	box(forge, Vector3.new(34, 2.2, 25), Vector3.new(0, 18.1, -0.5), SLATE)
+	box(forge, Vector3.new(34, 2.2, 25), Vector3.new(0, 18.1, -0.5), COPPER)
 	box(forge, Vector3.new(24, 1.8, 17), Vector3.new(0, 20.1, 1), SLATE, CFrame.Angles(0, 0.08, 0))
 	for _, o in { { -13, -8 }, { 12, -9 }, { -14, 6 } } do
 		box(forge, Vector3.new(4, 2.6, 3.4), Vector3.new(o[1], 20.4, o[2]), ROCK, CFrame.Angles(0, o[1] / 9, 0))
 	end
 	box(forge, Vector3.new(16, 6, 5), Vector3.new(0, 3, 3), DARK) -- hearth
-	box(forge, Vector3.new(12, 84, 10), Vector3.new(0, 60, 6), PALE) -- chimney, up to 102, pale against the dusk
-	box(forge, Vector3.new(16, 3, 14), Vector3.new(0, 103.5, 6), SLATE)
+	-- a wide stepped stack in dark stone up to 102, and a shorter second one
+	box(forge, Vector3.new(19, 22, 15), Vector3.new(0, 30, 6), DARK)
+	box(forge, Vector3.new(14.5, 32, 12), Vector3.new(0, 57, 6), DARK)
+	box(forge, Vector3.new(10.5, 29, 9), Vector3.new(0, 87.5, 6), DARK)
+	for _, step in { { 21, 41 }, { 16.5, 73 }, { 14, 103.5 } } do
+		box(forge, Vector3.new(step[1], 3, step[1] - 2), Vector3.new(0, step[2], 6), SLATE)
+	end
+	box(forge, Vector3.new(7.5, 46, 7.5), Vector3.new(-12.5, 41, 6), DARK)
+	box(forge, Vector3.new(10, 2.4, 10), Vector3.new(-12.5, 65, 6), SLATE)
+	box(forge, Vector3.new(9, 28, 0.4), Vector3.new(0, 56, -0.3), COPPER, nil, false) -- the great banner
 	local fire = box(forge, Vector3.new(9, 6, 7), Vector3.new(0, 108, 6), Color3.fromRGB(255, 140, 50), nil, false)
 	fire.Material = Enum.Material.Neon -- the forge's fire, the one glow in the village
+	Kit.light(fire, Color3.fromRGB(255, 140, 50), 60, 3)
 	Kit.small(folder, box(forge, Vector3.new(1.8, 2.4, 1.8), Vector3.new(-6, 1.2, -6), DARK, nil, false)) -- anvil block
 	Kit.small(folder, box(forge, Vector3.new(5, 1.4, 2.2), Vector3.new(-6, 3.1, -6), SLATE, nil, false)) -- anvil
 

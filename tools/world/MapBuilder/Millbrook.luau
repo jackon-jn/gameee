@@ -88,12 +88,12 @@ return function(Kit: any): string
 	-- Six cottages, in the order of Villages.homes: gap from spot to door wall, width, depth, wall, roof rise, twist
 	-- (deg), chimney side (0 = none), and `back` where "away from the meeting place" would put the house on a road.
 	local COTTAGES: { { any } } = {
-		{ 1.5, 15, 13, 10, 11, 7, 1 },
-		{ 1.5, 17, 14, 11, 13, -8, 0 },
-		{ 1.5, 14, 12, 9.5, 12, 5, -1 },
-		{ 1.5, 15, 13, 10, 9, 0, 1, Vector2.new(1, 1) }, -- turned away from the capital road
-		{ 1.5, 18, 15, 12, 11, -6, -1 },
-		{ 1.5, 13, 13, 9, 13, 9, 0 },
+		{ 1.5, 15, 13, 10, 7, 7, 1 },
+		{ 1.5, 17, 14, 11, 15, -8, 0 },
+		{ 1.5, 14, 12, 9.5, 10, 5, -1 },
+		{ 1.5, 15, 13, 10, 13, 0, 1, Vector2.new(1, 1) }, -- turned away from the capital road
+		{ 1.5, 18, 15, 12, 8, -6, -1 },
+		{ 1.5, 13, 13, 9, 17, 9, 0 },
 	}
 	for i, c in COTTAGES do
 		local spot: Vector2 = village.homes[i]

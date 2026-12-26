@@ -144,8 +144,9 @@ return function(Kit: any, mode: string?): string
 	local rocks = Kit.folder(area, "Rocks")
 	for i, s in V.PILLARS do
 		local wide = s.wide
-		local cf = CFrame.new(s.x, footing(s.x, s.z, 60) - 6, s.z) * CFrame.Angles(0, i * 1.9, 0)
-		local m = place(rocks, "Mesa_A", cf, V3(wide, s.tall, wide), rockTint)
+		local foot = footing(s.x, s.z, 80 * wide) - 6
+		local cf = CFrame.new(s.x, foot, s.z) * CFrame.Angles(0, s.turn, 0)
+		local m = place(rocks, "Mesa_A", cf, V3(wide, (s.top - foot) / 200, wide), rockTint) -- the kit's mesa is 200 tall
 		m.Name = `Pillar{i}`
 		stream(m, true, true)
 	end

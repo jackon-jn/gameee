@@ -97,31 +97,35 @@ return function(Kit: any): string
 	end
 
 	-- one per Villages home: heading out from the door spot (deg), deck height, deck depth, width, roof sideways (1)
+	-- then: the ramp's run per stud of rise, and how far to the side it meets the deck. Houses 1 and 4 are the big ones.
 	local HOUSES = {
-		{ 245, 5, 18, 16, 0 },
-		{ 135, 6, 16, 14, 1 },
-		{ 80, 4, 21, 18, 0 },
-		{ 58, 5.5, 15, 13, 0 },
-		{ 6, 4.5, 19, 17, 1 },
-		{ 318, 7, 17, 15, 0 },
+		{ 245, 5, 23, 20, 0, 1.8, -8 },
+		{ 135, 6, 16, 14, 1, 2.4, 5 },
+		{ 80, 4, 19, 16, 0, 2, 0 },
+		{ 14, 5.5, 22, 19, 0, 1.8, 8 },
+		{ 6, 4.5, 17, 15, 1, 1.9, -6 },
+		{ 318, 7, 15, 13, 0, 2.2, 3 },
 	}
+	local pools: { { any } } = {}
 	for i, h in HOUSES do
 		local door: Vector2 = V.homes[i] - centre
 		local foot = ground(door.X, door.Y)
 		local a, up, depth, width = math.rad(h[1]), h[2] * 1.2, h[3] * 1.3, h[4] * 1.3
 		local out = Vector3.new(math.cos(a), 0, math.sin(a))
-		local run = up * 1.8 -- about 29 degrees
+		local run = up * h[6] -- at most about 29 degrees
 		-- local frame at the door spot, at deck height: -Z runs out from the ramp foot
 		local frame = CFrame.lookAt(foot, foot + out) + Vector3.yAxis * up
-		-- water under the deck, clear of the door spot; the pond already covers the southern ones
+		-- water under the deck that shows past its edges, short of the door spot so the walk in stays dry
 		local under = foot + out * (run + depth / 2)
-		local reach = math.min(width, depth) / 2 + 1
-		for _, f in { { -DEPTH, DEPTH + 4, Enum.Material.Air }, { -DEPTH - 4, 4, Enum.Material.Sand } } do
-			fill(Vector2.new(under.X, under.Z), reach, f[1], f[2], f[3])
-		end
-		fill(Vector2.new(under.X, under.Z), reach, -DEPTH, DEPTH, Enum.Material.Water)
+		local reach = math.min(math.max(width, depth) / 2 + 5, run + depth / 2 - 5)
+		local mid2 = Vector2.new(under.X, under.Z)
+		local surface = math.min(water, foot.Y) -- never a block of water standing above its ground
+		fill(mid2, reach, surface - water - 4, 8, Enum.Material.Air)
+		fill(mid2, reach, surface - water - 8, 4, Enum.Material.Sand)
+		fill(mid2, reach, surface - water - 4, 4, Enum.Material.Water)
+		table.insert(pools, { under, frame.RightVector * (width / 2 + 3), surface })
 		into = Kit.slot(folder, "RiverbendHouse", CFrame.lookAt(foot, foot + out))
-		plank(foot, frame * Vector3.new(0, 0, -run), 5)
+		plank(foot, frame * Vector3.new(h[7], 0, -run), 5)
 		box(Vector3.new(width, 1, depth), frame * CFrame.new(0, -0.5, -run - depth / 2), WOOD)
 		for _, x in { -width / 2 + 1, width / 2 - 1 } do
 			for _, d in { 1, depth / 2, depth - 1 } do
@@ -129,7 +133,7 @@ return function(Kit: any): string
 				column(Vector3.new(top.X, foot.Y - 4, top.Z), top.Y - foot.Y + 4, 1.2, DARK) -- down to the bed
 			end
 		end
-		local wall, long, short = 10 + i % 3, depth - 6, width - 4
+		local wall, long, short = 10 + i % 3 + (if h[4] >= 19 then 5 else 0), depth - 6, width - 4
 		local mid = -run - 5 - long / 2 -- a porch 5 deep in front of the door
 		box(Vector3.new(short, wall, long), frame * CFrame.new(0, wall / 2, mid), WOOD)
 		box(Vector3.new(3.6, 6, 0.4), frame * CFrame.new((i % 3 - 1) * 1.5, 3, -run - 4.8), TEAL, false)
@@ -252,7 +256,7 @@ return function(Kit: any): string
 	end
 	into = Kit.slot(folder, "RiverbendMast", CFrame.new(base))
 	column(high(0, -2), 98, 3.5, DARK)
-	for _, sail in { { 76, 34, 24 }, { 46, 26, 16 } } do -- yard height, yard length, drop
+	for _, sail in { { 88, 52, 32 }, { 52, 40, 20 } } do -- yard height, yard length, drop
 		beam(high(-sail[2] / 2, sail[1]), high(sail[2] / 2, sail[1]), 1.4, DARK, false)
 		box(
 			Vector3.new(sail[2] - 5, sail[3], 0.6),
@@ -300,5 +304,20 @@ return function(Kit: any): string
 		return box(size, cf, Color3.fromRGB(grey, grey, grey), collide)
 	end)
 
-	return `{count} parts, mast to y {math.round(base.Y + 99)}`
+	-- read the water back: under each deck's middle, and beside it where it shows
+	local wet = RaycastParams.new()
+	wet.FilterType = Enum.RaycastFilterType.Include
+	wet.FilterDescendantsInstances = { workspace.Terrain }
+	local under, beside = 0, 0
+	local function isWater(at: Vector3, surface: number): boolean
+		local hit = workspace:Raycast(Vector3.new(at.X, surface + 3, at.Z), Vector3.new(0, -12, 0), wet)
+		return hit ~= nil and hit.Material == Enum.Material.Water
+	end
+	for _, pool in pools do
+		local mid, side, surface = table.unpack(pool)
+		under += if isWater(mid, surface) then 1 else 0
+		beside += if isWater(mid + side, surface) or isWater(mid - side, surface) then 1 else 0
+	end
+
+	return `{count} parts, mast to y {math.round(base.Y + 99)}, water under {under}/{#pools} decks, beside {beside}`
 end

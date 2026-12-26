@@ -23,8 +23,8 @@ GoldenValeConfig.GOLEM_EASE = { 10, 140 }
 
 -- The Pilgrim Road leaves the village west through the arch; the pillars stand either side of it and of the low sun.
 GoldenValeConfig.PILLARS = {
-	{ x = -1475, z = 158, wide = 0.75, tall = 1.2 }, -- scales of the kit's 200-stud mesa
-	{ x = -1485, z = 545, wide = 0.78, tall = 1.05 },
+	{ x = -1475, z = 158, wide = 0.28, top = 84, turn = 0.4 }, -- wide scales the kit's mesa; top is its height in the world
+	{ x = -1485, z = 545, wide = 0.45, top = 56, turn = 2.9 },
 }
 GoldenValeConfig.ARCH = { x = -1475, z = 347.5, half = 46, rise = 66, rocks = 13, rock = 32 } -- half span and crown height
 GoldenValeConfig.WINDMILLS = {

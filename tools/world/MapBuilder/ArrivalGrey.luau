@@ -39,10 +39,22 @@ return function(Kit: any): string
 		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		return m
 	end
-	-- The great wall on the hub edge and its west gate: two heavy gate towers, clearly the biggest, over a 24 stud
-	-- opening, then buttressed curtain wall with a turret every third piece and a tower at each end.
+	-- The great wall on the hub edge and its west gate: two heavy gate towers over a 24 stud opening, then buttressed
+	-- curtain wall. The two sides are unlike: turrets at unequal gaps, a tall tower at another distance and height, and
+	-- runs stepped towards the hill (-x) or back, with a corner turret at each step.
 	local WALL, TOWER, PIECES = 70, 110, 13 -- 13 pieces of 40 studs carry each side out to about 550
-	local GREAT = 9 -- the piece on the south side that carries the tall tower
+	-- -1 is the north side, 1 the south. `step` is a piece's x offset; a turret stands after a piece.
+	local SIDES: { [number]: any } = {
+		[-1] = { turrets = { [1] = true }, great = 4, height = TOWER - 8, width = 22, step = { [8] = -7, [9] = -7 } },
+		[1] = {
+			turrets = {},
+			great = 9,
+			height = TOWER + 30,
+			width = 28,
+			step = { [3] = -6, [4] = -6, [5] = -6, [12] = 6, [13] = 6 },
+		},
+	}
+	local stands: { { any } } = {} -- the wall's towers, for the far stand-in
 	local function tower(at: Vector3, height: number, width: number)
 		column("Tower", at, height, width, 140)
 		column("TowerCollar", at + Vector3.yAxis * (height - 6), 6, width + 4, 160)
@@ -50,14 +62,17 @@ return function(Kit: any): string
 			local rise = width * 0.35
 			column("TowerRoof", at + Vector3.yAxis * (height + (i - 1) * rise), rise, (width + 2) * cap, 100)
 		end
+		table.insert(stands, { at, height, width })
 	end
 	local gate = ground(-552, 0)
 	local westGate = landmark("WestGate", gate)
 	for _, side in { -1, 1 } do
 		into = westGate
 		tower(ground(-552, side * 23), TOWER, 22)
+		local plan = SIDES[side]
 		for i = 1, PIECES do -- one WallSection each
-			local at = ground(-552, side * (34 + i * 40 - 20))
+			local dx = plan.step[i] or 0
+			local at = ground(-552 + dx, side * (34 + i * 40 - 20))
 			into = Kit.slot(folder, "WallSection", CFrame.new(at))
 			box("Wall", Vector3.new(8, WALL, 40), CFrame.new(at + Vector3.yAxis * WALL / 2), 132, true)
 			local foot = at + Vector3.new(-6, (WALL - 16) / 2, 16)
@@ -67,13 +82,16 @@ return function(Kit: any): string
 				local merlon = at + Vector3.new(0, WALL + 3, k * 13)
 				box("Merlon", Vector3.new(9, 6, 6), CFrame.new(merlon), 132, false)
 			end
-			if side == 1 and i == GREAT then -- one tall tower, so the wall is not one flat strip
-				tower(ground(-552, side * (34 + i * 40)), TOWER + 30, 28)
-			elseif i % 3 == 0 and i < PIECES then
-				tower(ground(-552, side * (34 + i * 40)), WALL + 16, 14)
+			local after = if i == PIECES then dx else plan.step[i + 1] or 0
+			local corner = ground(-552 + (dx + after) / 2, side * (34 + i * 40))
+			if i == plan.great then
+				tower(corner, plan.height, plan.width)
+			elseif i == PIECES then
+				tower(corner, WALL + 28, 18)
+			elseif after ~= dx or plan.turrets[i] then
+				tower(corner, WALL + 16, 14)
 			end
 		end
-		tower(ground(-552, side * (34 + PIECES * 40)), WALL + 28, 18)
 	end
 	into = westGate
 	box("GateArch", Vector3.new(10, 20, 26), CFrame.new(gate + Vector3.yAxis * 36), 140, true)
@@ -81,23 +99,23 @@ return function(Kit: any): string
 	-- The wall's line and towers, hidden inside them: it is what a far player still sees when the pieces are not sent.
 	into = landmark("WallSkyline", gate)
 	for _, side in { -1, 1 } do
-		local at = ground(-552, side * (34 + PIECES * 20))
-		local length = PIECES * 40
-		local line = Vector3.new(6, WALL - 4, length)
-		box("Line", line, CFrame.new(at + Vector3.yAxis * (WALL - 4) / 2), 132, false).CastShadow = false
-		local foot = ground(-552, side * 23)
-		local core = Vector3.new(16, TOWER - 2, 16)
-		box("Core", core, CFrame.new(foot + Vector3.yAxis * (TOWER - 2) / 2), 140, false).CastShadow = false
-		for _, i in { 3, 6, 9, 12, PIECES } do -- the turrets and the end tower
-			local last = i == PIECES
-			local z = side * (34 + i * 40)
-			local height, width = if last then WALL + 26 else WALL + 14, if last then 12 else 9
-			if side == 1 and i == GREAT then
-				height, width = TOWER + 28, 22
+		local step = SIDES[side].step
+		local first = 1
+		for i = 1, PIECES do
+			if i == PIECES or (step[i] or 0) ~= (step[i + 1] or 0) then -- one box per straight run
+				local length = (i - first + 1) * 40
+				local at = ground(-552 + (step[i] or 0), side * (34 + (first - 1) * 40 + length / 2))
+				local size = Vector3.new(6, WALL - 4, length)
+				box("Line", size, CFrame.new(at + Vector3.yAxis * (WALL - 4) / 2), 132, false).CastShadow = false
+				first = i + 1
 			end
-			local size = Vector3.new(width, height, width)
-			box("Core", size, CFrame.new(ground(-552, z) + Vector3.yAxis * height / 2), 140, false).CastShadow = false
 		end
+	end
+	for _, stand in stands do
+		local at, height, width = table.unpack(stand)
+		local thick = if math.abs(at.Z) < 30 then 16 else width * 0.65 -- the gate's two cores stay as they were
+		local size = Vector3.new(thick, height - 2, thick)
+		box("Core", size, CFrame.new(at + Vector3.yAxis * size.Y / 2), 140, false).CastShadow = false
 	end
 
 	-- The clock tower behind the wall, south of the avenue: from the hill it stands clear of the Book Tower.
@@ -120,38 +138,76 @@ return function(Kit: any): string
 		column("ArchPier", ground(-815, 3 + side * 13), 18, 5, 150)
 	end
 	box("Arch", Vector3.new(5, 4, 31), CFrame.new(ground(-815, 3) + Vector3.yAxis * 19), 150, false)
+	-- An arched deck of six segments over broad piers, so the hill reads arches and not a plank.
 	local water = Vector3.new(-676, H.LAKE.y + 0.5, 6)
 	local DECK, RUN = 20, 20 -- deck and ramp width; a ramp's least run
-	box("Bridge", Vector3.new(84, 2, DECK), CFrame.new(water + Vector3.new(0, 4, 0)), 188, true)
-	local function rail(a: Vector3, b: Vector3) -- `a` and `b` are on the floor's edge
-		local lift = Vector3.yAxis * 1.5
-		local cf = CFrame.lookAt((a + b) / 2 + lift, b + lift)
-		box("BridgeRail", Vector3.new(0.6, 3, (b - a).Magnitude), cf, 160, true).CastShadow = false
+	local SEGMENTS, HALF, END, RISE = 6, 42, 5, 5 -- half span; the deck's height at its ends and how much the middle adds
+	local function deck(dx: number): Vector3 -- a point on the deck's top
+		return water + Vector3.new(dx, END + RISE * (1 - (dx / HALF) ^ 2), 0)
+	end
+	into = Kit.slot(folder, "StoneArchBridge", CFrame.lookAt(water, water + Vector3.xAxis))
+	local function parapet(a: Vector3, b: Vector3) -- `a` and `b` are on the floor's edge
+		local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, 1.75, 0)
+		box("BridgeParapet", Vector3.new(1.2, 3.5, (b - a).Magnitude + 0.3), cf, 160, true).CastShadow = false
+	end
+	local edge = Vector3.new(0, 0, DECK / 2 - 0.6)
+	for i = 1, SEGMENTS do
+		local a, b = deck(-HALF + (i - 1) * 2 * HALF / SEGMENTS), deck(-HALF + i * 2 * HALF / SEGMENTS)
+		local cf = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -1, 0)
+		box("Bridge", Vector3.new(DECK, 2, (b - a).Magnitude + 0.3), cf, 188, true)
+		parapet(a + edge, b + edge)
+		parapet(a - edge, b - edge)
 	end
 	for _, side in { -1, 1 } do -- a ramp up to the deck at each end: its top face runs from the ground to the deck's
-		local x = -676 + side * 42
-		local top = Vector3.new(x, water.Y + 5, water.Z)
+		local top = deck(side * HALF)
 		-- low ground at the foot lengthens the ramp, so it stays under 25 degrees
-		local foot = ground(x + side * RUN, water.Z)
+		local foot = ground(top.X + side * RUN, water.Z)
 		local run = math.max(RUN, (top.Y - foot.Y) / math.tan(math.rad(24)))
-		foot = ground(x + side * run, water.Z)
+		foot = ground(top.X + side * run, water.Z)
 		local ramp = CFrame.lookAt((top + foot) / 2, top) * CFrame.new(0, -0.5, 0)
 		box("BridgeRamp", Vector3.new(DECK, 1, (top - foot).Magnitude), ramp, 188, true)
-		local edge = Vector3.new(0, 0, side * (DECK / 2 - 0.3))
-		rail(Vector3.new(-718, water.Y + 5, water.Z) + edge, Vector3.new(-634, water.Y + 5, water.Z) + edge)
-		for _, z in { -1, 1 } do
-			local across = Vector3.new(0, 0, z * (DECK / 2 - 0.3))
-			rail(foot + across, top + across)
+		parapet(foot + edge, top + edge)
+		parapet(foot - edge, top - edge)
+	end
+	for _, dx in { -HALF, -HALF / 3, HALF / 3, HALF } do
+		local high = deck(dx).Y - 2 - (water.Y - 6)
+		local at = Vector3.new(water.X + dx, water.Y - 6 + high / 2, water.Z)
+		box("BridgePier", Vector3.new(8, high, DECK + 5), CFrame.new(at), 150, false)
+	end
+	into = folder
+	-- A market street: each stall turned to the road and a little to the hill, on corner posts. South of the road a low
+	-- pair and, past them, one tall gabled stall with a pennant.
+	local STALLS: { { any } } = { -- x, z, counter width, front height of the awning, its grey, gabled
+		{ -640, -13, 9, 9, 190, false },
+		{ -610, 21, 13, 10.5, 215, false },
+		{ -592, 19, 8, 7.5, 165, false },
+		{ -574, 20, 15, 14, 120, true },
+		{ -536, -18, 11, 8.5, 205, false },
+		{ -512, 17, 9, 10, 180, false },
+	}
+	for _, stall in STALLS do
+		local x, z, width, high, tone, gabled = table.unpack(stall)
+		local at = ground(x, z)
+		local frame = CFrame.lookAt(at, at + Vector3.new(-0.35, 0, -math.sign(z)))
+		box("Stall", Vector3.new(width, 3.5, 3), frame * CFrame.new(0, 1.75, -2), 120, true)
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local post = high + (if sz > 0 and not gabled then 2.5 else 0)
+				local foot = frame * CFrame.new(sx * width / 2, post / 2, sz * 3.5)
+				box("StallPost", Vector3.new(0.8, post, 0.8), foot, 90, false)
+			end
 		end
-	end
-	for _, x in { -30, 0, 30 } do
-		box("BridgePier", Vector3.new(5, 5, 16), CFrame.new(water + Vector3.new(x, 1.5, 0)), 160, false)
-	end
-	for i, stall in { { -640, -13 }, { -610, 21 }, { -592, 19 }, { -574, 20 }, { -536, -18 }, { -512, 17 } } do
-		local at = ground(stall[1], stall[2])
-		local width = 9 + i % 3 * 2
-		box("Stall", Vector3.new(width, 5, 7), CFrame.new(at + Vector3.yAxis * 2.5), 120, true)
-		box("StallAwning", Vector3.new(width + 2, 1, 9), CFrame.new(at + Vector3.yAxis * 9), 205, false)
+		if gabled then
+			for _, s in { -1, 1 } do
+				local slope = CFrame.new(s * (width / 4 + 0.4), high + 2, 0) * CFrame.Angles(0, 0, -s * 0.48)
+				box("StallAwning", Vector3.new(width / 2 + 2, 0.8, 9), frame * slope, tone, false)
+			end
+			box("StallPost", Vector3.new(0.6, 9, 0.6), frame * CFrame.new(0, high + 7.5, 0), 90, false)
+			box("StallPennant", Vector3.new(5, 2.6, 0.3), frame * CFrame.new(2.8, high + 10.5, 0), 215, false)
+		else
+			local slope = CFrame.new(0, high + 1.25, 0) * CFrame.Angles(-math.atan(2.5 / 7), 0, 0)
+			box("StallAwning", Vector3.new(width + 2, 0.8, 9), frame * slope, tone, false)
+		end
 	end
 	local cart = ground(-762, 23)
 	box("Cart", Vector3.new(10, 6, 6), CFrame.new(cart + Vector3.yAxis * 3), 120, true)

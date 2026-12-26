@@ -86,7 +86,7 @@ local Villages: { [string]: Village } = {
 		radius = RADIUS,
 		meeting = ashford + Vector2.new(18, 22),
 		-- two groups of three houses face each other across the road; the forge stands behind the waystone's square
-		homes = around(ashford, { { -9, -36 }, { -28, -61 }, { -48, -87 }, { -35, -24 }, { -54, -49 }, { -74, -75 } }),
+		homes = around(ashford, { { -9, -36 }, { -22, -66 }, { -48, -87 }, { -41, -20 }, { -54, -49 }, { -74, -75 } }),
 		work = around(ashford, { { 2, 27 }, { 24, 8 }, { 2, 43 }, { 72, 4 }, { 92, -26 } }),
 		stalls = around(ashford, { { 34, -14 }, { 30, -36 } }),
 		guards = around(ashford, { { -60, -98 }, { -78, -85 } }),
