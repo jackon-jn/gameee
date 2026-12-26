@@ -86,6 +86,14 @@ P.LANDMARKS = {
 	{ id = "BrokenCistern", at = V2(2870, 620), use = "a small puzzle by the south pass" },
 } :: { Landmark }
 
+-- Sea stacks east of the lookout, in its view: foot, shaft width and how far the top stands above (or below) the eye
+-- of someone on the paving. Unlike heights and not in one row.
+P.SEA_STACKS = {
+	{ at = V2(3640, 70), width = 40, over = 45 },
+	{ at = V2(3765, 240), width = 30, over = 12 },
+	{ at = V2(3525, 305), width = 34, over = -28 },
+}
+
 local function smooth(a: number, b: number, x: number): number
 	local t = math.clamp((x - a) / (b - a), 0, 1)
 	return t * t * (3 - 2 * t)

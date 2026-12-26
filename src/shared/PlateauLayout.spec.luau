@@ -140,4 +140,12 @@ return function()
 	for _, landmark in Plateau.LANDMARKS do
 		assert(Plateau.weight(landmark.at.X, landmark.at.Y) > 0.9, `{landmark.id} is on the plateau`)
 	end
+
+	local a, b, c = Plateau.SEA_STACKS[1], Plateau.SEA_STACKS[2], Plateau.SEA_STACKS[3]
+	for _, stack in Plateau.SEA_STACKS do
+		assert(stack.at.X >= 3440 and stack.at.X <= 3920, "a sea stack stands in the shore band")
+	end
+	assert(a.over ~= b.over and b.over ~= c.over and a.over ~= c.over, "unlike heights")
+	local ab, ac = b.at - a.at, c.at - a.at
+	assert(math.abs(ab.X * ac.Y - ab.Y * ac.X) > 5000, "the sea stacks are not in one row")
 end

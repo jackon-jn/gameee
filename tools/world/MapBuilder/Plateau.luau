@@ -558,6 +558,40 @@ return function(Kit: any): string
 		end
 	end
 
+	-- the bank's edge: dry tufts and small stones in uneven clumps over the line where green meets sand
+	local kit = assert(ServerStorage:FindFirstChild("FoliageKit"), "Plateau: no ServerStorage.FoliageKit")
+	local rng = Random.new(29)
+	local function scatter(name: string, angle: number, tall: number, color: Color3)
+		local dir = Vector2.new(math.cos(angle), math.sin(angle))
+		local d = 20
+		while P.pool(o.X + dir.X * d, o.Y + dir.Y * d) < 1.45 do
+			d += 2
+		end
+		d += rng:NextNumber(-2, 3)
+		local x, z = o.X + dir.X * d, o.Y + dir.Y * d
+		local model = assert(kit:FindFirstChild(name), `Plateau: no kit model {name}`):Clone() :: Model
+		model:ScaleTo(model:GetScale() * tall / model:GetExtentsSize().Y)
+		model:PivotTo(CFrame.new(x, ground(x, z) - 0.2, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0))
+		for _, p in model:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.Color, p.CanCollide, p.CastShadow = color, false, false
+				count += 1
+			end
+		end
+		model.Parent = shrubs -- phones drop them far away with the dry shrubs
+	end
+	for _, angle in { 0.05, 0.8, 1.05, 1.9, 2.75, 3.15, 3.9, 4.75, 5.05, 5.9 } do
+		scatter("GrassTuft_B", angle, rng:NextNumber(1.8, 3.4), Color3.fromRGB(176, 146, 82))
+		if rng:NextNumber() < 0.6 then
+			scatter(
+				"Boulder_B",
+				angle + rng:NextNumber(0.08, 0.2),
+				rng:NextNumber(0.9, 2.2),
+				Color3.fromRGB(184, 150, 108)
+			)
+		end
+	end
+
 	local olive, rock = Color3.fromRGB(122, 112, 66), BANDS[3]
 	for i, mark in MARKS do
 		local kind, x, z, s = mark[1] :: string, mark[2] :: number, mark[3] :: number, mark[4] :: number
@@ -629,15 +663,51 @@ return function(Kit: any): string
 	local salt = at.SaltPan
 	stand("SaltPan", salt.X, salt.Y, Vector3.new(64, 3, 46), 0.5).Color = Color3.fromRGB(235, 232, 225)
 	local east = at.EastLookout
+	-- a pointed rock that tapers: four corner wedges meet at one peak, each at its own height and reach (Seascape's crag)
+	local function crag(name: string, root: CFrame, width: number, tall: number, color: Color3)
+		for side, shape in { { 1, 1 }, { 0.72, 1.25 }, { 0.86, 0.85 }, { 0.6, 1.1 } } do
+			local high, reach = tall * shape[1], width / 2 * shape[2]
+			local p = Instance.new("CornerWedgePart")
+			p.Name, p.Size, p.Anchored = name, Vector3.new(reach, high, reach), true
+			p.CFrame = root
+				* CFrame.Angles(0, (side - 1) * math.pi / 2, 0)
+				* CFrame.new(-reach / 2, high / 2, reach / 2)
+			p.Color, p.Material, p.Parent = color, Enum.Material.Sandstone, holder
+			count += 1
+		end
+	end
 	-- aside, so the view east over the sea stays open
-	pillar("LookoutStone", east.X + 6, east.Y + 22, Vector3.new(5, 24, 5), 0.3, 0.12)
-	-- "stand here": a worn round paving with its lip toward the sea
+	local beside = Vector2.new(east.X + 6, east.Y + 22)
+	crag("LookoutStone", CFrame.new(beside.X, ground(beside.X, beside.Y) - 2, beside.Y), 10, 18, BANDS[3])
+	-- "stand here": a worn round paving with its kerb toward the sea
 	local top = ground(east.X, east.Y)
 	local disc = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, 0, math.pi / 2)
 	box("LookoutPaving", Vector3.new(1, 18, 18), disc, CARVED).Shape = Enum.PartType.Cylinder
 	for i = -2, 2 do
 		local turn = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, i * 0.34, 0)
-		box("LookoutLip", Vector3.new(2, 1.6 + (i % 2) * 0.5, 2.8), turn * CFrame.new(9, 1, 0), BANDS[i % #BANDS + 1])
+		box("LookoutLip", Vector3.new(2, 1.6, 3.3), turn * CFrame.new(9, 1, 0), BANDS[3])
+	end
+	-- what the lookout looks at: sea stacks. A wide broken skirt, then two shafts of unlike height with slanted tops
+	for i, spot in P.SEA_STACKS do
+		slot("SeaStack", spot.at.X, spot.at.Y, i * 1.9)
+		local base = ground(spot.at.X, spot.at.Y) - 4
+		local high, width = top + 5 + spot.over - base, spot.width
+		local seat = CFrame.new(spot.at.X, base, spot.at.Y) * CFrame.Angles(0, i * 1.9, 0)
+		crag("StackSkirt", seat, width * 1.6, high * 0.6, BANDS[3])
+		for j, shaft in { { 0, 0, 0.62, 1 }, { 0.26, -0.18, 0.44, 0.76 } } do
+			local wide = width * shaft[3]
+			local cap = wide * 0.9
+			local tall = high * shaft[4] - cap
+			local lean = CFrame.Angles(0.03 * j, j * 0.8, (j * 2 - 3) * 0.04)
+			local cf = seat * CFrame.new(width * shaft[1], 0, width * shaft[2]) * lean * CFrame.new(0, tall / 2, 0)
+			local color = BANDS[if j == 1 then 2 else 4]
+			stone("StackShaft", Vector3.new(wide, tall, wide), cf, color)
+			wedge("StackShaft", Vector3.new(wide, cap, wide), cf * CFrame.new(0, (tall + cap) / 2, 0), color)
+			-- a course line, at a different height on each shaft
+			local line = cf * CFrame.new(0, tall * (0.5 - j * 0.14), 0)
+			stone("CarvedLine", Vector3.new(wide + 0.8, 2, wide + 0.8), line, CARVED)
+		end
+		holder = area
 	end
 	-- the crowns east of it stood above the eye: take out the tall ones in the view so the sea and crags show
 	local foliage = workspace.Map:FindFirstChild("OpenWorld")
