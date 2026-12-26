@@ -41,6 +41,8 @@ local function add(root: Instance, instance: Instance)
 		units[model] = unit
 	end
 	local made = unit :: Unit
+	-- a tree folder may sit inside a FarCull folder: whichever root files the part first, it is a tree
+	made.plant = made.plant or CollectionService:HasTag(root, "FarCullPlants")
 	if not home[instance] then
 		home[instance] = model
 		made.parts[instance] = large(instance)
