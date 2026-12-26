@@ -36,20 +36,24 @@ return function()
 		end
 	end
 
-	-- skiffs float at their moorings and stay in the sea
+	-- skiffs float at their moorings and stay in the sea. groundAt knows only the Southern Sea, so the two on the west
+	-- coast are held to the place where the bed was measured (WorldHeight): move one, and measure its bed again.
+	local westBed: { [number]: { at: Vector2, floor: number } } = {
+		[4] = { at = Vector2.new(-3906, -1463), floor = -12.9 }, -- the Ember Landing
+		[5] = { at = Vector2.new(-3908, 400), floor = -12.3 }, -- off the old pier by the Mossmouth
+	}
+	assert(#SwimConfig.MOORINGS == 5, "three moorings in the south, two in the west")
 	for i, mooring in SwimConfig.MOORINGS do
-		if mooring.at.Y > SeaLayout.HALF - 200 then -- groundAt knows only the Southern Sea
-			local floor = SeaLayout.groundAt(mooring.at.X, mooring.at.Y)
-			assert(SeaLayout.SEA_Y - floor > SwimConfig.BOAT_DRAFT, `mooring {i} is too shallow ({floor})`)
-		end
+		local bed = westBed[i]
+		assert(not bed or bed.at == mooring.at, `mooring {i} has moved off its measured bed`)
+		local floor = if bed then bed.floor else SeaLayout.groundAt(mooring.at.X, mooring.at.Y)
+		assert(SeaLayout.SEA_Y - floor > SwimConfig.BOAT_DRAFT, `mooring {i} is too shallow ({floor})`)
 		assert(SwimConfig.sails(mooring.at.X, mooring.at.Y), `mooring {i} is out of bounds`)
 	end
 	-- the west coast is a lane with a skiff at both ends of its route; its edge, its ends and the shore are out
-	local lane, west = SwimConfig.WEST_LANE, 0
-	for _, mooring in SwimConfig.MOORINGS do
-		west += if mooring.at.X < lane.east and mooring.at.Y < lane.south then 1 else 0
-	end
-	assert(west == 2, "a skiff at the Ember Landing and one at the Mossmouth")
+	local lane = SwimConfig.WEST_LANE
+	assert(lane.south < 3870, "the lane ends before the sandbar at z 3,870 (2 studs of water)")
+	assert(lane.east <= SeaLayout.WEST + 240, "the lane keeps off the shore")
 	for z = lane.north + 1, lane.south - 1, 50 do
 		assert(SwimConfig.sails(lane.east - 1, z), `the west lane is broken at {z}`)
 		assert(not SwimConfig.sails(SeaLayout.WEST + SwimConfig.BOAT_EDGE, z), `the west edge is open at {z}`)
