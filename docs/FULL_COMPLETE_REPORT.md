@@ -2,7 +2,7 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head 713754ac. Draft PR #306 (integration to `main`) is open for the owner.
+- Integration branch: `feat/aevrathos-full-complete`, head 8827ab86. Draft PR #306 (integration to `main`) is open for the owner.
 - Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys; rerun for this report); CI green. PENDING: final head, and the run of all five checks on it.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
@@ -214,7 +214,7 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 1. **Save live work before any sync.** 36 live scripts are in no GitHub commit (18 only in never-pushed local commits, 18 nowhere). A sync would roll them back. List: `C:\dev\references\phase1-prompts\LIVE-SYNC.md`, part 1.
 2. **The live place is behind on server checks**; the open remotes are listed for the owner privately. Sync soon after item 1.
-3. **Listen to the sounds** with `tools/audio/listen.luau` (43 categories): open any place in Studio and stay in Edit mode; View > Command Bar; paste the whole file and press Enter; click a row to play it, click another to stop it; X removes everything. Include drizzle (quiet), blizzard, windmill, storm and eclipse music.
+3. **Listen to the sounds** with `tools/audio/listen.luau` (43 categories): open any place in Studio and stay in Edit mode; View > Command Bar; paste the whole file and press Enter; click a row to play it, click another to stop it; X removes everything. Include drizzle (quiet), blizzard, windmill, storm and eclipse music. Waystone hum and Snow wind have two candidates, not three (no third measured take fits). The footstep `*` marks are the picks of the unmerged [omivie] #220. The script is outside the luau-lsp check (`tools/` is not covered) and nobody has run or heard it yet.
 4. **omivie's PRs** (agree together; all open, separate):
 
 | PR | Files | Note |
@@ -229,9 +229,9 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #330 are merged. Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose.
+5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #334 are merged (#331 art-gate plateau fixes, #332 and #333 sky, #334 listening marks). Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose.
 
-    Live compare (integration 64d9a6bb against the live copy): 3 scripts only in live, 195 new, 249 differ, 390 the same, 265 outside the Rojo folders.
+    Live compare (integration 713754ac against the live copy): 3 scripts only in live, 195 new, 250 differ, 389 the same, 265 outside the Rojo folders. #334 changes docs and tools only.
 
 
 6. **Release steps:** run the world scripts in order (`LIVE-SYNC.md`, part 2; the full order has not been run in one go). Delete old live scripts by hand (part 1a). Then **restart all servers**: the save step 5 to 6 (#272) makes old servers reject new saves. Running the capital street builder's "build" over the live district doubles every model: run the live builder's "revert" first (`LIVE-SYNC.md`, step 0b, not run).
