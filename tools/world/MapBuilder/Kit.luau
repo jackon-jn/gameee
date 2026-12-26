@@ -165,7 +165,7 @@ function Kit.furnish(
 	local foot = at(meeting + (meeting - centre).Unit * 4)
 	local facing = CFrame.lookAt(foot, Vector3.new(meeting.X, foot.Y, meeting.Y))
 	for _, x in { -2.5, 2.5 } do
-		box(Vector3.new(0.5, 6, 0.5), facing * CFrame.new(x, 3, 0), 90, false).CastShadow = false
+		box(Vector3.new(0.5, 6, 0.7), facing * CFrame.new(x, 3, 0), 90, false).CastShadow = false
 	end
 	box(Vector3.new(6, 3.4, 0.5), facing * CFrame.new(0, 4.4, 0), 205, false)
 end

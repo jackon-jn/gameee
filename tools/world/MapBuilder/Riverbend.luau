@@ -758,12 +758,14 @@ return function(Kit: any): string
 		)
 	end
 	-- Plank walk across the pond's north half, with three jetties running out. The landing keeps the work spot at
-	-- (-30, 82) out of the water.
-	plank(ground(-30, 76) + Vector3.yAxis * 0.3, ground(-30, 90) + Vector3.yAxis * 0.3, 9)
+	-- (-30, 82) out of the water. Pieces that overlap lie 0.15 apart in height: no top shares a plane with another,
+	-- nor with an edge board, which stands 0.1 over its plank.
+	plank(ground(-30, 76) + Vector3.yAxis * 0.15, ground(-30, 90) + Vector3.yAxis * 0.15, 9)
 	local walk = { { -74, 68 }, { -36, 88 }, { 8, 92 }, { 42, 90 }, { 74, 68 } }
 	for i = 1, #walk - 1 do
-		local a = ground(walk[i][1], walk[i][2]) + Vector3.yAxis * 0.3
-		local b = ground(walk[i + 1][1], walk[i + 1][2]) + Vector3.yAxis * 0.3
+		local lift = Vector3.yAxis * (0.3 + i % 2 * 0.15)
+		local a = ground(walk[i][1], walk[i][2]) + lift
+		local b = ground(walk[i + 1][1], walk[i + 1][2]) + lift
 		plank(a, b, 6)
 		local cf = CFrame.lookAt(a, b)
 		for _, x in { -3.6, 3.6 } do
@@ -843,7 +845,8 @@ return function(Kit: any): string
 	box(Vector3.new(1.8, 1.8, 11), CFrame.new(axle), TAR, false)
 	for _, z in { -4.5, 4.5 } do
 		for _, x in { -5, 5 } do
-			beam(axle + Vector3.new(x, -15, z), axle + Vector3.new(0, 0.6, z), 1.4, POLE)
+			local side = z + x * 0.01 -- the two legs cross at the axle, 0.1 apart so that no faces share a plane
+			beam(axle + Vector3.new(x, -15, side), axle + Vector3.new(0, 0.6, side), 1.4, POLE)
 		end
 	end
 	into = folder

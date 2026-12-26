@@ -669,7 +669,7 @@ return function(Kit: any): string
 	for _, x in { -4, 4 } do
 		local bay = stable * CFrame.new(x, 0, -5.1)
 		trim("StallDark", Vector3.new(5, 6.4, 0.3), bay * CFrame.new(0, 3.9, 0), SHADE)
-		trim("HalfDoor", Vector3.new(5, 3.3, 0.5), bay * CFrame.new(0, 2.4, -0.2), PAINTED)
+		trim("HalfDoor", Vector3.new(4.8, 3.3, 0.5), bay * CFrame.new(0, 2.4, -0.2), PAINTED)
 		for _, s in { -1, 1 } do
 			local brace = CFrame.new(0, 2.4, -0.5) * CFrame.Angles(0, 0, s * 0.98)
 			trim("HalfDoorBrace", Vector3.new(0.5, 5, 0.2), bay * brace, TIMBER)

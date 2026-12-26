@@ -578,7 +578,7 @@ return function(Kit: any): string
 			end
 			local tilt = CFrame.Angles(0.12, 0, 0.02)
 			box(cf, "StallRoof", Vector3.new(9, 0.9, 6), Vector3.new(0, 6.1, 1.6), SLATE, tilt, false)
-			trim(cf, "StallEdge", Vector3.new(8, 1, 0.3), Vector3.new(0, 1, -1.1), COPPER)
+			trim(cf, "StallEdge", Vector3.new(8, 1, 0.3), Vector3.new(0, 1.1, -1.1), COPPER)
 			for k, x in { -2.4, -0.4, 1.9 } do
 				local ware = Vector3.new(1.5 - k * 0.2, 0.7, 1.1)
 				local place = Vector3.new(x, 1.8, (k - 2) * 0.3)

@@ -186,21 +186,25 @@ return function(Kit: any): string
 			small(beam("RailTwig", a:Lerp(b, 0.5), a:Lerp(b, t) + lift, 0.28, ROPE))
 		end
 	end
-	-- Rails round a round floor, open towards `gaps` (flat directions) so that bridges and the stair get through.
+	-- Rails round a round floor, from the edge of one way off it to the edge of the next. `gaps` are the flat directions
+	-- of the bridges (8 wide) and the stair; each leaves an opening of 8.8 studs.
 	local function ringRail(at: Vector3, radius: number, gaps: { Vector3 })
-		local n = math.ceil(radius * 2 * math.pi / 7)
-		for i = 1, n do
+		local ring = radius - 0.3
+		local half = math.asin(4.4 / ring)
+		local ways = {}
+		for i, gap in gaps do
+			ways[i] = math.atan2(gap.Z, gap.X)
+		end
+		table.sort(ways)
+		for i, way in ways do
+			local from, to = way + half, (ways[i + 1] or ways[1] + 2 * math.pi) - half
+			local n = math.ceil((to - from) * ring / 7)
 			local function point(k: number): Vector3
-				local a = k / n * 2 * math.pi
-				return at + Vector3.new(math.cos(a), 0, math.sin(a)) * (radius - 0.3)
+				local a = from + (to - from) * k / n
+				return at + Vector3.new(math.cos(a), 0, math.sin(a)) * ring
 			end
-			local mid = (point(i - 0.5) - at).Unit
-			local open = false
-			for _, gap in gaps do
-				open = open or mid:Dot(gap) > math.cos(math.asin(math.min(1, 5 / radius)) + math.pi / n)
-			end
-			if not open then
-				rail(point(i - 1), point(i))
+			for k = 1, n do
+				rail(point(k - 1), point(k))
 			end
 		end
 	end
@@ -434,15 +438,15 @@ return function(Kit: any): string
 			box("NestFloor", Vector3.new(13.5, 1, 12), cf * CFrame.new(nest.side * 1.25, -0.5, -1), WOOD, false)
 			beam("NestBough", foot + Vector3.yAxis * (nest.y - 14), at - Vector3.yAxis * 1.5, 3, BARK)
 			house(cf, nest.house)
-			-- a vine ladder from the nest down to the deck, as far in as it takes to land inside the deck's rail
-			local long = at.Y - deck.Y
-			local rope = nest.side * (16.2 - math.sqrt((radius - 1) ^ 2 - 7 ^ 2))
+			-- its ladder is rolled up at the floor's front edge: nobody can climb here, so nothing may look like a way up
+			local edge = cf * CFrame.new(-nest.side * 2.5, 0, -7.1)
 			for _, s in { -1, 1 } do
-				trim("VineLadder", Vector3.new(0.35, long, 0.35), cf * CFrame.new(rope + s * 1.2, -long / 2, -7), ROPE)
+				trim("VineLadder", Vector3.new(0.35, 2.4, 0.35), edge * CFrame.new(s, -1.1, 0), ROPE)
 			end
-			for k = 1, math.floor(long / 2) do
-				local rung = cf * CFrame.new(rope, -k * 2 + 0.6, -7) * CFrame.Angles(0, 0, (k % 3 - 1) * 0.08)
-				trim("VineRung", Vector3.new(2.6, 0.35, 0.5), rung, WOOD)
+			trim("VineRung", Vector3.new(2.6, 0.35, 0.5), edge * CFrame.new(0, -1.5, 0), WOOD)
+			for k, finish in { WOOD, ROPE } do
+				local roll = edge * CFrame.new(0, -2.7, 0) * CFrame.Angles(k * math.pi / 4, 0, 0)
+				trim("VineRoll", Vector3.new(2.9 - k * 0.3, 1.1, 1.1), roll, finish)
 			end
 		end
 		local top = foot + Vector3.yAxis * height
@@ -518,7 +522,8 @@ return function(Kit: any): string
 			rail(step(i - 2, RADIUS - 5.2), step(i, RADIUS - 5.2))
 		end
 	end
-	table.insert(decks[6].gaps, Vector3.new(math.cos(TOP), 0, math.sin(TOP)))
+	local landing = TOP - math.pi / STEPS -- half a step back, so the opening ends with the top step
+	table.insert(decks[6].gaps, Vector3.new(math.cos(landing), 0, math.sin(landing)))
 	ringRail(gallery, GALLERY, decks[6].gaps)
 
 	-- Sagging rope bridges between the floors.
@@ -538,9 +543,10 @@ return function(Kit: any): string
 			local cf = CFrame.lookAt((p + q) / 2, q)
 			box("BridgePlanks", Vector3.new(8, 0.6, (q - p).Magnitude + 0.2), cf - Vector3.yAxis * 0.3, WOOD)
 			for _, s in { -3.8, 3.8 } do
-				for _, y in { 1.3, 3.1 } do -- two solid ropes, so nobody walks off the side
+				-- the upper rope is solid, so nobody walks off the side; two solid ones could be climbed like a ladder
+				for _, y in { 1.3, 3.1 } do
 					local size = Vector3.new(0.35, 0.35, (q - p).Magnitude + 0.2)
-					small(box("BridgeRope", size, cf + side * s + Vector3.yAxis * y, ROPE))
+					small(box("BridgeRope", size, cf + side * s + Vector3.yAxis * y, ROPE, y > 2))
 				end
 				if i % 2 == 0 and i < n then
 					small(

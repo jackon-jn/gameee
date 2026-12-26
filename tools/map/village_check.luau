@@ -186,10 +186,10 @@ end
 -- What the builders made before this rework: triangles by Kit.tally's count, lights (WorldHearth doubles them) and the
 -- tags other systems read.
 local BEFORE = {
-	Ashford = { triangles = 6532, lights = 6, tags = { "NightGlow", "FarCull" } },
-	Pinehollow = { triangles = 47296, lights = 6, tags = { "NightGlow", "FarCull" } },
-	Millbrook = { triangles = 14236, lights = 6, tags = { "NightGlow", "FarCull", "Hover" } },
-	Riverbend = { triangles = 8112, lights = 6, tags = { "NightGlow", "FarCull" } },
+	Ashford = { triangles = 6532, lights = 6, tags = { NightGlow = 33, FarCull = 8 } },
+	Pinehollow = { triangles = 47296, lights = 6, tags = { NightGlow = 85, FarCull = 13 } },
+	Millbrook = { triangles = 14236, lights = 6, tags = { NightGlow = 53, FarCull = 10, Hover = 1 } },
+	Riverbend = { triangles = 8112, lights = 6, tags = { NightGlow = 47, FarCull = 8 } },
 }
 local MORE_TRIANGLES = 2500
 local WAYSTONE_CLEAR = 14 -- studs round the village centre
@@ -201,6 +201,8 @@ local BEHIND = 6 -- studs back from the first stall, where the keeper stands (Ci
 -- Riverbend's own pond out to its uneven shore, offset from the centre. It reaches past the village circle, and only its
 -- boats and reeds stand there.
 local POND = { village = "Riverbend", at = Vector2.new(0, 122), radius = 102 }
+local AFLOAT = { Reed = true, Hull = true, Board = true, Sail = true, Pole = true }
+local WAY_OFF = 10 -- studs a deck's rail may leave open: a bridge is 8 wide, and about one more on each side
 local TOUCH = 0.1 -- studs between two parts that still count as touching
 
 local failures = 0
@@ -446,7 +448,7 @@ local function checkVillage(name: string, folder: any)
 			for _, y in { -1, 1 } do
 				for _, z in { -1, 1 } do
 					local p = flat(cf * (Vector3.new(x, y, z) * size)) - village.centre
-					local afloat = name == POND.village and (p - POND.at).Magnitude < POND.radius
+					local afloat = name == POND.village and AFLOAT[part.Name] and (p - POND.at).Magnitude < POND.radius
 					if p.Magnitude > village.radius and not afloat and not table.find(bad, part.Name) then
 						table.insert(bad, part.Name)
 					end
@@ -457,6 +459,56 @@ local function checkVillage(name: string, folder: any)
 	check(`nothing further than {village.radius} studs from the centre, but for a village pond`, bad)
 	bad = loose(parts)
 	check("no part hangs loose in the air", bad)
+
+	-- a round deck's rail is open only where a bridge or the stair meets it, and no wider than that
+	bad = {}
+	local decks, openings = 0, 0
+	for _, deck in parts do
+		if deck.Name ~= "Deck" or shapeOf(deck) ~= "Cylinder" then
+			continue
+		end
+		decks += 1
+		local ring, middle, rails = deck.Size.Y / 2, deck.CFrame.Position, {}
+		for _, part in parts do
+			local at = part.CFrame.Position - middle
+			if part.Name == "Rail" and part.CanCollide and math.abs(at.Y - 3.5) < 0.1 and flat(at).Magnitude < ring then
+				local a, b =
+					part.CFrame * Vector3.new(0, 0, part.Size.Z / 2), part.CFrame * Vector3.new(0, 0, -part.Size.Z / 2)
+				local from, to = math.atan2(a.Z - middle.Z, a.X - middle.X), math.atan2(b.Z - middle.Z, b.X - middle.X)
+				table.insert(rails, { from = from, to = to, a = flat(a), b = flat(b) })
+			end
+		end
+		table.sort(rails, function(p, q)
+			return p.from < q.from
+		end)
+		if #rails == 0 then
+			table.insert(bad, "a deck without a rail")
+		end
+		for i, r in rails do
+			local after = rails[i % #rails + 1]
+			local wide = (after.a - r.b).Magnitude
+			if wide > 1 then
+				openings += 1
+				local half = (after.from - r.to) % (2 * math.pi) / 2
+				local way = Vector3.new(math.cos(r.to + half), 0, math.sin(r.to + half))
+				local out, leads = middle + way * (ring - 0.2) + Vector3.yAxis * 0.2, false
+				for _, part in parts do
+					leads = leads or (part.Name == "BridgePlanks" or part.Name == "Step") and inside(part, out)
+				end
+				if wide > WAY_OFF or not leads then
+					local at = flat(out) - village.centre
+					local where = `({math.round(at.X)}, {math.round(at.Y)})`
+					table.insert(
+						bad,
+						`{round2(wide)} studs open at {where}{if leads then "" else ", no way off there"}`
+					)
+				end
+			end
+		end
+	end
+	if decks > 0 then
+		check(`{openings} openings in the rails of {decks} round decks, at most {WAY_OFF} studs wide`, bad)
+	end
 
 	-- 4. every house differs from its nearest neighbour in plan, height and roof
 	bad = {}
@@ -538,7 +590,8 @@ local function checkVillage(name: string, folder: any)
 	end
 	check("at most two lights reach one place", bad)
 	bad = {}
-	for _, tag in BEFORE[name].tags do
+	local kept = {}
+	for tag, before in BEFORE[name].tags do
 		local count = 0
 		for _, d in folder:GetDescendants() do
 			count += if d:HasTag(tag) then 1 else 0
@@ -548,11 +601,13 @@ local function checkVillage(name: string, folder: any)
 				table.insert(bad, `{d.Name} does not turn`)
 			end
 		end
-		if count == 0 then
-			table.insert(bad, `no {tag}`)
+		table.insert(kept, `{tag} {count} (before {before})`)
+		if count < before then
+			table.insert(bad, `{before - count} {tag} lost`)
 		end
 	end
-	check(`tags kept: {table.concat(BEFORE[name].tags, ", ")}`, bad)
+	table.sort(kept)
+	check(`tags: {table.concat(kept, ", ")}`, bad)
 	bad = {}
 	for _, part in parts do
 		local size = part.Size
