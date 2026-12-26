@@ -2,7 +2,7 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head b0f3f399. Draft PR #306 (integration to `main`) is open for the owner.
+- Integration branch: `feat/aevrathos-full-complete`, head 2b52d7f3. Draft PR #306 (integration to `main`) is open for the owner.
 - Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys; rerun for this report); CI green. PENDING: final run of all five checks on the final head.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
@@ -53,7 +53,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Surf sword over long grass | Rides 1.2 studs higher | #318 | NOT CHECKED |
 | Far players skip pose math | 0.108 to 0.069 ms per player (Ultra) | #260 | HARNESS (2 clients, Performance range only) |
 | Sleeping bosses | Golem 4 steps/s; others poll every 0.5 s | #266 | HARNESS (saving at normal server speed not measured) |
-| Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes. By day it reads as a tree with rounded, flat crowns; at 18.2 h the crowns are flat gold-yellow with a pink trunk (small leftover) | #324 | HARNESS (seen in a test copy, PC only: `p1-capital\polish\f_worldtree_hill_13h.jpg`, `f_worldtree_close_13h.jpg`, `f_worldtree_close_18h2.jpg`, `f_hill_10h_after_hillplants.jpg`, `f_hill_16h5_pc.jpg`; no phone picture) |
+| Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes. By day it reads as a tree with rounded, flat crowns; at 18.2 h the crowns are flat gold-yellow with a pink trunk (failed the art gate, see section 2) | #324 | HARNESS (seen in a test copy, PC only: `p1-capital\polish\f_worldtree_hill_13h.jpg`, `f_worldtree_close_13h.jpg`, `f_worldtree_close_18h2.jpg`, `f_hill_10h_after_hillplants.jpg`, `f_hill_16h5_pc.jpg`; no phone picture) |
 | Far Book Tower outline | One tapered outline in the sky's haze. At dusk its top is still a flat gold block | #305 | HARNESS (PC, pictures) |
 | Eclipse repaint skips a grass slot an older map lacks | No error on each eclipse step | #326 | NOT CHECKED (the five checks only) |
 
@@ -80,7 +80,8 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Surf line moved north of the lake | 615 samples, no water or solid | #247 | HARNESS |
 | Arrival walk production | 321 to 1,019 parts | #312 (through #247) | NOT CHECKED (Blender pictures only) |
 | Capital district | Forge and tavern-door sounds (one bell only, on the clock tower: the second one was removed), wet paving, leaded windows | #249 | READ |
-| Capital and plateau polish | Lanterns, gate ivy, stalls, hill plants, plateau rocks, East Lookout, the ground step at the plateau's edge | PENDING: #327 (open) | PENDING |
+| Capital and plateau polish | Lanterns, gate ivy, stalls, hill plants, plateau rocks, East Lookout, the ground step at the plateau's edge (at x 3496/3504, z -676: 57.5 and 49.7 before, 57.5 and 53.6 after) | #327 | HARNESS (builder's window in a test copy; lead read the diff) |
+| Surf hint | No "Ride your sword" hint while on the stag | #330 | NOT CHECKED (not run in Studio) |
 | MeshPart placeholder table | Table and villages table | #214, #213, #247 | NOT CHECKED |
 
 ### W6: Four villages
@@ -144,19 +145,22 @@ Before (`main`, full map copy, PC 1128x548, 16.5 h, clear). The three quality ti
 | west meadow | about 585k | PENDING: draws | PENDING: FPS | PENDING: memory |
 | Noctis road | 497-508k | PENDING: draws | PENDING: FPS | PENDING: memory |
 
-After the full map rebuild, on the new map (16.5 h, PC, after the cut step). PENDING: final numbers, if a later run changes them. Triangles / draw calls:
+After the full map rebuild and #327 (fresh Play, 16.5 to 17.7 h, Clear, PC window). Studio's render quality level changes every triangle number, so each one names its level. Triangles / draw calls:
 
-| Point | Low before rebuild | Low after | High before rebuild | High after |
-|---|---|---|---|---|
-| hill | 372k / 574 | 538k / 745 | 889k / 677 | 860k / 688 |
-| gate street | 522k / 766 | 492k / 740 | 725k / 825 | 689k / 795 |
-| square | 686k / 710 | 611k / 682 | 793k / 720 | 673k / 682 |
-| Ashford east | 152k / 298 | 171k / 308 | 400k / 317 | 388k / 308 |
-| west meadow | PENDING | PENDING | PENDING | PENDING |
-| Noctis road | PENDING | PENDING | PENDING | PENDING |
+| Point | Low, Level08 | High, Level08 | Low, Level21 | High, Level21 | Level04 |
+|---|---|---|---|---|---|
+| hill | 519k / 691 | 1,228k / 830 | 2,148k / 2,334 | 5,502k / 2,812 | PENDING |
+| square | 797k / 954 | 1,177k / 1,008 | 2,846k / 2,991 | 5,065k / 3,342 | PENDING |
+| gate street | 569k / 844 | 1,112k / 957 | 2,357k / 2,674 | 5,413k / 3,148 | PENDING |
+| Ashford east | 202k / 423 | 635k / 462 | 904k / 1,273 | 1,948k / 1,379 | PENDING |
+| west meadow | PENDING | PENDING | PENDING | PENDING | PENDING |
+| Noctis road | PENDING | PENDING | PENDING | PENDING | PENDING |
 
-- Phone target: 500,000 triangles. **On Low the hill (538k; 552k from a second camera) and the square (611k) are over it.**
-- Why: the caps planned for the hill were computed to give about 468k and the measured number is higher. The hill on Low also rose by 166k in the rebuild, cause not proven. Plants are not the reason (without them 552k became 546k). No split was measured for the square. The next cut would be lighter house meshes, which need an upload; removing houses would leave the capital bare.
+- Phone target: 500,000 triangles, judged on Low at Level08. **The hill (519k), the gate street (569k) and the square (797k) are over it**; Ashford east (202k) is under.
+- Why: on the hill the largest parts are the houses (92k), the west district (70k) and the kit dressing (67k), measured before the last cuts at a level that was not written down. Houses were kept on purpose: lighter house meshes need an upload, and fewer houses would leave the capital bare. No split was measured for the square or the gate street.
+- Lone oaks now fade out far away: hill Low 536k to 494k, 20 draws fewer (level not written down).
+- Earlier numbers for this map (hill 538k, square 611k, gate 492k, Ashford 171k on Low) did not record the level and are replaced by this table. The "Before" table above did not record it either.
+- At Level01 (Studio had fallen to it after a crash) the town and the Book Tower are not drawn from the hill.
 - PENDING: FPS and memory after, at every point.
 - PENDING: Balanced on PC, after.
 - PENDING: Low, Balanced and High on a phone, after.
@@ -166,6 +170,12 @@ After the full map rebuild, on the new map (16.5 h, PC, after the cut step). PEN
 - The pines that became one oak model (`tools/world/swap_pines.luau`) stay: fewer tree styles on the hill, not the cause of the Low number.
 - Taken on the OLD map, so not evidence for the new one: the Studio check of #290, the first capital table (withdrawn), and the night readings at 18.4 h and 20 h.
 - The rebuild's step 18 ends with a strict FAIL (188 marked props gone between marking and applying). By design: steps 16 and 17 clear the frontier watch and the old plateau folder.
+
+### Art gate (finished world)
+
+First verdict: 7 passed, 2 failed. Passed: arrival hill, gate street and square, Ashford (narrowly), Pinehollow, Millbrook, Riverbend, Noctis at 0 h. Failed: the plateau's east end (the East Lookout looks at nothing, the oasis bank ends in a hard jagged line, dark slabs in a flat sea) and the World Tree's far copy (flat disc crowns on a stepped trunk). Fixes are being written. PENDING: second verdict.
+
+Not judged by the gate: rainy dusk on the hill, the eclipse (only an old picture), Ashford at eye level, phone performance, motion, sound.
 
 ### UI recount (same tool, `main` 53c2e35 and 2677d4d6)
 
@@ -199,7 +209,7 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 ## 4. Owner checklist (most important first)
 
-1. **Save live work before any sync.** 37 live scripts are in no GitHub commit (19 only in never-pushed local commits, 18 nowhere). A sync would roll them back. List: `C:\dev\references\phase1-prompts\LIVE-SYNC.md`, part 1.
+1. **Save live work before any sync.** 36 live scripts are in no GitHub commit (18 only in never-pushed local commits, 18 nowhere). A sync would roll them back. List: `C:\dev\references\phase1-prompts\LIVE-SYNC.md`, part 1.
 2. **The live place is behind on server checks**; the open remotes are listed for the owner privately. Sync soon after item 1.
 3. **Listen to the sounds:** open #217, "Listening script". Include drizzle (quiet), blizzard, windmill, storm and eclipse music.
 4. **omivie's PRs** (agree together; all open, separate):
@@ -216,13 +226,12 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **PRs:** #243, #247, #249, #261, #290, #305, #324, #325, #326, #328 and #329 are merged. Still open: #327, and the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
+5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #330 are merged. Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose.
 
-| PR | State | Note |
-|---|---|---|
-| #327 | PENDING: open | capital and plateau polish |
+    Live compare (integration 64d9a6bb against the live copy): 3 scripts only in live, 195 new, 249 differ, 390 the same, 265 outside the Rojo folders.
 
-6. **Release steps:** run the world scripts in order (`LIVE-SYNC.md`, part 2; the full order has not been run in one go). Delete old live scripts by hand (part 1a). Then **restart all servers**: the save step 5 to 6 (#272) makes old servers reject new saves.
+
+6. **Release steps:** run the world scripts in order (`LIVE-SYNC.md`, part 2; the full order has not been run in one go). Delete old live scripts by hand (part 1a). Then **restart all servers**: the save step 5 to 6 (#272) makes old servers reject new saves. Running the capital street builder's "build" over the live district doubles every model: run the live builder's "revert" first (`LIVE-SYNC.md`, step 0b, not run).
 7. **Uploads:** cloud sets in `C:\dev\references\uploads\clouds\<golden|night|storm>\dome_1..8.png`, ids in order into `CloudAtmosphereConfig.TEXTURES.sets.<name>[1..8]`.
 8. **Settings switch:** EditableMesh / EditableImage access (Experience Settings, Security).
 9. **Decisions waiting:** `CLAUDE.md` line 24 (needs a yes, not edited); draft #306.
@@ -281,7 +290,11 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 - Night: the lake at 3.9 h is a black hole (cause not explained).
 - An eclipse at dusk or night is nearly black-red.
 - Dusk and Noctis values (#328) not checked on a phone, on Balanced, in the cathedral interiors (they get the brighter ambient too) or in an eclipse inside Noctis.
-- First arrival (#329): a device with no ground 60 s after the save load can still fall; `docs/spec/PHASE1.md` does not name the 60 s and 600 s limits. To check in play: first join without a fall, walking at once after the title, a failing menu step, an invited first-timer (2 clients), W held through the title, the eclipse on the oasis bank, the plateau at night and an island above it.
+- First arrival (#329): a device with no ground 60 s after the save load can still fall (`docs/spec/PHASE1.md` names the 60 s and 600 s limits). To check in play: first join without a fall, walking at once after the title, a failing menu step, an invited first-timer (2 clients), W held through the title, the eclipse on the oasis bank, the plateau at night and an island above it.
+- Float check: one flower clump (Flowers_A) floats 6.7 studs at (3513, -547).
+- Seen after #327: flat brown land and a flat cyan sea band at the East Lookout, blocky plateau arches and rock stacks, lumpy mesa edges, round disc edges on the gate wall ivy.
+- Studio 0.751 crashed twice during the map build (access violation). Both times the map was rebuilt from auto-recovery and the lost terrain step was run again.
+- The builder's last window did not check 2 or more clients, a real phone, FPS, or the walk from a cold join past the spawn hill.
 - Two pale spikes in the sky at the East Lookout; cause unknown.
 - CinderScar's two spikes are a safe spot for players; the boss stays home and heals.
 - A warden can be drawn by a player out of reach above it. A boss keeps group health until the next hit.
