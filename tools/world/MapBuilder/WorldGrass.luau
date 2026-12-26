@@ -22,6 +22,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 	local H = (require :: any)(script.Parent.WorldHeight)(Kit)
 	local W = Kit.shared("WorldLayout")
 	local HL = Kit.shared("HubLayout")
+	local P = Kit.shared("PlateauLayout")
 	local T = workspace.Terrain
 	local HUB = HL.HALF + 2 -- WorldTerrain never rewrites the hub square, nor does this
 	local PLAY = W.PLAY_HALF
@@ -36,17 +37,19 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 		for x0 = -PLAY, PLAY - 1, CHUNK do
 			-- the chunk's realms and height band, sampled every 16 studs
 			local grassy, lo, hi = false, math.huge, -math.huge
+			local plateau = false -- its custom slots read as Grass here; writing the chunk back would make them Grass
 			for sx = x0, x0 + CHUNK, 16 do
 				for sz = z0, z0 + CHUNK, 16 do
 					local realm = H.realm(sx, sz)
 					if LEAFY_PATCH[realm] and (math.abs(sx) >= HUB or math.abs(sz) >= HUB) then
 						grassy = true
 					end
+					plateau = plateau or P.weight(sx, sz) > 0.5
 					local h = H.sample(sx, sz)
 					lo, hi = math.min(lo, h), math.max(hi, h)
 				end
 			end
-			if not grassy then
+			if not grassy or plateau then
 				continue
 			end
 			local region = Region3.new(

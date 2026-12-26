@@ -21,14 +21,14 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 | `MeadowTreeRound` | 20 x 24 x 20 | 900 | bark, leaves | trunk only | none | meadow, in groups of three to five |
 | `MeadowTreeTall` | 14 x 34 x 14 | 900 | bark, leaves | trunk only | none | meadow, in groups of three to five |
 | `MeadowTreeSpread` | 30 x 20 x 30 | 1,200 | bark, leaves | trunk only | none | meadow, lone or in pairs |
-| `Waterwheel` | 10 x 27 x 27 | 3,000 | timber, iron | none | none | Riverbend, standing in the village pond |
+| `Waterwheel` | 11 x 30 x 29 | 3,000 | timber, iron | none | none | Riverbend, standing in the village pond |
 | `Sailboat` | 10 x 22 x 28 | 3,500 | timber, cloth | hull box | none | the lake below the hill, and moored at Riverbend |
 | `PinehollowTreeHouse` | 55 x 125 x 55 | 8,000 | bark, moss, woven wood, amber glass | trunk, deck and rails | `FarCull` on roots, rails and lanterns | Pinehollow, five round the waystone |
 | `PinehollowMotherTree` | 150 x 245 x 150 | 20,000 | bark, moss, woven wood | trunk, gallery, stair and rails | `FarCull` on rails | Pinehollow, north of the waystone's square |
 | `PinehollowRopeBridge` | 9 x 8 x 30 to 80 | 1,000 | plank, rope | deck and two solid rails | `FarCull` on rails | Pinehollow, between the decks |
-| `RiverbendHouse` | 19 x 22 x 18 (two: 26 x 28 x 30) | 4,000 (hull roof 1,500 of it) | driftwood, tarred plank, rope | floor, walls, stilts, boardwalk | none | Riverbend, six |
-| `RiverbendRoof` | 17 x 6 x 26 | 1,500 (counted inside the house's 4,000) | tarred plank | none, the house carries it | none | Riverbend, inside each house slot |
-| `RiverbendMast` | 52 x 100 x 34 | 3,000 | driftwood, rope | the mast | `FarCull` on stays | Riverbend landmark |
+| `RiverbendHouse` | 18-35 x 31-36 x 34-50 with roof and ramp | 4,000 (hull roof 1,500 of it) | driftwood, tarred plank, rope | floor, walls, stilts, boardwalk | none | Riverbend, six |
+| `RiverbendRoof` | 18-35 x 13-16 x 20-42 | 1,500 (counted inside the house's 4,000) | tarred plank | none, the house carries it | none | Riverbend, inside each house slot |
+| `RiverbendMast` | 52 x 101 x 28 | 3,000 | driftwood, rope | the mast | `FarCull` on stays | Riverbend landmark |
 | `MillbrookCottage` | 20 x 26 x 18 | 4,000 | thatch, timber, plaster | walls | none | Millbrook, six |
 | `MillbrookBakery` | 32 x 26 x 16 | 4,000 | thatch, timber, plaster, fieldstone | walls and oven | none | Millbrook, south of the road |
 | `MillbrookInn` | 26 x 34 x 22 | 4,000 | thatch, timber, plaster | walls | none | Millbrook, door on the road |
@@ -36,5 +36,12 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 | `AshfordHouse` | 24 x 20 x 22 | 4,000 | cut stone, slate, black oak | walls and banks | `FarCull` on small fittings | Ashford, six |
 | `AshfordForge` | 38 x 112 x 26 | 8,000 | cut stone, iron, slate | walls and chimney | `FarCull` on anvil and block | Ashford landmark |
 | `WallSkyline` | 8 x 108 x 1,100 | 500 | wall stone | none | none | inside the west wall: what a far player sees when the sections are not sent |
+| `SandstoneNeedle` | 30 x 126 x 28 | 3,000 | layered sandstone | one box per third | never `FarCull`, `Persistent` | plateau, (2720, -320), on its rock; seen from Ashford |
+| `SandstoneArch` | 84 x 58 x 20 | 3,000 | layered sandstone | two legs and the span | none | plateau, (2420, 280), over the dry river bed |
+| `SandstoneFin` | 40 x 52-84 x 46 | 3,000 | layered sandstone | two leaning slabs | none | plateau, beside the way in: (2256, 214), (2783, 343), (2668, 280), (2748, 466) |
+| `SandstoneFallenArch` | 60 x 48 x 40 | 3,000 | layered sandstone | one leg and the fallen span | none | plateau, (2338, 300), at the mouth |
+| `DatePalm` | 15 x 18 to 34 x 15 | 350 | palm bark, fronds | trunk only | `FarCullPlants` | oasis, six of unlike heights |
+| `ClothShade` | 18 x 12 x 13 | 50 | pale cloth, timber | two posts | `FarCull` | oasis, three |
+| `DeadTree` | 12 x 34 x 12 | 600 | bleached wood | the trunk | never `FarCull` | plateau, (2680, 160), beside the river bed between the arch and the oasis |
 
 A mesh of the clock tower, the wall section or the gate also needs a lower detail copy for the view from the hill.

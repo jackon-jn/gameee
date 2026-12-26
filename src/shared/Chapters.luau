@@ -14,7 +14,7 @@ Chapters.SEALS = { "seal:cyber" }
 -- Where the story stops, and where the G trail of chapter 6 leads. Server StoryTriggers makes this spot (x, z and
 -- ground height) unless the map has its own part tagged StoryTriggerZone with Entry = SEALS[1]: whoever places that
 -- part moves `at` too, or the trail leads to the old spot. `note` is the name the Memory Book writes.
-Chapters.EDGE = { at = Vector3.new(1380, 79, -600), size = Vector3.new(60, 400, 60), note = "The Last Chapter" }
+Chapters.EDGE = { at = Vector3.new(2966, 109, -12), size = Vector3.new(60, 400, 60), note = "The Last Chapter" }
 
 -- The wardens that count for chapter 5: the sea's Blotwyrm is a mini-boss too, but no warden.
 Chapters.WARDENS = {} :: { string }
@@ -31,7 +31,7 @@ Chapters.LIST = {
 	{ title = "Wardens", goal = "Fell the 3 wardens", prefix = "mini:", need = 3, only = Chapters.WARDENS },
 	{
 		title = "The Unwritten Edge",
-		goal = "Go east past the Crystal Mine Gate, to where the story stops",
+		goal = "Find the seal stone by the oasis on the Sunscar Plateau",
 		prefix = "seal:",
 		need = 1,
 		only = Chapters.SEALS,
@@ -39,7 +39,7 @@ Chapters.LIST = {
 } :: { Chapter }
 
 -- The prophecy page after chapter 6.
-Chapters.PROPHECY = "The pages after this one are empty. East of the Crystal Mine Gate somebody left a pen standing in "
+Chapters.PROPHECY = "The pages after this one are empty. By the oasis on the plateau somebody left a pen standing in "
 	.. "the sand, and it has not dried."
 
 -- How many entries count toward each chapter, capped at its need.
