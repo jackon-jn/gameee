@@ -7,17 +7,17 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
+local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
-local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 
 local TAGS = { "TorchFlicker", "NightGlow", "AmbientLoop", "CookingFire", "ForgeSparks", "StandingFx" }
-local STILL = 3 -- studs a second: a rider slower than this throws nothing up
+local LOOKS = 10 -- passes (5 s) in which a tagged part is searched for a flame: its emitters may replicate after it
 local ZOOM = 130 -- studs: a camera farther than this from the character shows some other place
 
 local Fires = {}
 
 local player = Players.LocalPlayer
-local fresh: { [BasePart]: boolean } = {} -- tagged, not looked into yet
+local fresh: { [BasePart]: number } = {} -- tagged, no flame found yet: the looks left
 local fires: { [BasePart]: { [ParticleEmitter]: EffectBudget.Standing } } = {}
 local stormed = -math.huge -- when it last stormed
 
@@ -46,7 +46,7 @@ function Fires.start()
 	local function add(inst: Instance)
 		local part = if inst:IsA("BasePart") then inst else inst:FindFirstAncestorWhichIsA("BasePart")
 		if part then
-			fresh[part] = true
+			fresh[part] = LOOKS
 		end
 	end
 	for _, tag in TAGS do
@@ -59,12 +59,12 @@ end
 
 -- Twice a second, from Rays. `eye` is the camera.
 function Fires.step(eye: Vector3, phone: boolean)
-	for part in fresh do
+	for part, looks in fresh do
 		if not fires[part] and burns(part) then
 			fires[part] = {}
 		end
+		fresh[part] = if fires[part] or looks == 1 then nil :: any else looks - 1
 	end
-	table.clear(fresh)
 
 	-- measured from the character, so that turning the camera swaps nothing
 	local root = player.Character and player.Character.PrimaryPart
@@ -101,11 +101,15 @@ function Fires.step(eye: Vector3, phone: boolean)
 	if workspace:GetAttribute("Weather") == "Storm" then
 		stormed = now
 	end
-	local storm = now - stormed < WeatherConfig.BLEND_SECONDS -- its rain is still fading
-	local riding = player:GetAttribute("Surfing") ~= nil
-		and root ~= nil
-		and root.AssemblyLinearVelocity.Magnitude > STILL
-	EffectBudget.fires(list, storm, riding)
+	local mount = if player:GetAttribute("Riding") == true
+		then MountConfig.MOUNTS[player:GetAttribute("MountId") :: any]
+		else nil
+	local velocity = if root then root.AssemblyLinearVelocity else Vector3.zero
+	if mount then
+		velocity *= Vector3.new(1, 0, 1) -- as Mount measures it: a jump is no gallop
+	end
+	local surfing = player:GetAttribute("Surfing") ~= nil
+	EffectBudget.fires(list, EffectBudget.taken(now - stormed, surfing, mount and mount.gallop, velocity.Magnitude))
 	for _, known in fires do
 		for emitter, own in known do
 			emitter.Rate = own.rate * own.share
