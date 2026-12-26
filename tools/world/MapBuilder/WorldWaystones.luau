@@ -14,13 +14,13 @@ local BURIED = { "HMarble", "DarkStone", "HRune" } -- pieces of the rune circle 
 local CRYSTAL = Color3.fromRGB(104, 120, 124) -- smoky, matte
 local HEART = Color3.fromRGB(220, 178, 118)
 
--- One named piece of a kit asset, `up` studs above the tagged part.
-local function piece(stone: BasePart, asset: string, keep: string, name: string, up: number, scale: Vector3): BasePart
-	local whole = HK.place(asset, stone.Parent :: Instance, stone.CFrame * CFrame.new(0, up, 0), scale)
+-- One named piece of a kit asset, standing at `cf`.
+local function piece(top: Instance, asset: string, keep: string, name: string, cf: CFrame, scale: Vector3): BasePart
+	local whole = HK.place(asset, top, cf, scale)
 	local part = whole:FindFirstChild(keep) :: BasePart
 	part.Name = name
 	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
-	part.Parent = stone.Parent
+	part.Parent = top
 	whole:Destroy()
 	return part
 end
@@ -29,28 +29,37 @@ end
 -- carries the stone's one light.
 local function setTop(Kit: any, stone: BasePart)
 	local model = stone.Parent :: Instance
-	for _, name in TOP do
-		local old = model:FindFirstChild(name)
-		if old then
+	local circle = model:FindFirstChild("RuneCircle") :: Instance
+	local cap = (model:FindFirstChild("RuneObelisk") :: Instance):FindFirstChild("HGold") :: BasePart
+	local function above(studs: number): CFrame
+		return stone.CFrame * CFrame.new(0, studs, 0)
+	end
+
+	local top = Instance.new("Folder") -- built apart: with a piece missing from the kit, the stone stays as it was
+	local cradle = piece(top, "HubBrazier", "HGold", "Cradle", above(4.68), Vector3.new(0.5, 0.9, 0.5))
+	cradle.Material, cradle.MaterialVariant, cradle.Color = cap.Material, cap.MaterialVariant, cap.Color -- one gold
+	local crystal = piece(top, "HubShrineCrystalCyan", "Crystal", "Crystal", above(10.61), Vector3.one * 0.33)
+	crystal.Material, crystal.MaterialVariant, crystal.Color = Enum.Material.SmoothPlastic, "", CRYSTAL
+	crystal.Transparency = 0.25
+	local core = piece(top, "HubShrineCrystalCyan", "Crystal", "Core", above(11.24), Vector3.new(0.125, 0.24, 0.125))
+	core.Material, core.MaterialVariant, core.Color = Enum.Material.Neon, "", HEART
+	Kit.light(core, HEART, 24, 1)
+
+	for _, old in model:GetChildren() do
+		if table.find(TOP, old.Name) then
 			old:Destroy()
 		end
 	end
-	local circle = model:FindFirstChild("RuneCircle") :: Instance
 	for _, name in BURIED do
 		local hidden = circle:FindFirstChild(name)
 		if hidden then
 			hidden:Destroy()
 		end
 	end
-	local cap = (model:FindFirstChild("RuneObelisk") :: Instance):FindFirstChild("HGold") :: BasePart
-	local cradle = piece(stone, "HubBrazier", "HGold", "Cradle", 4.68, Vector3.new(0.5, 0.9, 0.5))
-	cradle.Material, cradle.MaterialVariant, cradle.Color = cap.Material, cap.MaterialVariant, cap.Color -- one gold
-	local crystal = piece(stone, "HubShrineCrystalCyan", "Crystal", "Crystal", 10.61, Vector3.one * 0.33)
-	crystal.Material, crystal.MaterialVariant, crystal.Color = Enum.Material.SmoothPlastic, "", CRYSTAL
-	crystal.Transparency = 0.25
-	local core = piece(stone, "HubShrineCrystalCyan", "Crystal", "Core", 11.24, Vector3.new(0.125, 0.24, 0.125))
-	core.Material, core.MaterialVariant, core.Color = Enum.Material.Neon, "", HEART
-	Kit.light(core, HEART, 24, 1)
+	for _, part in top:GetChildren() do
+		part.Parent = model
+	end
+	top:Destroy()
 end
 
 return function(Kit: any, only: string?): string

@@ -119,7 +119,7 @@ function Beams.start()
 		TweenInfo.new(TURN_SECONDS, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, -1),
 		{ Orientation = Vector3.new(0, 360, 0) }
 	)
-	local ringOn = false
+	local ringOn, turningNow = false, false
 
 	local function refresh()
 		local camera = workspace.CurrentCamera
@@ -179,7 +179,11 @@ function Beams.start()
 		if ringNow ~= ringOn then
 			ringOn = ringNow
 			LightShaft.fade(ring, if ringOn then RING_LIGHT else 0, RING_FADE)
-			if ringOn and not GuiService.ReducedMotionEnabled then
+		end
+		local turn = ringOn and not GuiService.ReducedMotionEnabled -- the player may switch it while standing here
+		if turn ~= turningNow then
+			turningNow = turn
+			if turn then
 				turning:Play()
 			else
 				turning:Pause()

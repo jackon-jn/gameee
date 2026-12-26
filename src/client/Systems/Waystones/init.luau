@@ -21,6 +21,7 @@ local CameraShot = require(script.Parent.Parent.CameraShot)
 local LightShaft = require(script.Parent.Parent.LightShaft)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
+local ViewAngle = require(script.Parent.Parent.ViewAngle)
 local WindLines = require(script.Parent.Parent.WindLines)
 
 local STEP_HEIGHTS = { 30, 90, 240 } -- studs above the stone, per rise
@@ -29,7 +30,7 @@ local TOP = 240
 local SHAKE = 0.6 -- studs of random camera shake while rising
 local NEAR_LANDING = 25 -- studs; the character must be this close before the last drop
 local LANDING_WAIT = 3 -- seconds the descent may wait for the character
-local HOME_FOV = 70 -- the resting view; the camera's own value may still be easing back from a ride
+local LENS_STEP = "WaystoneLens"
 local LENS_ADD, LENS_OUT, LENS_IN = 12, 0.35, 0.25 -- degrees wider just before the wipe, seconds out and back
 local FAR_BURST = 300 -- studs; farther bursts are skipped
 local BURST_SECONDS = 1.5 -- until all of a burst is gone
@@ -177,7 +178,9 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 	local camera = workspace.CurrentCamera :: Camera
 	local controls = getControls()
 	local still = GuiService.ReducedMotionEnabled -- no shake and no change of the view angle
-	local lens: Tween? = nil
+	local wide = Instance.new("NumberValue") -- degrees the trip wants on top of the view angle ...
+	local added = 0 -- ... and has on it now
+	local lensOff: RBXScriptConnection? = nil
 	local rig = Instance.new("CFrameValue")
 	local wipeGui: ScreenGui? = nil
 	local shakeConn: RBXScriptConnection? = nil
@@ -197,6 +200,14 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 	local finished = false
 	local shake = 0
 
+	-- On only while a frame is drawn: a weapon's lens or a ride moving the same angle must not take our degrees for its own.
+	local function setView(degrees: number)
+		if degrees ~= added then
+			ViewAngle.setBase(ViewAngle.base() - added + degrees)
+			added = degrees
+		end
+	end
+
 	local function restore()
 		if finished then
 			return
@@ -205,6 +216,11 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 		restoreTrip = nil
 		CameraShot.release("Waystone") -- the HUD comes back on every way out
 		pcall(function()
+			if lensOff then
+				RunService:UnbindFromRenderStep(LENS_STEP)
+				lensOff:Disconnect()
+			end
+			setView(0)
 			if shakeConn then
 				shakeConn:Disconnect()
 			end
@@ -218,10 +234,6 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 				camera.CFrame = CFrame.lookAt(at, at - dropBack - Vector3.new(0, 0.5, 0))
 			end
 			camera.CameraType = Enum.CameraType.Custom
-			if lens then
-				lens:Cancel()
-				camera.FieldOfView = HOME_FOV
-			end
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 			if humanoid then
@@ -236,6 +248,7 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 				wipeGui:Destroy()
 			end
 			rig:Destroy()
+			wide:Destroy()
 		end)
 	end
 	restoreTrip = restore
@@ -267,6 +280,13 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 			local jitter = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 2 * shake
 			camera.CFrame = rig.Value * CFrame.new(jitter)
 		end)
+		-- inside the cloud breach's own (Last + 1, off in PreAnimation), which only takes back an angle it finds unchanged
+		RunService:BindToRenderStep(LENS_STEP, Enum.RenderPriority.Last.Value, function()
+			setView(wide.Value)
+		end)
+		lensOff = RunService.PreSimulation:Connect(function()
+			setView(0)
+		end)
 
 		local function waitUntil(serverTime: number)
 			while not aborted and workspace:GetServerTimeNow() < serverTime do
@@ -289,12 +309,9 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 		end
 
 		local function widen(degrees: number, seconds: number)
-			if still or finished then -- a trip cut short has already put the view back
-				return
+			if not still then
+				TweenService:Create(wide, TweenInfo.new(seconds), { Value = degrees }):Play()
 			end
-			local tween = TweenService:Create(camera, TweenInfo.new(seconds), { FieldOfView = HOME_FOV + degrees })
-			lens = tween
-			tween:Play()
 		end
 
 		-- Ascent: three rises, a shake and a whoosh each, the air thinning and going pale.
@@ -381,7 +398,9 @@ local function groundUnder(position: Vector3): Vector3
 		end
 	end
 	for _, stone in CollectionService:GetTagged("Waystone") do
-		params:AddToFilter(stone.Parent or stone)
+		if stone:GetAttribute("Hub") ~= true then -- the hub's broad pedestal is the ground there
+			params:AddToFilter(stone.Parent or stone)
+		end
 	end
 	local hit = workspace:Raycast(position + Vector3.yAxis, Vector3.new(0, -14, 0), params)
 	return if hit then hit.Position else position
@@ -389,18 +408,22 @@ end
 
 -- "Depart": a gold ring opens over the ground and streaks fly up. "Arrive": the ring closes in on the spot. "Find", on
 -- the finder's own screen: the ring opens at the stone's foot, streaks fly up round it and light shoots from its top.
+-- Under reduced motion the ring and the light only show and fade.
 local function burst(position: Vector3, kind: string)
 	local camera = workspace.CurrentCamera
 	if camera and (camera.CFrame.Position - position).Magnitude > FAR_BURST then
 		return
 	end
 	Sounds.play(if kind == "Depart" then "StarFall" else "ShardTake", position)
+	local still = GuiService.ReducedMotionEnabled
 
 	local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
 		or VisualDirection.TIERS.Ultra
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local scale = WeatherConfig.particleScale(tier.weather, touch)
-	local room = EffectBudget.godRays(LightShaft.count(), scale) -- beams free now
+	-- shortcut: the world's god rays give way at their next look (0.5 s), so a phone may show 3 beams over its 20 till
+	-- then; let Rays keep 3 free if that ever shows
+	local room = EffectBudget.godRays(LightShaft.count(), scale)
 	local color = if kind == "Depart" then Theme.GOLD else Theme.PARCHMENT
 	local ground = groundUnder(position)
 	local host = LightShaft.host("WaystoneBurst", workspace)
@@ -413,7 +436,7 @@ local function burst(position: Vector3, kind: string)
 		drawing = RunService.PreRender:Connect(function()
 			local t = math.min(1, (os.clock() - began) / RING_SECONDS)
 			local eased = 1 - (1 - t) ^ 2
-			local open = if kind == "Arrive" then 1 - eased else eased
+			local open = if still then 0.5 elseif kind == "Arrive" then 1 - eased else eased
 			LightShaft.placeRing(ring, Vector3.zero, math.lerp(RING_FROM, RING_TO, open), Vector3.yAxis)
 			LightShaft.show(ring, RING_LIGHT * (1 - open)) -- bright when small, gone when wide
 			if t == 1 then
@@ -422,7 +445,7 @@ local function burst(position: Vector3, kind: string)
 			end
 		end)
 	end
-	if kind ~= "Arrive" then
+	if kind ~= "Arrive" and not still then
 		host.Size = Vector3.new(9, 1, 9)
 		local streaks = WindLines(host, color)
 		streaks.EmissionDirection = Enum.NormalId.Top
