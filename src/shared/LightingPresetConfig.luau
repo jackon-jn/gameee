@@ -144,6 +144,15 @@ function LightingPresetConfig.nightFloorShare(clock: number): number
 	return math.clamp((6.2 - clock) / 0.7, 0, 1)
 end
 
+-- Dusk needs more than night: the low sun leaves slopes in shadow while the night sky is not up yet.
+LightingPresetConfig.DUSK_FLOOR = Color3.fromRGB(150, 160, 188)
+LightingPresetConfig.DUSK_EXPOSURE = 0.6
+
+-- 0 by day, 1 from 18.1 to 19.5, 0 again from 20.0: how much the night floor is raised to the dusk one.
+function LightingPresetConfig.duskFloorShare(clock: number): number
+	return math.clamp(math.min((clock - 17.6) / 0.5, (20 - clock) / 0.5), 0, 1)
+end
+
 -- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
 LightingPresetConfig.LANTERN_TOWNS =
 	{ Hub = true, Millbrook = true, Riverbend = true, Pinehollow = true, Ashford = true }
