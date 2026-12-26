@@ -224,7 +224,7 @@ keys (splint, beacon, use item) are off while it is open, and closing it gives t
 `VisualDirection.TIERS`. Balanced and Low hide small scenery far away (small = no part larger
 than `CULL_SIZE`, so trees and landmarks stay; it fades over `CULL_FADE` studs and nothing inside 250 studs changes).
 Low also has flat water with less mirror and no painted clouds. Only this client's view changes.
-Terrain grass blades (`Terrain.Decoration`, set per client by `Quality`): High draws them, Balanced only without touch, Low never; the ground keeps the `Grass` material and `VisualDirection.GRASS` colour.
+Terrain grass blades: High draws them, Balanced only without touch, Low never. A game script may not write `Terrain.Decoration`, so `Quality` moves every terrain material slot built on `Grass` to `LeafyGrass` in the same colour on that client only (steps, surfing and the breeze treat `LeafyGrass` as grass).
 
 ## Shared moments (2026-12-13)
 
