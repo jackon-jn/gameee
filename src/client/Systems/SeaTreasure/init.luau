@@ -9,6 +9,7 @@ local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local Realms = require(ReplicatedStorage.Shared.Realms)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
+local SiteChests = require(ReplicatedStorage.Shared.SiteChests)
 local Banners = require(script.Parent.Banners)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -74,6 +75,12 @@ local function onChanged()
 			for _, chest in PlateauLayout.CHESTS do
 				if chest.id == id and ready then
 					Banners.toast("Plateau chest", `+{chest.gold} gold`, Theme.GOLD)
+					Sounds.play("Reveal")
+				end
+			end
+			for _, chest in SiteChests do
+				if chest.id == id and ready then
+					Banners.toast("Forgotten chest", `+{chest.gold} gold`, Theme.GOLD)
 					Sounds.play("Reveal")
 				end
 			end

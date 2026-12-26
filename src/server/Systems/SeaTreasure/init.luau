@@ -1,6 +1,6 @@
 --!strict
--- Sea chests on the Southern Sea islands, the chests of the two realms (Realms.CHESTS) and the wild-site chests
--- (WorldEventConfig.chestId): each SeaChest model's prompt pays once per player, saved under "SeaTreasure"; the Player
+-- Sea chests on the Southern Sea islands, the chests of the two realms (Realms.CHESTS), of the plateau and of the
+-- special places (SiteChests), and the wild-site chests (WorldEventConfig.chestId): each SeaChest model's prompt pays once per player, saved under "SeaTreasure"; the Player
 -- attribute SeaChests lists the opened ids (docs/MVP-SPEC.md "Sea chests"). A sea or realm chest pays its gold; a
 -- wild-site chest leaves a personal drop (Loot) of its gold and one LOOT roll, kept until there is room for it.
 local CollectionService = game:GetService("CollectionService")
@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local Realms = require(ReplicatedStorage.Shared.Realms)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
+local SiteChests = require(ReplicatedStorage.Shared.SiteChests)
 local WorldEventConfig = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Inventory = require(script.Parent.Inventory)
@@ -25,6 +26,9 @@ for _, chest in Realms.CHESTS do
 	GOLD[chest.id] = chest.gold
 end
 for _, chest in PlateauLayout.CHESTS do
+	GOLD[chest.id] = chest.gold
+end
+for _, chest in SiteChests do
 	GOLD[chest.id] = chest.gold
 end
 local WILD: { [string]: boolean } = {} -- chest ids that pay through Loot
