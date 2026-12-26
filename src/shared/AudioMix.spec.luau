@@ -33,6 +33,14 @@ return function()
 	for name, id in AudioMix.IDS do
 		assert(id == "" or string.match(id, "^rbxassetid://%d+$") ~= nil, `id {name} is empty or an asset id`)
 	end
+	-- two names on one recording sound the same; no pair is meant to share one today
+	local owner: { [string]: string } = {}
+	for name, id in AudioMix.IDS do
+		if id ~= "" then
+			assert(owner[id] == nil, `{name} and {owner[id]} share {id}`)
+			owner[id] = name
+		end
+	end
 	for _, name in AudioMix.PRELOAD do
 		assert(AudioMix.IDS[name] ~= nil, `preload {name} has an id entry`)
 	end
