@@ -2,7 +2,7 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head 8827ab86. Draft PR #306 (integration to `main`) is open for the owner.
+- Integration branch: `feat/aevrathos-full-complete`, head e963c36f. Draft PR #306 (integration to `main`) is open for the owner.
 - Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys; rerun for this report); CI green. PENDING: final head, and the run of all five checks on it.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
@@ -86,6 +86,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Plateau east end | Plateau rocks, East Lookout, the ground step at its edge (at x 3496/3504, z -676: 57.5 and 49.7 before, 57.5 and 53.6 after); then three sea stacks, dry tufts and stones at the oasis, one sandstone kerb. The stacks always stream (18 cheap meshes). The saved test map does not have the last version yet (the Plateau and HillPlants steps must run again) | #243, #327, #331 | #243 HARNESS (art review), #327 HARNESS; #331 NOT CHECKED (no picture: captures came out white) |
 | Surf hint | No "Ride your sword" hint while on the stag | #330 | NOT CHECKED (not run in Studio) |
 | MeshPart placeholder table | Table and villages table | #214, #213, #247 | NOT CHECKED |
+| Invited first-timer | The body moves to the friend first, the arrival shot ends second | #335 | NOT CHECKED (step 0b of the two-client probe tests it) |
 
 ### W6: Four villages
 
@@ -229,16 +230,16 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #334 are merged (#331 art-gate plateau fixes, #332 and #333 sky, #334 listening marks). Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose.
+5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #335 are merged (#331 art-gate plateau fixes, #332 and #333 sky, #334 listening marks, #335 invite order). Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose.
 
-    Live compare (integration 713754ac against the live copy): 3 scripts only in live, 195 new, 250 differ, 389 the same, 265 outside the Rojo folders. #334 changes docs and tools only.
+    Live compare (integration 713754ac against the live copy): 3 scripts only in live, 195 new, 250 differ, 389 the same, 265 outside the Rojo folders. The counts are at 713754ac: #334 after it changes docs and tools only, #335 changes one more server system (`Referral`).
 
 
 6. **Release steps:** run the world scripts in order (`LIVE-SYNC.md`, part 2; the full order has not been run in one go). Delete old live scripts by hand (part 1a). Then **restart all servers**: the save step 5 to 6 (#272) makes old servers reject new saves. Running the capital street builder's "build" over the live district doubles every model: run the live builder's "revert" first (`LIVE-SYNC.md`, step 0b, not run).
 7. **Uploads:** cloud sets in `C:\dev\references\uploads\clouds\<golden|night|storm>\dome_1..8.png`, ids in order into `CloudAtmosphereConfig.TEXTURES.sets.<name>[1..8]`.
 8. **Settings switch:** EditableMesh / EditableImage access (Experience Settings, Security).
 9. **Decisions waiting:** `CLAUDE.md` line 24 (needs a yes, not edited); draft #306.
-10. **Lessons PRs** in `jackon-jn/roblox`: #247, #248, #249, merge in this order.
+10. **Lessons PRs** in `jackon-jn/roblox`: #247, #248, #249, #250, merge in this order, then one last lessons PR that is not opened yet.
 11. PENDING: final two-client probe (14 steps). PENDING: player persona runs.
 
 ## 5. [BLOCKED]
