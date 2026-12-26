@@ -343,6 +343,7 @@ return function(Kit: any, mode: string?): string
 		end
 		sails.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0)
 		Kit.tag(sails, "Hover", { Hover = true, Spin = V.SAIL_SPIN, HoverRange = V.SAIL_RANGE })
+		Kit.tag(sails:FindFirstChild("Hub") :: BasePart, "AmbientLoop", { Loop = "WindmillLoop", Range = 60 * k })
 		stream(sails, true, false)
 		for _, p in sails:GetChildren() do
 			if p:IsA("BasePart") then

@@ -104,7 +104,11 @@ return function(Kit: any): string
 	local clock = ground(-470, 74)
 	into = landmark("ClockTower", clock)
 	box("ClockTower", Vector3.new(30, 112, 30), CFrame.new(clock + Vector3.yAxis * 56), 150, true)
-	box("ClockBelfry", Vector3.new(36, 8, 36), CFrame.new(clock + Vector3.yAxis * 116), 120, false)
+	Kit.tag(
+		box("ClockBelfry", Vector3.new(36, 8, 36), CFrame.new(clock + Vector3.yAxis * 116), 120, false),
+		"AmbientLoop",
+		{ Loop = "BellTower" }
+	)
 	column("ClockSpire", clock + Vector3.yAxis * 120, 24, 14, 95)
 	box("ClockFace", Vector3.new(0.4, 16, 16), CFrame.new(clock + Vector3.new(-15.2, 92, 0)), 235, false)
 	box("ClockFace", Vector3.new(16, 16, 0.4), CFrame.new(clock + Vector3.new(0, 92, -15.2)), 235, false)
