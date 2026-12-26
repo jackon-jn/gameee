@@ -249,8 +249,9 @@ return function(Kit: any): string
 			-- left and right in turn: one column of discs reads as a chain of beads
 			local side = (if i % 2 == 0 then 2 else -2) * (1 - up * 0.5)
 			local z = -13.5 + rng:NextNumber(-4, 4) * (1 - up * 0.7) + side
-			local spot = V3(-4.7 - rng:NextNumber(0, 0.6), 3 + 42 * up, z)
-			local leaf = round("Ivy", 0.8, rng:NextNumber(5.4, 8.8) * (1 - up * 0.45), CFrame.new(at + spot), IVY)
+			local spot = V3(-4.7 - rng:NextNumber(0, 0.6), 3 + 30 * up, z)
+			-- wide enough against the 1.7 studs between heights that the discs overlap into one mass
+			local leaf = round("Ivy", 0.8, rng:NextNumber(8, 12) * (1 - up * 0.45), CFrame.new(at + spot), IVY)
 			leaf.Material = Enum.Material.Grass -- LeafyGrass reads black on a shaded wall
 		end
 	end
