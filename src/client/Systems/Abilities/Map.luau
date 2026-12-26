@@ -368,6 +368,9 @@ function Map.setOpen(want: boolean)
 	if want == open or (want and (player:GetAttribute("KeysTaken") or not player:GetAttribute("IntroDone"))) then
 		return
 	end
+	if want and player:GetAttribute("Cinematic") then -- a camera shot: HudFade would show the map when it ends
+		return
+	end
 	if want then
 		Theme.claimPanel(function()
 			Map.setOpen(false)
