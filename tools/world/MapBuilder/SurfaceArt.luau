@@ -204,7 +204,8 @@ local function check(Kit: any, map: any, art: Instance, ground: (number, number)
 			end
 		elseif d:IsA("ParticleEmitter") then
 			emitters += 1
-			if not d:HasTag("StandingFx") and not d:FindFirstAncestor("Hearth") then
+			local host = d:FindFirstAncestorWhichIsA("BasePart") -- client Rays reads the tag on the part, not on the emitter
+			if not (host and host:HasTag("StandingFx")) then
 				fault("is an emitter without StandingFx", d)
 			end
 		end
@@ -1052,10 +1053,9 @@ return function(Kit: any, only: string?): string
 		for _, e in hearth:GetDescendants() do -- two emitters are enough for one fire; far ones may be switched off
 			if e.Name == "Core" then
 				e:Destroy()
-			elseif e:IsA("ParticleEmitter") then
-				e:AddTag("StandingFx")
 			end
 		end
+		hearth:AddTag("StandingFx")
 		Kit.tag(Kit.light(hearth, GlowConfig.FLAME, 26, 1.1), "TorchFlicker")
 		for i = 0, 3 do
 			local a = i * 1.5 + 0.4
@@ -1536,7 +1536,7 @@ return function(Kit: any, only: string?): string
 				crack.Transparency = 0
 				for _, e in crack:GetChildren() do
 					if e:IsA("ParticleEmitter") then
-						e:AddTag("StandingFx")
+						crack:AddTag("StandingFx")
 					end
 				end
 			end
@@ -2094,7 +2094,7 @@ return function(Kit: any, only: string?): string
 				continue
 			end
 			fall.Sheet.Transparency = 1 -- the pane goes, its mist stays
-			fall.Sheet:FindFirstChildWhichIsA("ParticleEmitter"):AddTag("StandingFx")
+			fall.Sheet:AddTag("StandingFx")
 			local flow = CFrame.lookAt(v3(f.top.X, 0, f.top.Y), v3(f.bottom.X, 0, f.bottom.Y))
 			local function under(x: number, s: number): number
 				local p = flow * v3(x, 0, -s)
@@ -2205,8 +2205,8 @@ return function(Kit: any, only: string?): string
 		local mist = old:Clone()
 		mist.Enabled = true
 		mist.Rate = 24
-		mist:AddTag("StandingFx")
 		mist.Parent = block("FoamGlow", v3(30, 1, 8), g * CFrame.new(0, level, -34), FOAM)
+		mist.Parent:AddTag("StandingFx")
 
 		-- where to stand and look: two leaning pillars and a lintel on the bank, open toward the fall
 		local stand = g * v3(-47, 0, -62)

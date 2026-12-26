@@ -99,7 +99,7 @@ return function(Kit: any): string
 			-- mist rising up the column at about the wind's speed: a swimmer sees where it is from well out on the water,
 			-- as far as the column is streamed in (the ring alone read only close by, seen in Studio)
 			local mist = Instance.new("ParticleEmitter")
-			mist:AddTag("StandingFx") -- it burns all day: the effect budget leaves it out of its fight count
+			ring:AddTag("StandingFx") -- its mist rises all day: client Rays thins it out on a phone
 			mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
 			mist.Color = ColorSequence.new(Color3.fromRGB(205, 240, 250))
 			mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 7), NumberSequenceKeypoint.new(1, 16) })
