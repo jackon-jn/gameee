@@ -39,11 +39,6 @@ local function kindOf(name: string): string
 	return if ability then ability.type else name
 end
 
-for pair, name in Abilities.REACTIONS :: { [string]: string } do
-	local first, second = string.match(pair, "^(%a+)%+(%a+)$")
-	local a, b = Paint.colors(first or ""), Paint.colors(second or "")
-	Paint.PALETTE[name] = { core = a.core, main = a.main:Lerp(b.main, 0.35), deep = b.deep, accent = b.main }
-end
 Paint.PALETTE.Guard = Paint.PALETTE.Light
 
 local function lookOf(name: string, look: string, base: string?): Look?

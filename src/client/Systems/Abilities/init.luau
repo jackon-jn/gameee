@@ -40,6 +40,7 @@ type Slot = {
 	ready: number, -- os.clock() at which its cooldown is over
 	again: number, -- until when a second press does the ability's second part
 	down: boolean,
+	track: number, -- until when the last cast follows the mouse
 	held: boolean, -- a charge or a channel runs while the key (after `ready`: the attack button) is down
 }
 
@@ -48,7 +49,7 @@ local player = Players.LocalPlayer
 local loadout: { string } = {}
 local slots: { Slot } = {}
 for i = 1, Abilities.SLOTS do
-	slots[i] = { ready = 0, again = 0, down = false, held = false }
+	slots[i] = { ready = 0, again = 0, track = 0, down = false, held = false }
 end
 local last = 0
 local waiting: { slot: number, untilTime: number }? = nil -- the newest press that came too early
@@ -298,6 +299,9 @@ local function try(slot: number): boolean
 	-- what stays in hand keeps its pose when the key comes up
 	state.held = not again and not move.ready and (move.charge ~= nil or move.channel ~= nil)
 	Body.play(char, name, state.held)
+	if move.track and not again then
+		state.track = now + move.track
+	end
 	if again then
 		state.again = 0
 	elseif move.ready then
@@ -525,10 +529,10 @@ local function step(dt: number)
 	sinceAim += dt
 	if sinceAim >= AIM_EVERY then
 		for slot, state in slots do
-			local aim = if state.held then aimFor(slot) else nil
+			local aim = if state.held or state.track > os.clock() then aimFor(slot) else nil
 			if aim then
 				sinceAim = 0
-				if not Abilities.BY_NAME[loadout[slot]].move.place then -- a circle needs no facing: walk on as you like
+				if state.held and not Abilities.BY_NAME[loadout[slot]].move.place then -- a circle needs no facing: walk on as you like
 					face(aim)
 				end
 				Net.fireServer("Abilities.Aim", aim)

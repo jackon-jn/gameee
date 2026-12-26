@@ -1,6 +1,6 @@
 --!strict
--- What magic leaves on a body: layers of each type's status (up to 5), slows, roots, stuns, silence, hiding, and the
--- reactions of two types that meet. Attribute `Layers` ("Fire=3,Ice=1") tells every client; `Stunned`, `Silenced`,
+-- What magic leaves on a body: layers of each type's status (up to 5), slows, roots, stuns, silence and hiding.
+-- Attribute `Layers` ("Fire=3,Ice=1") tells every client; `Stunned`, `Silenced`,
 -- `Hidden` say what the body can not do or can not be seen doing.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -14,7 +14,6 @@ type Layer = { n: number, ends: number, by: Model }
 type Body = {
 	layers: { [string]: Layer },
 	timed: { [string]: number }, -- effect name to its end
-	reacted: { [string]: number },
 	immune: number, -- no stun or root before this time
 	quiet: number, -- no silence before this time
 	bad: { [string]: boolean }, -- slows put here by somebody else; cleansing ends them
@@ -24,7 +23,6 @@ type Body = {
 local Status = {}
 
 Status.TICK = 0.5
-Status.reactions = {} :: { [string]: (target: Model, by: Model, layers: number) -> () } -- filled by Reactions
 Status.onLayer = {} :: { [string]: (target: Model, by: Model, n: number) -> () } -- a type's own rule for a new layer
 
 local bodies: { [Model]: Body } = {}
@@ -32,7 +30,7 @@ local bodies: { [Model]: Body } = {}
 local function bodyOf(target: Model): Body
 	local body = bodies[target]
 	if not body then
-		body = { layers = {}, timed = {}, reacted = {}, immune = 0, quiet = 0, bad = {} }
+		body = { layers = {}, timed = {}, immune = 0, quiet = 0, bad = {} }
 		bodies[target] = body
 	end
 	return body
@@ -93,22 +91,7 @@ function Status.take(target: Model, kind: string, n: number?): number
 	return gone
 end
 
-local function react(target: Model, body: Body, kind: string, by: Model)
-	for other, layer in body.layers do
-		local name = if other ~= kind then Abilities.pair(kind, other) else nil
-		local run = name and Status.reactions[name]
-		if name and run and (body.reacted[name] or 0) < os.clock() then
-			body.reacted[name] = os.clock() + 4
-			local n = layer.n + (if body.layers[kind] then body.layers[kind].n else 0)
-			Status.take(target, kind)
-			Status.take(target, other)
-			run(target, by, n)
-			return
-		end
-	end
-end
-
--- Adds layers of a type and lets it react with what is already there. Returns the layers now on the target.
+-- Adds layers of a type. Returns the layers now on the target.
 function Status.add(target: Model, kind: string, by: Model, n: number?): number
 	if not World.living(target) or target:GetAttribute("Proof") == kind then
 		return 0
@@ -129,7 +112,6 @@ function Status.add(target: Model, kind: string, by: Model, n: number?): number
 	if rule then
 		task.spawn(rule, target, by, count)
 	end
-	react(target, body, kind, by)
 	return count
 end
 

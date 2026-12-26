@@ -10,6 +10,7 @@ export type Move = {
 	range: number?, -- studs the aim point may be away (default 90)
 	charge: number?, -- hold the key up to this many seconds; let go to cast
 	channel: number?, -- keeps working while the key is held, up to this many seconds
+	track: number?, -- seconds after the press in which the ability still follows the mouse
 	hold: number?, -- charging or channelling: the clip waits at this time until the key is let go
 	ready: number?, -- stays in hand this many seconds: click to throw or lob, same key to put away (see Casting). With `channel`: it works while the attack button is held
 	place: number?, -- in hand and while held, a ground circle of this radius follows the aim
@@ -44,50 +45,26 @@ export type Type = {
 
 local Abilities = {}
 
-Abilities.TYPES = {
-	"Fire",
-	"Water",
-	"Ice",
-	"Lightning",
-	"Wind",
-	"Earth",
-	"Nature",
-	"Light",
-	"Shadow",
-	"Time",
-	"Space",
-	"Stars",
-	"Spirit",
-	"Blood",
-	"Sound",
-	"Illusion",
-	"Mirrors",
-	"Ink",
-	"Threads",
-	"Metal",
-	"Poison",
+Abilities.TYPES = { "Fire" }
+Abilities.STYLES = {
+	"Area",
+	"Brawler",
+	"Ranged",
+	"Assassin",
+	"Tank",
+	"Support",
+	"Controller",
+	"Trickster",
+	"Summoner",
+	"Counter",
+	"Utility",
 }
-Abilities.STYLES = { "Damage", "Warrior", "Mage", "Tank", "Trickster", "Support" }
 Abilities.SLOTS = 4
 Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90
 Abilities.LOCK = 0.4 -- longest time a cast may hold the feet back
-Abilities.START = { "Ember Bolt", "Kettle Kick", "Obsidian Crust", "Kiln of the Sky" }
-
--- Two types on one target react; the pair is written in alphabetical order.
-Abilities.REACTIONS = {
-	["Fire+Water"] = "Steam",
-	["Earth+Ice"] = "Shatter",
-	["Lightning+Water"] = "Live Water",
-	["Fire+Wind"] = "Wildfire",
-	["Nature+Water"] = "Overgrowth",
-	["Light+Shadow"] = "Eclipse",
-	["Lightning+Time"] = "Late Thunder",
-	["Sound+Spirit"] = "Haunted Song",
-	["Space+Stars"] = "Falling Sky",
-	["Illusion+Shadow"] = "Bad Dream",
-}
+Abilities.START = { "Hand Dragon", "One Spark", "Flashover", "Running Fire" }
 
 -- Used by an ability whose own move is not written yet: one hand forward.
 Abilities.PLAIN = {
@@ -115,10 +92,6 @@ for _, kind in Abilities.TYPES do
 		Abilities.BY_NAME[ability.name] = ability
 	end
 	Abilities.BY_TYPE[kind] = data
-end
-
-function Abilities.pair(a: string, b: string): string?
-	return Abilities.REACTIONS[if a < b then `{a}+{b}` else `{b}+{a}`]
 end
 
 -- A loadout from anywhere (a client, a save), made safe: known names, no repeats, exactly SLOTS of them.

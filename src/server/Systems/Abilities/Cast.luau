@@ -228,6 +228,7 @@ local function answer(owner: Model, fn: any, ...: any)
 end
 
 Cast.onRecast = nil :: ((c: any, time: number, fn: (c: any) -> ()) -> ())?
+Cast.onSooner = nil :: ((player: Player, kind: string, seconds: number) -> ())? -- every cooldown of a type gets shorter
 Cast.onCooldown = nil :: ((c: any, seconds: number) -> ())?
 Cast.onMana = nil :: ((player: Player, amount: number) -> ())?
 Cast.onCount = nil :: ((c: any, text: string?) -> ())?

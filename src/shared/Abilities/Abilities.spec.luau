@@ -10,7 +10,7 @@ return function()
 	local seen: { [string]: boolean } = {}
 	for _, kind in Abilities.TYPES do
 		local data = Abilities.BY_TYPE[kind]
-		assert(#data.abilities >= 20, `{kind} has {#data.abilities} abilities`)
+		assert(#data.abilities == 16, `{kind} has {#data.abilities} abilities`)
 		local styles: { [string]: number } = {}
 		for _, ability in data.abilities do
 			local name = `{kind}: {ability.name}`
@@ -44,9 +44,9 @@ return function()
 			assert(not (move.charge and move.channel), `{name}: both charge and channel`)
 			assert((move.hold or 0) <= last[1], `{name}: waits past the end of its clip`)
 		end
-		-- One type alone must be enough to play every way: a full set led by at least two abilities of that style.
+		-- One type alone must be enough to play every way: a full set led by at least one ability of that style.
 		for _, style in Abilities.STYLES do
-			assert((styles[style] or 0) >= 2, `{kind} has too few {style} abilities`)
+			assert((styles[style] or 0) >= 1, `{kind} has too few {style} abilities`)
 			local set = MapLayout.styleSet(data.abilities :: any, style, Abilities.SLOTS)
 			assert(#Abilities.loadout(set) == Abilities.SLOTS, `{kind} {style} set is short`)
 			for i, name in Abilities.loadout(set) :: { string } do
@@ -54,18 +54,13 @@ return function()
 			end
 		end
 	end
-	for pair: string in Abilities.REACTIONS :: { [string]: string } do
-		local names = string.split(pair, "+")
-		assert(Abilities.BY_TYPE[names[1]] and Abilities.BY_TYPE[names[2]], `{pair} names no type`)
-		assert(names[1] < names[2] and Abilities.pair(names[2], names[1]), `{pair} cannot be found`)
-	end
 
 	-- A loadout from a client is never trusted.
 	assert(#Abilities.loadout(nil) == Abilities.SLOTS, "nothing sent must give the start set")
-	assert(#Abilities.loadout({ "nope", 5, {}, "Ember Bolt" } :: { any }) == Abilities.SLOTS, "junk must be filled up")
-	local mixed: { string } = Abilities.loadout({ "Kettle Kick", "Kettle Kick", "Ember Bolt" })
+	assert(#Abilities.loadout({ "nope", 5, {}, "Hot Coal" } :: { any }) == Abilities.SLOTS, "junk must be filled up")
+	local mixed: { string } = Abilities.loadout({ "Kettle Kick", "Kettle Kick", "Hot Coal" })
 	assert(
-		mixed[1] == "Kettle Kick" and mixed[2] == "Ember Bolt" and #mixed == Abilities.SLOTS,
+		mixed[1] == "Kettle Kick" and mixed[2] == "Hot Coal" and #mixed == Abilities.SLOTS,
 		"a repeat must be dropped"
 	)
 end

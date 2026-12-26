@@ -12,7 +12,6 @@ local ManaRules = require(ReplicatedStorage.Shared.Mana)
 local PlayerData = require(script.Parent.PlayerData)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Cast = require(script.Cast)
-local Reactions = require(script.Reactions)
 local Status = require(script.Status)
 local World = require(script.World)
 
@@ -23,6 +22,7 @@ type Caster = {
 	ready: { [string]: number }, -- ability to the time it is ready again
 	recast: { [string]: Recast },
 	held: { [number]: any }, -- slot to its running cast (charge or channel)
+	tracks: { [string]: { cast: any, ends: number } }, -- casts that follow the mouse for a while (`track`)
 	charging: { [number]: { since: number, id: number } },
 	out: Out?,
 	last: number,
@@ -55,6 +55,7 @@ local function stateOf(player: Player): Caster
 			ready = {},
 			recast = {},
 			held = {},
+			tracks = {},
 			charging = {},
 			out = nil,
 			last = 0,
@@ -151,15 +152,6 @@ local function go(c: any)
 	local fn = runs[c.name]
 	if fn then
 		run(c, fn)
-	end
-	if c.kind == "Sound" and fn and Reactions.echo(c.caster) then
-		task.wait(0.6)
-		if c:alive() then
-			local again = Cast.like(c, c.name)
-			again.power = c.power / 3
-			again.charge = c.charge
-			run(again, fn)
-		end
 	end
 end
 
@@ -398,6 +390,9 @@ local function press(player: Player, slot: number, aim: Vector3)
 	c.slot = slot
 	local hit = hitOf(move, weapon)
 	c:tell("cast", { aim = point, time = hit })
+	if move.track then
+		state.tracks[name] = { cast = c, ends = now + move.track }
+	end
 	if move.channel then
 		hold(player, state, slot, c, hit + move.channel)
 	end
@@ -501,6 +496,20 @@ function Abilities.start()
 			cool(c.player, c.name, seconds)
 		end
 	end
+	Cast.onSooner = function(player, kind, seconds)
+		local state = stateOf(player)
+		local now = os.clock()
+		for name, ends in state.ready do
+			if ends > now and List.BY_NAME[name].type == kind then
+				local left = math.max(0, ends - now - seconds)
+				state.ready[name] = now + left
+				local slot = slotOf(state, name)
+				if slot and not state.recast[name] then
+					tellSlot(player, slot, "cooldown", left)
+				end
+			end
+		end
+	end
 	Cast.onMana = function(player, amount)
 		setMana(player, ManaRules.of(player) + amount)
 	end
@@ -515,7 +524,6 @@ function Abilities.start()
 	end
 	Status.start()
 	Cast.start()
-	Reactions.start()
 
 	Net.on("Abilities.Cast", {
 		check = function(_, slot, action, aim)
@@ -545,6 +553,13 @@ function Abilities.start()
 		if root then
 			for _, c in state.held do
 				c.aim = reach(root, aim, rangeOf(List.BY_NAME[c.name].move, c.weapon))
+			end
+			for name, track in state.tracks do
+				if track.ends < os.clock() then
+					state.tracks[name] = nil
+				else
+					track.cast.aim = reach(root, aim, rangeOf(List.BY_NAME[name].move, track.cast.weapon))
+				end
 			end
 		end
 	end)

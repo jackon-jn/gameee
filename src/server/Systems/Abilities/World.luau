@@ -30,7 +30,7 @@ export type Thing = {
 local World = {}
 
 World.things = {} :: { [number]: Thing }
-World.PER_CASTER = 40 -- oldest things go first above this
+World.PER_CASTER = 90 -- oldest things go first above this
 
 local folder = Instance.new("Folder")
 folder.Name = "AbilityThings"
