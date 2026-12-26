@@ -102,12 +102,14 @@ return function()
 	-- the same storm in a lantern town: it used to drop the town's night for the lighter open land
 	local calm, lamps = LightingPresetConfig.townCalm, LightingPresetConfig.CAPITAL.night :: { [string]: any }
 	assert(calm(0, 1, 0) == 0 and calm(1, 0, 1) == 0 and calm(1, 0, 0) == 1, "a day storm and fog look as outside")
-	local rainColour, rainExposure = floorFor(0, 1, calm(1, 0, 0), 0)
-	stormColour, stormExposure = floorFor(0, 1, calm(1, 1, 0), 1)
-	assert(
-		stormColour.G <= rainColour.G and stormExposure <= rainExposure,
-		"a town's stormy night gets no more light than its rainy one"
-	)
+	for _, clock in { 18, 18.3, 19, 0, 5.5 } do -- the floor is full before the night look comes (18.5) and after it goes
+		local rainColour, rainExposure = floorFor(clock, 1, calm(floorShare(clock), 0, 0), 0)
+		stormColour, stormExposure = floorFor(clock, 1, calm(floorShare(clock), 1, 0), 1)
+		assert(
+			stormColour.G <= rainColour.G and stormExposure <= rainExposure,
+			`a town's storm at {clock} h gets no more light than its rain`
+		)
+	end
 	for key, value in LightingPresetConfig.STORM_TOWN_NIGHT :: { [string]: any } do
 		local storm, rain = value, lamps[key]
 		if type(value) ~= "number" then

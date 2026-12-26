@@ -267,7 +267,7 @@ function Moods.apply(look: Palettes.Look, zoneId: string?, amount: number): Pale
 	return Palettes.lerp(look, goal, weight * amount)
 end
 
--- The royal capital's noon and rain by `capital` (0..1), and its rainy dusk and lantern-lit night by `town` (0..1;
+-- The royal capital's noon and rain by `capital` (0..1), and its wet dusk and lantern-lit night by `town` (0..1;
 -- villages share them).
 -- The night goes after the rain: rain after dark keeps the night's light, not the grey daylight of a wet noon. A storm
 -- (`storm`, 0..1) then darkens that night a step.
@@ -276,7 +276,8 @@ function Moods.capital(look: Palettes.Look, capital: number, town: number, rain:
 	local looks = LightingPresetConfig.CAPITAL
 	look = Palettes.lerp(look, target(look, looks.day), capital * LightingPresetConfig.noonShare(clock))
 	look = Palettes.lerp(look, target(look, looks.rain), capital * rain * LightingPresetConfig.noonShare(clock))
-	look = Palettes.lerp(look, target(look, looks.dusk), town * rain * LightingPresetConfig.duskShare(clock))
+	local wet = math.min(1, rain + storm) -- a dusk storm is no lighter than the dusk rain
+	look = Palettes.lerp(look, target(look, looks.dusk), town * wet * LightingPresetConfig.duskShare(clock))
 	local night = town * Moods.nightAt(clock)
 	look = Palettes.lerp(look, target(look, looks.night), night)
 	return Palettes.lerp(look, target(look, LightingPresetConfig.STORM_TOWN_NIGHT), night * storm)

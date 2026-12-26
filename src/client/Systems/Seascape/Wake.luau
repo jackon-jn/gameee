@@ -25,6 +25,7 @@ local FOAM_TEXTURE = "rbxasset://textures/whiteCircle.png" -- built-in round whi
 
 type Wake = { strip: Part, foam: ParticleEmitter, spray: ParticleEmitter, last: Vector3? }
 local wakes: { [BasePart]: Wake } = setmetatable({}, { __mode = "k" }) :: any
+local others = 0 -- surfers other than the player whose foam the last scan drew
 
 local probe = RaycastParams.new()
 probe.FilterType = Enum.RaycastFilterType.Include
@@ -95,6 +96,8 @@ function Wake.update(cameraPosition: Vector3)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local particleScale = WeatherConfig.particleScale(tier.weather, touch)
 	local surfFoam = EffectBudget.surf("foam", particleScale)
+	local othersShare = EffectBudget.surf("others", particleScale) / math.max(1, others) -- they split one share
+	others = 0
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -130,8 +133,10 @@ function Wake.update(cameraPosition: Vector3)
 				wake.strip.CFrame = CFrame.new(surface)
 			end
 			wake.last = surface
-			local share = if player == Players.LocalPlayer then 1 else EffectBudget.surf("others", particleScale)
-			wake.foam.Rate = speed * (if mounted then FOAM_PER_SPEED * scale else surfFoam * share)
+			local own = player == Players.LocalPlayer
+			others += if own or mounted then 0 else 1
+			wake.foam.Rate = speed
+				* (if mounted then FOAM_PER_SPEED * scale else surfFoam * (if own then 1 else othersShare))
 			-- a surfer's board throws its own bow spray (Surf/Board)
 			wake.spray.Rate = if player:GetAttribute("Surfing") == "Page" then 0 else speed * SPRAY_PER_SPEED * scale
 		elseif wake then

@@ -191,12 +191,10 @@ return function()
 		}
 	end
 
-	-- A PC at sea stays over the particle caps: the board's foam and the sun on the water were there before, and fewer,
-	-- larger foam discs read as coins (seen in Studio). So those two only may not grow.
-	-- Its large puffs are counted beside one box of the ravine's mist, which is as it was built: 24 puffs, so a ravine
+	-- A PC's large puffs are counted beside one box of the ravine's mist, which is as it was built: 24 puffs, so a ravine
 	-- in a blizzard passes the 40, and so do two boxes in view.
 	local box = EffectBudget.RATES.ValleyMist.pc * EffectBudget.LIFE.ValleyMist
-	local SEA_PC = { seaStorm = 575, seaClear = 615 } :: { [string]: number }
+	local sea = { seaStorm = EffectBudget.SEA_PC.storm, seaClear = EffectBudget.SEA_PC.clear }
 	for turn = 0, 1 do
 		for _, other in { false, true } do
 			for place, total in places(phone, turn, other) do
@@ -208,10 +206,9 @@ return function()
 			end
 			for place, total in places(pc, turn, other) do
 				local where = `{place}, turn {turn}, on a PC{if other then " beside another rider" else ""}`
-				local most = SEA_PC[place] or caps.perSecond.pc
-				if not (SEA_PC[place] and other) then
-					assert(total.perSecond <= most, `{where}: {total.perSecond} particles a second`)
-				end
+				local row = sea[place]
+				local most = if not row then caps.perSecond.pc elseif other then row.beside else row.alone
+				assert(total.perSecond <= most, `{where}: {total.perSecond} particles a second`)
 				assert(total.alive <= caps.alive.pc, `{where}: {total.alive} particles alive`)
 				assert(total.large <= caps.large.pc + box, `{where}: {total.large} large puffs`)
 				assert(total.emitters <= caps.emitters.pc, `{where}: {total.emitters} emitters`)
@@ -250,5 +247,5 @@ return function()
 		dive = 32.5,
 	})
 	near(pc, false, { storm = 366, volcanoStorm = 364.5, seaStorm = 571.8, seaClear = 612.8 })
-	near(pc, true, { storm = 395.8 })
+	near(pc, true, { storm = 395.8, seaStorm = 705.2, seaClear = 746.2 })
 end

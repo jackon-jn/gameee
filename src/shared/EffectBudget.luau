@@ -18,6 +18,13 @@ EffectBudget.CAPS = {
 	beams = { pc = 48, phone = 20 },
 }
 
+-- A PC surfing at sea stays over CAPS.perSecond, alone and `beside` a second rider: the board's foam and the sun on the
+-- water were there before, and fewer, larger foam discs read as coins (seen in Studio). So these two may not grow.
+EffectBudget.SEA_PC = {
+	storm = { alone = 575, beside = 710 },
+	clear = { alone = 615, beside = 750 },
+}
+
 -- Particles per second, and the longest a particle lives in seconds.
 EffectBudget.RATES = {
 	Gale = { pc = 6, phone = 2 }, -- a blizzard's long wind lines

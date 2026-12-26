@@ -392,9 +392,9 @@ function WorldEvent.start()
 			params.FilterDescendantsInstances = { workspace.Terrain }
 			local sky = Vector3.new(columnSite.at.X, LOOK.height, columnSite.at.Y)
 			local hit = workspace:Raycast(sky, Vector3.new(0, -LOOK.height - 100, 0), params)
-			if hit then -- the whole arena is levelled to one height (tools/world WorldSites)
+			if hit then -- 3 studs up: the arena is level only within 2.5 studs (docs/MVP-SPEC.md, Wild sites)
 				column.grounded = true
-				LightShaft.placeRing(ring, hit.Position + Vector3.new(0, 1, 0), C.ARENA_RADIUS, Vector3.yAxis)
+				LightShaft.placeRing(ring, hit.Position + Vector3.new(0, 3, 0), C.ARENA_RADIUS, Vector3.yAxis)
 			end
 		end
 		local near = math.clamp((LOOK.ringGone - flat) / (LOOK.ringGone - LOOK.ringSeen), 0, 1)
