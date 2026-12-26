@@ -28,7 +28,8 @@ local TIMBER: Finish = { look = "DarkTimber", tone = C(255, 255, 255) }
 
 -- One mass: middle, turn in degrees (about 0: the long eave looks at the hill, about 90: the gable does), length along
 -- the ridge, depth, the ridge's world height, roof pitch, tones. `timber`: a jettied half-timbered top storey.
--- `chimney`: its place along the ridge (-0.5 to 0.5). `spire`: the height of a stair turret at one corner.
+-- `chimney`: its place along the ridge (-0.5 to 0.5). `spire`: the height of a stair turret at one corner. `hidden`:
+-- the wall and nearer roofs hide its hill side up to the gable, so that side gets no window row.
 type Mass = {
 	x: number,
 	z: number,
@@ -42,10 +43,22 @@ type Mass = {
 	timber: boolean?,
 	chimney: number?,
 	spire: number?,
+	hidden: boolean?,
 }
 local M: { Mass } = {
 	-- north of the gate, in front of the Book Tower's foot: three steps up from the wall
-	{ x = -507, z = -392, turn = 84, long = 30, deep = 26, ridge = 104, pitch = 56, roof = "slate", wall = "stone" },
+	{
+		x = -507,
+		z = -392,
+		turn = 84,
+		long = 30,
+		deep = 26,
+		ridge = 104,
+		pitch = 56,
+		roof = "slate",
+		wall = "stone",
+		hidden = true,
+	},
 	{
 		x = -452,
 		z = -322,
@@ -58,6 +71,7 @@ local M: { Mass } = {
 		wall = "ivory",
 		timber = true,
 		chimney = 0.3,
+		hidden = true,
 	},
 	{
 		x = -450,
@@ -146,6 +160,7 @@ local M: { Mass } = {
 		roof = "slate",
 		wall = "stone",
 		chimney = -0.3,
+		hidden = true,
 	},
 	{
 		x = -486,
@@ -280,32 +295,31 @@ return function(Kit: any): string
 		box("RoofRidge", V3(2.6, 2.2, long + 8), at * CFrame.new(0, plan.ridge + 1, 0), TIMBER)
 		if plan.chimney then
 			local stack = at * CFrame.new(deep * 0.2, plan.ridge, plan.chimney * long)
-			box("Chimney", V3(4.4, 20, 5.4), stack * CFrame.new(0, -2, 0), WALLS.stone)
+			local down = (deep * 0.2 + 2.2) * math.tan(slant) + 1 -- its outer edge reaches into the slab under it
+			box("Chimney", V3(4.4, 8 + down, 5.4), stack * CFrame.new(0, 4 - down / 2, 0), WALLS.stone)
 			box("ChimneyCap", V3(5.6, 1.6, 6.6), stack * CFrame.new(0, 8.4, 0), PLINTH)
 		end
 
-		-- the side that looks at the hill, and the one that looks at the streets
+		-- the side that looks at the hill, and the one that looks at the streets: three panes each, two in the upper row
+		-- and one in the gable, or under an eave a third in that row (hill) or lower down (streets)
 		local gable = faces(plan)
 		local width = if gable then deep else long
 		for _, side in { -1, 1 } do
 			local face = if gable
 				then at * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0) * CFrame.new(0, 0, -long / 2)
 				else at * CFrame.Angles(0, -side * math.pi / 2, 0) * CFrame.new(0, 0, -deep / 2)
-			local row = eave - 7
-			for i, along in { -0.3, if index % 2 == 0 then 0.02 else -0.06, 0.29 } do
-				if side < 0 or i ~= 2 then
+			local row, middle = eave - 7, if index % 2 == 0 then 0.02 else -0.06
+			if side > 0 or not plan.hidden then
+				for _, along in { -0.3, 0.29 } do
 					pane(V3(3.4, 6.4, 0.8), face * CFrame.new(along * width, row, -out / 2))
 				end
 			end
-			local lower: { number } = if index % 2 == 0 then { -0.22 } else { 0.08, 0.3 }
-			for i, along in lower do
-				pane(V3(3.2, 7, 0.8), face * CFrame.new(along * width, row - 19 - i, 0))
-			end
 			if gable then
 				pane(V3(3, 6, 0.8), face * CFrame.new(0, eave + rise * 0.34, -out / 2))
-			end
-			if side > 0 then -- a door towards the streets, on the plinth's own step
-				box("HouseDoor", V3(7, 11, 0.8), face * CFrame.new(-width * 0.18, plinth + 5.5, 0), TIMBER)
+			elseif side > 0 then
+				pane(V3(3.2, 7, 0.8), face * CFrame.new(-0.22 * width, row - 20, 0))
+			elseif not plan.hidden then
+				pane(V3(3.4, 6.4, 0.8), face * CFrame.new(middle * width, row, -out / 2))
 			end
 		end
 		if plan.spire then

@@ -104,8 +104,13 @@ return function(Kit: any): string
 		local turned = foot * CFrame.Angles(0, math.rad(twin.turn), 0)
 		local scale = V3(twin.wide, twin.high, twin.wide)
 		local parts = house:GetDescendants()
-		for _, d in (houses:FindFirstChild(twin.name .. "_Glow") :: Instance):GetDescendants() do
-			table.insert(parts, d)
+		local glow = houses:FindFirstChild(twin.name .. "_Glow")
+		if glow then
+			for _, d in glow:GetDescendants() do
+				table.insert(parts, d)
+			end
+		else
+			warn(`CapitalTwins: no {twin.name}_Glow, its windows stay dark`)
 		end
 		for _, part in parts do
 			if not part:IsA("BasePart") then

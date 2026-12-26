@@ -46,6 +46,7 @@ function CapitalParts.spire(parent: Instance, name: string, eaves: CFrame, acros
 		local part = Instance.new("CornerWedgePart")
 		part.Name = name
 		part.Anchored = true
+		part.CanCollide, part.CanTouch, part.CanQuery = false, false, false -- roofs: nobody gets up there
 		part.Size = Vector3.new(across / 2, high, across / 2)
 		part.CFrame = eaves * CFrame.Angles(0, quarter * math.pi / 2, 0) * CFrame.new(-across / 4, high / 2, across / 4)
 		part.Parent = parent

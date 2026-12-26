@@ -285,9 +285,10 @@ return function(Kit: any): string
 			pane("WalkWindow", V3(0.6, 2.6, 5), at * CFrame.new(-4.7, top + 3, z))
 		end
 	end
-	-- The one breach: the wall fell to 52 here, was patched with paler stone and closed with a timber hoarding.
+	-- The one breach: the wall fell to this height, was patched with paler stone and closed with a timber hoarding.
+	local BROKEN = 52
 	local function repaired(at: CFrame, top: number)
-		local low = 52
+		local low = BROKEN
 		box("Wall", V3(8, low, 40), at * CFrame.new(0, low / 2, 0), STONE, true)
 		box("Wall", V3(8, top - low, 9), at * CFrame.new(0, (top + low) / 2, 15.5), STONE, true)
 		box("Wall", V3(7.8, 11, 5), at * CFrame.new(0, low + 5.5, 8.5), STONE, true)
@@ -346,12 +347,18 @@ return function(Kit: any): string
 				local beyond = if i == last and after then after[3] else dx
 				tower(ground(-552 + (dx + beyond) / 2, side * (34 + i * 40)), plan.towers[i])
 			end
+			-- one stand for each run, but the breach has its own, so no far wall stands in the hoarding's place
+			if i == last or look == "R" or plan.looks[i + 1] == "R" then
+				table.insert(stands, {
+					x = -552 + dx,
+					z0 = side * (34 + (first - 1) * 40),
+					z1 = side * (34 + i * 40),
+					top = if look == "R" then BROKEN else top,
+				})
+				first = i + 1
+			end
 			if i == last then
-				table.insert(
-					stands,
-					{ x = -552 + dx, z0 = side * (34 + (first - 1) * 40), z1 = side * (34 + i * 40), top = top }
-				)
-				index, first = index + 1, i + 1
+				index += 1
 				stretch += 1
 			end
 		end
