@@ -1348,7 +1348,10 @@ function Qa.markers(): { string }
 		else nil
 	for _, inst in CollectionService:GetTagged("StoryTriggerZone") do
 		local lineId = inst:GetAttribute("LineId")
-		if type(lineId) ~= "string" or (lines and not lines[lineId]) then
+		-- a readable with its own text (Entry) needs no LineId
+		if
+			type(inst:GetAttribute("Entry")) ~= "string" and (type(lineId) ~= "string" or (lines and not lines[lineId]))
+		then
 			bad(inst, "StoryTriggerZone LineId is not a Chronicle.LINES key")
 		end
 	end

@@ -1,7 +1,8 @@
 --!strict
 -- The ways into the sky isles and the underworld, client only: the updrafts that carry this player's own character,
--- the slow fall home, the fade over the underworld's door, and the underworld's light (a step in Ambience's order,
--- docs/MVP-SPEC.md "Environment by layer"). The door itself is the server's (LandmarkPortals). Numbers: shared/Realms.
+-- the slow fall home, the fade over the underworld's door, the underworld's light (a step in Ambience's order,
+-- docs/MVP-SPEC.md "Environment by layer") and what floats in the air there (Air). The door itself is the server's
+-- (LandmarkPortals). Numbers: shared/Realms.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,6 +12,7 @@ local Workspace = game:GetService("Workspace")
 
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Config = require(ReplicatedStorage.Shared.Realms)
+local Air = require(script.Air)
 local Palettes = require(script.Parent.Ambience.Palettes)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -84,9 +86,11 @@ local function blend(look: Palettes.Look, change: { [string]: any }, share: numb
 	return Palettes.lerp(look, to, share)
 end
 
--- Called by Ambience with its finished look. Returns the look and the share of the sky's fill light left, 0 to 1.
-function Realms.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, number)
-	local warm = Config.halcyonShare(eye)
+-- Called by Ambience with its finished look, the embers per second over the volcano and WeatherConfig.particleScale.
+-- Returns the look and the share of the sky's fill light left, 0 to 1.
+function Realms.step(look: Palettes.Look, eye: Vector3, embers: number, particleScale: number): (Palettes.Look, number)
+	local warm, share = Config.halcyonShare(eye), Config.underworldShare(eye)
+	Air.step(eye, embers, warm, share, particleScale)
 	if warm > 0 then
 		local lit = blend(look, { ambient = HALCYON.ambient, outdoor = HALCYON.outdoor }, HALCYON.blend * warm)
 		lit.exposure += HALCYON.exposure * warm
@@ -103,7 +107,6 @@ function Realms.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, number)
 		end
 		return lit, 1 + (CAVE_FILL - 1) * gloom
 	end
-	local share = Config.underworldShare(eye)
 	if share == 0 then
 		return look, 1
 	end

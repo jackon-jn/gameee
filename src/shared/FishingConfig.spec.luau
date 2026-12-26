@@ -23,6 +23,19 @@ return function()
 	assert(math.abs(FishingConfig.charge(full * 1.5) - 0.5) < 1e-6, "held too long, the meter falls back")
 	assert(FishingConfig.rate(1).id == "Perfect" and FishingConfig.rate(0.8).id == "Great", "ratings")
 	assert(FishingConfig.rate(0).id == "Bad" and FishingConfig.rate(-1).id == "Bad", "worst rating")
+	for _, charge in { 0, 0.5, 0.75, 0.95, 1 } do
+		local back = FishingConfig.chargeOf(FishingConfig.reach(charge))
+		assert(math.abs(back - charge) < 1e-6, `the server reads charge {charge} back from the throw`)
+	end
+	local function thrown(studs: number): string
+		return FishingConfig.rate(FishingConfig.chargeOf(studs)).id
+	end
+	local near, far = FishingConfig.MIN_CAST, FishingConfig.MAX_CAST
+	assert(thrown(near) == "Bad" and thrown(near - 1) == "Bad" and thrown(0) == "Bad", "a tap, and anything shorter")
+	assert(
+		thrown(far) == "Perfect" and thrown(far + FishingConfig.CAST_SLACK) == "Perfect",
+		"a full charge, and the slack"
+	)
 	assert(FishingConfig.biteWait(0, "Perfect") < FishingConfig.biteWait(0, "Great"), "a better cast bites sooner")
 	assert(FishingConfig.biteWait(0.5, "nonsense") == FishingConfig.biteWait(0.5, nil), "unknown rating")
 	local cut = FishingConfig.SHAKE_CUT * FishingConfig.SHAKE_MAX

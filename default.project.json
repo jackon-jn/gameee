@@ -15,6 +15,11 @@
         "$path": "src/server"
       }
     },
+    "StarterGui": {
+      "$properties": {
+        "ScreenOrientation": "LandscapeSensor"
+      }
+    },
     "StarterPlayer": {
       "$properties": {
         "EnableMouseLockOption": false,

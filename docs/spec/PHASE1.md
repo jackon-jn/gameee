@@ -72,7 +72,7 @@ minute. Hiding the button is not a defence and never counts as one.
 | `stat` | `{ stat: "Health" \| "Mana" \| "Alignment", value }` | inside the stat's own range; alignment through `Reputation` |
 | `hour` | `{ hour: 0..24 }` | `WorldClock.forceHour` |
 | `weather` | `{ id }` | `WorldClock.forceWeather` |
-| `eclipse` | `{ on: boolean }` | `WorldClock.forceEclipse` |
+| `eclipse` | `{ on: boolean }` | `WorldEvent/Eclipse.force` |
 | `boss` | `{ id, action: "spawn" \| "reset" }` | new functions on the boss systems; "random" is an id |
 | `event` | `{ site, action: "start" \| "stop" }` | new functions on `WorldEvent`; `start` is refused while an event runs |
 
@@ -146,7 +146,8 @@ Music (7462718749), Pro Sound Effects (7462895450), DistroKid (7135127272), or o
 The server decides in `PlayerData.onLoaded`, never earlier: `PlayerData.isFirstSession` is false until the save has loaded.
 On a first session it places the player on the west hill (-985, 0) and sets the player attribute `FirstArrival = true`. It
 clears it when they reach the capital, or 60 seconds after the server's own `IntroDone`, whichever comes first (the title
-screen does not count). While it is set, Ambience shows this client a golden hour and Soundscape plays the capital day
+screen does not count), or when a friend's invite moves them to that friend. Two limits hold without `IntroDone`: 600 seconds after the save loaded the arrival ends anyway, and
+the body is held on the hill for at most 60 seconds while its ground streams in. While it is set, Ambience shows this client a golden hour and Soundscape plays the capital day
 theme. The world clock itself does not change.
 
 The hill is safe from players, enemies and falls. It lies outside the hub square, and a bigger `HubLayout.HALF` would ban

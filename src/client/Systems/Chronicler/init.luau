@@ -1,91 +1,148 @@
 --!strict
--- The Chronicler: shows the server's Chronicle lines one at a time, as ink bleeding in at the lower third (prose) or a
--- gold-edged glass strip (Fable). Also fires the local "golemSeen" line. Nothing is sent to the server.
+-- The Chronicler: shows the server's Chronicle lines one at a time, written on paper at the lower third (prose) or in
+-- a paper strip near the top (Fable). While a dialogue or a window covers a line its paper is gone, and the line is
+-- written again from the start afterwards. A line that belongs to a camera shot is written during it. Which line comes
+-- next, has to go or comes too late is decided by ShotRules. Nothing is sent to the server.
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
+local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
+local ChronicleAge = require(ReplicatedStorage.Shared.ChronicleAge)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ShotRules = require(ReplicatedStorage.Shared.ShotRules)
 local Banners = require(script.Parent.Banners)
+local Minimap = require(script.Parent.Minimap)
 local CombatHud = require(script.Parent.CombatHud)
+local Dialogue = require(script.Parent.Dialogue)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
-local LETTERS_PER_SECOND = 35
+local LETTERS_PER_SECOND = 15 -- twice this when others wait, so a line about a place comes while the player is there
+local SHOT_LETTERS = 24
+-- What the server says on finding a zone. The arrival shot and the place cards (ZoneDiscovery) have better words for it.
+local SAID_HERE = { firstSteps = true, zone = true }
+local SHOT_ORDER = 63 -- over CameraShot's bars
+local QUIET = 200 -- seconds without a line before a notice nobody earned (ShotRules.AMBIENT)
+-- shortcut: a fight is "hurt in the last CALM seconds"; a shared combat flag would also see a player who is only hitting.
+local CALM = ShotRules.CALM
 local HOLD = 4
 local FADE = 1
-local GOLEM_RANGE = 160
-local GOLEM_EVERY = 0.5
-local MOVED = 2 -- studs the character walks before "firstSteps" may show
 local PROSE_GAP = 12 -- pixels between the prose and the skill cluster
 local PROSE_HEIGHT = 0.16 -- of the screen
 local CARDS_BOTTOM = 102 -- pixels: the foot of the quest cards (StoryQuest, and Objective's single line under it)
 local STRIP_TOP = 62 -- pixels: under a phone's Bag and Settings buttons
-local STRIP_SIDE = 193 -- pixels kept free on each side: a phone's minimap
+local STRIP_SIDE = 204 -- pixels kept free on each side: a phone's minimap and the beacon line
 
 local player = Players.LocalPlayer
 
 local Chronicler = {}
 
-local queue: { { id: string, arg: string? } } = {}
+type Queued = { id: string, arg: string?, at: number, shown: (() -> ())? }
+local queue: { Queued } = {}
 local running = false
 local prose: TextLabel? = nil
+local shotProse: TextLabel? = nil -- the same paper on a screen the HUD fade leaves alone
 local strip: CanvasGroup? = nil
 local stripLabel: TextLabel? = nil
-local stripEdge: UIStroke? = nil
+local spokeAt = -math.huge
+local hurtAt = -math.huge
 
-local function rootPart(): BasePart?
-	local root = if player.Character then player.Character:FindFirstChild("HumanoidRootPart") else nil
-	return if root and root:IsA("BasePart") then root else nil
+-- A line written behind a window is lost. The Bag, the held map and book, and photo mode switch world prompts off;
+-- the settings and powers windows are screens of their own.
+function Chronicler.covered(): boolean
+	if Dialogue.isOpen() or not ProximityPromptService.Enabled then
+		return true
+	end
+	local gui = player:FindFirstChildOfClass("PlayerGui")
+	for _, name in { "Settings", "AbilityMap" } do
+		local window = gui and gui:FindFirstChild(name)
+		if window and window:IsA("ScreenGui") and window.Enabled then
+			return true
+		end
+	end
+	return false
 end
 
-local function build()
-	local screen = Theme.screen("Chronicler", 7)
-	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+-- Seconds since the player last lost health.
+function Chronicler.sinceHurt(): number
+	return os.clock() - hurtAt
+end
 
+local function moment(): ShotRules.Moment
+	return {
+		intro = not player:GetAttribute("IntroDone"),
+		covered = Chronicler.covered(),
+		shot = player:GetAttribute("Cinematic") == true,
+		card = not Banners.cardFree(),
+		sinceHurt = Chronicler.sinceHurt(),
+	}
+end
+
+local function standingBoss(): string?
+	local state = workspace:GetAttribute("EventState")
+	if state ~= "Gathering" and state ~= "Active" then
+		return nil
+	end
+	local mini = Bosses.MINI[workspace:GetAttribute("EventBoss") :: any]
+	return mini and mini.name
+end
+
+local function buildPage(screen: ScreenGui): TextLabel
+	screen.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+	local page = Theme.paper(screen, "Prose")
+	page.AnchorPoint = Vector2.new(0.5, 1) -- showProse places it above the vitals
+	page.Size = UDim2.fromScale(0.9, PROSE_HEIGHT)
+	page.Visible = false
 	local label = Theme.label(
-		screen,
+		page,
 		"",
-		{ size = 24, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+		{ size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
-	label.AnchorPoint = Vector2.new(0.5, 1) -- showProse places it above the vitals
-	label.Size = UDim2.fromScale(0.9, 0.16)
+	label.Size = UDim2.new(1, -16, 1, -4)
+	label.Position = UDim2.fromOffset(8, 2)
 	label.TextScaled = true
-	label.TextStrokeColor3 = Theme.INK
-	label.TextStrokeTransparency = 0
-	label.TextTransparency = 1
 	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
 	if limit then
-		limit.MinTextSize = 13
+		limit.MinTextSize = 14
 	end
 	local cap = Instance.new("UISizeConstraint")
 	cap.MaxSize = Vector2.new(640, 96)
-	cap.Parent = label
-	prose = label
+	cap.Parent = page
+	return label
+end
+
+local function build()
+	local shotScreen = Theme.screen("ShotLine", SHOT_ORDER)
+	shotScreen:SetAttribute("ShotScreen", true) -- HudFade leaves it alone
+	shotProse = buildPage(shotScreen)
+	local screen = Theme.screen("Chronicler", 7)
+	prose = buildPage(screen)
 
 	local group = Instance.new("CanvasGroup")
 	group.Name = "FableStrip"
 	group.AnchorPoint = Vector2.new(0.5, 0.5)
 	group.Position = UDim2.fromScale(0.5, 0.22)
 	group.Size = UDim2.new(1, -2 * STRIP_SIDE, 0.1, 0)
-	group.BackgroundColor3 = Theme.GLASS
-	group.BackgroundTransparency = Theme.GLASS_ALPHA
+	group.BackgroundTransparency = 1
 	group.BorderSizePixel = 0
 	group.GroupTransparency = 1
-	Theme.corner(group)
-	local edge = Theme.stroke(group, Theme.GOLD, 2, 1) -- a CanvasGroup's own stroke ignores GroupTransparency: faded by hand
 	local stripCap = Instance.new("UISizeConstraint")
 	stripCap.MinSize = Vector2.new(0, 48)
 	stripCap.MaxSize = Vector2.new(480, 72) -- clears the top-left minimap on a 1280 px desktop
 	stripCap.Parent = group
 	group.Parent = screen
+	local sheet = Theme.paper(group, "Sheet") -- a child: a gradient on the CanvasGroup would tint the words too
+	sheet.Size = UDim2.fromScale(1, 1)
 	local text = Theme.label(
-		group,
+		sheet,
 		"",
-		{ size = 20, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
+		{ size = Theme.TEXT_HEADING, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
 	)
 	text.Size = UDim2.new(1, -20, 1, 0)
 	text.Position = UDim2.fromOffset(10, 0)
@@ -94,27 +151,17 @@ local function build()
 	if textLimit then
 		textLimit.MinTextSize = 12
 	end
-	strip, stripLabel, stripEdge = group, text, edge
-end
-
--- The first-forge hint (Intro) stands where the prose is written, so it steps aside.
-local function setHintHidden(hidden: boolean)
-	local gui = player:FindFirstChildOfClass("PlayerGui")
-	local hint = gui and gui:FindFirstChild("ForgeHint")
-	local panel = hint and hint:FindFirstChildWhichIsA("GuiObject") -- not Enabled: Intro turns that off itself on phones
-	if panel then
-		panel.Visible = not hidden
-	end
+	strip, stripLabel = group, text
 end
 
 local function clearCards(top: number)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
+	CardsAside.set(player, "chronicler", touch and top < CARDS_BOTTOM)
 end
 
 -- Pixels the prose keeps free at the bottom: a rider's key bar (Mount) stands above the vitals too, so it goes over that.
 local function footOf(screen: ScreenGui, touch: boolean): number
-	local free = CombatUIConfig.stackTop(touch)
+	local free = CombatUIConfig.lineTop(touch)
 	local keys = (screen.Parent :: Instance):FindFirstChild("MountKeys")
 	local bar = keys and keys:FindFirstChild("Keys", true)
 	if bar and bar:IsA("GuiObject") then
@@ -124,42 +171,76 @@ local function footOf(screen: ScreenGui, touch: boolean): number
 	return free
 end
 
-local function showProse(text: string)
-	local label = prose :: TextLabel
-	local screen = label.Parent :: ScreenGui
+local function putAway(page: Frame)
+	page.Visible = false
+	player:SetAttribute("ProseUp", nil)
+	CardsAside.set(player, "chronicler", false)
+end
+
+-- Writes a line and takes it away again. False: it had to go before it could be read, so it comes again later.
+local function showProse(item: Queued, text: string): boolean
+	local id = item.id
+	local label = (if ShotRules.filmed(id) then shotProse else prose) :: TextLabel
+	local page = label.Parent :: Frame
+	local screen = page.Parent :: ScreenGui
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local free = footOf(screen, touch)
-	label.Position = UDim2.new(0.5, 0, 1, -free)
+	page.Position = UDim2.new(0.5, 0, 1, -free)
 	-- A short phone has no room between the quest cards and the health bar: they step aside while the line is up.
 	clearCards(screen.AbsoluteSize.Y * (1 - PROSE_HEIGHT) - free)
 	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
-	label.Size = if touch
+	page.Size = if touch
 		then UDim2.fromScale(0.4, PROSE_HEIGHT)
-		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
-	setHintHidden(true)
+		else UDim2.new(
+			0,
+			CombatUIConfig.lineWidth(screen.AbsoluteSize.X, CombatHud.reach() + PROSE_GAP, Minimap.menuInset(), 640),
+			PROSE_HEIGHT,
+			0
+		)
+	local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
+	if touch and centre then
+		page.Position = UDim2.new(0, centre, 1, -free)
+		page.Size = UDim2.new(0, width, PROSE_HEIGHT, 0)
+	end
+	player:SetAttribute("ProseUp", true) -- the first-forge hint (Intro) steps aside
 	label.Text = text
 	label.MaxVisibleGraphemes = 0
 	label.TextTransparency = 0
-	label.TextStrokeTransparency = 0
+	page.BackgroundTransparency = Theme.PAPER_ALPHA
+	page.Visible = true
 	Sounds.play("PenScratch")
-	for i = 1, utf8.len(text) or #text do
-		label.MaxVisibleGraphemes = i
-		task.wait(1 / LETTERS_PER_SECOND)
+	local letters = utf8.len(text) or #text
+	local typed, held = 0, 0
+	local cut = false
+	while held < (if #queue > 0 then HOLD / 2 else HOLD) do
+		cut = ShotRules.cut(id, queue, moment())
+		if cut or ShotRules.spent(id, os.clock() - item.at, Chronicler.sinceHurt()) then
+			break
+		end
+		local step = task.wait()
+		if typed < letters then
+			local rate = if ShotRules.filmed(id)
+				then SHOT_LETTERS
+				elseif #queue > 0 then 2 * LETTERS_PER_SECOND
+				else LETTERS_PER_SECOND
+			typed += step * rate
+			label.MaxVisibleGraphemes = math.floor(typed)
+		else
+			held += step
+		end
 	end
-	task.wait(HOLD)
-	Sounds.play("PageTurn")
-	local fade = TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1, TextStrokeTransparency = 1 })
-	fade:Play()
-	fade.Completed:Wait()
-	setHintHidden(false)
-	player:SetAttribute("CardsAside", nil)
+	if not cut then
+		Sounds.play("PageTurn")
+		TweenService:Create(page, TweenInfo.new(FADE), { BackgroundTransparency = 1 }):Play()
+		TweenService:Create(label, TweenInfo.new(FADE), { TextTransparency = 1 }):Play()
+		task.wait(FADE)
+	end
+	putAway(page)
+	return held >= HOLD / 2
 end
 
 local function showFable(text: string)
 	local group = strip :: CanvasGroup
-	while Banners.chapterShows() do -- the chapter ribbon stands in the same place: one after the other
-		task.wait(0.25)
-	end
 	(stripLabel :: TextLabel).Text = text
 	local tall = group.AbsoluteSize.Y
 	local middle = math.max((group.Parent :: ScreenGui).AbsoluteSize.Y * 0.22, STRIP_TOP + tall / 2)
@@ -169,83 +250,104 @@ local function showFable(text: string)
 	Sounds.play("ChronicleBell")
 	Sounds.duck(2)
 	TweenService:Create(group, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
-	TweenService:Create(stripEdge :: UIStroke, TweenInfo.new(0.4), { Transparency = 0 }):Play()
 	task.wait(0.4 + HOLD)
-	TweenService:Create(stripEdge :: UIStroke, TweenInfo.new(FADE), { Transparency = 1 }):Play()
 	local fade = TweenService:Create(group, TweenInfo.new(FADE), { GroupTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
 	Banners.makeRoom(nil)
-	player:SetAttribute("CardsAside", nil)
+	CardsAside.set(player, "chronicler", false)
 end
 
--- Holds a line until the opening intro is over, and "firstSteps" until the character first walks.
-local function waitFor(id: string)
-	while not player:GetAttribute("IntroDone") do
-		task.wait(0.25)
-	end
-	if id ~= "firstSteps" then
-		return
-	end
-	local start: Vector3? = nil
-	while true do
-		local root = rootPart()
-		if root then
-			local from = start or root.Position
-			start = from
-			if (root.Position - from).Magnitude > MOVED then
-				return
-			end
+-- A line about a moment or a place that is long gone.
+local function stale(item: Queued, text: string): boolean
+	local age = os.clock() - item.at
+	return ChronicleAge.stale(item.id, text, age, standingBoss())
+		or ShotRules.late(item.id, age, Chronicler.sinceHurt())
+end
+
+local function writeAll()
+	while #queue > 0 do
+		local best = ShotRules.pick(queue, moment())
+		if not best then
+			task.wait(0.25)
+			continue
 		end
-		task.wait(0.25)
+		local item = table.remove(queue, best) :: Queued
+		local text, style = Chronicle.text(item.id, item.arg)
+		local missed = ShotRules.AMBIENT[item.id]
+			and (Chronicler.sinceHurt() < CALM or os.clock() - spokeAt < QUIET or Chronicler.covered())
+		if text and style and not missed and not stale(item, text) then
+			if ShotRules.URGENT[item.id] then
+				Dialogue.close() -- a boss line does not wait behind small talk
+			end
+			if style == "fable" then
+				showFable(text)
+			elseif not showProse(item, text) then
+				table.insert(queue, 1, item)
+			elseif item.shown then
+				item.shown()
+			end
+			spokeAt = os.clock()
+		end
 	end
 end
 
+-- One writer at a time. A line that fails is gone, and the ones behind it come with the next line that is queued.
 local function drain()
 	if running then
 		return
 	end
 	running = true
-	while #queue > 0 do
-		local item = table.remove(queue, 1) :: { id: string, arg: string? }
-		local text, style = Chronicle.text(item.id, item.arg)
-		if text and style then
-			waitFor(item.id)
-			if not prose then
-				build()
-			end
-			if style == "fable" then
-				showFable(text)
-			else
-				showProse(text)
-			end
+	local ok, problem = xpcall(writeAll :: any, debug.traceback)
+	running = false
+	if not ok then
+		putAway((prose :: TextLabel).Parent :: Frame)
+		putAway((shotProse :: TextLabel).Parent :: Frame)
+		local group = strip :: CanvasGroup
+		group.GroupTransparency = 1
+		Banners.makeRoom(nil)
+		warn(`Chronicler: {problem}`)
+	end
+end
+
+-- `shown` runs once the player had the time to read the line; a line that is lost never calls it.
+local function push(id: string, arg: string?, shown: (() -> ())?)
+	for i = #queue, 1, -1 do -- only the latest boss line, and the latest place
+		local old = queue[i].id
+		if (ShotRules.URGENT[id] and ShotRules.URGENT[old]) or (ShotRules.arrives(id) and ShotRules.arrives(old)) then
+			table.remove(queue, i)
 		end
 	end
-	running = false
-end
-
-local function push(id: string, arg: string?)
-	table.insert(queue, { id = id, arg = arg })
+	table.insert(queue, { id = id, arg = arg, at = os.clock(), shown = shown })
 	task.spawn(drain)
 end
--- Other client systems queue a line too (TimeHints' night notices, BossPresentation's phase line).
+-- Other client systems queue a line too (TimeHints' night notices, BossPresentation's boss lines, the arrival shot, the
+-- place cards).
 Chronicler.say = push
 
-function Chronicler.start()
-	Net.onClient("Chronicle.Line", function(id: any, arg: any)
-		if type(id) == "string" then
-			push(id, if type(arg) == "string" then arg else nil)
+local function watchHurt(character: Model)
+	local humanoid = character:WaitForChild("Humanoid", 10)
+	if not (humanoid and humanoid:IsA("Humanoid")) then
+		return
+	end
+	local health = humanoid.Health
+	humanoid.HealthChanged:Connect(function(now: number)
+		if now < health then
+			hurtAt = os.clock()
 		end
+		health = now
 	end)
-	task.spawn(function()
-		while true do
-			task.wait(GOLEM_EVERY)
-			local pos = workspace:GetAttribute("GolemPos") -- set by RoamingBoss; the model can stream out
-			local root = rootPart()
-			if typeof(pos) == "Vector3" and root and (pos - root.Position).Magnitude <= GOLEM_RANGE then
-				push("golemSeen")
-				return
-			end
+end
+
+function Chronicler.start()
+	build()
+	player.CharacterAdded:Connect(watchHurt)
+	if player.Character then
+		task.spawn(watchHurt, player.Character)
+	end
+	Net.onClient("Chronicle.Line", function(id: any, arg: any)
+		if type(id) == "string" and not SAID_HERE[id] then
+			push(id, if type(arg) == "string" then arg else nil)
 		end
 	end)
 end

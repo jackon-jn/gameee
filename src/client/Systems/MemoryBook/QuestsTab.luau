@@ -16,12 +16,17 @@ local QuestsTab = {}
 
 local FILTERS = { "All", "Main", "Side", "Daily", "Weekly", "Done" }
 local MAX_ACTIVE_SIDE = 3 -- the server's cap (docs/MVP-SPEC.md, Quest journal); it enforces it, this only greys Take out
-local ROW_MIN = 70 -- px: the lowest a quest card gets
-local TOP = 46 -- px of the page the filters take
+local ROW_MORE = 26 -- px the lowest quest card is higher than its buttons: the reward's line over them, 4 px under them
+local TOP = 2 -- px of the page above the filters
 local FOOTER = 24
 local TEXT_X = 60 -- px: a card's text starts right of its icon
 local SIDE = 208 -- px at a card's right for the reward and two buttons
 local SIDE_ONE = 124 -- the same with one button
+-- The Captain's Hunt (server Journal/Hunt) and the one to swap it for: their words are the clue, so their cards show them.
+local SWAP = "side:swap"
+local HUNT = { ["side:hunt"] = true, [SWAP] = true }
+local HUNT_MORE = 32 -- px its card gets on a page narrower than HUNT_WIDE, where they take up to three lines
+local HUNT_WIDE = 800
 -- What each kind of quest shows on its card: a whole picture, or a cell of the Bag's sheet.
 local PICTURE: { [string]: string } = {
 	main = Icons.BOOK,
@@ -69,6 +74,9 @@ end
 
 local function questItem(q: Ui.Quest, section: string, index: number): Item
 	local sub = if section == "side" then (if q.giver ~= "" then q.giver else "A request") else kindWord(q.kind)
+	if HUNT[q.key] then
+		sub = q.text
+	end
 	if section == "daily" then
 		sub = `Daily · {sub}`
 	elseif section == "weekly" then
@@ -175,19 +183,25 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	counts.Size = UDim2.fromOffset(120, 44)
 
 	local list = Ui.list(root)
-	list.Position = UDim2.fromOffset(2, TOP)
-	list.Size = UDim2.new(1, -6, 1, -TOP - FOOTER)
+	local top = TOP + Ui.hit()
+	list.Position = UDim2.fromOffset(2, top)
+	list.Size = UDim2.new(1, -6, 1, -top - FOOTER)
 
-	-- Whole cards fill the page: as many as fit at ROW_MIN or more, stretched to share what is left.
+	-- Whole cards fill the page: as many as fit at the lowest height or more, stretched to share what is left.
 	local function rowHeight(): number
+		local lowest = Ui.hit() + ROW_MORE
 		local room = list.AbsoluteSize.Y - Ui.LIST_TOP - Ui.LIST_BOTTOM + Ui.LIST_GAP
-		local rows = math.floor(room / (ROW_MIN + Ui.LIST_GAP))
-		return if rows < 2 then ROW_MIN else math.floor(room / rows) - Ui.LIST_GAP
+		local rows = math.floor(room / (lowest + Ui.LIST_GAP))
+		return if rows < 2 then lowest else math.floor(room / rows) - Ui.LIST_GAP
+	end
+	local function fitRow(row: Frame)
+		local more = if HUNT[row.Name] and list.AbsoluteSize.X < HUNT_WIDE then HUNT_MORE else 0
+		row.Size = UDim2.new(1, 0, 0, rowHeight() + more)
 	end
 	list:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		for _, row in list:GetChildren() do
 			if row:IsA("Frame") then
-				row.Size = UDim2.new(1, 0, 0, rowHeight())
+				fitRow(row)
 			end
 		end
 	end)
@@ -226,7 +240,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		plate.Position = UDim2.new(0, 8, 0.5, 0)
 		plate.Size = UDim2.fromOffset(44, 44)
 		Theme.corner(plate, 4)
-		Theme.stroke(plate, Theme.GOLD, 1, 0.5)
+		Theme.stroke(plate, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 		plate.Parent = row
 		local kind = if item.quest then item.quest.kind else "main"
 		local cell = CELL[kind]
@@ -246,10 +260,11 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	): TextButton?
 		local followed = item.key == tracked and item.followable
 		local row = Instance.new("Frame")
+		row.Name = item.key
 		row.BackgroundColor3 = if followed then Theme.PAPER else Ui.PAPER_DARK
 		row.BackgroundTransparency = if followed then 0.1 elseif item.done then 0.6 else 0.3
 		row.BorderSizePixel = 0
-		row.Size = UDim2.new(1, 0, 0, rowHeight())
+		fitRow(row)
 		row.LayoutOrder = order
 		Theme.corner(row, 3)
 		if followed then
@@ -274,6 +289,10 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		sub.Position = UDim2.fromOffset(TEXT_X, 26)
 		sub.Size = UDim2.new(textWidth, UDim.new(0, 16))
 		sub.TextTruncate = Enum.TextTruncate.AtEnd
+		if HUNT[item.key] then
+			sub.Size = UDim2.new(textWidth, UDim.new(1, -48)) -- down to the bar
+			sub.TextYAlignment = Enum.TextYAlignment.Top
+		end
 		Ui.bar(row, item.n, item.goal, UDim2.new(0, TEXT_X, 1, -20), UDim.new(1, -(TEXT_X + SIDE)))
 		if item.gold > 0 then
 			local reward = Ui.text(row, `{item.gold} gold`, 15, { bold = true, alignX = Enum.TextXAlignment.Right })
@@ -283,7 +302,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		end
 		local x = -10
 		if item.followable and not action then
-			local button = Ui.chip(row, if followed then "Following" else "Follow", 92, 44, followed)
+			local button = Ui.chip(row, if followed then "Following" else "Follow", 92, Ui.hit(), followed)
 			button.AnchorPoint = Vector2.new(1, 1)
 			button.Position = UDim2.new(1, x, 1, -4)
 			button.Activated:Connect(function()
@@ -297,12 +316,12 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			act = { text = "Claim", run = claim }
 		end
 		if act then
-			local button = Ui.chip(row, act.text, 92, 44, true)
+			local button = Ui.chip(row, act.text, 92, Ui.hit(), true)
 			button.AnchorPoint = Vector2.new(1, 1)
 			button.Position = UDim2.new(1, x, 1, -4)
 			button.Activated:Connect(act.run)
 			return button
-		elseif item.ready and item.section == "side" then
+		elseif item.ready and item.section == "side" and not HUNT[item.key] then
 			local note = Ui.text(row, "Hand it in to whoever asked", 12, { alignX = Enum.TextXAlignment.Right })
 			note.AnchorPoint = Vector2.new(1, 1)
 			note.Position = UDim2.new(1, x, 1, -10)
@@ -358,7 +377,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		if board then
 			local active = 0
 			for _, q in d.side do
-				if q.state == "active" then
+				if q.state == "active" and not HUNT[q.key] then
 					active += 1
 				end
 			end
@@ -369,7 +388,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 				local action: { text: string, run: () -> () }? = nil
 				if q.state == "open" then
 					action = {
-						text = "Take",
+						text = if q.key == SWAP then "Swap" else "Take",
 						run = function()
 							Net.fireServer("Journal.Accept", q.id)
 						end,
@@ -386,7 +405,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 					listed += 1
 					order += 1
 					local button = addRow(item, order, d.tracked, action)
-					if button and q.state == "open" and active >= MAX_ACTIVE_SIDE then
+					if button and q.state == "open" and not HUNT[q.key] and active >= MAX_ACTIVE_SIDE then
 						Theme.disable(button)
 					end
 				end

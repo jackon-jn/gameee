@@ -2,8 +2,9 @@
 -- The Memory Book: a parchment book of everything the player has done, in chapters, opened with T (or the Book
 -- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
 -- It also keeps the entries for other client systems and adds the chapter, shard and prophecy pages.
--- It is also the quest journal: four bookmark ribbons along the top edge (Quests, Story, Collections, Stats); the three
--- new pages live in their own modules and are fed by the server's Journal.Data snapshot.
+-- It is also the quest journal: six bookmark ribbons along the top edge (Quests, Story, Collections, Stats, Ranks, Runes);
+-- all but Story live in their own modules, fed by the server's Journal.Data snapshot (Ranks and Runes: by published
+-- attributes; Runes is the SkillTree system's page).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,13 +14,16 @@ local UserInputService = game:GetService("UserInputService")
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Net = require(ReplicatedStorage.Shared.Net)
+local SkillRules = require(ReplicatedStorage.Shared.SkillTree)
 local Banners = require(script.Parent.Banners)
 local Icons = require(script.Parent.Parent.Icons)
 local HeldPaper = require(script.Parent.Parent.HeldPaper)
+local SkillTree = require(script.Parent.SkillTree)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local CollectionsTab = require(script.CollectionsTab)
 local QuestsTab = require(script.QuestsTab)
+local RanksTab = require(script.RanksTab)
 local StatsTab = require(script.StatsTab)
 local Ui = require(script.Ui)
 
@@ -37,7 +41,7 @@ local INK = Color3.fromRGB(58, 42, 28)
 local PAPER = Color3.fromRGB(226, 211, 176)
 local PAPER_DARK = Color3.fromRGB(205, 186, 146)
 local FLIP = 0.18
-local TABS = { "Quests", "Story", "Collections", "Stats" }
+local TABS = { "Quests", "Story", "Collections", "Stats", "Ranks", "Runes" }
 local PHONE_SHORT_SIDE = 500 -- a touch screen whose shorter side is this or less counts as small
 local LOW_SCREEN = 560 -- px: so does any lower screen; on a small one the book opens as wide as it can
 local TAB_ROW = 56 -- px of the cover the ribbon tabs hang in
@@ -246,6 +250,7 @@ local function ribbonTab(parent: Frame, name: string, order: number): TextButton
 	)
 	label.Size = UDim2.new(1, 0, 0, 34)
 	label.TextWrapped = false
+	label.TextScaled = true -- "Collections" has to shrink a little on a phone
 	Theme.hover(button)
 	button.Parent = parent
 	return button
@@ -276,7 +281,7 @@ local function layout()
 	for _, name in TABS do
 		local on = name == currentTab
 		tabButtons[name].BackgroundColor3 = if on then Ui.RIBBON else RIBBON_CLOSED
-		tabButtons[name].Size = UDim2.new(0.25, -6, 0, if on then 52 else 44) -- the open one hangs lower
+		tabButtons[name].Size = UDim2.new(1 / #TABS, -6, 0, if on then 52 else Ui.hit()) -- the open one hangs lower
 	end
 	if prevButton and nextButton then
 		prevButton.Visible = currentTab == "Story" and pageIndex > 1
@@ -311,11 +316,11 @@ local function build()
 	cover.Name = "Cover"
 	cover.AnchorPoint = Vector2.new(0.5, 0.5)
 	cover.Position = UDim2.fromScale(0.5, 0.5)
-	cover.Size = UDim2.new(1, -6, 1, -6) -- room for the gold edge inside the sheet
+	cover.Size = UDim2.new(1, -6, 1, -6) -- room for the edge inside the sheet
 	cover.BackgroundColor3 = COVER
 	cover.BorderSizePixel = 0
 	Theme.corner(cover, 6)
-	Theme.stroke(cover, Theme.GOLD, 2, 0.2)
+	Theme.stroke(cover, Theme.EDGE, 2, 0.2)
 	cover.Parent = screen
 
 	local left = pageFrame(cover, "Left", 0.03)
@@ -336,7 +341,7 @@ local function build()
 	plateRatio.AspectRatio = 1.6 -- the plates are 640x400
 	plateRatio.Parent = plate
 	plate.Parent = left
-	local title = Theme.label(left, "", { size = 34, title = true, color = INK, alignX = Enum.TextXAlignment.Center })
+	local title = Theme.label(left, "", { size = 26, title = true, color = INK, alignX = Enum.TextXAlignment.Center })
 	title.AnchorPoint = Vector2.new(0.5, 0)
 	title.Position = UDim2.fromScale(0.5, 0.3)
 	title.Size = UDim2.fromScale(0.86, 0.22)
@@ -371,7 +376,7 @@ local function build()
 		table.insert(rowLabels, row)
 	end
 
-	-- the other three tabs share one paper frame over both pages
+	-- the other tabs share one paper frame over both pages
 	local body = Instance.new("Frame")
 	body.Name = "Journal"
 	body.BackgroundColor3 = Color3.new(1, 1, 1) -- the gradient carries the paper's colour
@@ -393,6 +398,9 @@ local function build()
 	content = body
 	local ctx: Ui.Ctx = {
 		phone = isPhone,
+		open = function()
+			return isOpen
+		end,
 		chapters = function()
 			local counts = Chapters.tally(entries :: any)
 			return Chapters.current(counts), counts
@@ -401,6 +409,12 @@ local function build()
 	tabModules.Quests = QuestsTab.build(body, ctx)
 	tabModules.Collections = CollectionsTab.build(body, ctx)
 	tabModules.Stats = StatsTab.build(body, ctx)
+	tabModules.Ranks = RanksTab.build(body, ctx)
+	local runes = SkillTree.build(body, ctx, MemoryBook.entries :: any)
+	tabModules.Runes = runes
+	MemoryBook.onChanged(function()
+		runes.update(nil) -- a new entry can be a new point
+	end)
 	local tabRow = Instance.new("Frame")
 	tabRow.Name = "Ribbons"
 	tabRow.BackgroundTransparency = 1
@@ -427,18 +441,18 @@ local function build()
 	local prev = Theme.button(cover, "< Back", 18)
 	prev.AnchorPoint = Vector2.new(0, 1)
 	prev.Position = UDim2.new(0.05, 0, 1, -8)
-	prev.Size = UDim2.new(0.18, 0, 0, 44)
+	prev.Size = UDim2.new(0.18, 0, 0, Ui.hit())
 	prev.Activated:Connect(function()
 		flipTo(pageIndex - 1)
 	end)
 	local nxt = Theme.button(cover, "Next >", 18)
 	nxt.AnchorPoint = Vector2.new(1, 1)
 	nxt.Position = UDim2.new(0.95, 0, 1, -8)
-	nxt.Size = UDim2.new(0.18, 0, 0, 44)
+	nxt.Size = UDim2.new(0.18, 0, 0, Ui.hit())
 	nxt.Activated:Connect(function()
 		flipTo(pageIndex + 1)
 	end)
-	local close = Theme.sealButton(cover)
+	local close = Theme.sealButton(cover, Ui.hit())
 	closeButton = close
 	close.Activated:Connect(function()
 		MemoryBook.setOpen(false)
@@ -480,6 +494,7 @@ function MemoryBook.setOpen(open: boolean)
 	elseif gui then
 		GuiService.TouchControlsEnabled = touchWasOn
 		QuestsTab.closed()
+		SkillTree.closed()
 		if paper then
 			paper.setOpen(false)
 		end
@@ -534,25 +549,8 @@ local function makeInput()
 	closeContext = shutContext
 end
 
-local function makeButton()
-	local screen = Theme.screen("MemoryBookButton", 4)
-	local button = Theme.touchButton(screen, "Book", "Scroll")
-	button.Activated:Connect(function()
-		MemoryBook.setOpen(not isOpen)
-	end)
-	local function place()
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		button.Visible = touch -- desktop opens it from the CombatHud system menu (J), clear of the skill cluster
-		button.Position = Theme.touchRowPosition(1) -- left of the Map button
-	end
-	place()
-	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
-end
-
 function MemoryBook.start()
 	makeInput()
-	makeButton()
 	Net.onClient("MemoryBook.Data", function(rows: any)
 		if type(rows) ~= "table" then
 			return
@@ -580,7 +578,11 @@ function MemoryBook.start()
 			return
 		end
 		local entry = { id = id, at = at, note = if type(note) == "string" then note else "" }
+		local points = SkillRules.earned(entries :: any)
 		table.insert(entries, entry)
+		if gotData and SkillRules.earned(entries :: any) > points then
+			Banners.toast("You can take a new rune", "Memory Book, the Runes page")
+		end
 		local _, line = Book.page(entry)
 		Banners.toast("The Memory Book remembers", line) -- the shared top-centre list, clear of the tracker
 		rebuildPages()

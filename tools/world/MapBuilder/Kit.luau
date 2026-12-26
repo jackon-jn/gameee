@@ -40,9 +40,10 @@ do
 	LOOKS.HRune = LOOKS.InlayTeal -- carved rune details stay matte (PBRMaterialRegistry)
 end
 
--- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance).
+-- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance). The whole
+-- folder is cloned, because some modules require a sibling.
 function Kit.shared(name: string): any
-	return (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared[name]:Clone())
+	return (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared:Clone()[name])
 end
 
 local RUNE_PARTS: { [string]: string } = Kit.shared("PBRMaterialRegistry").RUNE_PARTS -- part name -> look for "Rune" parts
@@ -86,6 +87,89 @@ function Kit.model(parent: Instance, name: string): Model
 	return m
 end
 
+-- A place waiting for a mesh (docs/spec/MESH_PLACEHOLDERS.md). `pivot` is the middle of its footprint on the ground.
+function Kit.slot(parent: Instance, name: string, pivot: CFrame): Model
+	local m = Kit.model(parent, name .. "Slot")
+	m:SetAttribute("MeshSlot", name)
+	m.WorldPivot = pivot
+	return m
+end
+
+-- Small detail: no shadow, and the lower quality tiers may hide it far away (tag FarCull).
+function Kit.small(folder: Instance, part: BasePart): BasePart
+	-- detail of a mesh slot stays inside it, so swapping the slot for its mesh takes the detail along
+	local home = part.Parent
+	local small = Kit.folder(if home and home:GetAttribute("MeshSlot") then home else folder, "Small")
+	small:AddTag("FarCull")
+	part.CastShadow = false
+	part.Parent = small
+	return part
+end
+
+-- Where flat meadow and Sylvana ground stays a dirt patch, for WorldTerrain and WorldGrass alike. `patch` is their
+-- noise at scale 70; the fine term ragges the edge, which was a round blob without it.
+function Kit.dirtPatch(x: number, z: number, patch: number): boolean
+	return patch + 0.15 * math.noise(x / 17, z / 17, 1.7) > 0.45
+end
+
+-- What a village shows in the first 30 s: a paved square round its waystone, a counter in front of each stall keeper,
+-- a bench beside each work spot and a notice board by the meeting place. `box` paints and parents like the builder's
+-- own; `ground` gives the standing height at a world X, Z; `tone` is the village's paving colour.
+function Kit.furnish(
+	village: any,
+	ground: (number, number) -> number,
+	box: (Vector3, CFrame, number, boolean) -> BasePart,
+	tone: Color3
+)
+	local function at(p: Vector2): Vector3
+		return Vector3.new(p.X, ground(p.X, p.Y), p.Y)
+	end
+	local centre: Vector2, meeting: Vector2 = village.centre, village.meeting
+	-- Grass blades grow only from Grass terrain and poke through thin paving, so the ground under the square takes the
+	-- road's cobbles: material only, heights stay. A rerun repaints the same columns.
+	local y = ground(centre.X, centre.Y)
+	for x = math.floor((centre.X - 24) / 4) * 4, centre.X + 24, 4 do
+		for z = math.floor((centre.Y - 24) / 4) * 4, centre.Y + 24, 4 do
+			if (Vector2.new(x + 2, z + 2) - centre).Magnitude <= 21 + 4 * math.noise(x / 9, z / 9, 0.5) then
+				local column = Region3.new(Vector3.new(x, y - 16, z), Vector3.new(x + 4, y + 16, z + 4)):ExpandToGrid(4)
+				for _, soft in { Enum.Material.Grass, Enum.Material.LeafyGrass, Enum.Material.Ground } do
+					workspace.Terrain:ReplaceMaterial(column, 4, soft, Enum.Material.Cobblestone)
+				end
+			end
+		end
+	end
+	local turned = CFrame.new(at(centre)) * CFrame.Angles(0, 0, math.pi / 2)
+	local square = box(Vector3.new(0.3, 28, 28), turned, 150, false) :: Part
+	square.Color = tone
+	square.Shape = Enum.PartType.Cylinder
+	square.CastShadow = false
+	-- loose flags round the paving, so its edge is no drawn circle
+	for i = 0, 21 do
+		local a = math.rad(i * 360 / 22 + (i * 7) % 9)
+		local p = centre + Vector2.new(math.cos(a), math.sin(a)) * (14 + (i * 7) % 6)
+		local size = Vector3.new(4 + (i * 5) % 4, 0.3, 3 + (i * 3) % 4)
+		local flag = box(size, CFrame.new(at(p)) * CFrame.Angles(0, -a + (i % 3 - 1) * 0.5, 0), 150, false)
+		flag.Color, flag.CastShadow = tone, false
+	end
+	for _, spot in village.stalls :: { Vector2 } do
+		local foot = at(spot + (meeting - spot).Unit * 4.6) -- clear of everyone who comes to stand round the spot
+		local look = Vector3.new(meeting.X, foot.Y, meeting.Y)
+		box(Vector3.new(7, 3, 2), CFrame.lookAt(foot, look) + Vector3.yAxis * 1.5, 128, true)
+	end
+	for _, spot in village.work :: { Vector2 } do
+		local away = (spot - meeting).Unit
+		local foot = at(spot + Vector2.new(-away.Y, away.X) * 4)
+		local look = Vector3.new(spot.X, foot.Y, spot.Y)
+		box(Vector3.new(5, 3, 2), CFrame.lookAt(foot, look) + Vector3.yAxis * 1.5, 128, false) -- may sit on a walk
+	end
+	local foot = at(meeting + (meeting - centre).Unit * 4)
+	local facing = CFrame.lookAt(foot, Vector3.new(meeting.X, foot.Y, meeting.Y))
+	for _, x in { -2.5, 2.5 } do
+		box(Vector3.new(0.5, 6, 0.7), facing * CFrame.new(x, 3, 0), 90, false).CastShadow = false
+	end
+	box(Vector3.new(6, 3.4, 0.5), facing * CFrame.new(0, 4.4, 0), 205, false)
+end
+
 -- Removes every child of a folder so a builder can run again from scratch.
 function Kit.clear(folder: Instance)
 	for i, c in folder:GetChildren() do
@@ -94,6 +178,25 @@ function Kit.clear(folder: Instance)
 			task.wait()
 		end
 	end
+end
+
+-- What a builder made, for its report: parts, triangles (box 12, wedge 8, cylinder 96, ball 400) and lights.
+function Kit.tally(folder: Instance): string
+	local parts, triangles, lights = 0, 0, 0
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+			local shape = if d:IsA("Part") then d.Shape else nil
+			triangles += if d:IsA("WedgePart")
+				then 8
+				elseif shape == Enum.PartType.Cylinder then 96
+				elseif shape == Enum.PartType.Ball then 400
+				else 12
+		elseif d:IsA("Light") then
+			lights += 1
+		end
+	end
+	return `{parts} parts, about {triangles} triangles, {lights} lights`
 end
 
 local pending = 0

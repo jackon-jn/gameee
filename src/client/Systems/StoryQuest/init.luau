@@ -20,6 +20,9 @@ local MOTES = 8
 local REACH = 44 -- studs ahead of the player the motes drift over
 local ARRIVED = 14 -- studs from the target at which the light fades out
 local PILLAR_HEIGHT = 120
+local SOFT = "rbxasset://textures/glow.png" -- built-in soft round dot, as the surf glints use
+local GLOW_SIZE = 1.4 -- studs across the image; its soft falloff leaves a core of about 0.6
+local NEAR_GONE, NEAR_FULL = 5, 9 -- studs from the camera: a mote is gone at the first and whole at the second
 local NARROW = 200 -- px; a card under this (a small phone) has no room for the step count beside the distance
 
 local player = Players.LocalPlayer
@@ -33,8 +36,10 @@ local distanceLabel: TextLabel? = nil
 local shownMetres = -1
 local narrow = false
 local folder: Folder? = nil
-local motes: { Part } = {}
+type Mote = { part: Part, glow: ImageLabel, tail: Trail, along: number }
+local motes: { Mote } = {}
 local pillar: Part? = nil
+local pillarBeam: Beam? = nil
 local targetStep = 0
 local FORGE = HubLayout.FORGE
 local FORGE_WAY = table.clone(CapitalLayout.LANES.toStreet) -- from the gatehouse, through the market gate, to the forge
@@ -46,6 +51,7 @@ for i = 2, #CapitalLayout.LANES.street do -- its first point is the last one of 
 end
 table.insert(FORGE_WAY, FORGE)
 local targetGround: Vector3? = nil
+local nextRay = 0
 
 local function step(): number
 	return Quest.clamp(player:GetAttribute("StoryStep"))
@@ -125,6 +131,7 @@ local function glowPart(size: Vector3, shape: Enum.PartType?): Part
 	return part
 end
 
+-- Each mote is an invisible anchor part drawn as a soft gold glow (a billboard) with a short trail behind it.
 local function buildLight()
 	local group = Instance.new("Folder")
 	group.Name = "GuidingLight"
@@ -132,14 +139,67 @@ local function buildLight()
 	for i = 1, MOTES do
 		local mote = glowPart(Vector3.new(0.7, 0.7, 0.7))
 		mote.Name = "Mote" .. i
+		local gui = Instance.new("BillboardGui")
+		gui.Size = UDim2.fromScale(GLOW_SIZE, GLOW_SIZE) -- studs
+		gui.LightInfluence = 0
+		gui.Parent = mote
+		local glow = Instance.new("ImageLabel")
+		glow.BackgroundTransparency = 1
+		glow.Size = UDim2.fromScale(1, 1)
+		glow.Image = SOFT
+		glow.ImageColor3 = Theme.GOLD
+		glow.ImageTransparency = 1
+		glow.Parent = gui
+		local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+		a0.Position, a1.Position = Vector3.new(0, 0.25, 0), Vector3.new(0, -0.25, 0)
+		a0.Parent, a1.Parent = mote, mote
+		local tail = Instance.new("Trail")
+		tail.Attachment0, tail.Attachment1 = a0, a1
+		tail.Lifetime = 0.35
+		tail.FaceCamera = true
+		tail.LightEmission = 1
+		tail.Color = ColorSequence.new(Theme.GOLD)
+		tail.Transparency =
+			NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		tail.Enabled = false
+		tail.Parent = mote
 		mote.Parent = group
-		motes[i] = mote
+		motes[i] = { part = mote, glow = glow, tail = tail, along = 0 }
 	end
-	local beam = glowPart(Vector3.new(1.2, PILLAR_HEIGHT, 1.2), Enum.PartType.Block)
-	beam.Name = "Pillar"
-	beam.Parent = group
-	pillar = beam
+	-- The pillar's anchor part stays invisible; a camera-facing beam with a soft image is what is drawn.
+	local anchor = glowPart(Vector3.new(1.2, PILLAR_HEIGHT, 1.2), Enum.PartType.Block)
+	anchor.Name = "Pillar"
+	local top, bottom = Instance.new("Attachment"), Instance.new("Attachment")
+	top.Position, bottom.Position = Vector3.new(0, PILLAR_HEIGHT / 2, 0), Vector3.new(0, -PILLAR_HEIGHT / 2, 0)
+	top.Parent, bottom.Parent = anchor, anchor
+	local beam = Instance.new("Beam")
+	beam.Attachment0, beam.Attachment1 = bottom, top
+	beam.Texture = SOFT
+	beam.TextureMode = Enum.TextureMode.Stretch
+	beam.FaceCamera = true
+	beam.Width0, beam.Width1 = 3, 3
+	beam.LightEmission = 1
+	beam.Color = ColorSequence.new(Theme.GOLD)
+	beam.Transparency = NumberSequence.new(0.8)
+	beam.Enabled = false
+	beam.Parent = anchor
+	anchor.Parent = group
+	pillar, pillarBeam = anchor, beam
 	folder = group
+end
+
+local lit = false -- the guiding light stands somewhere
+local pillarShade = -1
+
+local function hideLight()
+	lit = false
+	for _, m in motes do
+		m.glow.ImageTransparency = 1
+		m.tail.Enabled = false
+	end
+	if pillarBeam then
+		pillarBeam.Enabled = false
+	end
 end
 
 -- Ground under the target, found with a downward ray once the area has streamed in.
@@ -162,18 +222,18 @@ local function update()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local n = if player:GetAttribute("ForgeHint") then 0 else step() -- 0: a new player's first errand, the forge
 	local point = if n == 0 then FORGE else HubLayout.STORY[n]
+	if not point and not lit and shownMetres == -1 then
+		return -- the story is over and nothing is left to put out
+	end
 	if not folder or not root or not root:IsA("BasePart") or not point then
-		for _, part in motes do
-			part.Transparency = 1
-		end
-		if pillar then
-			pillar.Transparency = 1
-		end
+		hideLight()
 		showDistance(nil)
 		return
 	end
-	if targetStep ~= n or not targetGround then
+	-- once a second while the area is still streaming out of reach, not a 1,600-stud ray every frame
+	if targetStep ~= n or (not targetGround and os.clock() >= nextRay) then
 		targetStep = n
+		nextRay = os.clock() + 1
 		targetGround = groundAt(point)
 	end
 	local ground = targetGround or Vector3.new(point.X, root.Position.Y, point.Y)
@@ -181,12 +241,7 @@ local function update()
 	local dist = offset.Magnitude
 	showDistance(dist)
 	if dist < ARRIVED or CaveLayout.gloomAt(root.Position) > 0 then -- in a cave the straight way there is a wall
-		for _, part in motes do
-			part.Transparency = 1
-		end
-		if pillar then
-			pillar.Transparency = 1
-		end
+		hideLight()
 		return
 	end
 	local dir = offset.Unit
@@ -194,19 +249,34 @@ local function update()
 		local ahead = CapitalLayout.ahead(FORGE_WAY, Vector2.new(root.Position.X, root.Position.Z), REACH)
 		dir = Vector3.new(ahead.X - root.Position.X, 0, ahead.Y - root.Position.Z).Unit
 	end
+	lit = true
 	local side = Vector3.new(-dir.Z, 0, dir.X)
 	local t = os.clock()
+	local camPos = workspace.CurrentCamera.CFrame.Position
 	for i, mote in motes do
 		local along = (t * 7 + i * (REACH / MOTES)) % REACH
 		local d = math.min(along + 4, dist - ARRIVED)
 		local bob = math.sin(t * 2.2 + i * 1.7)
-		mote.Position = root.Position + dir * d + side * (bob * 1.6) + Vector3.new(0, 1.5 + bob * 0.9 + along * 0.02, 0)
+		local pos = root.Position + dir * d + side * (bob * 1.6) + Vector3.new(0, 1.5 + bob * 0.9 + along * 0.02, 0)
+		mote.part.Position = pos
 		local edge = math.min(along, REACH - along) / 8 -- fades in and out along its drift
-		mote.Transparency = 1 - math.clamp(edge, 0, 1) * 0.7
+		local near = math.clamp((pos - camPos).Magnitude, NEAR_GONE, NEAR_FULL) -- and out as it comes close to the camera
+		local alpha = math.clamp(edge, 0, 1) * 0.75 * (near - NEAR_GONE) / (NEAR_FULL - NEAR_GONE)
+		mote.glow.ImageTransparency = 1 - alpha
+		mote.tail.Enabled = alpha > 0.05 and along >= mote.along -- not across the jump back to the start of its drift
+		mote.along = along
 	end
-	if pillar then
+	if pillar and pillarBeam then
 		pillar.Position = ground + Vector3.new(0, PILLAR_HEIGHT / 2, 0)
-		pillar.Transparency = 0.85 + 0.1 * math.sin(t * 2) + (1 - math.clamp((dist - ARRIVED) / 30, 0, 1)) * 0.15
+		pillarBeam.Enabled = true
+		-- steps of 0.02: a new NumberSequence only when the pulse shows
+		local shade = math.floor(
+			(0.6 + 0.1 * math.sin(t * 2) + (1 - math.clamp((dist - ARRIVED) / 30, 0, 1)) * 0.3) * 50 + 0.5
+		) / 50
+		if shade ~= pillarShade then
+			pillarShade = shade
+			pillarBeam.Transparency = NumberSequence.new(shade)
+		end
 	end
 end
 

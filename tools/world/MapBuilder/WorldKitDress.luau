@@ -3,8 +3,9 @@
 -- Workspace.Map.OpenWorld.KitDress. ("trees") hero trees by kingdom (golden maples and ancient oaks in Dawn and
 -- Sylvana, ghost birches in Noctis, ember trees in Ashfall), boulders and Noctis crystal outcrops, only in clearings
 -- the foliage pass left open; ("roads") stone lanterns along every road, signposts at road ends and junctions, a
--- campfire rest stop halfway along each long road; ("ruins") broken arches around the ruin and seal-circle pads and
--- a well and up to six cottages in each village. Each mode clears and rebuilds its own folder; "trees a b" rebuilds rows a..b only.
+-- campfire rest stop halfway along each long road; ("ruins") broken arches around the ruin, seal-circle and old pads
+-- (the villages have their own builders). Each mode clears and rebuilds its own folder; "trees a b" rebuilds rows a..b
+-- only.
 -- Kit meshes do not collide: trees get an invisible Collision=true trunk box; rocks, crystals, arches and well rims
 -- switch on their own mesh collision.
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldKitDress", "trees", 1, 20)
@@ -38,8 +39,6 @@ local RUIN_PADS = {
 	"Catacombs",
 	"CrystalMineGate",
 }
-local VILLAGE_PADS = { "Millbrook", "Riverbend", "Pinehollow", "Ashford" }
-local HOUSES = { "HouseA", "HouseB", "HouseC", "HouseD" }
 local FIRE = Color3.fromRGB(255, 150, 70)
 local LANTERN_STEP = 140
 
@@ -360,7 +359,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 		for _, pad in W.PADS do
 			pads[pad.id] = pad
 		end
-		local arches, wells = 0, 0
+		local arches = 0
 		for i, id in RUIN_PADS do
 			local pad = pads[id]
 			local rng = Random.new(1300 + i)
@@ -380,78 +379,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 				end
 			end
 		end
-		-- off every graded road within r of (x, z)
-		local function offRoad(x: number, z: number, r: number): boolean
-			for k = 0, 8 do
-				local ang = k * math.pi / 4
-				local d = if k == 8 then 0 else r
-				local _, _, _, surf = H.sample(x + math.cos(ang) * d, z + math.sin(ang) * d)
-				if surf == H.S_ROAD then
-					return false
-				end
-			end
-			return true
-		end
-		for _, id in VILLAGE_PADS do
-			local pad = pads[id]
-			local placed = false
-			for r = 30, pad.r - 30, 15 do
-				for k = 0, 11 do
-					local ang = k * math.pi / 6 + r * 0.01
-					local x, z = pad.c.X + math.cos(ang) * r, pad.c.Y + math.sin(ang) * r
-					if offRoad(x, z, 18) then
-						local m = try(ruins, "BiomeWellHouse", x, z, 1.15, yawToward(x, z, pad.c), 2.5, 0.55)
-						if m then
-							glow(m, P.WARM, 16, 0.8, true)
-							wells += 1
-							placed = true
-							break
-						end
-					end
-				end
-				if placed then
-					break
-				end
-			end
-		end
-		-- up to six cottages on two rings round each village centre, doors toward it; one invisible box each so
-		-- players cannot walk into the walls
-		local houses = 0
-		for vi, id in VILLAGE_PADS do
-			local pad = pads[id]
-			local rng = Random.new(5101 + vi)
-			local made = 0
-			for k = 0, 23 do
-				if made >= 6 then
-					break
-				end
-				local ang = k * math.pi / 12 + vi
-				local r = pad.r * (if k % 2 == 0 then 0.55 else 0.75)
-				local x, z = pad.c.X + math.cos(ang) * r, pad.c.Y + math.sin(ang) * r
-				if offRoad(x, z, 30) then
-					local name = HOUSES[rng:NextInteger(1, #HOUSES)]
-					local s = rng:NextNumber(1, 1.2)
-					local yaw = yawToward(x, z, pad.c)
-					local m = try(ruins, name, x, z, s, yaw, 4, 0.5)
-					if m then
-						glow(m, P.WARM, 14, 0.7, true)
-						local e = extent(name) * s
-						local cf = m:GetBoundingBox()
-						local box = Instance.new("Part")
-						box.Name = "Collider"
-						box.Anchored, box.CanCollide, box.CanTouch, box.CastShadow = true, true, false, false
-						box.Transparency = 1
-						box.Size = V3(e.X * 0.85, e.Y * 0.55, e.Z * 0.85)
-						box.CFrame = CFrame.new(cf.X, m:GetPivot().Y + box.Size.Y / 2, cf.Z) * CFrame.Angles(0, yaw, 0)
-						box:SetAttribute("Collision", true)
-						box.Parent = m
-						made += 1
-						houses += 1
-					end
-				end
-			end
-		end
-		return `ruins: {arches} arches, {wells} village wells, {houses} cottages`
+		return `ruins: {arches} arches`
 	end
 
 	local out = {}

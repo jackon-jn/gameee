@@ -7,12 +7,25 @@ VisualDirection.ENV_DIFFUSE = 1 -- Lighting.EnvironmentDiffuseScale: shade picks
 VisualDirection.ENV_SPECULAR = 1 -- Lighting.EnvironmentSpecularScale: wet stone, metal and leaves catch the sky
 VisualDirection.AMBIENT_SCALE = 1 -- palette Ambient / OutdoorAmbient scale (0.7 left golden-hour shade near black)
 VisualDirection.SHADOW_SOFTNESS = 0.4 -- Lighting.ShadowSoftness: soft low-sun shadows on the meadow
+VisualDirection.GRASS = Color3.fromRGB(128, 158, 70) -- terrain grass; the place's own paint glows neon
+VisualDirection.DEFAULT_GRASS_SLOT = 2 -- the terrain material slot the map's Grass voxels sit in
+-- The eclipse: far towers sink toward (30, 10, 16) and grass in the red light reads toward (120, 44, 9) on screen. These
+-- are the haze and paint that aim there, not the screen colours themselves.
+VisualDirection.ECLIPSE_HAZE = Color3.fromRGB(48, 8, 12) -- Atmosphere.Color
+VisualDirection.ECLIPSE_DECAY = Color3.fromRGB(40, 4, 8) -- Atmosphere.Decay
+VisualDirection.ECLIPSE_GRASS = Color3.fromRGB(164, 112, 42) -- terrain grass while the eclipse is up
+-- the lime grass of the arrival view, a custom terrain slot on base Grass (tools/world/MapBuilder/ArrivalTerrain). A
+-- client that repaints Grass has to repaint this slot too.
+VisualDirection.ARRIVAL_GRASS = Color3.fromRGB(135, 184, 56)
+VisualDirection.ARRIVAL_GRASS_SLOT = 25
+-- the oasis bank on the sandstone plateau (tools/world/MapBuilder/Plateau), a Grass slot of its own in the same way
+VisualDirection.BANK_GRASS = Color3.fromRGB(96, 138, 58)
+VisualDirection.BANK_GRASS_SLOT = 27
 VisualDirection.HAZE_START = 180 -- Atmosphere.StartDistance: the haze begins past this many studs, so near grass stays vivid
 VisualDirection.BLOOM = { intensity = 0.35, size = 32, threshold = 1.6 } -- soft dreamy glow on sun-lit clouds and flames
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
 VisualDirection.GRADE_CONTRAST = 0.05 -- added to the palette contrast (0.18 crushed low-sun shadows to black)
 VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(52, 60, 66) -- Ambient / OutdoorAmbient never go below this: teal-slate, readable shade
-VisualDirection.GRASS_LENGTH = 0.85 -- Terrain.GrassLength: tall, swaying meadow grass
 VisualDirection.WIND = Vector3.new(9, 0, 5) -- workspace.GlobalWind: terrain grass, clouds and wind-drag particles sway with it
 VisualDirection.CULL_DISTANCE = 350 -- studs from the camera: god-rays and valley mist beyond this are switched off
 
@@ -60,17 +73,77 @@ export type Tier = {
 	weather: number,
 	sway: number,
 	fogRings: number,
+	flatWater: boolean, -- no waves and half the reflection
+	painted: boolean, -- the painted cloud panels round the horizon
+	cull: number?, -- studs: small scenery under CULL_TAGS fades out past this; nil keeps it all
+	blades: string, -- terrain grass blades (Terrain.Decoration): "all" | "pc" (not on a touch device) | "none"
+	farTrees: string, -- trees under FarCullPlants hide past TREE_CULL: "all" | "touch" (a touch device) | "none"
 }
 
 -- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate; weather scales
 -- rain, snow, splashes and realm particles; sway is how many foliage parts WindSway moves per step;
 -- fogRings is how many of VolumetricConfig.RINGS are drawn.
 VisualDirection.TIERS = {
-	Ultra = { godRays = "all", mist = true, dof = true, motes = 1, weather = 1, sway = 600, fogRings = 3 },
-	Balanced = { godRays = "half", mist = true, dof = false, motes = 0.5, weather = 0.6, sway = 350, fogRings = 2 },
-	Performance = { godRays = "none", mist = false, dof = false, motes = 0, weather = 0.28, sway = 150, fogRings = 0 },
+	Ultra = {
+		godRays = "all",
+		mist = true,
+		dof = true,
+		motes = 1,
+		weather = 1,
+		sway = 600,
+		fogRings = 3,
+		flatWater = false,
+		painted = true,
+		blades = "all",
+		farTrees = "none",
+	},
+	Balanced = {
+		godRays = "half",
+		mist = true,
+		dof = false,
+		motes = 0.5,
+		weather = 0.6,
+		sway = 350,
+		fogRings = 2,
+		flatWater = false,
+		painted = true,
+		cull = 400,
+		blades = "pc",
+		farTrees = "touch",
+	},
+	Performance = {
+		godRays = "none",
+		mist = false,
+		dof = false,
+		motes = 0,
+		weather = 0.28,
+		sway = 150,
+		fogRings = 0,
+		flatWater = true,
+		painted = false,
+		cull = 250,
+		blades = "none",
+		farTrees = "all",
+	},
 } :: { [string]: Tier }
 VisualDirection.TIER_ORDER = { "Ultra", "Balanced", "Performance" } -- best first
+
+-- Whether this device draws the grass blades: they are some 255k triangles from the arrival hill, and a phone has 500k.
+function VisualDirection.blades(tier: Tier, touch: boolean): boolean
+	return tier.blades == "all" or (tier.blades == "pc" and not touch)
+end
+-- The distance past which this device hides plant-folder trees; nil keeps them.
+function VisualDirection.treeCull(tier: Tier, touch: boolean): number?
+	local hide = tier.farTrees == "all" or (tier.farTrees == "touch" and touch)
+	return if hide then VisualDirection.TREE_CULL else nil
+end
+
+VisualDirection.TIER_NAMES = { Ultra = "High", Balanced = "Balanced", Performance = "Low" } -- as the player reads them
+
+VisualDirection.CULL_TAGS = { "FarCullPlants", "FarCull" } -- CollectionService tags whose small models may hide
+VisualDirection.CULL_SIZE = 20 -- studs: a model with a part larger than this (a tree, a house) is never hidden
+VisualDirection.CULL_FADE = 60 -- studs past the tier's `cull` over which a model fades out
+VisualDirection.TREE_CULL = 440 -- studs: where a tree starts to fade, so it is gone at 500
 
 VisualDirection.STEP_DOWN_FRAME = 1 / 45 -- mean frame time above this for STEP_DOWN_SECONDS drops a tier
 VisualDirection.STEP_DOWN_SECONDS = 3

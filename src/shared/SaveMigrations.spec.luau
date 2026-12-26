@@ -13,7 +13,7 @@ local function ids(list: { any }): { [string]: boolean }
 end
 
 return function()
-	assert(SaveMigrations.VERSION == 5, "four steps so far: saves are written as version 5")
+	assert(SaveMigrations.VERSION == 7, "six steps so far: saves are written as version 7")
 
 	-- The rename this step follows is the one WorldLayout has now.
 	local zones, stones = ids(WorldLayout.ZONES), ids(WorldLayout.WAYSTONES)
@@ -76,7 +76,7 @@ return function()
 	assert(not lockOf("Stormborn", 3), "a lock the player took off later stays off")
 
 	-- Missing and malformed keys do not stop a load.
-	assert(SaveMigrations.versionOf(SaveMigrations.migrate({})) == 5, "an empty save migrates")
+	assert(SaveMigrations.versionOf(SaveMigrations.migrate({})) == SaveMigrations.VERSION, "an empty save migrates")
 	local odd = SaveMigrations.migrate({
 		ZoneDiscovery = "junk",
 		Waystones = { Unlocked = 5 },
@@ -84,7 +84,10 @@ return function()
 		PlayerData = "junk",
 		Bloodline = { id = 7 },
 	})
-	assert(odd.ZoneDiscovery == "junk" and odd.PlayerData.version == 5, "malformed keys are left for their system")
+	assert(
+		odd.ZoneDiscovery == "junk" and odd.PlayerData.version == SaveMigrations.VERSION,
+		"malformed keys are left for their system"
+	)
 
 	-- Step 3 -> 4: face and outfit become eyes/mouth/mark and the six outfit picks; skin and hair stay.
 	local faces = {
@@ -138,7 +141,57 @@ return function()
 
 	-- 4 -> 5 only raises the version: the saved story step stays, and starts the new steps when it is 5.
 	local story = SaveMigrations.migrate({ PlayerData = { version = 4 }, StoryQuest = { step = 5 } })
-	assert(story.StoryQuest.step == 5 and story.PlayerData.version == 5, "the story step is kept")
+	assert(story.StoryQuest.step == 5 and story.PlayerData.version == SaveMigrations.VERSION, "the story step is kept")
+
+	-- 5 -> 6 only raises the version too: what a player owes and has locked stays as saved.
+	local owed = SaveMigrations.migrate({ PlayerData = { version = 5 }, Reputation = { score = -60, debt = 25 } })
+	assert(
+		owed.PlayerData.version == SaveMigrations.VERSION
+			and owed.Reputation.debt == 25
+			and owed.Reputation.score == -60,
+		"the debt is kept"
+	)
+
+	-- 6 -> 7 adds the skill tree, empty, and touches no other key of an old save.
+	local six = {
+		PlayerData = { version = 6 },
+		Inventory = { Gold = 340, Items = { Wood = 12 } },
+		MemoryBook = { entries = { { id = "zone:Hub", at = 5, note = "Aevrathos Spawn" } } },
+		Unknown = { kept = true },
+	}
+	local grown = SaveMigrations.migrate(six)
+	assert(#grown.SkillTree.taken == 0 and grown.SkillTree.freeUsed == false, "an old save starts with an empty tree")
+	assert(grown.PlayerData.version == 7, "and is version 7 now")
+	assert(grown.Inventory.Gold == 340 and grown.Inventory.Items.Wood == 12, "the gold and the items stay")
+	assert(#grown.MemoryBook.entries == 1 and grown.MemoryBook.entries[1].note == "Aevrathos Spawn", "the book stays")
+	assert(grown.Unknown.kept == true, "a key no step knows stays")
+	local keys = 0
+	for _ in grown do
+		keys += 1
+	end
+	assert(keys == 5, "one new key and no other")
+	assert((six :: any).SkillTree == nil and six.PlayerData.version == 6, "the loaded save itself is not changed")
+
+	-- A tree that is there already is repaired, and only the tree.
+	local function tree(taken: any): { string }
+		local save =
+			{ PlayerData = { version = 6 }, SkillTree = { taken = taken, freeUsed = true }, Herbs = { Known = {} } }
+		local fixed = SaveMigrations.migrate(save)
+		assert(fixed.SkillTree.freeUsed == true and fixed.Herbs.Known, "the used free reset and the other keys stay")
+		return fixed.SkillTree.taken
+	end
+	assert(table.concat(tree({ "mana_1", "ghost", "mana_3" }), ",") == "mana_1,mana_3", "unknown ids are dropped")
+	assert(table.concat(tree({ "parry_1", "parry_6" }), ",") == "parry_1", "so is a node no line leads to")
+	local many = {}
+	for _, branch in { "parry", "dodge", "ailment" } do
+		for n = 1, 6 do
+			table.insert(many, `{branch}_{n}`)
+		end
+	end
+	assert(#tree(many) == 12, "and everything past the twelfth")
+	assert(#tree("broken") == 0, "a malformed list is an empty one")
+	local whole = SaveMigrations.migrate({ PlayerData = { version = 6 }, SkillTree = 3 } :: any)
+	assert(#whole.SkillTree.taken == 0, "and so is a malformed key")
 
 	-- A new profile (the template carries the current version) is not migrated.
 	local fresh = { PlayerData = { version = SaveMigrations.VERSION }, ZoneDiscovery = { found = { "VolcanicManor" } } }
@@ -146,7 +199,7 @@ return function()
 	assert(fresh.ZoneDiscovery.found[1] == "VolcanicManor", "and no step ran on it")
 
 	-- A save this server cannot read is refused, not guessed at.
-	for _, version in { 6, 0, 1.5, 0 / 0 } do
+	for _, version in { SaveMigrations.VERSION + 1, 0, 1.5, 0 / 0 } do
 		assert(not pcall(SaveMigrations.migrate, { PlayerData = { version = version } }), `version {version} refused`)
 	end
 

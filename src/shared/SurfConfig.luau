@@ -18,6 +18,10 @@ local SurfConfig = {
 	TELEPORT_JUMP = 60, -- studs moved in one frame that ends a ride
 	PROBE_AHEAD = 6, -- studs looked ahead beyond speed * 0.25
 	BOARD_LIFT = 0.3, -- thickness of the board under the feet
+	FALLING = 20, -- studs per second downward: falling this fast, no ride starts
+	WATCH_SECONDS = 1, -- the server's check window for a surfer
+	LAG_STUDS = 30, -- extra travel allowed per window for late packets
+	BAN_SECONDS = 5, -- no new ride for this long after the server ends one
 }
 
 -- The sword on land (owner's sword-surf reference, 2026-12-21): speed only from the slope, a crash into a wall at
@@ -31,6 +35,7 @@ SurfConfig.SWORD = {
 	FALL_LINE_TURN = 0.5, -- radians per second the heading drifts downhill without input
 	STOP_SPEED = 4, -- below this for STOP_SECONDS the rider steps off
 	STOP_SECONDS = 1,
+	GRASS_LIFT = 1.2, -- studs higher over grass, so the long blades don't hide the sword
 	GROUND_REACH = 6, -- studs under the board within which the ground still holds it; farther is air
 	FOV_ADD = 14,
 	CRASH_SPEED = 40, -- studs per second into a wall: at or above this the rider crashes, below it the board stops
@@ -39,6 +44,7 @@ SurfConfig.SWORD = {
 	DAMAGE_MIN = 6,
 	DAMAGE_MAX = 25,
 	DAMAGE_PER_SPEED = 0.4, -- health per stud/s above CRASH_SPEED
+	WALL_X = -620, -- no sword from here east to the hub: the capital's west wall
 }
 
 -- Studs per second squared along a flat unit `heading` on ground with unit `normal`: positive downhill, negative uphill.
@@ -74,6 +80,10 @@ function SurfConfig.noSword(pos: Vector3): string?
 	if SurfConfig.inHub(pos) then
 		return "The hub is no place for sword riding"
 	end
+	local half = HubLayout.HALF
+	if pos.X >= SurfConfig.SWORD.WALL_X and pos.X < -half and math.abs(pos.Z) <= half then
+		return "The city wall is close: no sword riding here"
+	end
 	return if CaveLayout.gloomAt(pos) > 0 then "It is too narrow in here to ride a sword" else nil
 end
 
@@ -104,6 +114,12 @@ function SurfConfig.nextSpeed(speed: number, hasInput: boolean, dt: number): num
 		return math.min(SurfConfig.SPEED, speed + SurfConfig.ACCEL * dt)
 	end
 	return math.clamp(speed - SurfConfig.COAST * dt, 0, SurfConfig.SPEED)
+end
+
+-- True when a surfer moved `flat` studs in `dt` seconds, farther than the board and the lag allowance explain.
+function SurfConfig.tooFar(mode: string, flat: number, dt: number): boolean
+	local top = if mode == "Sword" then SurfConfig.SWORD.MAX_SPEED else SurfConfig.SPEED
+	return flat > top * 1.3 * dt + SurfConfig.LAG_STUDS
 end
 
 -- rideGap = root height minus the ride height over the sea surface.

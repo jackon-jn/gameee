@@ -4,7 +4,7 @@
 -- variant had before stay in its Old<Map> attributes so it can be put back. Run again safely: it only sets values.
 --   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("PbrMaps")
 
-type Maps = { c: number, n: number, r: number, m: number? }
+type Maps = { c: number, n: number, r: number, m: number?, tile: number? }
 
 -- Uploaded 2026-12-15 from C:\dev\references\cc0\textures (1K, OpenGL normals).
 local MAPS: { [string]: Maps } = {
@@ -39,7 +39,8 @@ local MAPS: { [string]: Maps } = {
 	Terrain_Grass = { c = 103116353222217, n = 81972432277747, r = 107669899721759 },
 	-- 2026-12-17: the Aev_PathEarth maps; forest_ground_04 read near-black under golden-hour shade.
 	Terrain_Ground = { c = 78912817594932, n = 76427819115538, r = 77582094350594 },
-	Terrain_Rock = { c = 126642431795921, n = 75980847163704, r = 99095555414890 },
+	-- the painted Cap_MossyCliff maps: the old rock photo was dark purple-brown under any tint
+	Terrain_Rock = { c = 89831144939851, n = 108553622063554, r = 112138916651554, tile = 28 },
 	-- Uploaded 2026-12-16: kingdom sets (roughness re-uploaded after fetch_pbr.py stopped clipping 16-bit greys to white).
 	Terrain_LeafyGrass = { c = 133884320664959, n = 102076762002734, r = 71810809468449 },
 	Terrain_Limestone = { c = 99636191368006, n = 130289576654796, r = 138855380876507 },
@@ -131,6 +132,11 @@ return function(_: any): string
 		variant.ColorMap = id(maps.c)
 		variant.NormalMap = id(maps.n)
 		variant.RoughnessMap = id(maps.r)
+		variant.StudsPerTile = maps.tile or variant.StudsPerTile
+		if name == "Terrain_Grass" then
+			-- the meadows showed the tile in rows from far; Organic turns the tiles against each other
+			variant.MaterialPattern = Enum.MaterialPattern.Organic
+		end
 		-- No metalness map means a non-metal surface.
 		variant.MetalnessMap = id(maps.m)
 		set += 1

@@ -1,12 +1,9 @@
 --!strict
 -- Frontier regions: Voronoi cells around seed points, which week each opens, and the distance to a locked border (docs/MVP-SPEC.md, Frontier).
--- Week 1 (2026-12-20): every mythic region is open; only the cyber east stays sealed until Week 2.
+-- Week 1: every mythic region is open, the Sunscar Plateau in the east included (2026-12-26, #243).
 local Frontier = {}
 
 Frontier.CURRENT_WEEK = 1
-Frontier.DEV_USER_IDS = { 373612493 }
-Frontier.DEV_GROUP_ID = 1084631941
-Frontier.DEV_MIN_RANK = 254
 Frontier.CHECK_PERIOD = 1 -- seconds between server position checks
 Frontier.WARN_DISTANCE = 150 -- studs from a locked border where the haze starts
 Frontier.BLOCKED_COOLDOWN = 3 -- seconds between Blocked messages to one player
@@ -56,11 +53,11 @@ Frontier.REGIONS = {
 	},
 	{
 		id = "cyber",
-		name = "The Glitch Frontier",
+		name = "The Sunscar Plateau",
 		seed = { x = 4200, z = 0 },
-		opensWeek = 2,
+		opensWeek = 1,
 		tint = Color3.fromRGB(90, 230, 255),
-		line = "Something is rewriting the east.",
+		line = "The sandstone road is not yet written.",
 	},
 	{
 		id = "noctis",

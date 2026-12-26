@@ -11,9 +11,12 @@ local UserInputService = game:GetService("UserInputService")
 
 local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
+local Net = require(ReplicatedStorage.Shared.Net)
 local PlayerSettings = require(ReplicatedStorage.Shared.PlayerSettings)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Icons = require(script.Parent.Parent.Icons)
 local MapArt = require(script.Parent.Parent.MapArt)
 local Settings = require(script.Parent.Parent.Settings)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
@@ -36,17 +39,20 @@ local HOLD_TO_ZOOM = 0.15 -- seconds Z must be held before zoom starts; a shorte
 local MARGIN = 12
 local CARD_WIDTH = 260
 local NAME_HEIGHT = 18
-local ROLE_MARK: { [string]: { letter: string, color: Color3 } } = {
-	Blacksmith = { letter = "B", color = Color3.fromRGB(224, 106, 60) },
-	Potions = { letter = "P", color = Color3.fromRGB(120, 200, 140) },
-	Inn = { letter = "I", color = Color3.fromRGB(220, 190, 130) },
-	BloodlineAltar = { letter = "A", color = Color3.fromRGB(190, 120, 220) },
-	Outpost = { letter = "O", color = Color3.fromRGB(150, 190, 230) },
-	Townsfolk = { letter = "!", color = Color3.fromRGB(232, 190, 92) }, -- a side-request giver (Townsfolk)
+-- What stands where: a picture in the role's colour. A side-request giver keeps "!", the usual quest mark.
+local ROLE_MARK: { [string]: { icon: string?, image: string?, hud: string?, color: Color3 } } = {
+	Blacksmith = { icon = "Blade", color = Color3.fromRGB(224, 106, 60) },
+	Potions = { icon = "HealingDraught", color = Color3.fromRGB(120, 200, 140) },
+	Inn = { icon = "HoneyBread", color = Color3.fromRGB(220, 190, 130) },
+	BloodlineAltar = { image = Icons.CHAPTER.Blood, color = Color3.fromRGB(190, 120, 220) },
+	Outpost = { icon = "Defense", color = Color3.fromRGB(150, 190, 230) },
+	Townsfolk = { color = Color3.fromRGB(232, 190, 92) },
+	Board = { hud = "Scroll", color = Color3.fromRGB(232, 190, 92) }, -- a request board
 }
 
 local player = Players.LocalPlayer
 local SHORT_WINDOW = 700 -- px: below this height the full-size map would reach down to the skills
+local PHONE_SHARE = 0.28
 
 local Minimap = {}
 
@@ -64,7 +70,10 @@ local regionLabel: TextLabel
 local unlockedStones: { [string]: boolean } = {}
 local npcMarks: { [BasePart]: Frame } = {}
 local landmarkMarks: { [BasePart]: Frame } = {}
-local touchMode = false
+local boardMarks: { [BasePart]: Frame } = {}
+local keeperMarks: { { mark: Frame, at: Vector2 } } = {} -- the villages' sellers of first-aid kits
+local huntAt: Vector2? = nil -- the place of the running hunt (Journal.Data's hunt row); nil without one
+local huntDot: Frame
 local holder: Frame
 local clip: CanvasGroup
 local rim: Frame
@@ -73,7 +82,6 @@ local arrow: ImageLabel
 local beaconDot: ImageLabel
 local pinMarks: { { mark: ImageLabel, x: number, z: number } } = {}
 local tapButton: TextButton
-local beaconButton: TextButton
 local stoneDots: { { id: string, dot: ImageLabel, x: number, z: number } } = {}
 local lairMarks: { { id: string, mark: ImageLabel, check: Frame, x: number, z: number } } = {}
 local guideRing: ImageLabel
@@ -86,16 +94,57 @@ function Minimap.beacon(): Vector3?
 	return beaconAt
 end
 
+-- The hunted beast's place, for both maps. Nil while the beacon stands on it (a rally there): one mark, not two.
+function Minimap.hunt(): Vector2?
+	local at, beacon = huntAt, beaconAt
+	if at and beacon and (Vector2.new(beacon.X, beacon.Z) - at).Magnitude < 1 then
+		return nil
+	end
+	return at
+end
+
+function Minimap.huntArt(size: number): Frame
+	local mark = Instance.new("Frame")
+	mark.Name = "Hunt"
+	mark.Size = UDim2.fromOffset(size, size)
+	mark.BackgroundColor3 = Theme.INK
+	mark.BorderSizePixel = 0
+	Theme.corner(mark, size)
+	Theme.stroke(mark, Theme.EMBER, 2, 0)
+	Icons.image(mark, Icons.GOLEM, Theme.EMBER)
+	return mark
+end
+
+local function readHunt(raw: any)
+	if type(raw) ~= "table" or type(raw.side) ~= "table" then
+		return
+	end
+	huntAt = nil
+	for _, row in raw.side do
+		if type(row) == "table" and row.key == "side:hunt" then
+			for _, site in WorldLayout.WILD_SITES do
+				if site.id == row.site then
+					huntAt = site.at
+				end
+			end
+		end
+	end
+end
+
 -- Fires after the map changes size (setting, input type, zoom).
 Minimap.resized = resizedEvent.Event
 
 -- Unzoomed diameter in px: the MinimapSize setting, smaller on touch screens and in a short window.
 function Minimap.size(): number
 	local size = Settings.get("MinimapSize")
-	local short = workspace.CurrentCamera.ViewportSize.Y < SHORT_WINDOW
-	return if short or UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		then math.round(size * PlayerSettings.TOUCH_SCALE)
-		else size
+	local view = workspace.CurrentCamera.ViewportSize
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	if view.Y < SHORT_WINDOW or touch then
+		size = math.round(size * PlayerSettings.TOUCH_SCALE)
+	end
+	-- a phone gives the map at most this share of its height
+	local phone = touch and math.min(view.X, view.Y) <= 500
+	return if phone then math.min(size, math.floor(view.Y * PHONE_SHARE)) else size
 end
 
 -- Top edge of the map: MARGIN under the Roblox top bar (its screen uses CoreUISafeInsets with the top-bar inset).
@@ -120,6 +169,16 @@ function Minimap.cardSpan(screenWidth: number): (number, number)
 	end
 	local x = MARGIN + Minimap.size() + 10
 	return x, math.clamp(screenWidth - x - Minimap.menuInset() - 2 * 44 - 14, 150, CARD_WIDTH) -- clear of the menu row
+end
+
+-- A one-line message on a phone: the centre x and width of the gap between the map and the menu row, so it covers
+-- neither. nil where the map is on the right and the screen's middle is free.
+function Minimap.lineSpan(screenWidth: number): (number?, number)
+	if onRight() then
+		return nil, 0
+	end
+	local x, width = Minimap.cardSpan(screenWidth)
+	return x + width / 2, width
 end
 
 -- Where a small card tied to the map goes (anchor, position): left of the map's foot, or on its foot on a phone.
@@ -161,7 +220,6 @@ local function dot(size: number, color: Color3): Frame
 end
 
 local function resize()
-	touchMode = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local size = Minimap.size()
 	if zoomed then
 		size = math.max(size, math.min(size * ZOOM, workspace.CurrentCamera.ViewportSize.Y * ZOOM_MAX))
@@ -175,9 +233,10 @@ local function resize()
 	-- on the right side the time badge sits on the map's lower rim, with the region's name under it
 	local centre = inset + (if right then -size / 2 else size / 2)
 	regionLabel.Position = UDim2.new(side, centre, 0, MARGIN + size + (if right then Banners.CHIP_UNDER else 6))
+	-- beside a phone's map the quest card and the Chronicler start 10 px off it, and the screen's edge is as near
+	regionLabel.Size = UDim2.fromOffset(if right then 200 else size + 16, NAME_HEIGHT)
+	regionLabel.TextScaled = not right -- a long region name shrinks instead of being cut
 	Banners.placeTime(centre, if right then MARGIN + size else nil)
-	beaconButton.Visible = touchMode
-	beaconButton.Position = Theme.touchRowPosition(3)
 	resizedEvent:Fire()
 end
 
@@ -198,7 +257,7 @@ local function build()
 	clip.Size = UDim2.fromScale(1, 1)
 	clip.BackgroundColor3 = Theme.INK
 	clip.BorderSizePixel = 0
-	Theme.stroke(clip, Theme.GOLD, 3, 0)
+	Theme.stroke(clip, Theme.INK, 2, 0.2)
 	Theme.corner(clip).CornerRadius = UDim.new(0.5, 0) -- a circle at any size
 	clip.Parent = holder
 
@@ -246,6 +305,11 @@ local function build()
 			{ id = "mini:" .. lair.id, mark = mark, check = check, x = lair.home.X, z = lair.home.Y }
 		)
 	end
+	huntDot = Minimap.huntArt(20)
+	huntDot.AnchorPoint = Vector2.new(0.5, 0.5)
+	huntDot.ZIndex = 3
+	huntDot.Visible = false
+	huntDot.Parent = clip
 	beaconDot = MapArt.image(clip, "ring", 24)
 	beaconDot.ZIndex = 4
 	beaconDot.Visible = false
@@ -268,7 +332,7 @@ local function build()
 	rim.BackgroundTransparency = 1
 	rim.ZIndex = 6
 	Theme.corner(rim).CornerRadius = UDim.new(0.5, 0)
-	Theme.stroke(rim, Theme.GOLD, 1, 0.35) -- thin inner gold line inside the thick outer one: an engraved bezel
+	Theme.stroke(rim, Theme.EDGE, 1, Theme.EDGE_ALPHA) -- thin inner line inside the thick outer one: an engraved bezel
 	rim.Parent = holder
 	local outer = Instance.new("Frame")
 	outer.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -287,7 +351,7 @@ local function build()
 	plate.BackgroundColor3 = Theme.INK
 	plate.Rotation = 45
 	plate.ZIndex = 7
-	Theme.stroke(plate, Theme.GOLD, 1.5, 0)
+	Theme.stroke(plate, Theme.EDGE, 1.5, 0)
 	plate.Parent = holder
 	local north =
 		Theme.label(holder, "N", { size = 13, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })
@@ -318,11 +382,6 @@ local function build()
 	)
 	regionLabel.AnchorPoint = Vector2.new(0.5, 0)
 	regionLabel.Size = UDim2.fromOffset(200, NAME_HEIGHT)
-	regionLabel.TextStrokeColor3 = Theme.INK -- readable over bright sky
-	regionLabel.TextStrokeTransparency = 0
-
-	local buttonScreen = Theme.screen("BeaconButton", 4)
-	beaconButton = Theme.touchButton(buttonScreen, "Beacon", "Pin")
 end
 
 local function placeBeacon(pos: Vector3, look: BeaconMark.Look?)
@@ -414,7 +473,7 @@ function Minimap.setBeacon(x: number?, z: number?, look: BeaconMark.Look?)
 	end
 end
 
-local function dropBeacon()
+function Minimap.dropBeacon()
 	local root = rootPart()
 	if not root or root.Position.Y > ISLAND_Y then
 		return
@@ -480,18 +539,35 @@ local function redraw()
 		local at = part.Position
 		mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Z - p.Z) / STUDS_PER_PX)
 	end
+	for part, mark in boardMarks do
+		local at = part.Position
+		mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Z - p.Z) / STUDS_PER_PX)
+	end
+	for _, entry in keeperMarks do
+		local at = entry.at
+		entry.mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Y - p.Z) / STUDS_PER_PX)
+	end
 	for part, mark in landmarkMarks do
 		local at = part.Position
 		mark.Position = UDim2.new(0.5, (at.X - p.X) / STUDS_PER_PX, 0.5, (at.Z - p.Z) / STUDS_PER_PX)
 	end
-	beaconDot.Visible = beaconAt ~= nil
-	if beaconAt then
-		local offset = Vector2.new(beaconAt.X - p.X, beaconAt.Z - p.Z) / STUDS_PER_PX
+	-- far away, the beacon and the hunt are pinned to the rim, pointing the way
+	local function pin(mark: GuiObject, x: number, z: number)
+		local offset = Vector2.new(x - p.X, z - p.Z) / STUDS_PER_PX
 		local edge = holder.AbsoluteSize.X / 2 - 12
-		if offset.Magnitude > edge then -- far away: pin it to the rim, pointing the way
+		if offset.Magnitude > edge then
 			offset = offset.Unit * edge
 		end
-		beaconDot.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+		mark.Position = UDim2.new(0.5, offset.X, 0.5, offset.Y)
+	end
+	beaconDot.Visible = beaconAt ~= nil
+	if beaconAt then
+		pin(beaconDot, beaconAt.X, beaconAt.Z)
+	end
+	local hunt = Minimap.hunt()
+	huntDot.Visible = hunt ~= nil
+	if hunt then
+		pin(huntDot, hunt.X, hunt.Y)
 	end
 	local look = workspace.CurrentCamera.CFrame.LookVector
 	arrow.Rotation = math.deg(math.atan2(look.X, -look.Z))
@@ -535,7 +611,7 @@ local function makeInput()
 	end)
 	action("DropBeacon", Enum.KeyCode.N, Enum.KeyCode.DPadDown).Pressed:Connect(function()
 		if UserInputService:GetFocusedTextBox() == nil then
-			dropBeacon()
+			Minimap.dropBeacon()
 		end
 	end)
 	context.Parent = ReplicatedStorage
@@ -574,19 +650,36 @@ local function updateGuide()
 	end
 end
 
+local function roleMark(info: typeof(ROLE_MARK.Board)): Frame
+	local mark = dot(18, Theme.INK)
+	Theme.stroke(mark, info.color, 1, 0)
+	if info.icon or info.image or info.hud then
+		local art = Icons.image(mark, info.image or "", info.color)
+		art.ZIndex = 4
+		if info.icon then
+			Icons.setBag(art, info.icon)
+		elseif info.hud then
+			Icons.setHud(art, info.hud)
+		end
+	else
+		local bang =
+			Theme.label(mark, "!", { size = 14, bold = true, color = info.color, alignX = Enum.TextXAlignment.Center })
+		bang.Size = UDim2.fromScale(1, 1)
+		bang.ZIndex = 4
+	end
+	return mark
+end
+
 local function addNpc(part: BasePart)
 	local role = part:GetAttribute("Role")
 	local info = if type(role) == "string" then ROLE_MARK[role] else nil
-	local mark = dot(14, if info then info.color else Theme.MUTED)
-	local letter = Theme.label(
-		mark,
-		if info then info.letter else "?",
-		{ size = 10, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center }
-	)
-	letter.TextStrokeTransparency = 1
-	letter.Size = UDim2.fromScale(1, 1)
-	letter.ZIndex = 4
-	npcMarks[part] = mark
+	npcMarks[part] = if info then roleMark(info) else dot(8, Theme.MUTED)
+end
+
+local function addBoard(part: BasePart)
+	if part:GetAttribute("Page") == "QuestBoard" then
+		boardMarks[part] = roleMark(ROLE_MARK.Board)
+	end
 end
 
 local function addLandmark(part: BasePart)
@@ -614,6 +707,10 @@ function Minimap.start()
 	player:GetAttributeChangedSignal("Zone"):Connect(showRegion)
 	player:GetAttributeChangedSignal("WaystonesUnlocked"):Connect(updateLandmarks)
 	updateLandmarks()
+	task.spawn(function()
+		Net.onClient("Journal.Data", readHunt) -- waits for the server's remote
+		Net.fireServer("Journal.Open") -- a hunt saved from before is on the map from the start
+	end)
 	MemoryBook.onChanged(updateLairs)
 	updateLairs()
 	player:GetAttributeChangedSignal("MapPins"):Connect(updatePins)
@@ -621,12 +718,17 @@ function Minimap.start()
 	TaggedSet.watch("NPC_Anchor", addNpc, function(part)
 		dropMark(npcMarks, part)
 	end)
+	TaggedSet.watch("Readable", addBoard, function(part)
+		dropMark(boardMarks, part)
+	end)
+	for _, village in Villages do
+		table.insert(keeperMarks, { mark = roleMark(ROLE_MARK.Potions), at = village.stalls[1] })
+	end
 	TaggedSet.watch("VistaLandmark", addLandmark, function(part)
 		dropMark(landmarkMarks, part)
 	end)
 	makeInput()
 	resize()
-	beaconButton.Activated:Connect(dropBeacon)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(resize)
 	Settings.changed:Connect(function(key)
 		if key == "MinimapSize" then

@@ -9,7 +9,16 @@
 -- than the copy and hide it. A ViewportFrame inside a BillboardGui draws nothing, so the copy is built from plain
 -- Frames; a flank is a Frame cut along its diagonal by a hard-edged UIGradient. A BillboardGui faces the screen, not
 -- the eye, so a copy far off to one side is drawn huge and can reach into view while its model is out of it: cull
--- shows a copy only while its model is in view, and its hill only while the hill's outline is.
+-- shows a copy only while its model is in view, and its hill only while the hill's outline is. The landmark that
+-- carries a floating one (the Book Tower, under its cloud) is one tapered outline with a darker foot, tinted with the
+-- sky's haze, instead of a Frame per part; only its Neon accents and the parts with a SkylineOwn attribute (its bands,
+-- upper shaft and cloud collar; the number is their ZIndex) keep their own. A model whose Impostor holds only such
+-- parts (the rest of that shaft) has no outline, just those. A tree (its Impostor holds LobeClump
+-- parts) gets the same treatment for its wood: trunk and roots are one outline tapering in four steps with a wedge at each side of
+-- the foot, each limb a thin bar from it, and each leaf lobe three overlapping ellipses in two golds (light above,
+-- darker below). The engine hazes all of it, so a tree's copy is brighter and less tinted than a tower's. With the sun
+-- low a tree's real Neon leaf meshes are toned towards the haze too, or they glow brighter than the sky; high in the
+-- sky they are only darkened, or their bloom washes the gold out to white.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
@@ -34,6 +43,26 @@ local HIDE_RADII = 1.5 -- nearer than this the outlines stop matching the model;
 local MOVE_STUDS = 2 -- outlines are recomputed after the camera moves this far (at least; grows with distance)
 local MOVE_SHARE = 0.03 -- ...or this share of the camera-to-impostor distance
 local LIGHT_STEP = 0.01 -- recolour only when the outdoor ambient moved more than this in a channel
+local TAPER_WAIST = 0.62 -- where the tower's outline starts to flare, as a share of its height from the top
+local TAPER_WAIST_WIDTH = 1.25 -- its width there, times the top's
+local TAPER_FOOT_WIDTH = 0.9 -- its width at the foot, as a share of all its parts' width
+local TAPER_HAZE = 0.6 -- share of the sky's haze colour in the tapered copy
+local TAPER_FOOT_SHADE = 0.6 -- the lower slope's colour, as a share of the upper one's
+-- a tree outline's half-width at each quarter of its height, top to foot, times the trunk's
+local TREE_WIDTHS = { 0.44, 0.65, 0.9, 1.3, 2 }
+local TREE_ROOT = 3.4 -- how far out a root wedge reaches, times the trunk's half-width
+local TREE_HAZE = 0.2 -- share of the haze colour in a tree's wood
+local TREE_BRIGHTNESS = 2.5 -- the most its copy is brightened; more washes the gold out to beige
+local CROWN_LIGHT = Color3.fromRGB(245, 195, 10)
+local CROWN_DARK = Color3.fromRGB(185, 135, 0)
+-- a lobe's three ellipses, as shares of its box (left, top, width, height): two darker below, then the light one,
+-- which domes above the box so the lobe reads as a clump from far off, not as a flat disc
+local CROWN_BLOBS = { { 0, 0.2, 0.62, 0.8 }, { 0.38, 0.2, 0.62, 0.8 }, { 0.18, -0.35, 0.64, 1 } }
+local LEAF_HAZE = 0.4 -- with the sun low, share of the haze colour in a tree's real Neon leaves
+local LEAF_DIM = 0.25 -- ...and then this share towards black
+local LEAF_NOON_DIM = 0.35 -- the share towards black by day (9 to 15 h): bright Neon blooms white
+local LEAF_SCAN_SECONDS = 3 -- how often a tree is searched for leaf meshes that arrived since
+local CIRCLE = "rbxasset://textures/whiteCircle.png" -- ships with the engine; stretched into an ellipse
 
 -- Transparent before the middle, opaque after it: with the gradient turned across the frame's diagonal, the frame
 -- keeps one triangle.
@@ -46,10 +75,14 @@ local CUT = NumberSequence.new({
 
 type Piece = {
 	part: BasePart,
-	frames: { Frame }, -- one, or a peak's left and right flank
+	frames: { GuiObject }, -- one, a peak's left and right flank, or a leaf lobe's three ellipses
 	layer: number, -- a peak's Peak attribute (1 rock, 2 snow cap), 0 for any other part
 	spread: number, -- a peak's flank run per unit down
-	round: boolean, -- a ball or sphere mesh: framed by its ellipse's box, drawn with fully rounded corners (a stadium)
+	own: boolean, -- a tapered copy's part with a SkylineOwn attribute: no part of the outline's shape or bounds
+	band: boolean, -- a tapered copy's flat upright disc: a bar as thick as its rim
+	-- a ball or sphere mesh: framed by its ellipse's box, drawn with fully rounded corners (a stadium); or a tapered
+	-- copy's upright drum, whose box of corners would be up to 1.4x too wide, seen from a diagonal
+	round: boolean,
 }
 
 -- A trapezoid: a middle rectangle with a flank on each side.
@@ -59,15 +92,29 @@ type Slope = {
 	right: Frame,
 }
 
+-- The tapered outline: two slopes, and the colour of the part that tops the tower (a tree: of its trunk).
+type Taper = {
+	slopes: { Slope }, -- top to foot: two for a tower, four for a tree, none for a model of SkylineOwn parts only
+	roots: { Frame }, -- a tree's two wedges, left and right
+	colour: Color3,
+}
+
 type Impostor = {
 	centre: Vector3,
 	radius: number,
 	foot: number, -- world height of the model's lowest point
 	snowy: boolean,
 	floating: boolean, -- nothing holds it up, so no hill is drawn under it
+	aloft: boolean, -- SkylineOwn parts only, high over the ground: the copy hides by the distance along the ground
 	anchor: Part,
 	gui: BillboardGui,
 	pieces: { Piece },
+	taper: Taper?,
+	tree: boolean, -- its taper is a trunk, shaped from the parts that have no frame of their own
+	model: Model,
+	leaves: { [MeshPart]: Color3 }, -- a tree's real Neon meshes and their own colours
+	nextScan: number, -- os.clock of the next search for more of them
+	toned: { low: number, dim: number, haze: Color3 }?, -- what the leaves and crowns were last painted with
 	peaked: boolean, -- its pieces are peaks, layered by distance from the camera
 	hill: Slope,
 	snow: Slope,
@@ -154,14 +201,25 @@ local function ellipseOutline(part: BasePart, view: CFrame, scale: number): (num
 	return u - du, v - dv, u + du, v + dv
 end
 
-local function place(frame: Frame, minU: number, minV: number, maxU: number, maxV: number)
+-- A flat upright disc's rim as a bar. The box of its corners would be as tall as the disc is wide, seen from below:
+-- the tower's gold rings were a gold block.
+local function bandOutline(part: BasePart, view: CFrame, scale: number): (number, number, number, number)
+	local half = part.Size / 2 -- a cylinder's axis is its X
+	local point = view:PointToObjectSpace(part.Position)
+	local depth = -point.Z
+	local u, v = 0.5 + scale * point.X / depth, 0.5 - scale * point.Y / depth
+	local du, dv = scale * half.Y / depth, scale * half.X * view.UpVector.Y / depth
+	return u - du, v - dv, u + du, v + dv
+end
+
+local function place(frame: GuiObject, minU: number, minV: number, maxU: number, maxV: number)
 	frame.Position = UDim2.fromScale(minU, minV)
 	frame.Size = UDim2.fromScale(maxU - minU, maxV - minV)
 end
 
 -- Keeps the part of the rectangle below its diagonal from the outer foot to the inner top. UIGradient turns in
 -- screen pixels about the frame's centre, and the billboard is square, so u and v are the same size on screen.
-local function placeFlank(frame: Frame, minU: number, minV: number, maxU: number, maxV: number, outerLeft: boolean)
+local function placeFlank(frame: GuiObject, minU: number, minV: number, maxU: number, maxV: number, outerLeft: boolean)
 	place(frame, minU, minV, maxU, maxV)
 	local angle = math.deg(math.atan2(maxU - minU, maxV - minV))
 	local gradient = frame:FindFirstChildOfClass("UIGradient") :: UIGradient
@@ -180,6 +238,21 @@ local function placeSlope(
 	place(slope.middle, middle - topHalf, top, middle + topHalf, bottom)
 	placeFlank(slope.left, middle - bottomHalf, top, middle - topHalf, bottom, true)
 	placeFlank(slope.right, middle + topHalf, top, middle + bottomHalf, bottom, false)
+end
+
+-- A tree's limb, as one bar turned along the part's long (Z) axis. The billboard is square, so screen angles hold.
+local function placeBar(frame: GuiObject, part: BasePart, view: CFrame, scale: number)
+	local function project(at: Vector3): Vector2
+		local point = view:PointToObjectSpace(at)
+		return Vector2.new(0.5 + scale * point.X / -point.Z, 0.5 - scale * point.Y / -point.Z)
+	end
+	local half = part.CFrame.LookVector * part.Size.Z / 2
+	local from, to = project(part.Position - half), project(part.Position + half)
+	local length = (to - from).Magnitude
+	local width = scale * part.Size.X / -view:PointToObjectSpace(part.Position).Z
+	local middle = (from + to) / 2
+	place(frame, middle.X - length / 2, middle.Y - width / 2, middle.X + length / 2, middle.Y + width / 2)
+	frame.Rotation = math.deg(math.atan2(to.Y - from.Y, to.X - from.X))
 end
 
 local function showSlope(slope: Slope, visible: boolean)
@@ -211,18 +284,76 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 		end
 	end
 	local left, top, right, bottom = math.huge, math.huge, -math.huge, -math.huge
+	local crownLeft, crownTop, crownRight = 0, math.huge, 0
+	local trunkTop, rootTop, trunkFoot, trunkMiddle, trunkHalf = math.huge, math.huge, -math.huge, 0, 0
 	for _, piece in impostor.pieces do
-		local shape: typeof(outline) = if piece.round then ellipseOutline else outline
+		local name = piece.part.Name
+		-- a trunk cylinder's cross-section is round, so the ellipse gives its true width; the corner box would not
+		local trunk = impostor.tree and string.match(name, "^Trunk") ~= nil
+		local shape: typeof(outline) = if piece.round or trunk
+			then ellipseOutline
+			elseif piece.band then bandOutline
+			else outline
 		local minU, minV, maxU, maxV = shape(piece.part, view, scale)
-		if #piece.frames == 2 then
+		if #piece.frames == 3 then
+			local width, height = maxU - minU, maxV - minV
+			for index, frame in piece.frames do
+				local blob = CROWN_BLOBS[index]
+				local u, v = minU + blob[1] * width, minV + blob[2] * height
+				place(frame, u, v, u + blob[3] * width, v + blob[4] * height)
+			end
+		elseif #piece.frames == 2 then
 			local middle, spread = (minU + maxU) / 2, (maxV - minV) * piece.spread
 			placeFlank(piece.frames[1], middle - spread, minV, middle, maxV, true)
 			placeFlank(piece.frames[2], middle, minV, middle + spread, maxV, false)
-		else
+		elseif impostor.tree and string.match(name, "^Limb") then
+			placeBar(piece.frames[1], piece.part, view, scale)
+		elseif piece.frames[1] then
 			place(piece.frames[1], minU, minV, maxU, maxV)
+		end
+		if piece.own then
+			continue
+		end
+		local taper = impostor.taper
+		if impostor.tree then
+			if taper and #piece.frames == 0 then
+				if string.match(name, "^RootArch") then
+					rootTop = math.min(rootTop, minV)
+				else
+					trunkTop = math.min(trunkTop, minV)
+				end
+				trunkFoot = math.max(trunkFoot, maxV)
+				if trunk and (maxU - minU) / 2 > trunkHalf then
+					trunkHalf, trunkMiddle = (maxU - minU) / 2, (minU + maxU) / 2
+					taper.colour = piece.part.Color
+				end
+			end
+		elseif taper and minV < crownTop then
+			crownLeft, crownTop, crownRight = minU, minV, maxU
+			taper.colour = piece.part.Color
 		end
 		left, top, right, bottom =
 			math.min(left, minU), math.min(top, minV), math.max(right, maxU), math.max(bottom, maxV)
+	end
+	local taper = impostor.taper
+	if taper and impostor.tree then
+		local step = (trunkFoot - trunkTop) / #taper.slopes
+		for index, slope in taper.slopes do
+			local y = trunkTop + step * (index - 1)
+			local topHalf, bottomHalf = trunkHalf * TREE_WIDTHS[index], trunkHalf * TREE_WIDTHS[index + 1]
+			placeSlope(slope, trunkMiddle, y, y + step, topHalf, bottomHalf)
+		end
+		local rootHeight = math.min(rootTop, trunkFoot)
+		local out, inner = trunkHalf * TREE_ROOT, trunkHalf * TREE_WIDTHS[#taper.slopes] -- starts inside the trunk
+		placeFlank(taper.roots[1], trunkMiddle - out, rootHeight, trunkMiddle - inner, trunkFoot, true)
+		placeFlank(taper.roots[2], trunkMiddle + inner, rootHeight, trunkMiddle + out, trunkFoot, false)
+	elseif taper and taper.slopes[1] then
+		local middle, topHalf = (crownLeft + crownRight) / 2, (crownRight - crownLeft) / 2
+		local waist = crownTop + (bottom - crownTop) * TAPER_WAIST
+		local waistHalf = topHalf * TAPER_WAIST_WIDTH
+		placeSlope(taper.slopes[1], middle, crownTop, waist, topHalf, waistHalf)
+		local footHalf = math.max((right - left) / 2 * TAPER_FOOT_WIDTH, waistHalf)
+		placeSlope(taper.slopes[2], middle, waist, bottom, waistHalf, footHalf)
 	end
 	-- Hill: from the model's foot down to sea level GROUND_STUDS out, widening, so no sky shows between it and the
 	-- farthest terrain low quality still draws. That nearer terrain hides the rest of the hill.
@@ -255,6 +386,15 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 	placeSlope(impostor.snow, middle, bottom, snowBottom, topHalf, topHalf + widen * (snowBottom - bottom))
 end
 
+-- A crown is a picture of a circle, everything else a plain Frame.
+local function paint(object: GuiObject, colour: Color3)
+	if object:IsA("ImageLabel") then
+		object.ImageColor3 = colour
+	else
+		object.BackgroundColor3 = colour
+	end
+end
+
 local function shade(colour: Color3, light: Color3, gain: number): Color3
 	return Color3.new(
 		math.min(1, colour.R * light.R * LIGHT * gain),
@@ -271,25 +411,37 @@ end
 
 -- The bounds of the hidden greybox in a kit-mesh landmark's Impostor folder, so a tall beacon beam beside it does not
 -- inflate the radius (and with it the distance inside which the copy hides); the whole model when it has none.
-local function bounds(model: Model): (CFrame, Vector3)
+-- SkylineOwn parts don't count either: they are drawn past the billboard's edge, which doesn't clip. The third value is
+-- true for an Impostor of nothing else (the Book Tower's shaft between its drum and the cloud): those bound themselves.
+local function bounds(model: Model): (CFrame, Vector3, boolean)
 	local source = model:FindFirstChild("Impostor")
-	local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
-	local parts: { Instance } = if source then source:GetDescendants() else {}
-	for _, part in parts do
-		if part:IsA("BasePart") then
-			local h, r = drawnSize(part) / 2, part.CFrame
-			local e = Vector3.new(
-				math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z,
-				math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z,
-				math.abs(r.XVector.Z) * h.X + math.abs(r.YVector.Z) * h.Y + math.abs(r.ZVector.Z) * h.Z
-			)
-			lo, hi = lo:Min(r.Position - e), hi:Max(r.Position + e)
+	if source then
+		for _, own in { false, true } do
+			local lo, hi = Vector3.one * math.huge, -Vector3.one * math.huge
+			for _, part in source:GetDescendants() do
+				if part:IsA("BasePart") and (own or not part:GetAttribute("SkylineOwn")) then
+					local h, r = drawnSize(part) / 2, part.CFrame
+					local e = Vector3.new(
+						math.abs(r.XVector.X) * h.X + math.abs(r.YVector.X) * h.Y + math.abs(r.ZVector.X) * h.Z,
+						math.abs(r.XVector.Y) * h.X + math.abs(r.YVector.Y) * h.Y + math.abs(r.ZVector.Y) * h.Z,
+						math.abs(r.XVector.Z) * h.X + math.abs(r.YVector.Z) * h.Y + math.abs(r.ZVector.Z) * h.Z
+					)
+					lo, hi = lo:Min(r.Position - e), hi:Max(r.Position + e)
+				end
+			end
+			if lo.X <= hi.X then
+				return CFrame.new((lo + hi) / 2), hi - lo, own
+			end
 		end
 	end
-	if lo.X > hi.X then
-		return model:GetBoundingBox()
-	end
-	return CFrame.new((lo + hi) / 2), hi - lo
+	local cf, size = model:GetBoundingBox()
+	return cf, size, false
+end
+
+-- the parts a tree's trunk outline is shaped from and stands in for
+local function inTrunk(name: string): boolean
+	-- the flat deck round the trunk would read as a step in it
+	return string.match(name, "^Trunk") ~= nil or string.match(name, "^RootArch") ~= nil or name == "HeartDeck"
 end
 
 -- shortcut: snapshots the model's parts once when its tag arrives (Persistent models arrive whole); rebuild if a landmark ever changes in play.
@@ -297,7 +449,7 @@ local function add(model: Instance)
 	if impostors[model] or not model:IsA("Model") then
 		return
 	end
-	local cf, size = bounds(model)
+	local cf, size, ownOnly = bounds(model)
 	local anchor = Instance.new("Part")
 	anchor.Name = "SkylineImpostor"
 	anchor.Anchored = true
@@ -322,6 +474,14 @@ local function add(model: Instance)
 	local source = model:FindFirstChild("Impostor")
 	local pieces = {}
 	local peaked = false
+	local tapered = ownOnly -- hazed like the tower it goes on from, but with no slopes of its own
+	for _, child in model:GetChildren() do
+		tapered = tapered or child:GetAttribute("SkylineFloating") == true
+	end
+	local tree = source ~= nil and source:FindFirstChild("LobeClump", true) ~= nil
+	if tree then
+		gui.Brightness = math.min(gui.Brightness, TREE_BRIGHTNESS)
+	end
 	for _, part in (source or model):GetDescendants() do
 		if part:IsA("BasePart") and (source ~= nil or part.Transparency < 1) then
 			-- see-through discs and smoke stay see-through
@@ -329,37 +489,74 @@ local function add(model: Instance)
 				then (part:GetAttribute("Transparency") :: number?) or 0
 				else part.Transparency
 			local layer = part:GetAttribute("Peak")
+			local ownLayer = part:GetAttribute("SkylineOwn") :: number?
 			local frames
 			local round = false
 			if type(layer) == "number" then
-				frames = { newFlank(gui, 3), newFlank(gui, 3) } -- layered in reshape
-				peaked = true
+				frames = { newFlank(gui, ownLayer or 3) :: GuiObject, newFlank(gui, ownLayer or 3) }
+				peaked = peaked or not ownLayer -- layered in reshape
+			elseif tapered and part.Material ~= Enum.Material.Neon and not ownLayer or tree and inTrunk(part.Name) then
+				layer = 0
+				frames = {} -- inside the tapered outline
 			else
 				layer = 0
-				frames = { newFrame(gui, 3) }
+				-- a tree's limbs stay under its crowns, level with the trunk
+				local zIndex = ownLayer or if tapered or tree and not string.match(part.Name, "^Limb") then 4 else 3
 				local mesh = sphereMesh(part)
 				if
 					part:IsA("Part") and part.Shape == Enum.PartType.Ball
 					or mesh and mesh.MeshType == Enum.MeshType.Sphere
 				then
 					round = true
-					local corner = Instance.new("UICorner")
-					corner.CornerRadius = UDim.new(0.5, 0)
-					corner.Parent = frames[1]
+				end
+				if round and tree then
+					frames = {}
+					for _ = 1, if string.match(part.Name, "^Lobe") then #CROWN_BLOBS else 1 do
+						local image = Instance.new("ImageLabel")
+						image.BackgroundTransparency = 1
+						image.Image = CIRCLE
+						image.ImageTransparency = transparency
+						image.ZIndex = zIndex
+						image.Parent = gui
+						table.insert(frames, image)
+					end
+				else
+					frames = { newFrame(gui, zIndex) :: GuiObject }
+					frames[1].BackgroundTransparency = transparency
+					if round then
+						local corner = Instance.new("UICorner")
+						corner.CornerRadius = UDim.new(0.5, 0)
+						corner.Parent = frames[1]
+					end
 				end
 			end
-			for _, frame in frames do
-				frame.BackgroundTransparency = transparency
+			if #frames == 2 then
+				for _, frame in frames do
+					frame.BackgroundTransparency = transparency
+				end
 			end
+			local drum = tapered and part:IsA("Part") and part.Shape == Enum.PartType.Cylinder
+			local band = drum and part.Size.X < part.Size.Y / 4
 			local spread = part:GetAttribute("PeakSpread")
 			table.insert(pieces, {
 				part = part,
 				frames = frames,
 				layer = layer :: number,
 				spread = if type(spread) == "number" then spread else PEAK_SPREAD,
-				round = round,
+				own = ownLayer ~= nil,
+				band = band,
+				round = round or drum and not band,
 			})
 		end
+	end
+	local taper: Taper?
+	if tapered or tree then
+		local slopes = {}
+		for index = 1, if tree then #TREE_WIDTHS - 1 elseif ownOnly then 0 else 2 do
+			slopes[index] = newSlope(gui, 3)
+		end
+		local roots = if tree then { newFlank(gui, 3), newFlank(gui, 3) } else {}
+		taper = { slopes = slopes, roots = roots, colour = Color3.new(1, 1, 1) }
 	end
 	anchor.Parent = workspace
 	local foot = cf.Position.Y - size.Y / 2
@@ -368,10 +565,16 @@ local function add(model: Instance)
 		radius = size.Magnitude / 2,
 		foot = foot,
 		snowy = foot > SNOW_LINE,
-		floating = model:GetAttribute("SkylineFloating") == true,
+		floating = ownOnly or model:GetAttribute("SkylineFloating") == true,
+		aloft = ownOnly,
 		anchor = anchor,
 		gui = gui,
 		pieces = pieces,
+		taper = taper,
+		tree = tree,
+		model = model,
+		leaves = {},
+		nextScan = 0,
 		peaked = peaked,
 		hill = newSlope(gui, 1),
 		snow = newSlope(gui, 2),
@@ -441,13 +644,73 @@ function Skyline.start()
 	end)
 end
 
+local function moved(a: Color3, b: Color3): boolean
+	return math.max(math.abs(a.R - b.R), math.abs(a.G - b.G), math.abs(a.B - b.B)) > LIGHT_STEP
+end
+
+-- A tree's real Neon leaves and its copy's crowns, toned by the sun's height and the haze.
+local function toneTree(impostor: Impostor, haze: Color3, low: number, leafDim: number)
+	-- searched again now and then: the leaf meshes replicate, and turn Neon, after the tagged model
+	if os.clock() >= impostor.nextScan then
+		impostor.nextScan = os.clock() + LEAF_SCAN_SECONDS
+		local source = impostor.model:FindFirstChild("Impostor")
+		for _, part in impostor.model:GetDescendants() do
+			if
+				part:IsA("MeshPart")
+				and part.Material == Enum.Material.Neon
+				and not impostor.leaves[part]
+				and not (source and part:IsDescendantOf(source))
+			then
+				impostor.leaves[part] = part.Color
+			end
+		end
+	end
+	-- every time, not only when the light moved: FarGlow (Ambience) switches the crowns to and from Neon by distance,
+	-- and up close they keep their own material and colour
+	for part, colour in impostor.leaves do
+		local tone = colour:Lerp(haze, LEAF_HAZE * low):Lerp(Color3.new(), leafDim)
+		if part.Material == Enum.Material.Neon and moved(part.Color, tone) then
+			part.Color = tone
+		end
+	end
+	local last = impostor.toned
+	if
+		last
+		and math.abs(low - last.low) <= LIGHT_STEP
+		and math.abs(leafDim - last.dim) <= LIGHT_STEP
+		and not moved(haze, last.haze)
+	then
+		return
+	end
+	impostor.toned = { low = low, dim = leafDim, haze = haze }
+	for _, piece in impostor.pieces do
+		if #piece.frames == 3 then
+			for index, frame in piece.frames do
+				local gold = if index == #piece.frames then CROWN_LIGHT else CROWN_DARK
+				paint(frame, gold:Lerp(haze, LEAF_HAZE * low):Lerp(Color3.new(), LEAF_DIM * low))
+			end
+		end
+	end
+end
+
 -- Called at Ambience's lighting rate with the camera position and the current outdoor ambient.
 function Skyline.update(eye: Vector3, light: Color3)
 	local sun = Lighting:GetSunDirection()
+	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
+	-- 0 by day and with the sun down (the night glow stays), up to 1 while it sits low over the horizon
+	local low = math.clamp((0.6 - sun.Y) / 0.25, 0, 1) * math.clamp(sun.Y / 0.1, 0, 1)
+	-- the real leaves only: 0 at 16 h, 1 from about 15 h back to the morning
+	local noon = math.clamp((sun.Y - 0.5) / 0.2, 0, 1)
+	local leafDim = math.max(LEAF_DIM * low, LEAF_NOON_DIM * noon)
 	for _, impostor in impostors do
+		if atmosphere and impostor.tree then
+			toneTree(impostor, atmosphere.Color, low, leafDim)
+		end
 		local offset = impostor.centre - eye
 		local distance = offset.Magnitude
-		local show = distance > impostor.radius * HIDE_RADII
+		-- along the ground for one aloft: from its foot it is far off, but the real one stands right there
+		local away = if impostor.aloft then Vector2.new(offset.X, offset.Z).Magnitude else distance
+		local show = away > impostor.radius * HIDE_RADII
 		impostor.far = show -- cull turns the copy on and off
 		if show then
 			-- The billboard covers exactly the model's bounding sphere as seen from the eye.
@@ -461,31 +724,60 @@ function Skyline.update(eye: Vector3, light: Color3)
 				reshape(impostor, eye, distance)
 			end
 			local lastLight = impostor.lastLight
-			if
-				not lastLight
-				or math.max(
-						math.abs(light.R - lastLight.R),
-						math.abs(light.G - lastLight.G),
-						math.abs(light.B - lastLight.B)
-					)
-					> LIGHT_STEP
-			then
+			if not lastLight or moved(light, lastLight) then
 				impostor.lastLight = light
 				local sunRight = sun:Dot(impostor.right) > 0
+				local day = math.clamp((sun.Y - 0.15) / 0.25, 0, 1) -- 0 with the sun low, 1 well up
 				for _, piece in impostor.pieces do
 					local part = piece.part
 					if #piece.frames == 2 then
-						piece.frames[1].BackgroundColor3 = shade(part.Color, light, if sunRight then SHADOWED else LIT)
-						piece.frames[2].BackgroundColor3 = shade(part.Color, light, if sunRight then LIT else SHADOWED)
-					else
-						-- Neon glows at its own colour whatever the light, so the gold and cyan accents still read at dusk
-						piece.frames[1].BackgroundColor3 = if part.Material == Enum.Material.Neon
-							then part.Color
-							else shade(part.Color, light, 1)
+						paint(piece.frames[1], shade(part.Color, light, if sunRight then SHADOWED else LIT))
+						paint(piece.frames[2], shade(part.Color, light, if sunRight then LIT else SHADOWED))
+					elseif #piece.frames == 1 then
+						-- Neon glows at its own colour whatever the light, so the gold and cyan accents read at dusk; by day
+						-- that is a flat block, so it sinks halfway into the haze
+						if part.Material ~= Enum.Material.Neon then
+							paint(piece.frames[1], shade(part.Color, light, 1))
+						elseif atmosphere then
+							paint(piece.frames[1], part.Color:Lerp(atmosphere.Color, 0.5 * day))
+						else
+							paint(piece.frames[1], part.Color)
+						end
 					end
 				end
 				colourSlope(impostor.hill, HILL_COLOUR, light, sunRight)
 				colourSlope(impostor.snow, SNOW_COLOUR, light, sunRight)
+			end
+			-- every time, as the haze colour moves on its own; a few Frames
+			local taper = impostor.taper
+			if taper then
+				local haze = if impostor.tree then TREE_HAZE else TAPER_HAZE
+				local sunRight = sun:Dot(impostor.right) > 0
+				-- a tree's crowns and limbs and a tower's own parts are hazed like the outline (Neon ones already sink
+				-- halfway above)
+				for _, piece in impostor.pieces do
+					local part, count = piece.part, #piece.frames
+					if atmosphere and part.Material ~= Enum.Material.Neon and (count == 1 or piece.own) then
+						for index, frame in piece.frames do
+							local gain = if count == 1 then 1 elseif (index == 2) == sunRight then LIT else SHADOWED
+							paint(frame, shade(part.Color, light, gain):Lerp(atmosphere.Color, haze))
+						end
+					end
+				end
+				for index, slope in taper.slopes do
+					local foot = not impostor.tree and index == #taper.slopes
+					local colour = if foot then taper.colour:Lerp(Color3.new(), 1 - TAPER_FOOT_SHADE) else taper.colour
+					colourSlope(slope, colour, light, sunRight)
+					if atmosphere then
+						for _, frame in { slope.middle, slope.left, slope.right } do
+							frame.BackgroundColor3 = frame.BackgroundColor3:Lerp(atmosphere.Color, haze)
+						end
+					end
+				end
+				for _, root in taper.roots do
+					local wood = shade(taper.colour, light, SHADOWED)
+					root.BackgroundColor3 = if atmosphere then wood:Lerp(atmosphere.Color, haze) else wood
+				end
 			end
 		end
 	end

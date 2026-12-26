@@ -19,7 +19,7 @@ Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerra
   The well builder carves the shaft on the voxel grid out to the walls' outer faces (4-stud walls) and stops the platform on the
   abyss landing slab (`BottomY` = floor + 1.6), so a ride arrives in about 7.5 s instead of waiting for the snap.
 - TrapTeleporter: distance `useRange`, cooldown `cooldown` per player, alive check, destination streamed first.
-- RoamingBoss / RoamingMiniBoss: all numbers in `Bosses.GOLEM` and `Bosses.MINI`; loot goes to players within range of the death (`Inventory`).
+- RoamingBoss / RoamingMiniBoss: all numbers in `Bosses.GOLEM` and `Bosses.MINI`; loot goes to everyone who fought it (`Inventory`; MVP-SPEC "Boss credit"). A roaming warden swipes at a player within `swipeRange` flat and `height` up or down, and walks right up to one on ground too steep for that.
 - Waystones auto-unlock within `Waystones.AUTO_RANGE` (40 studs), checked every second on the server.
 
 ## Client look
@@ -33,3 +33,8 @@ Added `PADS`, `CHASM`, `LAKES`, `RIVERS`, `ROADS`; Cinderhold waystone moved to 
 2026-12-16 (8,192 stud world): `HALF` 4096, `PLAY_HALF` 3700, `DAWN_MEADOW_R` 1000; landmarks and POIs moved into their kingdoms; added `RAVINES`, `FALLS`, `LAVA_RIVERS` and the four `Realm*` zones (docs/MVP-SPEC.md, Ecosystem and kingdoms).
 2026-12-20 (south coast): `MINIBOSSES` Mirefang home (700, 1900), west of Mirror Tarn (it was 147 studs from Riverbend at (900, 1500)), and Ashen Warden (250, -2050) (it was 247 studs from the Solarian seal with a roam of 260); `WAYSTONES` adds `SouthShore` ("Southern Shore") on the beach at (-300, 3832), in the `sea` region, built with `MapBuilder("WorldWaystones", "SouthShore")`.
 2026-12-23 (#114, the owner's answer): `WAYSTONES` adds `PilgrimsRamp` ("Pilgrim's Ramp", `NOCTIS` + (366, 154)) south of the Pilgrim Road where it meets the Noctis cathedrals' ramp: past Millbrook the west road had no stone for about 1,200 studs. Built with `MapBuilder("WorldWaystones", "PilgrimsRamp")`.
+
+## Villages (2026-12-26, docs/spec/PHASE1.md)
+`src/shared/Villages.luau` is the one table for the four villages, keyed by their `WorldLayout.POI` names: race, accent colour, roof, daily hours and the spots (centre, radius, meeting place, homes, work, stalls, guard posts; world X and Z on walkable ground, read by the village builders and the people in them).
+
+`MapBuilder("Pinehollow")`, `("Millbrook")`, `("Riverbend")` and `("Ashford")` build the grey models of the villages into `Workspace.Map.<Village>.Grey` (parts only, for the review gate; the finished villages replace them).

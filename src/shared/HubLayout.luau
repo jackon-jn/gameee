@@ -63,6 +63,29 @@ H.GAZEBO = {
 
 -- Safe ground round the arrival pads in the south gatehouse, where players appear: nobody hurts a player here (Shared.Pvp).
 H.ARRIVAL = { at = V2(0, 157), radius = 32 }
+-- The hill west of the capital where a first session starts: safe from players, creatures and falls.
+H.HILL = { at = V2(-985, 0), radius = 120 }
+-- The surf run's line down the hill into the path: nothing is built within 13 studs of it (ViewClear moves what stands there).
+H.SURF = {
+	Vector2.new(-985, -20),
+	Vector2.new(-860, -86),
+	Vector2.new(-700, -112), -- north of the lake's pools: a sword sinks on water
+	Vector2.new(-630, -86),
+	Vector2.new(-596, -34),
+	Vector2.new(-574, 0),
+}
+
+-- The first-arrival camera (client VistaReveal), one spot in two beats: studs above the ground and behind the
+-- character, then degrees tilted up. Beat 1 looks up at `tilt`, beat 2 comes down to `low`, then the play camera.
+-- Seconds. The Book Tower's canopy stands past 75 degrees from here, so it cannot share a frame with the wall; 26 keeps
+-- the wall, the city roofs and the tower's shaft in one.
+-- ArrivalTerrain cuts the brow to `up` and `back`, so change those together; the angles are free.
+H.REVEAL = { up = 34, back = 40, tilt = 26, low = 4, fov = 80, hold = 1.2, drop = 2.4, rest = 0.8, ease = 2.6 }
+-- The lake seen from that hill: round pools of real water, their surface at y (tools/world/MapBuilder/ArrivalTerrain).
+H.LAKE = {
+	y = 8,
+	pools = { { at = V2(-694, -36), r = 48 }, { at = V2(-676, 14), r = 46 }, { at = V2(-690, 64), r = 42 } },
+}
 
 -- Flush gold rune spawn pads around the foot of the steps; each faces away from the gazebo.
 H.SPAWN_PADS = { radius = 60, angles = { 30, 90, 150, 210, 270, 330 }, size = 16 }
@@ -73,8 +96,6 @@ H.BOOK_TOWER = {
 	c = V2(0, -260),
 	baseR = 90,
 	topY = 1240,
-	cloudY = { 420, 560 }, -- CloudBank layers hide everything above 420
-	cloudR = { 140, 320 },
 	stairs = { x0 = -24, x1 = 24, z0 = -138, z1 = -172, topY = 16 }, -- 48 wide, Y 0 at z0 up to 16 at z1
 	portal = { at = V2(0, -173), w = 32, h = 45, sillY = 16 }, -- gold arch portal into the lobby
 	lobby = { floorY = 16, r = 78, height = 60 },

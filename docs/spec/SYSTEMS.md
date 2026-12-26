@@ -9,8 +9,8 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
 - Saved key `ZoneDiscovery` = `{ found = { zoneId, ... } }` (ids sanitized against `WorldLayout.ZONES` on load).
 - Player attributes (set by server): `Zone` (current id), `ZonesDiscovered` (comma-separated ids).
 - Server -> client `ZoneDiscovery.Entered(zoneId: string, first: boolean)` when the zone changes.
-- Client: banner (tween in 0.6 s, hold 2.5 s, out 0.8 s), "NEW LOCATION DISCOVERED" header when `first`, never two
-  at once (a newer replaces the older). Chime: `Sounds` "ShardTake".
+- Client: a name card on entry, full when `first`, small and short later (`docs/MVP-SPEC.md`, "Shots, cards and
+  narrator lines"). Chime: `Sounds` "ShardTake".
 
 ## WorldMap (client only)
 - Opens with M (InputAction `ToggleMap`, also gamepad Select), the bottom-right Map button, or the client

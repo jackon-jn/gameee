@@ -156,6 +156,10 @@ local function ride(start: BasePart, finish: Vector3)
 	if riding or not root or not humanoid then
 		return
 	end
+	if player:GetAttribute("Surfing") ~= nil then
+		Banners.toast("Step off your board first", nil, Theme.MUTED)
+		return
+	end
 	if player:GetAttribute("Riding") == true then -- the mount moves the same root
 		Banners.toast("Get off your mount first", nil, Theme.MUTED)
 		return
