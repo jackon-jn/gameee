@@ -32,6 +32,23 @@ local function onTime()
 	assert(not SkillEffects.onTime(STRUCK, -math.huge, true), "never dashed")
 end
 
+-- One letter for each frame: s slow, f fast, p fast with a push on the body. Returns what the last frame is.
+local function runs()
+	local function last(frames: string): SkillEffects.Run?
+		local run: SkillEffects.Run? = nil
+		for frame in string.gmatch(frames, ".") do
+			run = SkillEffects.run(run, frame ~= "s", frame == "p")
+		end
+		return run
+	end
+	assert(last("sff") == "dash", "a dash")
+	assert(last("spp") == "push", "a push")
+	assert(last("sppff") == "push", "still fast after the push ended: no dash")
+	assert(last("sfpf") == "push", "pushed in the middle of a dash")
+	assert(last("sppsf") == "dash", "a dash after the push ran out")
+	assert(last("sfs") == nil and last("sps") == nil, "slow again")
+end
+
 local function limit()
 	local readyAt = {}
 	assert(P.dodge_1.every == 3, "once in 3 s")
@@ -66,6 +83,7 @@ end
 return function()
 	pings()
 	onTime()
+	runs()
 	limit()
 	giveBack()
 	spread()

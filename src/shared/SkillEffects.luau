@@ -17,6 +17,18 @@ function SkillEffects.ready(readyAt: { [string]: number }, id: string, now: numb
 	return true
 end
 
+-- What a body's fast run is, frame by frame; nil while it is slow. Once something else moved the body, all of the run is
+-- a push: the speed outlives the push that gave it.
+export type Run = "dash" | "push"
+function SkillEffects.run(was: Run?, fast: boolean, moved: boolean): Run?
+	if not fast then
+		return nil
+	elseif moved or was == "push" then
+		return "push"
+	end
+	return "dash"
+end
+
 -- A blow at `now` meets a dash that was last seen at `dashed`.
 function SkillEffects.onTime(now: number, dashed: number, longStep: boolean): boolean
 	return now - dashed <= SkillEffects.GRACE + (if longStep then P.dodge_2.window else 0)
