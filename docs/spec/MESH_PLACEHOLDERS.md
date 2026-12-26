@@ -26,8 +26,12 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 | `PinehollowTreeHouse` | 55 x 125 x 55 | 8,000 | bark, moss, woven wood, amber glass | trunk, deck and rails | `FarCull` on roots, rails and lanterns | Pinehollow, five round the waystone |
 | `PinehollowMotherTree` | 150 x 245 x 150 | 20,000 | bark, moss, woven wood | trunk, gallery, stair and rails | `FarCull` on rails | Pinehollow, north of the waystone's square |
 | `PinehollowRopeBridge` | 9 x 8 x 30 to 80 | 1,000 | plank, rope | deck and two solid rails | `FarCull` on rails | Pinehollow, between the decks |
-| `RiverbendHouse` | 18-35 x 31-36 x 34-50 with roof and ramp | 4,000 (hull roof 1,500 of it) | driftwood, tarred plank, rope | floor, walls, stilts, boardwalk | none | Riverbend, six |
-| `RiverbendRoof` | 18-35 x 13-16 x 20-42 | 1,500 (counted inside the house's 4,000) | tarred plank | none, the house carries it | none | Riverbend, inside each house slot |
+| `RiverbendHouseLong` | 37-40 x 29 x 35 with roof and ramp | 4,000 (roof 1,500 of it) | driftwood, tarred plank, rope | floor, walls, stilts, boardwalk | none | Riverbend, two: long and low, with a side roof; the three kinds keep different outlines, so never one mesh for all |
+| `RiverbendHouseTall` | 19-20 x 44-45 x 42-43 with roof and ramp | 4,000 (roof 1,500 of it) | driftwood, tarred plank, rope | floor, walls, stilts, boardwalk | none | Riverbend, two: two floors under a steep roof; the three kinds keep different outlines, so never one mesh for all |
+| `RiverbendHouseBoat` | 16-18 x 21-22 x 35-36 with roof and ramp | 4,000 (roof 1,500 of it) | driftwood, tarred plank, rope | floor, walls, stilts, boardwalk | none | Riverbend, two: a hut with an open porch under an upturned boat; the three kinds keep different outlines, so never one mesh for all |
+| `RiverbendRoofLong` | 21-22 x 14 x 37-40 | 1,500 (counted inside the house's 4,000) | thatch on one, hide on the other | none, the house carries it | none | Riverbend, inside each `RiverbendHouseLong` slot |
+| `RiverbendRoofTall` | 19-20 x 22-23 x 27-28 | 1,500 (counted inside the house's 4,000) | thatch on one, hide on the other | none, the house carries it | none | Riverbend, inside each `RiverbendHouseTall` slot |
+| `RiverbendRoofBoat` | 15-16 x 6 x 25-27 | 1,500 (counted inside the house's 4,000) | painted plank, one blue, one red | none, the house carries it | none | Riverbend, inside each `RiverbendHouseBoat` slot |
 | `RiverbendMast` | 52 x 101 x 28 | 3,000 | driftwood, rope | the mast | `FarCull` on stays | Riverbend landmark |
 | `MillbrookCottage` | 20 x 26 x 18 | 4,000 | thatch, timber, plaster | walls | none | Millbrook, six |
 | `MillbrookBakery` | 32 x 26 x 16 | 4,000 | thatch, timber, plaster, fieldstone | walls and oven | none | Millbrook, south of the road |
