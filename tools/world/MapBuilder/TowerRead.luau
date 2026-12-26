@@ -93,14 +93,15 @@ local CLOUD_TONE = C(236, 236, 244)
 -- at 4336. A far copy is a flat board at its model's middle, so what is high above that middle drifts up and sideways on
 -- the screen when a player looks up past the tower: a piece of the shaft on the drum's board stood as a second shaft
 -- beside the real one. So the shaft has three Skyline models of its own, each short enough to stay on the real shaft
--- (within 20 px up to 20 degrees to the side). They overlap, because the boards drift apart. The lowest starts inside
--- the drum: higher, sky shows over the collar; lower, it hangs out of the collar beside the drum. Two pieces each,
--- because one is drawn as wide as it looks at its middle, and the shaft narrows upward.
+-- (within 20 px up to 20 degrees to the side and up to pitch 30). They overlap, because the boards drift apart. The
+-- lowest starts inside the drum: higher, sky shows over the collar; lower, it hangs out of the collar beside the drum.
+-- The upper two are equally tall, so they go off at the same distance: if the middle one went first, it left a hole.
+-- Two pieces each, because one is drawn as wide as it looks at its middle, and the shaft narrows upward.
 local FAR_SHAFT_R = 87
 local FAR_SHAFT: { { name: string, foot: number, top: number } } = {
 	{ name = "FarShaftLow", foot = 1590, top = 2500 },
 	{ name = "FarShaftMiddle", foot = 2300, top = 3400 },
-	{ name = "FarShaftHigh", foot = 3200, top = 4250 },
+	{ name = "FarShaftHigh", foot = 3150, top = 4250 },
 }
 -- The collar as it stands: 548 across, 1635 to 1764 high. Bearing, distance from the axis, height, width, thickness.
 local FAR_CLOUD: { { number } } = {
