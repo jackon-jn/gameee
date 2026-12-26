@@ -13,13 +13,23 @@ Numbers: `src/shared/WeaponBlocks.luau`. Pose: `swordBlock` in `Shared.SwordClip
 - Struck without blocking, a weapon holder is not stunned. Bare hands are (0.4 s).
 - Attributes on the character tell every client: `Blocking`, and `Guard` = "kind|seq" (`parry`, `blockHit`, `guardBreak`, `hurt`).
 
-## The sword
+## The weapons
 
-| Type | Block | Held | Through | Guard cost | Parry window | Pushes back |
+| Weapon | Block | Held | Through | Guard cost | Parry window | Pushes back |
 |---|---|---|---|---|---|---|
-| Sword | Parry | one hand low in front, blade diagonal across the body to the left shoulder, left hand out for balance | 20% | 25 | 0.25 s | no |
+| Sword | Kingsguard | one hand low in front, blade diagonal across the body to the left shoulder, left hand out for balance | 15% | 25 | 0.25 s | 6 studs/s |
+| Staff | Hourglass Ward | both hands, staff high across the head | 10% | 25 | 0.2 s | 14 studs/s |
 
-A parry draws the same effect larger. The colour is the weapon's own.
+The weapon packs bring blocks of their own ([../WEAPON-PACKS.md](../WEAPON-PACKS.md)).
+
+| Moment | Kingsguard | Hourglass Ward |
+|---|---|---|
+| Raised | the blades of five dead kings rise from the ground as a crown | a giant hourglass grows before the wielder, sand winds round it; it runs for 4 s, then turns over |
+| Blow | the struck blade passes it on to the others | the sand leaps, the ring at the waist is thrown wide |
+| Parry | the blades lunge at the attacker, two souls fly out | the glass turns over |
+| Guard broken | the blades topple and their souls leave | the glass breaks into shards, the sand falls |
+
+In first person both are smaller, lower and clearer, so that the enemy stays in view. Everything is made of the uploaded pieces of the weapons, so nothing depends on the EditableImage setting.
 
 ## Checks
 - `WeaponGuard.spec`: the block pose stays clear of the body, also with the legs in the walk, and is diagonal.

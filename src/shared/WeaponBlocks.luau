@@ -21,8 +21,8 @@ local function block(name: string, through: number, cost: number, perfect: numbe
 end
 
 WeaponBlocks.DATA = {
-	Sword = block("Parry", 0.2, 25, 0.25, 0),
-	Staff = block("Ward", 0.1, 25, 0.2, 14),
+	Sword = block("Kingsguard", 0.15, 25, 0.25, 6),
+	Staff = block("Hourglass Ward", 0.1, 25, 0.2, 14),
 } :: { [string]: Block }
 for id, pack in WeaponPacks do
 	WeaponBlocks.DATA[id] = pack.block
