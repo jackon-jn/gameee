@@ -3,7 +3,13 @@
 -- FarCull tag, so the lower quality tiers hide their small models far away (client Quality/FarCull), and tiny parts in
 -- them stop casting shadows. Only folders whose Owner is jackon-jn. What it changed is marked, so it can be undone.
 --   MapBuilder("TriCut")   MapBuilder("TriCut", "revert")
--- "far" also archives one big tree in three far out in front of the hill; run it only if the triangle count needs it.
+-- "far" also thins the big trees far out in front of the hill; run it only if the triangle count needs it.
+--
+-- The deeper cuts towards the phone's 500k are apart, so they can be undone without undoing the above:
+--   MapBuilder("TriCut", "cut", "dry")   lists what would go, changes nothing
+--   MapBuilder("TriCut", "cut")          MapBuilder("TriCut", "uncut")
+-- They archive (never destroy) far trees, greybox pieces no viewpoint sees, the Terraces' kit walls and fences (the
+-- collider slabs are shown instead, with a cap stone line) and every other small repeated prop in three dense folders.
 local CollectionService = game:GetService("CollectionService")
 
 local FOLDERS = {
@@ -28,6 +34,13 @@ local MEADOW_MIN, MEADOW_MAX = Vector2.new(-1500, -700), Vector2.new(500, 700)
 local GATE_MIN, GATE_MAX = Vector2.new(-940, -100), Vector2.new(-880, -60)
 local NEAR = 100 -- studs round the hill spot that keep every plant
 local FAR_TREES = 700 -- studs east of the hill spot where "far" starts thinning big trees
+local HILL_EYE = Vector3.new(-1025, 132.3, -12)
+local CLOCK_TOWER = Vector2.new(-470, 74)
+local KEEP_SPOT = 100 -- studs round both arrival points that the cuts leave alone
+local SIGHT_HALF = 30 -- and either side of the sight line from the hill to the clock tower
+local WALK_HALF = 60 -- dressing this close to the walk from the gate to the square stays
+local SMALL, REPEATED = 12, 4 -- a prop this small (studs), standing this often in one folder, is dressing
+local DENSE = { "WestDistrict", "SpawnGrove", "CapitalStreet" }
 
 local function within(at: Vector2, low: Vector2, high: Vector2): boolean
 	return at.X > low.X and at.X < high.X and at.Y > low.Y and at.Y < high.Y
@@ -65,13 +78,7 @@ local function thin(Kit: any, map: Instance, mode: string?): number
 				and within(at, MEADOW_MIN, MEADOW_MAX)
 				and (at - hill).Magnitude > NEAR
 				and math.floor(at.X + at.Y) % 3 ~= 0
-			local ahead = at.X - hill.X
-			local tree = mode == "far"
-				and ahead > FAR_TREES
-				and math.abs(at.Y - hill.Y) < ahead * 1.7 -- the arrival camera's width
-				and math.floor(at.X + at.Y) % 3 == 0
-				and math.max(model:GetExtentsSize().X, model:GetExtentsSize().Y, model:GetExtentsSize().Z) > 20
-			if plant or tree or (model:GetAttribute("TR") and within(at, GATE_MIN, GATE_MAX)) then
+			if plant or (model:GetAttribute("TR") and within(at, GATE_MIN, GATE_MAX)) then
 				local home = Instance.new("ObjectValue")
 				home.Name = "ArchivedFrom"
 				home.Value = cell
@@ -84,9 +91,299 @@ local function thin(Kit: any, map: Instance, mode: string?): number
 	return moved
 end
 
-return function(Kit: any, mode: string?): string
-	assert(mode == nil or mode == "revert" or mode == "far", `TriCut: unknown mode {mode}`)
+local function flat(v: Vector3): Vector2
+	return Vector2.new(v.X, v.Z)
+end
+
+local function toSegment(p: Vector2, a: Vector2, b: Vector2): number
+	local t = math.clamp((p - a):Dot(b - a) / (b - a):Dot(b - a), 0, 1)
+	return (p - a:Lerp(b, t)).Magnitude
+end
+
+local function archiveModel(model: Instance, archive: Instance)
+	local home = Instance.new("ObjectValue")
+	home.Name = "ArchivedFrom"
+	home.Value = model.Parent
+	home.Parent = model
+	model.Parent = archive
+end
+
+-- The outermost models that hold parts themselves: one prop, one tree.
+local function units(root: Instance, into: { Model }?): { Model }
+	local list: { Model } = into or {}
+	for _, child in root:GetChildren() do
+		if child:IsA("Model") and not child.Name:match("^Cluster_") and child:FindFirstChildWhichIsA("BasePart") then
+			table.insert(list, child)
+		else
+			units(child, list)
+		end
+	end
+	return list
+end
+
+-- Anything a player can use or a script looks for, lights, and creatures are never moved.
+local function inUse(model: Model): boolean
+	if model.Name:match("Creature") or model.Name:match("Stag") or model.Name:match("Ledger") then
+		return true
+	end
+	local all = model:GetDescendants()
+	table.insert(all, model)
+	for _, d in all do
+		if
+			#CollectionService:GetTags(d) > 0
+			or d:IsA("ProximityPrompt")
+			or d:IsA("Humanoid")
+			or d:IsA("Light")
+			or d:IsA("ParticleEmitter")
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- Far trees, thinned behind a front row: per degree of the view from the hill the nearest one and the one that
+-- stands highest against the sky stay, so the ridge keeps its outline; two of three of the rest go.
+local function farTrees(list: { Model }, hill: Vector2, may: (Model) -> boolean): { Model }
+	local far = {}
+	local front: { [number]: any }, ridge: { [number]: any } = {}, {}
+	for _, model in list do
+		local cf, size = model:GetBoundingBox()
+		local at = flat(cf.Position)
+		local ahead = at.X - hill.X
+		if
+			ahead > FAR_TREES
+			and math.abs(at.Y - hill.Y) < ahead * 1.7 -- the arrival camera's width
+			and math.max(size.X, size.Y, size.Z) > 20
+		then
+			local distance = (at - flat(HILL_EYE)).Magnitude
+			local bearing = math.floor(math.deg(math.atan2(at.Y - HILL_EYE.Z, at.X - HILL_EYE.X)))
+			local rise = (cf.Position.Y + size.Y / 2 - HILL_EYE.Y) / distance
+			local tree = { model = model, at = at, distance = distance, bearing = bearing, rise = rise }
+			table.insert(far, tree)
+			if not front[bearing] or distance < front[bearing].distance then
+				front[bearing] = tree
+			end
+			if not ridge[bearing] or rise > ridge[bearing].rise then
+				ridge[bearing] = tree
+			end
+		end
+	end
+	local out = {}
+	for _, tree in far do
+		if
+			front[tree.bearing] ~= tree
+			and ridge[tree.bearing] ~= tree
+			and math.floor(tree.at.X + tree.at.Y) % 3 ~= 0
+			and may(tree.model)
+		then
+			table.insert(out, tree.model)
+		end
+	end
+	return out
+end
+
+-- No ray from any of the eyes reaches its middle or a corner of its box. See-through parts do not hide it.
+local function unseen(model: Model, eyes: { Vector3 }): boolean
+	local cf, size = model:GetBoundingBox()
+	local points = { cf.Position }
+	for _, x in { -0.5, 0.5 } do
+		for _, y in { -0.5, 0.5 } do
+			for _, z in { -0.5, 0.5 } do
+				table.insert(points, cf:PointToWorldSpace(size * Vector3.new(x, y, z)))
+			end
+		end
+	end
+	for _, eye in eyes do
+		for _, point in points do
+			local skip: { Instance } = { model }
+			while true do
+				local params = RaycastParams.new()
+				params.FilterDescendantsInstances = skip
+				local hit = workspace:Raycast(eye, point - eye, params)
+				if not hit then
+					return false
+				end
+				if hit.Instance:IsA("Terrain") or (hit.Instance :: BasePart).Transparency < 0.5 then
+					break
+				end
+				table.insert(skip, hit.Instance)
+			end
+		end
+	end
+	return true
+end
+
+-- The kit walls and fences go; their invisible collider slabs show in the painted stone, each parapet capped.
+local function plainTerraces(folder: Instance, archive: Instance, dry: boolean): number
+	local count = 0
+	for _, child in folder:GetChildren() do
+		if child:IsA("Model") and (child.Name:match("^WallStraight") or child.Name:match("^Fence")) then
+			count += 1
+			if not dry then
+				archiveModel(child, archive)
+			end
+		elseif
+			not dry
+			and child:IsA("BasePart")
+			and (child.Name == "RetainingWall" or child.Name == "Parapet")
+			and child.Transparency == 1
+		then
+			child.Transparency = 0
+			child.CastShadow = true
+			child:SetAttribute("TriCutShown", true)
+			if child.Name == "Parapet" then
+				local cap = Instance.new("Part")
+				cap.Name = "TriCutCap"
+				cap.Anchored = true
+				cap.CanCollide = false
+				cap.Material = child.Material
+				cap.MaterialVariant = child.MaterialVariant
+				cap.Color = child.Color:Lerp(Color3.new(1, 1, 1), 0.15)
+				cap.Size = Vector3.new(child.Size.X + 0.8, 0.8, child.Size.Z)
+				cap.CFrame = child.CFrame * CFrame.new(0, child.Size.Y / 2 + 0.4, 0)
+				cap.Parent = folder
+			end
+		end
+	end
+	return count
+end
+
+local function cut(Kit: any, map: Instance, dry: boolean): string
+	local HL = Kit.shared("HubLayout")
+	local hill: Vector2, square: Vector2 = HL.HILL.at, HL.ARRIVAL.at
+	local archive = Kit.folder(Kit.folder(game:GetService("ServerStorage"), "MapArchive"), "TriCutDeep")
+
+	local function owned(areaName: string, name: string): Instance?
+		local area = map:FindFirstChild(areaName)
+		local folder = area and area:FindFirstChild(name)
+		if area and folder and (folder:GetAttribute("Owner") or area:GetAttribute("Owner")) == "jackon-jn" then
+			return folder
+		end
+		return nil
+	end
+	local function may(model: Model): boolean
+		local at = flat(model:GetPivot().Position)
+		return (at - hill).Magnitude > KEEP_SPOT
+			and (at - square).Magnitude > KEEP_SPOT
+			and toSegment(at, hill, CLOCK_TOWER) > SIGHT_HALF
+			and not inUse(model)
+	end
+	local report: { string } = {}
+	local function take(label: string, models: { Model })
+		local parts = 0
+		for _, model in models do
+			for _, d in model:GetDescendants() do
+				if d:IsA("BasePart") then
+					parts += 1
+				end
+			end
+			if not dry then
+				archiveModel(model, archive)
+			end
+		end
+		table.insert(report, `{label} {#models} models/{parts} parts`)
+	end
+
+	for _, name in { "FoliageClusters", "KitDress" } do
+		local folder = owned("OpenWorld", name)
+		if folder then
+			take(`{name} far trees`, farTrees(units(folder), hill, may))
+		end
+	end
+
+	local greybox = owned("SpawnHub", "LandmarkGreybox")
+	if greybox then
+		local ground = RaycastParams.new()
+		ground.FilterType = Enum.RaycastFilterType.Include
+		ground.FilterDescendantsInstances = { workspace.Terrain }
+		local function eye(x: number, z: number): Vector3
+			local hit = workspace:Raycast(Vector3.new(x, 600, z), Vector3.new(0, -900, 0), ground)
+			return Vector3.new(x, (if hit then hit.Position.Y else 0) + 6, z)
+		end
+		-- the hill, two places on the gate street, the square
+		local eyes = { HILL_EYE, eye(-420, 0), eye(-290, 0), Vector3.new(0, 52, 130) }
+		local hidden = {}
+		for _, model in units(greybox) do
+			if may(model) and unseen(model, eyes) then
+				table.insert(hidden, model)
+			end
+		end
+		take("LandmarkGreybox unseen", hidden)
+	end
+
+	for _, name in DENSE do
+		local folder = owned("SpawnHub", name)
+		if folder then
+			local list = units(folder)
+			local seen: { [string]: number } = {}
+			for _, model in list do
+				seen[model.Name] = (seen[model.Name] or 0) + 1
+			end
+			local dressing = {}
+			for _, model in list do
+				local cf, size = model:GetBoundingBox()
+				local at = flat(cf.Position)
+				if
+					math.max(size.X, size.Y, size.Z) <= SMALL
+					and seen[model.Name] >= REPEATED
+					and math.floor(at.X + at.Y) % 2 == 0
+					and toSegment(at, hill, Vector2.zero) > WALK_HALF
+					and toSegment(at, Vector2.zero, square) > WALK_HALF
+					and may(model)
+				then
+					table.insert(dressing, model)
+				end
+			end
+			take(`{name} dressing`, dressing)
+		end
+	end
+
+	local terraces = owned("SpawnHub", "Terraces")
+	if terraces then
+		table.insert(report, `Terraces {plainTerraces(terraces, archive, dry)} kit walls and fences`)
+	end
+	return `TriCut cut{if dry then " (dry)" else ""}: {table.concat(report, "; ")}`
+end
+
+local function uncut(Kit: any, map: Instance): number
+	local archive = Kit.folder(Kit.folder(game:GetService("ServerStorage"), "MapArchive"), "TriCutDeep")
+	local moved = 0
+	for _, model in archive:GetChildren() do
+		local home = model:FindFirstChild("ArchivedFrom") :: ObjectValue?
+		if home and home.Value then
+			model.Parent = home.Value
+			home:Destroy()
+			moved += 1
+		end
+	end
+	local hub = map:FindFirstChild("SpawnHub")
+	local terraces = hub and hub:FindFirstChild("Terraces")
+	if terraces then
+		for _, d in terraces:GetChildren() do
+			if d.Name == "TriCutCap" then
+				d:Destroy()
+			elseif d:IsA("BasePart") and d:GetAttribute("TriCutShown") then
+				d.Transparency = 1
+				d.CastShadow = false
+				d:SetAttribute("TriCutShown", nil)
+			end
+		end
+	end
+	return moved
+end
+
+return function(Kit: any, mode: string?, how: string?): string
+	assert(
+		mode == nil or mode == "revert" or mode == "far" or mode == "cut" or mode == "uncut",
+		`TriCut: unknown mode {mode}`
+	)
 	local map = workspace:FindFirstChild("Map") :: Instance
+	if mode == "cut" then
+		return cut(Kit, map, how == "dry")
+	elseif mode == "uncut" then
+		return `TriCut uncut: {uncut(Kit, map)} models back`
+	end
 	local folders, parts = 0, 0
 	for areaName, names in FOLDERS do
 		local area = map:FindFirstChild(areaName)
@@ -128,5 +425,22 @@ return function(Kit: any, mode: string?): string
 		end
 	end
 	local plants = thin(Kit, map, mode)
+	if mode == "revert" then
+		plants += uncut(Kit, map)
+	elseif mode == "far" then
+		local open = map:FindFirstChild("OpenWorld")
+		local clusters = open and open:FindFirstChild("FoliageClusters")
+		if open and clusters and (clusters:GetAttribute("Owner") or open:GetAttribute("Owner")) == "jackon-jn" then
+			local archive = Kit.folder(Kit.folder(game:GetService("ServerStorage"), "MapArchive"), "TriCut")
+			local hill: Vector2 = Kit.shared("HubLayout").HILL.at
+			local trees = farTrees(units(clusters), hill, function(model)
+				return not inUse(model)
+			end)
+			for _, model in trees do
+				archiveModel(model, archive)
+				plants += 1
+			end
+		end
+	end
 	return `TriCut{if mode == "revert" then " reverted" else ""}: {folders} folders, {parts} parts, {plants} plants`
 end
