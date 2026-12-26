@@ -23,7 +23,7 @@ local function closeMenu()
 end
 
 local function openMenu(list: any)
-	if type(list) ~= "table" then
+	if type(list) ~= "table" or Players.LocalPlayer:GetAttribute("Cinematic") then -- no window opens in a camera shot
 		return
 	end
 	Theme.claimPanel(closeMenu) -- closes whichever panel was open, this one included

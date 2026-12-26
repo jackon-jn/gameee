@@ -64,6 +64,9 @@ local function line(list: Instance, text: string, order: number, color: Color3?)
 end
 
 local function openPanel(fromId: string, stones: { any }, events: { string }, friends: { any })
+	if Players.LocalPlayer:GetAttribute("Cinematic") then -- no window opens in a camera shot
+		return
+	end
 	Theme.claimPanel(closePanel) -- closes whichever panel was open, this one included
 	local screen = Theme.screen("Waystones", 16)
 	gui = screen

@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -87,14 +88,14 @@ local function buildOverlay(caption: string, close: () -> ()): { ScreenGui }
 	text.Size = UDim2.fromScale(1, 1)
 	local button = Theme.sealButton(content)
 	button.Position = UDim2.new(1, -12, 0, 12)
-	button.Activated:Connect(close)
+	MenuKeys.window(button, close)
 	return { border, content }
 end
 
 local function enter(spot: BasePart)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if active or not root or not root:IsA("BasePart") then
+	if active or not root or not root:IsA("BasePart") or player:GetAttribute("Cinematic") then -- not in a camera shot
 		return
 	end
 	local close: () -> ()

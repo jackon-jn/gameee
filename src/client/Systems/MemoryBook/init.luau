@@ -477,6 +477,9 @@ function MemoryBook.setOpen(open: boolean)
 		end)
 	end
 	isOpen = open
+	if closeContext then
+		closeContext.Enabled = open -- before the rest: an error below must not leave it taking the world's keys
+	end
 	if open then
 		if not gui then
 			build()
@@ -502,9 +505,6 @@ function MemoryBook.setOpen(open: boolean)
 		if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(gui) then
 			GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden screen
 		end
-	end
-	if closeContext then
-		closeContext.Enabled = open
 	end
 end
 

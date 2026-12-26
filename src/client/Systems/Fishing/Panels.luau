@@ -286,6 +286,9 @@ function Panels.start(getCreel: () -> { FishingConfig.Caught }, changed: RBXScri
 		if who ~= player or not parent or not parent:IsA("PVInstance") then
 			return
 		end
+		if player:GetAttribute("Cinematic") then -- no window opens in a camera shot
+			return
+		end
 		if prompt.Name == "SellFish" then
 			open(merchant, parent)
 		elseif prompt.Name == "CookFish" then

@@ -204,6 +204,9 @@ function Shop.open(ownerId: number, rows: { any })
 	end
 	shownOwner = ownerId
 	if not gui then
+		if player:GetAttribute("Cinematic") then -- no window opens in a camera shot
+			return
+		end
 		Theme.claimPanel(Shop.close)
 		local screen = Theme.screen("IslandShop", 21) -- as the Bag
 		local panel = Theme.panel(screen, "Window")

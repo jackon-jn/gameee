@@ -91,6 +91,9 @@ function Readables.start()
 		if player ~= Players.LocalPlayer or not (part and part:IsA("BasePart")) then
 			return
 		end
+		if player:GetAttribute("Cinematic") then -- no window opens in a camera shot
+			return
+		end
 		if not CollectionService:HasTag(part, "Readable") then
 			return
 		end

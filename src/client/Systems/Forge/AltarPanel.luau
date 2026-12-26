@@ -182,6 +182,7 @@ function AltarPanel.start()
 		local parent = prompt.Parent
 		if
 			player == Players.LocalPlayer
+			and not player:GetAttribute("Cinematic") -- no window opens in a camera shot
 			and parent
 			and parent:IsA("BasePart")
 			and CollectionService:HasTag(parent, "ForgeAltar")

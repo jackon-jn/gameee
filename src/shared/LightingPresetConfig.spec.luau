@@ -90,7 +90,7 @@ return function()
 		"a night storm is darker than rain"
 	)
 	assert(stormExposure > LightingPresetConfig.NIGHT_EXPOSURE, "and still readable")
-	assert(select(2, floorFor(18.5, 1, 0, 1)) == LightingPresetConfig.STORM_NIGHT_EXPOSURE, "and so is a dusk storm")
+	assert(select(2, floorFor(18.3, 1, 0, 1)) == 0.5, "a dusk storm is as dark: under rain's 0.6")
 	for _, case in { { 18.5, 1 }, { 19.5, 0 }, { 0, 1 } } do
 		local colour, exposure = floorFor(case[1], case[2], 1, 0)
 		assert(colour == blue, "a lantern town keeps its own dusk and rain")
