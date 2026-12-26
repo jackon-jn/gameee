@@ -6,8 +6,8 @@ local AudioMix = {}
 
 export type Cue = { bus: string, volume: number, jitter: number }
 
--- Asset ids ("rbxassetid://..."), each proven in Studio (IsReady, TimeLength) unless its length is "listed". A name with an
--- empty id plays nothing.
+-- Asset ids ("rbxassetid://..."), each proven in Studio (IsReady, TimeLength) but for the last ten (marked below), whose
+-- lengths are only listed. A name with an empty id plays nothing.
 AudioMix.IDS = {
 	Anvil = "rbxassetid://9113133597", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Blacksmith 6", 0.75 s
 	AnvilMiss = "rbxassetid://9125362690", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Some Muted 3", 1.09 s
@@ -74,6 +74,7 @@ AudioMix.IDS = {
 	MusicBoss = "rbxassetid://1836964211", -- boss
 	MusicEclipse = "rbxassetid://1844859347", -- eclipse
 	MusicNoctis = "rbxassetid://1846795485", -- Noctis
+	-- not yet proven in Studio
 	MusicPinehollow = "rbxassetid://122111551898581", -- forest elves
 	MusicAshford = "rbxassetid://9038843249", -- dwarf smiths
 	MusicRiverbend = "rbxassetid://1837155359", -- river beastfolk
