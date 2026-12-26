@@ -387,11 +387,10 @@ function BUILD.Signpost(Kit, parent, b, y)
 	end
 end
 
--- The city's own sounds (tag AmbientLoop): unseen points at the forge, the tavern door and the bell tower.
+-- The city's own sounds (tag AmbientLoop): unseen points at the forge and the tavern door (the bell is the clock tower's).
 local SOUNDS = {
 	{ loop = "ForgeLoop", spot = "FORGE", height = 6, range = 40 },
 	{ loop = "TavernLoop", spot = "Tavern", height = 8, range = 50 },
-	{ loop = "BellTower", spot = "BELL_TOWER", height = 60, range = 900 },
 }
 
 local function sounds(Kit: any, parent: Instance, HL: any)
@@ -403,11 +402,6 @@ local function sounds(Kit: any, parent: Instance, HL: any)
 			Kit.part(parent, s.loop, Vector3.one, P.cf(at.X, HL.groundY(at.X, at.Y) + s.height, at.Y), "Iron", false)
 		part.Transparency = 1
 		Kit.tag(part, "AmbientLoop", { Loop = s.loop, Range = s.range })
-		if s.spot == "BELL_TOWER" then -- heard from farther than parts are streamed
-			local own = Kit.model(parent, "Bell")
-			own.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-			part.Parent = own
-		end
 	end
 end
 
