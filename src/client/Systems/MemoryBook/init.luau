@@ -2,8 +2,9 @@
 -- The Memory Book: a parchment book of everything the player has done, in chapters, opened with T (or the Book
 -- button). The server owns the entries; this only shows them, flips pages, and pops a small toast on a new entry.
 -- It also keeps the entries for other client systems and adds the chapter, shard and prophecy pages.
--- It is also the quest journal: five bookmark ribbons along the top edge (Quests, Story, Collections, Stats, Ranks); all but
--- Story live in their own modules, fed by the server's Journal.Data snapshot (Ranks: by published attributes).
+-- It is also the quest journal: six bookmark ribbons along the top edge (Quests, Story, Collections, Stats, Ranks, Runes);
+-- all but Story live in their own modules, fed by the server's Journal.Data snapshot (Ranks and Runes: by published
+-- attributes; Runes is the SkillTree system's page).
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,9 +14,11 @@ local UserInputService = game:GetService("UserInputService")
 local Book = require(ReplicatedStorage.Shared.MemoryBook)
 local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Net = require(ReplicatedStorage.Shared.Net)
+local SkillRules = require(ReplicatedStorage.Shared.SkillTree)
 local Banners = require(script.Parent.Banners)
 local Icons = require(script.Parent.Parent.Icons)
 local HeldPaper = require(script.Parent.Parent.HeldPaper)
+local SkillTree = require(script.Parent.SkillTree)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local CollectionsTab = require(script.CollectionsTab)
@@ -38,7 +41,7 @@ local INK = Color3.fromRGB(58, 42, 28)
 local PAPER = Color3.fromRGB(226, 211, 176)
 local PAPER_DARK = Color3.fromRGB(205, 186, 146)
 local FLIP = 0.18
-local TABS = { "Quests", "Story", "Collections", "Stats", "Ranks" }
+local TABS = { "Quests", "Story", "Collections", "Stats", "Ranks", "Runes" }
 local PHONE_SHORT_SIDE = 500 -- a touch screen whose shorter side is this or less counts as small
 local LOW_SCREEN = 560 -- px: so does any lower screen; on a small one the book opens as wide as it can
 local TAB_ROW = 56 -- px of the cover the ribbon tabs hang in
@@ -247,6 +250,7 @@ local function ribbonTab(parent: Frame, name: string, order: number): TextButton
 	)
 	label.Size = UDim2.new(1, 0, 0, 34)
 	label.TextWrapped = false
+	label.TextScaled = true -- "Collections" has to shrink a little on a phone
 	Theme.hover(button)
 	button.Parent = parent
 	return button
@@ -406,6 +410,11 @@ local function build()
 	tabModules.Collections = CollectionsTab.build(body, ctx)
 	tabModules.Stats = StatsTab.build(body, ctx)
 	tabModules.Ranks = RanksTab.build(body, ctx)
+	local runes = SkillTree.build(body, ctx, MemoryBook.entries :: any)
+	tabModules.Runes = runes
+	MemoryBook.onChanged(function()
+		runes.update(nil) -- a new entry can be a new point
+	end)
 	local tabRow = Instance.new("Frame")
 	tabRow.Name = "Ribbons"
 	tabRow.BackgroundTransparency = 1
@@ -485,6 +494,7 @@ function MemoryBook.setOpen(open: boolean)
 	elseif gui then
 		GuiService.TouchControlsEnabled = touchWasOn
 		QuestsTab.closed()
+		SkillTree.closed()
 		if paper then
 			paper.setOpen(false)
 		end
@@ -568,7 +578,11 @@ function MemoryBook.start()
 			return
 		end
 		local entry = { id = id, at = at, note = if type(note) == "string" then note else "" }
+		local points = SkillRules.earned(entries :: any)
 		table.insert(entries, entry)
+		if gotData and SkillRules.earned(entries :: any) > points then
+			Banners.toast("You can take a new rune", "Memory Book, the Runes page")
+		end
 		local _, line = Book.page(entry)
 		Banners.toast("The Memory Book remembers", line) -- the shared top-centre list, clear of the tracker
 		rebuildPages()

@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
+local FeelConfig = require(ReplicatedStorage.Shared.FeelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Shots = require(ReplicatedStorage.Shared.Shots)
 local StormLift = require(ReplicatedStorage.Shared.StormLift)
@@ -139,6 +140,7 @@ local function noSlip(): Slip
 	return { axis = Vector3.yAxis, angle = 0, up = Vector3.yAxis, yaw = 0 }
 end
 local states: { [Model]: CharState } = setmetatable({}, { __mode = "k" }) :: any
+local stillUntil: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- Combat.freeze
 
 local combos: { [Instance]: Weapons.State } = setmetatable({}, { __mode = "k" }) :: any -- by key, like the server
 local blockHeld, blocking = false, false -- the block key is down; the local player blocks
@@ -319,6 +321,7 @@ local function startClip(char: Model, name: string, step: number)
 	end
 	local s = stateOf(char)
 	Body.cut(char) -- a swing ends a cast's pose at once
+	stillUntil[char] = nil -- and a hold, or its clip would fall behind its hit
 	local heavy, volume = isHeavy(data, step), if char == player.Character then 1 else 0.7
 	if data.bare then
 		local lunge = step == data.hits
@@ -356,6 +359,21 @@ local function startClip(char: Model, name: string, step: number)
 	end
 end
 
+-- Which of the moments of its blow an attacker is in, and all of them. Only a full blade's stab and the moment it is torn
+-- out again count on their own, because they come before the cut; any other blow is in its last one.
+local function momentOf(s: CharState?, data: Weapons.Weapon, step: number): (number, { number })
+	local moments = Weapons.strokes(data, step)
+	local moment = #moments
+	if s and s.whole and step == data.hits then
+		for i, when in moments do
+			if math.abs(s.t - when) < math.abs(s.t - moments[moment]) then
+				moment = i
+			end
+		end
+	end
+	return moment, moments
+end
+
 -- Sparks, sound and (for the local attacker) hit-stop and shake where `target` was struck. `flows`: no hit-stop, because
 -- a summon goes on by the clock and a stopped fighter would fall behind it.
 local function hitFx(attacker: Model, target: Model, name: string, step: number, flows: boolean?)
@@ -373,16 +391,7 @@ local function hitFx(attacker: Model, target: Model, name: string, step: number,
 	local away = if toward.Magnitude > 1e-3 then -toward.Unit else aRoot.CFrame.LookVector
 	local at = center - away * 0.4 + Vector3.new(0, 0.4, 0)
 	local s = states[attacker]
-	local moments = Weapons.strokes(data, step)
-	-- the full blade: its stab and the moment it is torn out again come before the cut
-	local moment = #moments
-	if s and s.whole and step == data.hits then
-		for i, when in moments do
-			if math.abs(s.t - when) < math.abs(s.t - moments[moment]) then
-				moment = i
-			end
-		end
-	end
+	local moment, moments = momentOf(s, data, step)
 	local stab = moment < #moments
 	local heavy = isHeavy(data, step) and not stab
 	local scale = tierScale()
@@ -588,6 +597,31 @@ end
 function Combat.free(char: Model): number
 	local s = states[char]
 	return if s and s.clip == nil then 1 - s.out else 0
+end
+
+-- For other systems: the whole pose of a character stands still for `seconds`, at most the longest hit-stop, while its
+-- body moves on. CharacterAnims reads `frozen` and holds every pose clock, so it works without a weapon or a blow too.
+function Combat.freeze(char: Model, seconds: number)
+	local ends = os.clock() + math.min(seconds, FeelConfig.TIERS.large.hitstop)
+	stillUntil[char] = math.max(stillUntil[char] or 0, ends)
+end
+function Combat.frozen(char: Model): boolean
+	return os.clock() < (stillUntil[char] or 0)
+end
+
+-- For other systems: whether a hit may stop its attacker, by the rules of the hit-stop in `hitFx`: no stab, no shot, no
+-- extra hit of a passive (it has no hit-stop) and no blow that raises a summon.
+function Combat.stops(attacker: Model, name: string, step: number): boolean
+	local data, s = Weapons.DATA[name], states[attacker]
+	if not data or data.shots or not data.hitstop[step] then
+		return false
+	elseif data.bare then
+		return true
+	elseif not s or s.step ~= step or (data.summons and s.whole) then -- a summon strikes on after its blow is over
+		return false
+	end
+	local moment, moments = momentOf(s, data, step)
+	return moment == #moments
 end
 
 -- The sand of a Sun Spear in the hand: "calm", or "full" when the next hit is the Sandstorm.
