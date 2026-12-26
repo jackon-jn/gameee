@@ -353,13 +353,13 @@ return function(Kit: any): string
 	local forge = CFrame.lookAt(floor, floor + Vector3.new(road.X, 0, road.Y))
 	into = Kit.slot(folder, "AshfordForge", forge)
 	box(forge, "BackWall", Vector3.new(30, 19, 5), Vector3.new(0, 9.5, 8), STONE)
-	for _, s in { -1, 1 } do -- the piers leave a smith's width in front of the first work spot
+	for _, s in { -1, 1 } do -- the piers stand back in the mouth: six people gather round the first work spot before it
 		box(forge, "SideWall", Vector3.new(5, 19, 13), Vector3.new(s * 12.5, 9.5, -1), STONE)
-		box(forge, "Pier", Vector3.new(5, 15.4, 4), Vector3.new(s * 12.5, 7.7, -9.5), DARK)
-		box(forge, "PierFoot", Vector3.new(6.4, 2.6, 5), Vector3.new(s * 12.5, 1.1, -9.5), STONE)
+		box(forge, "Pier", Vector3.new(4.6, 15.4, 4), Vector3.new(s * 12.5, 7.7, -7.2), DARK)
+		box(forge, "PierFoot", Vector3.new(6.4, 2.6, 5), Vector3.new(s * 12.5, 1.1, -7.2), STONE)
 		wedge(forge, "Bank", Vector3.new(13, 9, 3), Vector3.new(s * 16.4, 4.5, 4), -s * math.pi / 2, ROCK)
-		box(forge, "Banner", Vector3.new(3, 8, 0.3), Vector3.new(s * 12.5, 9.4, -11.7), CLOTH, nil, false)
-		trim(forge, "BannerRod", Vector3.new(3.8, 0.5, 0.6), Vector3.new(s * 12.5, 13.5, -11.8), COPPER)
+		box(forge, "Banner", Vector3.new(3, 8, 0.3), Vector3.new(s * 12.5, 9.4, -9.4), CLOTH, nil, false)
+		trim(forge, "BannerRod", Vector3.new(3.8, 0.5, 0.6), Vector3.new(s * 12.5, 13.5, -9.5), COPPER)
 	end
 	-- one lintel over the mouth, six runes and a keystone in it, and the village's gable on top
 	box(forge, "ForgeLintel", Vector3.new(33, 4.4, 6), Vector3.new(0, 17.2, -10.4), STONE)
@@ -438,11 +438,11 @@ return function(Kit: any): string
 	hammer(forge * CFrame.new(-4.4, 4.2, -5.4) * CFrame.Angles(math.pi / 2, 0, 0.6), Vector3.zero, 2.4, 0)
 	round(forge, "Grindstone", Vector3.new(-8, 2.2, -1.6), 0.8, 3, STONE)
 	for _, s in { -1, 1 } do
-		trim(forge, "GrindstonePost", Vector3.new(0.7, 2.8, 1), Vector3.new(-8 + s * 0.9, 1.4, -1.6), TIMBER)
+		trim(forge, "GrindstonePost", Vector3.new(0.7, 2.8, 1), Vector3.new(-8 + s * 0.7, 1.4, -1.6), TIMBER)
 	end
-	box(forge, "QuenchTrough", Vector3.new(2.8, 2.4, 5.6), Vector3.new(8.3, 1.2, -3.4), TIMBER)
-	trim(forge, "TroughWater", Vector3.new(2, 0.2, 4.8), Vector3.new(8.3, 2.35, -3.4), PANE)
-	trim(forge, "TroughBand", Vector3.new(3, 0.4, 0.5), Vector3.new(8.3, 1.7, -5.2), COPPER)
+	box(forge, "QuenchTrough", Vector3.new(2.8, 2.4, 5.6), Vector3.new(7.7, 1.2, -3.4), TIMBER)
+	trim(forge, "TroughWater", Vector3.new(2, 0.2, 4.8), Vector3.new(7.7, 2.35, -3.4), PANE)
+	trim(forge, "TroughBand", Vector3.new(3, 0.4, 0.5), Vector3.new(7.7, 1.7, -5.2), COPPER)
 	PROPS.barrel(forge, Vector3.new(19.6, 0, -8))
 
 	-- The other sets stand round the forge on the ground they find, `x` and `z` from the forge, front to the square.

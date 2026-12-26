@@ -152,7 +152,7 @@ function Kit.furnish(
 		flag.Color, flag.CastShadow = tone, false
 	end
 	for _, spot in village.stalls :: { Vector2 } do
-		local foot = at(spot + (meeting - spot).Unit * 4)
+		local foot = at(spot + (meeting - spot).Unit * 4.6) -- clear of everyone who comes to stand round the spot
 		local look = Vector3.new(meeting.X, foot.Y, meeting.Y)
 		box(Vector3.new(7, 3, 2), CFrame.lookAt(foot, look) + Vector3.yAxis * 1.5, 128, true)
 	end

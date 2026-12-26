@@ -504,7 +504,7 @@ return function(Kit: any): string
 
 	-- The windmill (work spot 1): a tapered tower with a gallery, a cap and four long sails facing the meeting place.
 	local millSpot: Vector2 = village.work[1]
-	local mill = behind(millSpot, Vector2.new(0.5, -0.87), 1.5, 28) -- clear of the homes' straight walks
+	local mill = behind(millSpot, Vector2.new(0.5, -0.87), 3.8, 28) -- clear of the homes' straight walks
 	into = Kit.slot(folder, "MillbrookWindmill", mill)
 	for i = 0, 5 do -- bigger than the Vale's windmill in every measure
 		local finish = if i == 0 then STONE else PLASTER
@@ -606,7 +606,7 @@ return function(Kit: any): string
 	trim("PeelBlade", Vector3.new(1.5, 1.9, 0.2), peel * CFrame.new(0, 3.8, 0), WOOD)
 
 	-- The inn (work spot 3): two storeys, door north onto the Pilgrim Road, which runs past its spot.
-	local inn = behind(village.work[3], Vector2.new(0, 1), 2, 16)
+	local inn = behind(village.work[3], Vector2.new(0, 1), 3.8, 16)
 	into = Kit.slot(folder, "MillbrookInn", inn)
 	house(inn, 24, 16, 19, 11, "Dormers", 1, true)
 	box("FloorBeam", Vector3.new(25.4, 1, 17.4), inn * CFrame.new(0, 9.5, 0), TIMBER, false)
@@ -763,7 +763,7 @@ return function(Kit: any): string
 
 	-- The well, just south of the meeting spot so the spot itself stays free.
 	local meet: Vector2 = village.meeting - centre
-	local well = at(meet.X, meet.Y + 9)
+	local well = at(meet.X, meet.Y + 9.6)
 	column("Well", well - Vector3.yAxis, 4, 9, STONE)
 	roll("WellMouth", CFrame.new(well + Vector3.yAxis * 3.05) * UPRIGHT, 0.4, 7, SHADE)
 	for _, x in { -4, 4 } do
@@ -785,7 +785,7 @@ return function(Kit: any): string
 	box("CartBed", Vector3.new(5, 1.6, 8), cart * CFrame.new(0, 3, 0), WOOD)
 	box("CartHay", Vector3.new(4.4, 1.8, 7), cart * CFrame.new(0, 4.6, 0), HAY)
 	trim("CartHay", Vector3.new(3, 1.2, 4.6), cart * CFrame.new(0.2, 5.9, 0.4) * CFrame.Angles(0, 0.2, 0), HAY)
-	for _, x in { -3, 3 } do
+	for _, x in { -2.8, 2.8 } do
 		wheel("CartWheel", Vector3.new(0.8, 4.4, 4.4), cart * CFrame.new(x, 2.2, 0.5), TIMBER)
 		box("CartShaft", Vector3.new(0.4, 0.4, 6), cart * CFrame.new(x * 0.6, 2.6, -6.5), TIMBER, false)
 	end

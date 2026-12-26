@@ -108,29 +108,28 @@ return function(Kit: any): string
 				false
 		end
 	end
-	-- One mass of leaves inside a ball of this width: a dark heart, thin pads that lean out of it at different heights
-	-- and round clumps of uneven size over them. `full` is for the big crowns. Only the heart and one pad cast a shadow.
+	-- One mass of leaves of this width: flat layers that slide past each other round the trunk's head. Each layer is a ring
+	-- of big leaves that droop from its middle, no two of one length, so the rim is broken and the outline is all points.
+	-- `full` is for the big crowns. Only the middle layer casts a shadow.
 	local function crown(at: Vector3, width: number, full: boolean)
-		if full then
-			paint(Kit.ball(into, "Canopy", at - Vector3.yAxis * width * 0.06, width * 0.62, SHADE.look, false), SHADE)
-		else -- a drum is a quarter of the triangles, and nobody sees the heart of a small crown
-			column("Canopy", at - Vector3.yAxis * width * 0.24, width * 0.4, width * 0.6, SHADE, false)
-		end
 		local start = rng:NextNumber(0, 6.28)
-		for k, level in if full then { -0.25, -0.06, 0.17 } else { -0.2, 0.06 } do
-			local across = width * rng:NextNumber(0.6, 0.74)
-			local slide = CFrame.Angles(0, start + k * 2.2, 0) * CFrame.new(width * 0.13, width * level, 0)
-			local tilt = CFrame.Angles(rng:NextNumber(-0.2, 0.2), 0, math.pi / 2 - rng:NextNumber(0.05, 0.3))
-			local size = Vector3.new(width * rng:NextNumber(0.08, 0.12), across, across)
-			local pad = box("LeafPad", size, CFrame.new(at) * slide * tilt, LEAF, false) :: Part
-			pad.Shape = Enum.PartType.Cylinder
-			pad.CastShadow = k == 2
-		end
-		for k = 1, if full then 3 else 2 do
-			local across = width * rng:NextNumber(0.34, 0.52)
-			local turn = CFrame.Angles(0, start + 1 + k * 2.4, rng:NextNumber(0, 0.9))
-			local clump = CFrame.new(at) * turn * Vector3.new((width - across) / 2, 0, 0)
-			paint(Kit.ball(into, "Canopy", clump, across, LEAF.look, false), LEAF).CastShadow = false
+		local heart = Vector3.new(width * 0.24, width * 0.5, width * 0.24) -- holds the layers together and shuts out the sky
+		box("Canopy", heart, CFrame.new(at) * CFrame.Angles(0, start, 0), SHADE, false)
+		-- each layer: height of its middle and reach of its longest leaf, as parts of the width
+		for k, o in
+			if full then { { -0.2, 0.44 }, { 0.02, 0.5 }, { 0.22, 0.33 } } else { { -0.1, 0.5 }, { 0.14, 0.36 } }
+		do
+			local way = CFrame.Angles(0, start + k * 2.2, 0)
+			local middle = CFrame.new(at) * way * CFrame.new(width * 0.06, width * o[1], 0) * CFrame.Angles(0, 0, 0.1)
+			local n = if k == 1 or full then 7 else 5
+			for i = 1, n do
+				local reach = width * o[2] * (0.8 + i * 3 % n / n * 0.24)
+				local side = reach * rng:NextNumber(0.72, 0.84) -- a square on its corner: the corner is the leaf's tip
+				local droop = CFrame.Angles(0, i / n * 2 * math.pi, 0) * CFrame.Angles(0, 0, -rng:NextNumber(0.16, 0.4))
+				local leaf = middle * droop * CFrame.new(reach - side * 0.7, 0, 0) * CFrame.Angles(0, math.pi / 4, 0)
+				local look = if i % 3 == 0 then SHADE else LEAF
+				box("Canopy", Vector3.new(side, width * 0.045, side), leaf, look, false).CastShadow = k == 2
+			end
 		end
 	end
 	-- An amber seed lantern under a leaf, on a cord; at night it glows, and with `range` it lights what is round it.
@@ -171,11 +170,21 @@ return function(Kit: any): string
 			LEAF
 		)
 	end
-	-- A solid hand rail: `a` and `b` are on the floor it guards.
+	-- A hand rail: a thin round of wood on twigs that fork up from the floor. `a` and `b` are on the floor it guards. Only
+	-- the rail itself is solid.
 	local function rail(a: Vector3, b: Vector3)
-		local lift = Vector3.yAxis * 2.4
-		local size = Vector3.new(0.35, 1.6, (b - a).Magnitude + 0.3)
-		small(box("Rail", size, CFrame.lookAt((a + b) / 2 + lift, b + lift), BARK))
+		local lift = Vector3.yAxis * 3
+		small(
+			box(
+				"Rail",
+				Vector3.new(0.35, 0.35, (b - a).Magnitude + 0.3),
+				CFrame.lookAt((a + b) / 2 + lift, b + lift),
+				BARK
+			)
+		)
+		for _, t in { 0.24, 0.76 } do
+			small(beam("RailTwig", a:Lerp(b, 0.5), a:Lerp(b, t) + lift, 0.28, ROPE))
+		end
 	end
 	-- Rails round a round floor, open towards `gaps` (flat directions) so that bridges and the stair get through.
 	local function ringRail(at: Vector3, radius: number, gaps: { Vector3 })
@@ -251,7 +260,7 @@ return function(Kit: any): string
 		end
 		for k = 1, 13 do
 			local a = (k + 0.5) / 14 * 2 * math.pi - math.pi / 2 -- from one side of the door round to the other
-			local long = 2.2 + k * 5 % 7 * 0.75
+			local long = high * (0.25 + k * 5 % 7 * 0.06) -- a low roof has short moss: it never trails on the ground
 			local at = Vector3.new(math.cos(a), 0, math.sin(a)) * (across / 2 - 0.5) - Vector3.yAxis * long / 2
 			local strand = Vector3.new(1.8 + k % 3 * 0.6, long, 0.6)
 			local cf = frame * CFrame.new(at) * CFrame.Angles(0, -a - math.pi / 2, 0)
@@ -422,23 +431,17 @@ return function(Kit: any): string
 		if nest then
 			local at = foot + across * (nest.side * 15) + Vector3.yAxis * nest.y
 			local cf = CFrame.lookAt(at, at - outward)
-			box("NestFloor", Vector3.new(11, 1, 12), cf * CFrame.new(0, -0.5, -1), WOOD, false)
+			box("NestFloor", Vector3.new(13.5, 1, 12), cf * CFrame.new(nest.side * 1.25, -0.5, -1), WOOD, false)
 			beam("NestBough", foot + Vector3.yAxis * (nest.y - 14), at - Vector3.yAxis * 1.5, 3, BARK)
 			house(cf, nest.house)
-			-- a vine ladder from the nest down to the deck
+			-- a vine ladder from the nest down to the deck, as far in as it takes to land inside the deck's rail
 			local long = at.Y - deck.Y
+			local rope = nest.side * (16.2 - math.sqrt((radius - 1) ^ 2 - 7 ^ 2))
 			for _, s in { -1, 1 } do
-				trim(
-					"VineLadder",
-					Vector3.new(0.35, long, 0.35),
-					cf * CFrame.new(nest.side * 2.5 + s * 1.2, -long / 2, -7),
-					ROPE
-				)
+				trim("VineLadder", Vector3.new(0.35, long, 0.35), cf * CFrame.new(rope + s * 1.2, -long / 2, -7), ROPE)
 			end
 			for k = 1, math.floor(long / 2) do
-				local rung = cf
-					* CFrame.new(nest.side * 2.5, -k * 2 + 0.6, -7)
-					* CFrame.Angles(0, 0, (k % 3 - 1) * 0.08)
+				local rung = cf * CFrame.new(rope, -k * 2 + 0.6, -7) * CFrame.Angles(0, 0, (k % 3 - 1) * 0.08)
 				trim("VineRung", Vector3.new(2.6, 0.35, 0.5), rung, WOOD)
 			end
 		end
@@ -493,7 +496,7 @@ return function(Kit: any): string
 	local gallery = decks[6].at
 	for k = 1, 8 do
 		local a = k / 8 * 2 * math.pi + 0.2
-		lantern(gallery + Vector3.new(math.cos(a), 0, math.sin(a)) * (GALLERY + 0.6), 1.5 + k % 3)
+		lantern(gallery + Vector3.new(math.cos(a), 0, math.sin(a)) * (GALLERY - 0.4), 1.5 + k % 3)
 	end
 	column("Deck", gallery - Vector3.yAxis, 1, GALLERY * 2, WOOD)
 	-- two skirts of leaf shingles round the trunk: one great cone the tree grows through
@@ -572,7 +575,7 @@ return function(Kit: any): string
 		small(beam("Root", from + across * (s * 5) - Vector3.yAxis, from + Vector3.yAxis * 6, 2.2, BARK))
 		lantern(from:Lerp(to, 0.7), 7 + s * 1.5, if s == 1 then 44 else nil)
 		for k, size in { 6, 4.4, 3.4 } do -- the last leaves of an old tree
-			local at = knee + across * (s * (5 + k * 1.6)) + Vector3.new(0, 9.4 + k * 2, (k - 2) * 1.6)
+			local at = knee + across * (s * (5 + k * 1.1)) + Vector3.new(0, 9.6 + k * 1.4, (k - 2) * 1.4)
 			local turn = CFrame.Angles(0.3 * k, k * 1.9, 0.25)
 			box("GateLeaves", Vector3.new(size, size * 0.45, size * 0.9), CFrame.new(at) * turn, LEAF, false).CastShadow =
 				false
@@ -667,7 +670,7 @@ return function(Kit: any): string
 			local cover = CFrame.Angles(0.14, 0, math.pi / 2 + 0.05)
 			local leaf = box("StallRoof", Vector3.new(0.9, 9.5, 9.5), cf * CFrame.new(0, 6.3, 1.6) * cover, ROOF, false);
 			(leaf :: Part).Shape = Enum.PartType.Cylinder
-			herbs(cf * Vector3.new(-3.6, 5.6, -1), cf * Vector3.new(3.6, 5.8, -1), 4)
+			herbs(cf * Vector3.new(-3.6, 6.05, -1), cf * Vector3.new(3.6, 6.45, -1), 4)
 			for k, x in { -2.2, 0.3, 2.3 } do
 				local bowl = CFrame.new(x, 1.9, (k - 2) * 0.35) * CFrame.Angles(0, k, 0)
 				trim("Bowl", Vector3.new(1.5, 0.8, 1.3), cf * bowl, if k == 2 then BARK else ROOF)

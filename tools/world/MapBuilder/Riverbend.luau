@@ -505,7 +505,7 @@ return function(Kit: any): string
 			for k = 0, 4 do
 				local fish = CFrame.new(line, low - 2.5 - k % 2 * 0.3, mid + (k - 2) * 2.3)
 					* CFrame.Angles(0, k * 0.5, 0.06)
-				small(box(Vector3.new(0.4, 2.8, 1.1), deck * fish, FISH, false, "Fish"))
+				small(box(Vector3.new(0.4, 2.8 + k % 2 * 0.6, 1.1), deck * fish, FISH, false, "Fish"))
 			end
 			drum("SaltTub", deck * CFrame.new(-side * (x - 0.6), 0, mid + 1), 2, 2.4, WALL)
 			for k = 0, 1 do
@@ -727,7 +727,7 @@ return function(Kit: any): string
 		end
 		for k = 0, 3 do
 			local stripe, x = if (k + i) % 2 == 0 then TEAL else CREAM, (k - 1.5) * long / 4
-			local cover = cf * CFrame.new(x, tall - 0.4, 0.6) * CFrame.Angles(0.2, 0, 0)
+			local cover = cf * CFrame.new(x, tall - 0.4, 0.6) * CFrame.Angles(-0.2, 0, 0) -- low at the front
 			box(Vector3.new(long / 4, 0.4, 7.4), cover, stripe, false, "Awning")
 			small(
 				box(
@@ -873,7 +873,7 @@ return function(Kit: any): string
 			continue
 		end
 		for x = -half + 1.5, half - 1.5, 2.6 do
-			small(beam(cf * Vector3.new(x, 10, 0), cf * Vector3.new(x, 2 + x % 3, 1.5), 0.2, ROPE, false))
+			small(beam(cf * Vector3.new(x, 10, 0), cf * Vector3.new(x, 2 + x % 2, 1.5), 0.2, ROPE, false))
 		end
 		for y = 4, 8, 2 do
 			local z = (10 - y) * 0.18
@@ -894,7 +894,7 @@ return function(Kit: any): string
 			end
 			local gable = CFrame.new(s * width / 4, tall / 2, 0) * CFrame.Angles(0, -s * math.pi / 2, 0)
 			wedge(Vector3.new(width - 2.4, tall, width / 2), cf * gable, HIDE, nil, "TentEnd")
-			crossed(cf * CFrame.new(0, tall, s * (width / 2 - 0.5)), 2.6)
+			crossed(cf * CFrame.new(0, tall - 1.2, s * (width / 2 - 0.5)), 2.6)
 		end
 		box(Vector3.new(2.8, 4.6, 0.3), cf * CFrame.new(0, 2.3, width / 2 - 1.1), TEAL, false)
 	end
@@ -925,7 +925,7 @@ return function(Kit: any): string
 		beam(high(0, -1, s * 6), high(0, 11, s * 0.6), 1.3, POLE)
 		small(beam(high(0, 92), high(s * 18, 0, -7), 0.3, ROPE, false))
 		small(beam(high(0, 92), high(s * 16, 0, 12), 0.3, ROPE, false))
-		lantern(high(s * 25, 85.6))
+		lantern(high(s * 25, 86.3))
 	end
 	hull(CFrame.new(high(0, 99)) * CFrame.Angles(0, math.rad(90), math.pi), 22, 6, 3, PAINTS[1], false, false)
 	into = folder
