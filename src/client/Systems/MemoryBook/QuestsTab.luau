@@ -17,7 +17,7 @@ local QuestsTab = {}
 local FILTERS = { "All", "Main", "Side", "Daily", "Weekly", "Done" }
 local MAX_ACTIVE_SIDE = 3 -- the server's cap (docs/MVP-SPEC.md, Quest journal); it enforces it, this only greys Take out
 local ROW_MIN = 70 -- px: the lowest a quest card gets
-local TOP = 46 -- px of the page the filters take
+local TOP = 2 -- px of the page above the filters
 local FOOTER = 24
 local TEXT_X = 60 -- px: a card's text starts right of its icon
 local SIDE = 208 -- px at a card's right for the reward and two buttons
@@ -183,8 +183,9 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	counts.Size = UDim2.fromOffset(120, 44)
 
 	local list = Ui.list(root)
-	list.Position = UDim2.fromOffset(2, TOP)
-	list.Size = UDim2.new(1, -6, 1, -TOP - FOOTER)
+	local top = TOP + Ui.hit()
+	list.Position = UDim2.fromOffset(2, top)
+	list.Size = UDim2.new(1, -6, 1, -top - FOOTER)
 
 	-- Whole cards fill the page: as many as fit at ROW_MIN or more, stretched to share what is left.
 	local function rowHeight(): number
@@ -300,7 +301,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		end
 		local x = -10
 		if item.followable and not action then
-			local button = Ui.chip(row, if followed then "Following" else "Follow", 92, 44, followed)
+			local button = Ui.chip(row, if followed then "Following" else "Follow", 92, Ui.hit(), followed)
 			button.AnchorPoint = Vector2.new(1, 1)
 			button.Position = UDim2.new(1, x, 1, -4)
 			button.Activated:Connect(function()
@@ -314,7 +315,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			act = { text = "Claim", run = claim }
 		end
 		if act then
-			local button = Ui.chip(row, act.text, 92, 44, true)
+			local button = Ui.chip(row, act.text, 92, Ui.hit(), true)
 			button.AnchorPoint = Vector2.new(1, 1)
 			button.Position = UDim2.new(1, x, 1, -4)
 			button.Activated:Connect(act.run)
