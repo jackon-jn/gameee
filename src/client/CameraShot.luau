@@ -141,8 +141,8 @@ function CameraShot.play(shot: Shot): boolean
 		end
 	end
 
+	showBars(true) -- first, so HudFade never meets the bars unmarked
 	CameraShot.take(shot.name)
-	showBars(true)
 	for _, input in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
 		stick(input) -- inside the grace, so this only notes what is held
 	end

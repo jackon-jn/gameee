@@ -326,9 +326,6 @@ local function drain()
 			if URGENT[item.id] then
 				Dialogue.close() -- a boss line does not wait behind small talk
 			end
-			if not prose then
-				build()
-			end
 			if style == "fable" then
 				showFable(text)
 			elseif not showProse(item.id, text) then
@@ -369,6 +366,7 @@ local function watchHurt(character: Model)
 end
 
 function Chronicler.start()
+	build()
 	player.CharacterAdded:Connect(watchHurt)
 	if player.Character then
 		task.spawn(watchHurt, player.Character)
