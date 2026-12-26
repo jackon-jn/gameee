@@ -47,7 +47,8 @@ local WHIRLPOOL: { { any } } = { -- radius, height above the ocean top (tenths o
 -- Jagged rim wedges: angle round the rift, height, yaw offset.
 local RIM = { { 0.2, 420, 0 }, { 1.5, 320, 0.4 }, { 2.7, 500, -0.3 }, { 3.9, 380, 0.2 }, { 5.2, 460, -0.5 } }
 local RIM_RADIUS = 520
-local RIM_COLOUR = Color3.fromRGB(62, 56, 76)
+local RIM_SHADE = Color3.fromRGB(150, 96, 62)
+local RIM_COLOUR = Color3.fromRGB(170, 122, 76) -- the plateau's sandstone: these crags are its view out to sea
 -- Broken columns: x, z, poke height out of the water, yaw, lean from vertical (radians).
 local RUINS = {
 	{ 4300, 400, 40, 0.3, 0.25 },
@@ -146,7 +147,13 @@ function Seascape.start()
 	end
 	for _, r in RIM do
 		local pos = RIFT + Vector3.new(math.cos(r[1]), 0, math.sin(r[1])) * RIM_RADIUS
-		newCrag(folder, CFrame.new(pos.X, SEA_Y - 4, pos.Z) * CFrame.Angles(0.2, r[1] + r[3], 0), 320, r[2], RIM_COLOUR)
+		-- a broken stack, not one triangle: the Plateau's lookout sees these against the sky
+		local along = Vector3.new(-math.sin(r[1]), 0, math.cos(r[1]))
+		for i, c in { { -90, 170, 0.45 }, { 0, 190, 0.7 }, { 75, 110, 0.35 }, { 130, 80, 0.2 } } do
+			local foot = CFrame.new(pos + along * c[1] + Vector3.new(0, SEA_Y - 4, 0))
+			local turned = foot * CFrame.Angles(0.06, r[1] + r[3] + i * 0.9, 0)
+			newCrag(folder, turned, c[2], r[2] * c[3], if i % 2 == 0 then RIM_COLOUR else RIM_SHADE)
+		end
 	end
 	for _, c in RUINS do
 		local lean = c[5]

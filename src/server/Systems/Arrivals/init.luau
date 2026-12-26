@@ -52,8 +52,16 @@ local function placeOnHill(player: Player, character: Model)
 		return
 	end
 	local spot = Vector3.new(x, ground + 3.5, z)
+	-- Held until the title screen is over: the client simulates this body and may not have the ground yet, and a body
+	-- that falls out of the world there never respawns.
+	root.Anchored = true
 	character:PivotTo(CFrame.lookAt(spot, spot + Vector3.xAxis))
 	character:SetAttribute("OnHill", true)
+	while player.Parent == Players and not player:GetAttribute("IntroDone") do
+		task.wait(0.5)
+	end
+	task.wait(1) -- a respawn after the title screen: the same wait for the ground
+	root.Anchored = false
 end
 
 -- Ends the first arrival: in the capital, or CAPITAL_AFTER seconds after the title screen is over.
@@ -65,7 +73,8 @@ local function watch(player: Player)
 		end
 		local character = player.Character
 		local inCapital = false
-		if character and character:GetAttribute("OnHill") then
+		-- Not before the title screen is over: an earlier end takes the reveal away from a player who has not seen it.
+		if deadline and character and character:GetAttribute("OnHill") then
 			local at = character:GetPivot().Position
 			inCapital = math.abs(at.X) < HubLayout.HALF and math.abs(at.Z) < HubLayout.HALF
 		end

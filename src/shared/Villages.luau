@@ -44,11 +44,11 @@ local Villages: { [string]: Village } = {
 		centre = millbrook,
 		radius = RADIUS,
 		meeting = millbrook + Vector2.new(10, 14),
-		homes = around(millbrook, { { -74, -46 }, { -30, -78 }, { 36, -70 }, { 84, -30 }, { 70, 58 }, { -62, 62 } }),
+		homes = around(millbrook, { { -74, -46 }, { -52, -72 }, { 36, -70 }, { 90, -18 }, { 70, 58 }, { -62, 62 } }),
 		-- the mill, the bakery, the inn and three places in the wheat
-		work = around(millbrook, { { -8, -30 }, { 46, -8 }, { -42, 6 }, { -110, 24 }, { -96, 88 }, { -128, -20 } }),
-		stalls = around(millbrook, { { 30, 34 }, { 6, 46 }, { -20, 38 } }),
-		guards = around(millbrook, { { 118, -50 }, { -118, -34 } }),
+		work = around(millbrook, { { -8, -40 }, { 44, 0 }, { -42, 18 }, { -110, 34 }, { -96, 88 }, { -128, -23 } }),
+		stalls = around(millbrook, { { 30, 40 }, { 6, 46 }, { -14, 52 } }),
+		guards = around(millbrook, { { 118, -66 }, { -118, -44 } }),
 	},
 	villagePinehollow = {
 		race = "elves and fairies",
@@ -57,12 +57,12 @@ local Villages: { [string]: Village } = {
 		hours = { wake = 8, work = 10, sleep = 2 },
 		centre = pinehollow,
 		radius = RADIUS,
-		meeting = pinehollow + Vector2.new(16, 42),
-		-- at the feet of the five house trees, and one under the mother tree's gallery
-		homes = around(pinehollow, { { 61, 22 }, { 8, 55 }, { -63, 36 }, { -50, -34 }, { 37, -65 }, { -38, 4 } }),
-		work = around(pinehollow, { { 44, -8 }, { -14, -46 }, { -86, -4 }, { -22, 90 }, { 96, -30 } }),
-		stalls = around(pinehollow, { { 40, 58 }, { -6, 70 } }),
-		guards = around(pinehollow, { { 40, 118 }, { 58, 112 } }),
+		meeting = pinehollow + Vector2.new(30, 30),
+		-- at the doors of the five house trees and of the mother tree, which stands north of the waystone's square
+		homes = around(pinehollow, { { 66, 24 }, { -4, 57 }, { -66, 38 }, { -53, -36 }, { 41, -71 }, { -4, -46 } }),
+		work = around(pinehollow, { { 44, -8 }, { -30, -14 }, { -86, -4 }, { -22, 90 }, { 96, -30 } }),
+		stalls = around(pinehollow, { { 40, 58 }, { -14, 66 } }),
+		guards = around(pinehollow, { { 20, 116 }, { 62, 106 } }), -- either side of the road
 	},
 	villageRiverbend = {
 		race = "beastfolk",
@@ -72,9 +72,9 @@ local Villages: { [string]: Village } = {
 		centre = riverbend,
 		radius = RADIUS,
 		meeting = riverbend + Vector2.new(0, -18),
-		homes = around(riverbend, { { -72, -20 }, { -48, 30 }, { -6, 48 }, { 44, 38 }, { 76, -6 }, { 56, -54 } }),
-		work = around(riverbend, { { -92, 46 }, { -24, 82 }, { 24, 84 }, { 92, 44 }, { -40, -52 } }),
-		stalls = around(riverbend, { { -20, -38 }, { 16, -40 }, { 34, -14 } }),
+		homes = around(riverbend, { { -70, -30 }, { -56, 22 }, { -6, 40 }, { 44, 38 }, { 76, -6 }, { 56, -54 } }),
+		work = around(riverbend, { { -96, 14 }, { -30, 82 }, { 24, 91 }, { 92, 40 }, { -44, -56 } }),
+		stalls = around(riverbend, { { -20, -38 }, { 16, -40 }, { 34, -2 } }),
 		guards = around(riverbend, { { -112, -32 }, { -112, -5 } }),
 	},
 	villageAshford = {
@@ -84,12 +84,12 @@ local Villages: { [string]: Village } = {
 		hours = { wake = 6, work = 6, sleep = 23 },
 		centre = ashford,
 		radius = RADIUS,
-		meeting = ashford + Vector2.new(0, 28),
-		-- the forge stands on the centre; the houses close a ring round it
-		homes = around(ashford, { { -64, -30 }, { -26, -68 }, { 34, -64 }, { 68, -16 }, { 52, 50 }, { -48, 54 } }),
-		work = around(ashford, { { 0, 16 }, { -20, -6 }, { 22, -8 }, { 92, 20 }, { 90, 52 } }),
-		stalls = around(ashford, { { -22, 48 }, { 16, 52 } }),
-		guards = around(ashford, { { -55, -96 }, { -77, -80 } }),
+		meeting = ashford + Vector2.new(18, 22),
+		-- two groups of three houses face each other across the road; the forge stands behind the waystone's square
+		homes = around(ashford, { { -9, -36 }, { -22, -66 }, { -48, -87 }, { -41, -20 }, { -54, -49 }, { -74, -75 } }),
+		work = around(ashford, { { 2, 27 }, { 24, 8 }, { 2, 43 }, { 72, 4 }, { 92, -26 } }),
+		stalls = around(ashford, { { 34, -14 }, { 30, -36 } }),
+		guards = around(ashford, { { -60, -98 }, { -78, -85 } }),
 	},
 }
 

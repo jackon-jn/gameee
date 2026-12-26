@@ -585,3 +585,4 @@ Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Sto
 | 9112852668 | Rain Continuous Drizzle 1 (SFX) | ProSoundEffects | light rain |
 | 9113287001 | Barstow Wind Light Blustery Low Howl 3 (SFX) | ProSoundEffects | blizzard (a storm over snow) |
 | 9120930651 | Wood Movement Slow 1 (SFX) | ProSoundEffects | windmills |
+| 9114057128 | Desert Wind Whistley Light Gusts 2 (SFX) | ProSoundEffects | wind over the sandstone plateau |

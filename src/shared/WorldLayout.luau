@@ -457,7 +457,11 @@ W.ROADS = {
 	},
 	{ width = 18, points = { V2(1333, 67), V2(1600, 333), P.villageAshford } },
 	{ width = 20, points = { V2(0, 550), V2(0, 733), P.sealCircleSouth, P.villageRiverbend } },
-	{ width = 20, points = { V2(-550, 0), V2(-800, 133), P.villageMillbrook } },
+	-- roads 5 and 9 pass north of Millbrook's waystone
+	{
+		width = 20,
+		points = { V2(-550, 0), V2(-800, 133), P.villageMillbrook + V2(18, -4), P.villageMillbrook + V2(0, -14) },
+	},
 	{ width = 18, points = { V2(-800, 133), V2(-760, 700), V2(-600, 1300), P.wellHouse } },
 	{ width = 20, points = { V2(0, -560), V2(-300, -1200), P.villagePinehollow } },
 	-- Cinderhold road: from the west gate past the western seal circle, then on the keep's axis to the foot of its
@@ -467,7 +471,10 @@ W.ROADS = {
 		points = { V2(-550, 0), P.sealCircleWest, P.cinderhold + V2(520, 520), P.cinderhold + V2(255, 255) },
 	},
 	-- the Pilgrim Road west: Millbrook over the Hollowmere viaduct to the foot of the Noctis cathedrals' ramp
-	{ width = 20, points = { P.villageMillbrook, NOCTIS + V2(326, 124) } },
+	{
+		width = 20,
+		points = { P.villageMillbrook + V2(0, -14), P.villageMillbrook + V2(-18, 0), NOCTIS + V2(326, 124) },
+	},
 } :: { { width: number, points: { Vector2 } } }
 
 -- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
