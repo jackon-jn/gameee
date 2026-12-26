@@ -54,6 +54,7 @@ Phase 1 (2026-12-26) runs as five sessions at once; what they share, who owns wh
 | `SpitRoast` | BasePart that turns on the tavern spit | none | Ecosystem (client: spin near the camera) |
 | `ForgeSparks` | BasePart, a hearth fire or lava pool | none | Ecosystem (client: spark emitter near the camera) |
 | `GodRay` | invisible anchored Part where a light shaft stands | none | Rays (client: a Beam; `Quality` gates it, culled past 350 studs) |
+| `FarCullMap` | the whole map folder (`Workspace.Map`) | none | Quality (client: a single anchored part with no side of `TRIM_SIZE` or more fades past the tier's `cull` distance; never Neon, glass, see-through, tagged, part of a character, or holding a light, particles, prompt or click detector) |
 | `FarCullPlants`, `FarCull` | Folder or Model holding scenery that may hide far away | none | Quality (client: models with no part larger than `CULL_SIZE` fade out past the tier's `cull` distance; on Low, and on Balanced with touch, trees under `FarCullPlants` also go by 500 studs) |
 | `ValleyMist` | invisible anchored Part whose box fills with drifting mist | none | Rays (client: a mist emitter; `Quality` gates it, culled past 350 studs) |
 | `Lava` | invisible anchored Part over molten lava (no collision, query or touch): a Block is a box, a Cylinder (axis along its X) a disc | none | Lava (server) |

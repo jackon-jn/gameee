@@ -138,6 +138,24 @@ VisualDirection.CULL_TAGS = { "FarCullPlants", "FarCull" } -- CollectionService 
 VisualDirection.CULL_SIZE = 20 -- studs: a model with a part larger than this (a tree, a house) is never hidden
 VisualDirection.CULL_FADE = 60 -- studs past the tier's `cull` over which a model fades out
 VisualDirection.TREE_CULL = 440 -- studs: where a tree starts to fade, so it is gone at 500
+-- Loose trim under a TRIM_TAG root (the whole map): single parts, filed by 64-stud cell, fade like small scenery.
+VisualDirection.TRIM_TAG = "FarCullMap"
+VisualDirection.TRIM_SIZE = 10 -- studs: a part with any side this long or longer (a wall, a roof) is never hidden
+VisualDirection.TRIM_CELL = 64 -- studs
+
+-- Whether a loose part may fade with distance; `glow` is Neon or glass (lamps and windows stay lit from afar).
+function VisualDirection.isTrim(largestSide: number, transparency: number, glow: boolean): boolean
+	return largestSide < VisualDirection.TRIM_SIZE and transparency < 0.01 and not glow
+end
+
+-- How faded (0..1, in tenths so a standing camera writes nothing) something `distance` away is when fading starts at
+-- `start`; 0 when the tier does not cull.
+function VisualDirection.fade(distance: number, start: number?): number
+	if not start then
+		return 0
+	end
+	return math.floor(math.clamp((distance - start) / VisualDirection.CULL_FADE, 0, 1) * 10) / 10
+end
 
 VisualDirection.STEP_DOWN_FRAME = 1 / 45 -- mean frame time above this for STEP_DOWN_SECONDS drops a tier
 VisualDirection.STEP_DOWN_SECONDS = 3
