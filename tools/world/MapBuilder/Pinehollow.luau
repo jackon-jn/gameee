@@ -1,9 +1,14 @@
 --!strict
--- Grey model of Pinehollow, the elf village (docs/spec/PHASE1.md): tree houses on living trunks round one mother tree,
--- tall pointed moss roofs, hanging lanterns and rope bridges, so the outline alone reads at 300 studs. Parts only, for
--- the review gate. Run MapBuilder("Pinehollow"); it rebuilds Workspace.Map.Pinehollow.Grey and touches nothing else.
+-- Pinehollow, the elf village (docs/spec/PHASE1.md): tree houses on living trunks round one mother tree, tall pointed
+-- moss roofs, rope bridges and amber lanterns, so the outline alone reads at 300 studs. Crowns are broken layers of
+-- leaf pads in several greens; at night the lanterns light the paths and the ground under the trees. Parts only: each
+-- *Slot model waits for its mesh. Run MapBuilder("Pinehollow"); it rebuilds Workspace.Map.Pinehollow.Grey and touches
+-- nothing else.
+local P = require(script.Parent.HubParts)
+
 return function(Kit: any): string
 	local V: any = Kit.shared("Villages").villagePinehollow
+	local Glow: any = Kit.shared("GlowConfig")
 	local centre: Vector2 = V.centre
 	local folder = Kit.folder(Kit.area("Pinehollow", "jackon-jn"), "Grey")
 	Kit.clear(folder)
@@ -18,37 +23,79 @@ return function(Kit: any): string
 	end
 	local base = ground(centre.X, centre.Y)
 
+	-- A finish is a look from aev_materials and the tones its pieces take in turn, so no two neighbours match.
+	type Finish = { look: string, tones: { Color3 } }
+	local rgb = Color3.fromRGB
+	local BARK: Finish = { look = "Bark", tones = { rgb(134, 112, 90), rgb(118, 99, 80), rgb(148, 126, 102) } }
+	local WOOD: Finish = { look = "Wood", tones = { rgb(158, 130, 98), rgb(142, 118, 92), rgb(172, 144, 108) } }
+	local ROOF: Finish = { look = "Moss", tones = { rgb(84, 110, 58), rgb(72, 98, 52), rgb(98, 120, 62) } }
+	local LEAF: Finish =
+		{ look = "Leaf", tones = { rgb(98, 142, 64), rgb(122, 156, 70), rgb(84, 128, 60), rgb(146, 154, 70) } }
+	local SHADE: Finish = { look = "LeafDark", tones = { rgb(56, 88, 48), rgb(64, 98, 52) } }
+	local STONE: Finish = { look = "HRock", tones = { rgb(132, 140, 114), rgb(118, 126, 104) } }
+	local AMBER: Finish = { look = "Glass", tones = { rgb(150, 104, 50) } } -- lantern glass by day
+	local PANE: Finish = { look = "Glass", tones = { rgb(74, 62, 46) } }
+
 	local into: Instance = folder -- the slot model being built
 	local count = 0
-	local function paint(part: BasePart, color: Color3): BasePart
-		part.Material = Enum.Material.SmoothPlastic
-		part.MaterialVariant = ""
-		part.Color = color
+	local rng = Random.new(415)
+	local function paint(part: BasePart, finish: Finish): BasePart
+		Kit.apply(part, finish.look)
 		part.CanTouch = false
+		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
 		count += 1
 		return part
 	end
-	local BARK, WOOD = Color3.fromRGB(92, 88, 84), Color3.fromRGB(128, 122, 114)
-	local ROOF, LEAF = Color3.fromRGB(150, 150, 150), Color3.fromRGB(172, 176, 170)
-	local AMBER = Color3.fromRGB(226, 160, 60) -- the one colour: lanterns, so their rhythm can be judged
 
-	local function column(at: Vector3, height: number, width: number, color: Color3, collide: boolean?): BasePart
-		return paint(Kit.column(into, "Piece", at, height, width, "HStone", collide), color)
+	local function column(at: Vector3, height: number, width: number, finish: Finish, collide: boolean?): BasePart
+		return paint(Kit.column(into, "Piece", at, height, width, finish.look, collide), finish)
 	end
-	local function box(size: Vector3, cf: CFrame, color: Color3, collide: boolean?): BasePart
-		return paint(Kit.part(into, "Piece", size, cf, "HStone", collide), color)
-	end
-	local function ball(at: Vector3, width: number, color: Color3)
-		paint(Kit.ball(into, "Canopy", at, width, "HStone", false), color)
+	local function box(size: Vector3, cf: CFrame, finish: Finish, collide: boolean?): BasePart
+		return paint(Kit.part(into, "Piece", size, cf, finish.look, collide), finish)
 	end
 	local function small(part: BasePart)
 		Kit.small(folder, part)
 	end
-	local function lantern(hangFrom: Vector3, drop: number)
+	-- A square beam from one point to another: roots, boughs, posts.
+	local function beam(from: Vector3, to: Vector3, width: number, finish: Finish): BasePart
+		local size = Vector3.new(width, width, (to - from).Magnitude)
+		return box(size, CFrame.lookAt((from + to) / 2, to), finish, false)
+	end
+	-- One mass of leaves inside a ball of this width: a dark heart, thin pads that lean out of it at different heights
+	-- and round clumps of uneven size over them. `full` is for the big crowns. Only the heart and one pad cast a shadow.
+	local function crown(at: Vector3, width: number, full: boolean)
+		paint(Kit.ball(into, "Canopy", at - Vector3.yAxis * width * 0.06, width * 0.62, SHADE.look, false), SHADE)
+		local start = rng:NextNumber(0, 6.28)
+		for k, level in if full then { -0.25, -0.06, 0.17 } else { -0.2, 0.06 } do
+			local across = width * rng:NextNumber(0.6, 0.74)
+			local slide = CFrame.Angles(0, start + k * 2.2, 0) * CFrame.new(width * 0.13, width * level, 0)
+			local tilt = CFrame.Angles(rng:NextNumber(-0.2, 0.2), 0, math.pi / 2 - rng:NextNumber(0.05, 0.3))
+			local size = Vector3.new(width * rng:NextNumber(0.08, 0.12), across, across)
+			local pad = box(size, CFrame.new(at) * slide * tilt, LEAF, false) :: Part
+			pad.Shape = Enum.PartType.Cylinder
+			pad.CastShadow = k == 2
+		end
+		for k = 1, if full then 3 else 2 do
+			local across = width * rng:NextNumber(0.34, 0.52)
+			local turn = CFrame.Angles(0, start + 1 + k * 2.4, rng:NextNumber(0, 0.9))
+			local clump = CFrame.new(at) * turn * Vector3.new((width - across) / 2, 0, 0)
+			paint(Kit.ball(into, "Canopy", clump, across, LEAF.look, false), LEAF).CastShadow = false
+		end
+	end
+	-- An amber lantern on a cord; at night it glows, and with `range` it also lights what is round it.
+	local function lantern(hangFrom: Vector3, drop: number, range: number?)
 		small(box(Vector3.new(0.3, drop, 0.3), CFrame.new(hangFrom - Vector3.new(0, drop / 2, 0)), BARK, false))
-		local glass =
-			box(Vector3.new(1.8, 2.6, 1.8), CFrame.new(hangFrom - Vector3.new(0, drop + 1.3, 0)), AMBER, false)
-		glass.Material = Enum.Material.Neon
+		local at = hangFrom - Vector3.new(0, drop + 1.3, 0)
+		local glass = box(Vector3.new(1.8, 2.6, 1.8), CFrame.new(at), AMBER, false)
+		P.night(glass, Glow.NIGHT_LAMP)
+		if range then
+			Kit.light(glass, P.WARM, range, 1.4)
+		end
+	end
+	-- A pane in a round wall with a wooden head over it, `cf` on the wall's face looking out.
+	local function window(cf: CFrame, w: number, h: number)
+		P.night(box(Vector3.new(w, h, 0.8), cf, PANE, false), Glow.NIGHT_WINDOW)
+		box(Vector3.new(w + 1.2, 0.8, 1.6), cf * CFrame.new(0, h / 2 + 0.3, 0), BARK, false)
 	end
 	-- A solid hand rail: `a` and `b` are on the floor it guards.
 	local function rail(a: Vector3, b: Vector3)
@@ -119,8 +166,21 @@ return function(Kit: any): string
 	local function door(foot: Vector3, width: number, home: Vector2): number
 		local way = Vector3.new(home.X - foot.X, 0, home.Y - foot.Z).Unit
 		local at = foot + way * (width / 2) + Vector3.yAxis * 3.5
-		small(box(Vector3.new(4, 7, 0.6), CFrame.lookAt(at, at + way), WOOD, false))
+		local cf = CFrame.lookAt(at, at + way)
+		box(Vector3.new(4, 7, 0.6), cf, WOOD, false)
+		box(Vector3.new(5.8, 1.2, 2), cf * CFrame.new(0, 4, 0) * CFrame.Angles(0, 0, 0.06), ROOF, false)
+		P.night(box(Vector3.new(1.3, 1.7, 0.3), cf * CFrame.new(0, 1.4, -0.3), PANE, false), Glow.NIGHT_WINDOW)
 		return math.atan2(way.Z, way.X)
+	end
+	-- Ridges in the bark, each a different length, and none over the door.
+	local function ridges(foot: Vector3, width: number, height: number, doorway: number, angles: { number })
+		for k, angle in angles do
+			local a = doorway + math.rad(angle)
+			local length = height * (0.5 + k * 0.13 % 0.4)
+			local at = foot + Vector3.new(math.cos(a), 0, math.sin(a)) * (width * 0.47) + Vector3.yAxis * length / 2
+			local cf = CFrame.lookAt(at, Vector3.new(foot.X, at.Y, foot.Z))
+			box(Vector3.new(width * (0.2 + k % 2 * 0.08), length, width * 0.16), cf, BARK, false)
+		end
 	end
 
 	for i, spec in TREES do
@@ -134,9 +194,9 @@ return function(Kit: any): string
 			local a = doorway + math.rad(45 + k * 90)
 			local out = Vector3.new(math.cos(a), 0, math.sin(a))
 			local from, to = foot + out * (width * 1.3), foot + out * (width * 0.3) + Vector3.yAxis * 12
-			local size = Vector3.new(width * 0.3, width * 0.3, (to - from).Magnitude)
-			small(box(size, CFrame.lookAt((from + to) / 2, to), BARK, false))
+			small(beam(from, to, width * 0.3, BARK))
 		end
+		ridges(foot, width, height, doorway, { 78, 170, 262 })
 		local deck, radius = decks[i].at, decks[i].radius
 		column(deck - Vector3.yAxis, 1, radius * 2, WOOD)
 		ringRail(deck, radius, decks[i].gaps)
@@ -149,11 +209,20 @@ return function(Kit: any): string
 			BARK,
 			false
 		)
+		for k, angle in { 52, -44 - i * 4 } do
+			local way = CFrame.Angles(0, math.rad(angle), 0) * -outward
+			local at = house + way * (houseWidth / 2 - 0.1) + Vector3.yAxis * (5.6 + k * 0.5)
+			window(CFrame.lookAt(at, at + way), 3.4 - k * 0.6, 3.6)
+		end
 		roof(house + Vector3.yAxis * 10.5, houseWidth + 7, houseWidth * 1.5, outward * 5)
 		local top = foot + Vector3.yAxis * height
-		ball(top, width * 4.6, LEAF)
-		ball(top + Vector3.new(width * 1.6, -width, width), width * 3, LEAF)
-		ball(top + Vector3.new(-width * 1.5, -width * 0.6, -width), width * 3.2, LEAF)
+		local fork = top - Vector3.yAxis * width * 2.4
+		local left, right = Vector3.new(width * 1.6, -width, width), Vector3.new(-width * 1.5, -width * 0.6, -width)
+		crown(top, width * 4.6, true)
+		crown(top + left, width * 3, false)
+		crown(top + right, width * 3.2, false)
+		beam(fork, top + left, width * 0.36, BARK)
+		beam(fork + Vector3.yAxis * width * 0.5, top + right, width * 0.42, BARK)
 		for _, side in { -1, 1 } do
 			local across = outward:Cross(Vector3.yAxis) * side
 			lantern(deck + across * (radius - 0.5) - Vector3.yAxis, 3 + side)
@@ -162,11 +231,21 @@ return function(Kit: any): string
 
 	into = Kit.slot(folder, "PinehollowMotherTree", CFrame.new(heart))
 	column(heart - Vector3.yAxis * 4, 184, MOTHER_WIDTH, BARK)
-	door(heart, MOTHER_WIDTH, V.homes[6])
-	for _, c in
+	local doorway = door(heart, MOTHER_WIDTH, V.homes[6])
+	ridges(heart, MOTHER_WIDTH, 176, doorway, { 34, 83, 141, 188, 247, 316 })
+	for k, angle in { 52, 112, 170, 236, 301 } do -- roots, inside the stair
+		local a = doorway + math.rad(angle)
+		local out = Vector3.new(math.cos(a), 0, math.sin(a))
+		beam(heart + out * (21 + k % 3) - Vector3.yAxis, heart + out * 8 + Vector3.yAxis * (15 + k % 2 * 5), 5, BARK)
+	end
+	for k, c in
 		{ { 0, 190, 0, 92 }, { 44, 170, 18, 66 }, { -46, 166, -10, 70 }, { 8, 160, -48, 58 }, { -6, 214, 6, 56 } }
 	do
-		ball(heart + Vector3.new(c[1], c[2], c[3]), c[4], LEAF)
+		local at = heart + Vector3.new(c[1], c[2], c[3])
+		crown(at, c[4], true)
+		if k > 1 and k < 5 then
+			beam(heart + Vector3.yAxis * (118 + k * 5), at, 8 - k * 0.8, BARK)
+		end
 	end
 	local gallery = decks[6].at
 	column(gallery - Vector3.yAxis, 1, GALLERY * 2, WOOD)
@@ -217,6 +296,8 @@ return function(Kit: any): string
 			end
 		end
 		lantern(point(0.5) - Vector3.yAxis * 0.5, 2)
+		lantern(point(0.24) + side * 4.1 + Vector3.yAxis * 1.6, 1.8)
+		lantern(point(0.79) - side * 4.1 + Vector3.yAxis * 1.6, 2.6)
 	end
 	into = folder
 
@@ -228,12 +309,51 @@ return function(Kit: any): string
 	for _, s in { -1, 1 } do
 		local from, to = foot + across * (s * 15), foot + across * (s * 3) + Vector3.yAxis * 34
 		box(Vector3.new(4, 4, (to - from).Magnitude + 3), CFrame.lookAt((from + to) / 2, to), BARK)
-		lantern(from:Lerp(to, 0.7), 4)
+		lantern(from:Lerp(to, 0.7), 7 + s * 1.5, 40)
 	end
 
+	-- Crooked posts along the paths: low amber lanterns that light the ground from the gate to every door.
+	for k, spot in
+		{
+			{ 55, 91 },
+			{ 22, 72 },
+			{ 50, 8 },
+			{ -36, 42 },
+			{ -36, -15 },
+			{ 27, -50 },
+			{ 17, -96 },
+			{ 9, 12 },
+			{ -12, -36 },
+		}
+	do
+		local x, z = centre.X + spot[1], centre.Y + spot[2]
+		local at = Vector3.new(x, ground(x, z), z)
+		local lean = CFrame.Angles(0, k * 2.3, 0)
+		local bend, tip = at + lean * Vector3.new(0.9, 8.2, 0), at + lean * Vector3.new(3.4, 9.6 + k % 3 * 0.5, 0)
+		small(beam(at - Vector3.yAxis, bend, 0.8, BARK))
+		small(beam(bend - Vector3.yAxis * 0.2, tip, 0.6, BARK))
+		small(box(Vector3.new(2, 1.2, 1.7), CFrame.new(at) * lean, STONE, false))
+		lantern(tip, 0.8 + k % 2 * 0.5, 38)
+	end
+
+	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(V, ground, function(size, cf, grey, collide)
-		return box(size, cf, Color3.fromRGB(grey, grey, grey), collide)
-	end, Color3.fromRGB(104, 116, 88)) -- moss stone
+		if grey == 128 and collide then
+			-- a moss roof on two boughs over the counter, bowls on it; the keeper stands behind at +Z
+			for _, s in { -1, 1 } do
+				small(beam(cf * Vector3.new(s * 4, -1.5, 1.6), cf * Vector3.new(s * 3.2, 6, 1.4 - s * 0.3), 0.6, BARK))
+			end
+			local cover = CFrame.Angles(0.14, 0, math.pi / 2 + 0.05)
+			local leaf = box(Vector3.new(0.9, 9.5, 9.5), cf * CFrame.new(0, 6.3, 1.6) * cover, ROOF, false) :: Part
+			leaf.Shape = Enum.PartType.Cylinder
+			for k, x in { -2.2, 0.3, 2.3 } do
+				local bowl = CFrame.new(x, 1.9, (k - 2) * 0.35) * CFrame.Angles(0, k, 0)
+				small(box(Vector3.new(1.5, 0.8, 1.3), cf * bowl, if k == 2 then BARK else ROOF, false))
+			end
+		end
+		local finish = if grey == 90 then BARK elseif grey == 150 then STONE else WOOD
+		return box(size, cf, finish, collide)
+	end, rgb(112, 122, 94)) -- moss stone
 
 	return `{count} parts, mother tree to y {math.round(base + 242)}`
 end
