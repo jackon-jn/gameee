@@ -476,7 +476,9 @@ for _, category in LIST do
 			player.TimePosition = 0
 			player:Play()
 			task.delay(1.5, function()
-				row.Text = ` {label}  {string.format("%.1f s", player.TimeLength)}`
+				if playing == row then
+					row.Text = ` {label}  {string.format("%.1f s", player.TimeLength)}`
+				end
 			end)
 		end)
 	end

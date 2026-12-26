@@ -784,5 +784,5 @@ return function(Kit: any): string
 	end
 	table.sort(gone)
 
-	return `{count} parts; moved to ServerStorage.PlateauArchive: {table.concat(gone, ", ")}`
+	return `{count} parts; retired (only jackon-jn's went to ServerStorage.PlateauArchive): {table.concat(gone, ", ")}`
 end
