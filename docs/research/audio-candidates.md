@@ -1,6 +1,6 @@
 # Audio candidates
 
-The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are the Creator Store listing's, in seconds, unless measured.
+The same list as `tools/audio/listen.luau`. `*` is the current pick (for footsteps: the picks of PR #220, not merged yet). Lengths are the Creator Store listing's, in seconds, unless measured.
 
 ## Music: capital day
 
@@ -65,7 +65,7 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 | * | 9118150178 | Resonating Church Bells 1 (SFX) | ProSoundEffects | 52 |
 |  | 9113804573 | Church Bell Tolling 2 (SFX) | ProSoundEffects | 26 |
 |  | 9113803396 | Church Bells 3 (SFX) | ProSoundEffects | 37 |
-|  | 9113804189 | Church Bell Single Hits Double At Head 3 (SFX) | ProSoundEffects | 8 |
+| * | 9113804189 | Church Bell Single Hits Double At Head 3 (SFX) | ProSoundEffects | 8 |
 
 ## Harp chord
 
@@ -197,6 +197,7 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 
 | | id | title | creator | s |
 |---|---|---|---|---|
+| * | 9120017047 | Thunder Distant Boom Thud Rapid Hits 5 (SFX) | ProSoundEffects | 7 |
 |  | 9120016256 | Thunder Cracks Big Rumbling Blasts Booming 3 (SFX) | ProSoundEffects | 7 |
 |  | 9119841491 | Synth Thunder Tubular Cracks Rolls 6 (SFX) | ProSoundEffects | 10 |
 
@@ -204,6 +205,7 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 
 | | id | title | creator | s |
 |---|---|---|---|---|
+| * | 70390414161353 | ui_page_turn_myth_1 (own work) | this project | 1 |
 |  | 9118835414 | Scrapbook Open And Turn Pages 2 (SFX) | ProSoundEffects | 1 |
 |  | 9118835420 | Scrapbook Open And Turn Pages 3 (SFX) | ProSoundEffects | 1 |
 |  | 9118837475 | Scrapbook Placing On Table Turning Pages 8 (SFX) | ProSoundEffects | 2 |
@@ -212,65 +214,66 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 
 | | id | title | creator | s |
 |---|---|---|---|---|
+| * | 117783733322993 | ui_pen_scratch_myth_3 (own work) | this project | 1 |
 |  | 9117277523 | Pencil Scribbling 1 (SFX) | ProSoundEffects | 6 |
 |  | 9117277530 | Pencil Scribbling 3 (SFX) | ProSoundEffects | 7 |
 |  | 9117277300 | Pencil Scribbling 2 (SFX) | ProSoundEffects | 5 |
 
-## Footstep grass (stand-in)
+## Footstep grass (stand-in; in PR #220, not merged yet)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9120062862 | stand-in: Tip Toe Of Object Onto Grass 7 (SFX) | ProSoundEffects | 1 |
-|  | 9120062559 | stand-in: Tip Toe Of Object Onto Grass 1 (SFX) | ProSoundEffects | 1 |
-|  | 9120063929 | stand-in: Tip Toe Of Object Onto Grass 22 (SFX) | ProSoundEffects | 1 |
+| * | 9120062862 | stand-in: Tip Toe Of Object Onto Grass 7 (SFX) | ProSoundEffects | 1 |
+| * | 9120062559 | stand-in: Tip Toe Of Object Onto Grass 1 (SFX) | ProSoundEffects | 1 |
+| * | 9120063929 | stand-in: Tip Toe Of Object Onto Grass 22 (SFX) | ProSoundEffects | 1 |
 
-## Footstep dirt (stand-in)
-
-| | id | title | creator | s |
-|---|---|---|---|---|
-|  | 9118686853 | stand-in: Rocks Dirt Impacts In Ground 30 (SFX) | ProSoundEffects | 0 |
-|  | 9118686201 | stand-in: Rocks Dirt Impacts In Ground 23 (SFX) | ProSoundEffects | 0 |
-|  | 9118687051 | stand-in: Rocks Dirt Impacts In Ground 34 (SFX) | ProSoundEffects | 0 |
-
-## Footstep cobble (candidate)
+## Footstep dirt (stand-in; in PR #220, not merged yet)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9114523161 | Foot Stomp 1 (SFX) | ProSoundEffects | 0 |
-|  | 9114523351 | Foot Stomp 2 (SFX) | ProSoundEffects | 0 |
-|  | 9114523345 | Foot Stomp 3 (SFX) | ProSoundEffects | 0 |
+| * | 9118686853 | stand-in: Rocks Dirt Impacts In Ground 30 (SFX) | ProSoundEffects | 0 |
+| * | 9118686201 | stand-in: Rocks Dirt Impacts In Ground 23 (SFX) | ProSoundEffects | 0 |
+| * | 9118687051 | stand-in: Rocks Dirt Impacts In Ground 34 (SFX) | ProSoundEffects | 0 |
 
-## Footstep wood (stand-in)
-
-| | id | title | creator | s |
-|---|---|---|---|---|
-|  | 9120879234 | stand-in: Wood Grab Muted Thuds 1 (SFX) | ProSoundEffects | 2 |
-|  | 9120880067 | stand-in: Wood Grab Muted Thuds 15 (SFX) | ProSoundEffects | 1 |
-|  | 9120880314 | stand-in: Wood Grab Muted Thuds 17 (SFX) | ProSoundEffects | 1 |
-
-## Footstep sand (stand-in)
+## Footstep cobble (in PR #220, not merged yet)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9118768193 | stand-in: Sand Impacts 5 (SFX) | ProSoundEffects | 1 |
+| * | 9114523161 | Foot Stomp 1 (SFX) | ProSoundEffects | 0 |
+| * | 9114523351 | Foot Stomp 2 (SFX) | ProSoundEffects | 0 |
+| * | 9114523345 | Foot Stomp 3 (SFX) | ProSoundEffects | 0 |
+
+## Footstep wood (stand-in; in PR #220, not merged yet)
+
+| | id | title | creator | s |
+|---|---|---|---|---|
+| * | 9120879234 | stand-in: Wood Grab Muted Thuds 1 (SFX) | ProSoundEffects | 2 |
+| * | 9120880067 | stand-in: Wood Grab Muted Thuds 15 (SFX) | ProSoundEffects | 1 |
+| * | 9120880314 | stand-in: Wood Grab Muted Thuds 17 (SFX) | ProSoundEffects | 1 |
+
+## Footstep sand (stand-in; in PR #220, not merged yet)
+
+| | id | title | creator | s |
+|---|---|---|---|---|
+| * | 9118768193 | stand-in: Sand Impacts 5 (SFX) | ProSoundEffects | 1 |
 |  | 9118768256 | stand-in: Sand Impacts 4 (SFX) | ProSoundEffects | 1 |
 |  | 9118767941 | stand-in: Sand Impacts 3 (SFX) | ProSoundEffects | 1 |
 
-## Footstep snow (stand-in)
+## Footstep snow (stand-in; in PR #220, not merged yet)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9125965076 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 1 |
-|  | 9125965499 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 1 |
-|  | 9125965296 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 2 |
+| * | 9125965076 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 1 |
+| * | 9125965499 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 1 |
+| * | 9125965296 | stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX) | ProSoundEffects | 2 |
 
-## Footstep water (candidate)
+## Footstep water (in PR #220, not merged yet)
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9117942768 | Puddle Impact Small Footsteps 1 (SFX) | ProSoundEffects | 1 |
-|  | 9117943083 | Puddle Impact Small Footsteps 3 (SFX) | ProSoundEffects | 1 |
-|  | 9117943121 | Puddle Impact Small Footsteps 2 (SFX) | ProSoundEffects | 1 |
+| * | 9117942768 | Puddle Impact Small Footsteps 1 (SFX) | ProSoundEffects | 1 |
+| * | 9117943083 | Puddle Impact Small Footsteps 3 (SFX) | ProSoundEffects | 1 |
+| * | 9117943121 | Puddle Impact Small Footsteps 2 (SFX) | ProSoundEffects | 1 |
 
 ## Footstep ruin stone (candidate)
 
@@ -320,20 +323,20 @@ The same list as `tools/audio/listen.luau`. `*` is the current pick. Lengths are
 |  | 9119072674 | Shield Clang As Hit Metal Sword Hubcap 2 (SFX) | ProSoundEffects | 1 |
 |  | 9116651255 | Metal Hits 2 (SFX) | ProSoundEffects | 1 |
 
-## Windmill loop (candidate)
+## Windmill loop
 
 | | id | title | creator | s |
 |---|---|---|---|---|
-|  | 9120930651 | Wood Movement Slow 1 (SFX) | ProSoundEffects | 11 |
+| * | 9120930651 | Wood Movement Slow 1 (SFX) | ProSoundEffects | 11 |
 |  | 9120930641 | Wood Movement Slow 2 (SFX) | ProSoundEffects | 15 |
 |  | 9120930821 | Wood Movement Slow 5 (SFX) | ProSoundEffects | 11 |
 
-## Light rain (candidate)
+## Light rain
 
 | | id | title | creator | s |
 |---|---|---|---|---|
 |  | 9112852671 | Rain Continuous Drizzle 2 (SFX) | ProSoundEffects | 36 |
-|  | 9112852668 | Rain Continuous Drizzle 1 (SFX) | ProSoundEffects | 36 |
+| * | 9112852668 | Rain Continuous Drizzle 1 (SFX) | ProSoundEffects | 36 |
 |  | 9112852739 | Rain Continuous Drizzle 3 (SFX) | ProSoundEffects | 52 |
 
 ## Blizzard

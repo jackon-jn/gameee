@@ -1,6 +1,7 @@
 --!strict
 -- The listening window: paste this whole file into Studio's command bar (Edit mode). One click plays a sound at about its
--- game volume, another stops it. "*" marks the current pick. The X removes everything it made.
+-- game volume, another stops it. "*" marks the current pick
+-- (for footsteps: the picks of PR #220, not merged yet). The X removes everything it made.
 local CoreGui = game:GetService("CoreGui")
 
 local NAME = "AudioListen"
@@ -76,7 +77,7 @@ local LIST: { { any } } = {
 			{ 9118150178, "Resonating Church Bells 1 (SFX)", true },
 			{ 9113804573, "Church Bell Tolling 2 (SFX)", false },
 			{ 9113803396, "Church Bells 3 (SFX)", false },
-			{ 9113804189, "Church Bell Single Hits Double At Head 3 (SFX)", false },
+			{ 9113804189, "Church Bell Single Hits Double At Head 3 (SFX)", true },
 		},
 	},
 	{
@@ -225,6 +226,7 @@ local LIST: { { any } } = {
 		"Thunder",
 		0.7,
 		{
+			{ 9120017047, "Thunder Distant Boom Thud Rapid Hits 5 (SFX)", true },
 			{ 9120016256, "Thunder Cracks Big Rumbling Blasts Booming 3 (SFX)", false },
 			{ 9119841491, "Synth Thunder Tubular Cracks Rolls 6 (SFX)", false },
 		},
@@ -233,6 +235,7 @@ local LIST: { { any } } = {
 		"Page",
 		1,
 		{
+			{ 70390414161353, "ui_page_turn_myth_1 (own work)", true },
 			{ 9118835414, "Scrapbook Open And Turn Pages 2 (SFX)", false },
 			{ 9118835420, "Scrapbook Open And Turn Pages 3 (SFX)", false },
 			{ 9118837475, "Scrapbook Placing On Table Turning Pages 8 (SFX)", false },
@@ -242,72 +245,73 @@ local LIST: { { any } } = {
 		"Quill",
 		1,
 		{
+			{ 117783733322993, "ui_pen_scratch_myth_3 (own work)", true },
 			{ 9117277523, "Pencil Scribbling 1 (SFX)", false },
 			{ 9117277530, "Pencil Scribbling 3 (SFX)", false },
 			{ 9117277300, "Pencil Scribbling 2 (SFX)", false },
 		},
 	},
 	{
-		"Footstep grass (stand-in)",
+		"Footstep grass (stand-in; in PR #220, not merged yet)",
 		1,
 		{
-			{ 9120062862, "stand-in: Tip Toe Of Object Onto Grass 7 (SFX)", false },
-			{ 9120062559, "stand-in: Tip Toe Of Object Onto Grass 1 (SFX)", false },
-			{ 9120063929, "stand-in: Tip Toe Of Object Onto Grass 22 (SFX)", false },
+			{ 9120062862, "stand-in: Tip Toe Of Object Onto Grass 7 (SFX)", true },
+			{ 9120062559, "stand-in: Tip Toe Of Object Onto Grass 1 (SFX)", true },
+			{ 9120063929, "stand-in: Tip Toe Of Object Onto Grass 22 (SFX)", true },
 		},
 	},
 	{
-		"Footstep dirt (stand-in)",
+		"Footstep dirt (stand-in; in PR #220, not merged yet)",
 		1,
 		{
-			{ 9118686853, "stand-in: Rocks Dirt Impacts In Ground 30 (SFX)", false },
-			{ 9118686201, "stand-in: Rocks Dirt Impacts In Ground 23 (SFX)", false },
-			{ 9118687051, "stand-in: Rocks Dirt Impacts In Ground 34 (SFX)", false },
+			{ 9118686853, "stand-in: Rocks Dirt Impacts In Ground 30 (SFX)", true },
+			{ 9118686201, "stand-in: Rocks Dirt Impacts In Ground 23 (SFX)", true },
+			{ 9118687051, "stand-in: Rocks Dirt Impacts In Ground 34 (SFX)", true },
 		},
 	},
 	{
-		"Footstep cobble (candidate)",
+		"Footstep cobble (in PR #220, not merged yet)",
 		1,
 		{
-			{ 9114523161, "Foot Stomp 1 (SFX)", false },
-			{ 9114523351, "Foot Stomp 2 (SFX)", false },
-			{ 9114523345, "Foot Stomp 3 (SFX)", false },
+			{ 9114523161, "Foot Stomp 1 (SFX)", true },
+			{ 9114523351, "Foot Stomp 2 (SFX)", true },
+			{ 9114523345, "Foot Stomp 3 (SFX)", true },
 		},
 	},
 	{
-		"Footstep wood (stand-in)",
+		"Footstep wood (stand-in; in PR #220, not merged yet)",
 		1,
 		{
-			{ 9120879234, "stand-in: Wood Grab Muted Thuds 1 (SFX)", false },
-			{ 9120880067, "stand-in: Wood Grab Muted Thuds 15 (SFX)", false },
-			{ 9120880314, "stand-in: Wood Grab Muted Thuds 17 (SFX)", false },
+			{ 9120879234, "stand-in: Wood Grab Muted Thuds 1 (SFX)", true },
+			{ 9120880067, "stand-in: Wood Grab Muted Thuds 15 (SFX)", true },
+			{ 9120880314, "stand-in: Wood Grab Muted Thuds 17 (SFX)", true },
 		},
 	},
 	{
-		"Footstep sand (stand-in)",
+		"Footstep sand (stand-in; in PR #220, not merged yet)",
 		1,
 		{
-			{ 9118768193, "stand-in: Sand Impacts 5 (SFX)", false },
+			{ 9118768193, "stand-in: Sand Impacts 5 (SFX)", true },
 			{ 9118768256, "stand-in: Sand Impacts 4 (SFX)", false },
 			{ 9118767941, "stand-in: Sand Impacts 3 (SFX)", false },
 		},
 	},
 	{
-		"Footstep snow (stand-in)",
+		"Footstep snow (stand-in; in PR #220, not merged yet)",
 		1,
 		{
-			{ 9125965076, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
-			{ 9125965499, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
-			{ 9125965296, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", false },
+			{ 9125965076, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", true },
+			{ 9125965499, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", true },
+			{ 9125965296, "stand-in: Snow Impact Big Hits Semi- Deep Stomping Jum (SFX)", true },
 		},
 	},
 	{
-		"Footstep water (candidate)",
+		"Footstep water (in PR #220, not merged yet)",
 		1,
 		{
-			{ 9117942768, "Puddle Impact Small Footsteps 1 (SFX)", false },
-			{ 9117943083, "Puddle Impact Small Footsteps 3 (SFX)", false },
-			{ 9117943121, "Puddle Impact Small Footsteps 2 (SFX)", false },
+			{ 9117942768, "Puddle Impact Small Footsteps 1 (SFX)", true },
+			{ 9117943083, "Puddle Impact Small Footsteps 3 (SFX)", true },
+			{ 9117943121, "Puddle Impact Small Footsteps 2 (SFX)", true },
 		},
 	},
 	{
@@ -365,20 +369,20 @@ local LIST: { { any } } = {
 		},
 	},
 	{
-		"Windmill loop (candidate)",
+		"Windmill loop",
 		0.6,
 		{
-			{ 9120930651, "Wood Movement Slow 1 (SFX)", false },
+			{ 9120930651, "Wood Movement Slow 1 (SFX)", true },
 			{ 9120930641, "Wood Movement Slow 2 (SFX)", false },
 			{ 9120930821, "Wood Movement Slow 5 (SFX)", false },
 		},
 	},
 	{
-		"Light rain (candidate)",
+		"Light rain",
 		0.6,
 		{
 			{ 9112852671, "Rain Continuous Drizzle 2 (SFX)", false },
-			{ 9112852668, "Rain Continuous Drizzle 1 (SFX)", false },
+			{ 9112852668, "Rain Continuous Drizzle 1 (SFX)", true },
 			{ 9112852739, "Rain Continuous Drizzle 3 (SFX)", false },
 		},
 	},
