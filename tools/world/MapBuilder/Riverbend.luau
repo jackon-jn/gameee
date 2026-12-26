@@ -138,7 +138,8 @@ return function(Kit: any): string
 	local STEM: Finish = { look = "Cloth", tones = { rgb(128, 150, 74), rgb(160, 164, 88), rgb(104, 132, 66) } }
 	local STONE: Finish = { look = "HRock", tones = { rgb(176, 164, 140) } }
 	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
-	local FALL: Finish = { look = "Glass", tones = { rgb(206, 236, 244) } }
+	local FALL: Finish = { look = "Glass", tones = { rgb(206, 236, 244), rgb(232, 246, 250), rgb(176, 218, 232) } }
+	local FOAM: Finish = { look = "Cloth", tones = { rgb(232, 243, 244) } }
 	local PAINTS: { Finish } = {
 		{ look = "WoodPlanks", tones = { rgb(178, 82, 58) } },
 		{ look = "WoodPlanks", tones = { rgb(214, 164, 76) } },
@@ -495,13 +496,28 @@ return function(Kit: any): string
 		fill(reaches[n], reaches[n].radius, -DEPTH, DEPTH + 4, M.Air)
 		fill(reaches[n], reaches[n].radius, -DEPTH, DEPTH, M.Water)
 	end
-	-- the fall: over the round of the big rock, then straight down into the arm
-	local lip, knee, foot = Vector3.new(0, 11.5, -107.3), Vector3.new(0, 6, -103), Vector3.new(0, -0.5, -101.5)
-	for i, run in { { lip, knee }, { knee, foot } } do
-		local base = Vector3.new(centre.X - 78, water, centre.Y)
-		local a, b = base + run[1], base + run[2]
-		local size = Vector3.new(5 + i, 0.8, (b - a).Magnitude + 0.6)
-		box(size, CFrame.lookAt((a + b) / 2, b), FALL, false).Transparency = 0.3
+	-- The fall: four strips that leave the big rock close together under a small one and spread on the way down, a stud
+	-- clear of the rock. x at the top and at the foot from the rock's middle, width, top over the water, tilt (deg).
+	rock(-77.5, -109.5, 4.5, 11)
+	local face = Vector3.new(centre.X - 77, water + 1, centre.Y - 116)
+	for _, f in
+		{
+			{ -1.6, -2.9, 1.3, 11.5, 30 },
+			{ 0.2, 0.6, 1.9, 11, 27 },
+			{ -3, -4.8, 1, 8, 20 },
+			{ 1.8, 3.3, 0.9, 6.5, 16 },
+		}
+	do
+		local tilt = math.rad(f[5])
+		local function on(x: number, y: number): Vector3
+			return face + Vector3.new(x, y - 1, (14.2 - (y - 1) * math.sin(tilt)) / math.cos(tilt))
+		end
+		local a, b = on(f[1], f[4]), on(f[2], -0.5)
+		box(Vector3.new(f[3], 0.4, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), FALL, false).Transparency = 0.3
+	end
+	for i, f in { { -79.4, -98.4, 6.5 }, { -75.2, -99.2, 4.5 } } do
+		local at = centre + Vector2.new(f[1], f[2])
+		paint(Kit.disc(folder, "Foam", at, water + 0.1 * i, f[3], 0.3, FOAM.look, false), FOAM)
 	end
 
 	-- The point where the water ends, going from x, z along a heading (deg).
