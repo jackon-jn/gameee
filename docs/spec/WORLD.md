@@ -38,4 +38,3 @@ Added `PADS`, `CHASM`, `LAKES`, `RIVERS`, `ROADS`; Cinderhold waystone moved to 
 `src/shared/Villages.luau` is the one table for the four villages, keyed by their `WorldLayout.POI` names: race, accent colour, roof, daily hours and the spots (centre, radius, meeting place, homes, work, stalls, guard posts; world X and Z on walkable ground, read by the village builders and the people in them).
 
 `MapBuilder("Pinehollow")`, `("Millbrook")`, `("Riverbend")` and `("Ashford")` build the grey models of the villages into `Workspace.Map.<Village>.Grey` (parts only, for the review gate; the finished villages replace them).
-

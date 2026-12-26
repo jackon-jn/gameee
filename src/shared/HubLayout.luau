@@ -68,24 +68,19 @@ H.HILL = { at = V2(-985, 0), radius = 120 }
 -- The surf run's line down the hill into the path: nothing is built within 13 studs of it (ViewClear moves what stands there).
 H.SURF = {
 	Vector2.new(-985, -20),
-	Vector2.new(-860, -72),
-	Vector2.new(-700, -56),
-	Vector2.new(-600, -20),
+	Vector2.new(-860, -86),
+	Vector2.new(-700, -112), -- north of the lake's pools: a sword sinks on water
+	Vector2.new(-630, -86),
+	Vector2.new(-596, -34),
 	Vector2.new(-574, 0),
 }
 
 -- The first-arrival camera (client VistaReveal), one spot in two beats: studs above the ground and behind the
--- character, then degrees tilted up. Beat 1 looks up far enough for the built tower's top to sit `air` of the frame
--- below its edge (`tilt` only if the tower is not there), beat 2 comes down to `low`, then the play camera. Seconds.
+-- character, then degrees tilted up. Beat 1 looks up at `tilt`, beat 2 comes down to `low`, then the play camera.
+-- Seconds. The Book Tower's canopy stands past 75 degrees from here, so it cannot share a frame with the wall; 26 keeps
+-- the wall, the city roofs and the tower's shaft in one.
 -- ArrivalTerrain cuts the brow to `up` and `back`, so change those together; the angles are free.
-H.REVEAL =
-	{ up = 34, back = 40, tilt = 18, low = 4, fov = 80, air = 0.05, hold = 1.2, drop = 2.4, rest = 0.8, ease = 2.6 }
-
--- Degrees to tilt up so a point `forward` studs ahead and `rise` above the camera shows `air` of the frame's height
--- below the top edge. `fov` is vertical.
-function H.revealTilt(forward: number, rise: number, fov: number, air: number): number
-	return math.deg(math.atan2(rise, forward) - math.atan((1 - 2 * air) * math.tan(math.rad(fov / 2))))
-end
+H.REVEAL = { up = 34, back = 40, tilt = 26, low = 4, fov = 80, hold = 1.2, drop = 2.4, rest = 0.8, ease = 2.6 }
 -- The lake seen from that hill: round pools of real water, their surface at y (tools/world/MapBuilder/ArrivalTerrain).
 H.LAKE = {
 	y = 8,

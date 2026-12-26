@@ -1,6 +1,7 @@
 --!strict
 -- Takes out of the way (Edit mode): the old kit houses that stand in the four new villages, the trees and ruin that
--- block the arrival hill's view, what stands on the surf run, and what the dug lake left standing in its water.
+-- block the arrival hill's view or are a second tree style in it, what stands on the
+-- surf run, and what the dug lake left standing in its water.
 -- Nothing is destroyed: each model moves to ServerStorage.MapArchive.ViewClear.
 --   MapBuilder("ViewClear", "dry")   only lists what would move, with its Owner
 --   MapBuilder("ViewClear")          moves it
@@ -42,6 +43,12 @@ return function(Kit: any, mode: string?): string
 		local d = flat(model) - hill
 		return d.X > 0 and d.X < 300 and d.Y > -20 - 60 * d.X / 295 and d.Y < 20 + 90 * d.X / 295
 	end
+	-- The arrival view holds one tree style, the round clumped oaks. Every other tree from the hill to the wall goes.
+	local function otherTree(model: Model): boolean
+		local d = flat(model) - hill
+		local ahead = d.X > -20 and d.X < 430 and math.abs(d.Y) < 90 + 0.55 * math.max(d.X, 0)
+		return ahead and model:GetAttribute("TR") ~= nil and not model.Name:match("^Oak_")
+	end
 	local function onSurf(model: Model): boolean
 		for _, part in model:GetDescendants() do
 			if part:IsA("BasePart") then
@@ -74,8 +81,10 @@ return function(Kit: any, mode: string?): string
 		{ { "OpenWorld", "FoliageClusters" }, "^Cluster", inView },
 		{ { "OpenWorld", "MicroPois" }, "^watchtowerStump$", inView },
 		{ { "OpenWorld", "MicroPois" }, "", onSurf },
+		{ { "OpenWorld", "RoadsideProps" }, "", onSurf, true },
 		-- true: the models sit one folder further down (a grove's trees, a cluster's pieces)
 		{ { "GoldenVale", "Groves" }, "", onSurf, true },
+		{ { "OpenWorld", "FoliageClusters" }, "", otherTree, true },
 		{ { "OpenWorld", "FoliageClusters" }, "", onSurf, true },
 		{ { "OpenWorld", "MicroPois" }, "", inLake },
 		{ { "OpenWorld", "KitDress", "Roads" }, "", inLake },

@@ -697,10 +697,10 @@ function Ambience.start()
 			-- Grass's colour reaches neither the default slot then, nor the arrival view's lime slot at all.
 			local slot = VisualDirection.DEFAULT_GRASS_SLOT
 			terrain:SetMaterialSlot(slot, terrain:GetMaterialSlot(slot), "", color)
-			local arrival = VisualDirection.ARRIVAL_GRASS_SLOT
+			local lime = VisualDirection.ARRIVAL_GRASS_SLOT
 			terrain:SetMaterialSlot(
-				arrival,
-				terrain:GetMaterialSlot(arrival),
+				lime,
+				terrain:GetMaterialSlot(lime),
 				"",
 				VisualDirection.ARRIVAL_GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
 			)
@@ -842,4 +842,3 @@ function Ambience.start()
 end
 
 return Ambience
-

@@ -2,7 +2,7 @@
 -- Grass repaint (Ice Guy review, 2026-12-22): Roblox's animated grass grows only on the Grass terrain material (docs:
 -- parts/terrain), and a survey of the live terrain found Sylvana at 0% Grass and the meadows at 42%. In the meadows and
 -- Sylvana realms, outside the hub square and inside the play square, every visible Ground or LeafyGrass voxel becomes
--- Grass under WorldTerrain's rule: Ground stays on dirt patches (patch noise > 0.3 on flat ground) and on banks
+-- Grass under WorldTerrain's rule: Ground stays on dirt patches (Kit.dirtPatch, on flat ground) and on banks
 -- steeper than 45 degrees, LeafyGrass stays in its noise patches, and roads, ravines, mud and sand are left alone.
 -- Only the SolidMaterial channel is written (occupancy and water stay as they are), so shapes and shorelines never
 -- change. Safe to run again (a second run changes nothing). Above the snow line (SNOW_Y) nothing is repainted.
@@ -15,7 +15,6 @@ local M = Enum.Material
 local RES, CHUNK = 4, 128
 local GRASS_SLOPE = 1 -- WorldTerrain.GRASS_SLOPE: rise over run, 45 degrees
 local FLAT = 0.7 -- WorldTerrain: below this a cell is flat ground (where dirt patches lie)
-local DIRT_PATCH = 0.3 -- WorldTerrain: flat ground with patch noise above this is a Ground patch
 local LEAFY_PATCH: { [string]: number } = { meadows = -0.35, sylvana = -0.25 } -- WorldTerrain.LEAFY_PATCH
 local SNOW_Y = 420 -- WorldTerrain: Snow above this height
 
@@ -95,7 +94,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 								math.abs(height[i][k + 1] - height[i][k - 1])
 							) / 2
 							local patch = math.noise(x / 70, z / 70, 3.3) -- WorldTerrain's patch field
-							local keepGround = slope > GRASS_SLOPE or (slope < FLAT and patch > DIRT_PATCH)
+							local keepGround = slope > GRASS_SLOPE or (slope < FLAT and Kit.dirtPatch(x, z, patch))
 							local keepLeafy = patch < leafyAt
 							local low = math.min(
 								solid[i + 1][k],

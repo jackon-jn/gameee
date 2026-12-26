@@ -226,4 +226,3 @@ VisualDirection.HALL =
 	{ SCREEN_W = 18, SCREEN_H = 10, SCREEN_T = 1.6, SCONCE_RANGE = 20, SCONCE_BRIGHTNESS = 1.2, FLAME = 4 }
 
 return VisualDirection
-
