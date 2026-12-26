@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
 local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
@@ -658,11 +659,22 @@ function Ambience.start()
 		local sunShift = LightingPresetConfig.sunShift(clockTime)
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local particleScale = WeatherConfig.particleScale(tier.weather, touch)
+		local embers = 0 -- a second, over the volcano
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
-			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y) * particleScale
+			local here = w * CloudAtmosphereConfig.groundShare(camPos.Y)
+			if id == "RealmDraconic" then
+				fxEmitter.Rate, embers = EffectBudget.volcano(
+					kingdom.fx.rate * particleScale,
+					here,
+					math.min(1, rain + weights.Storm),
+					particleScale
+				)
+			else
+				fxEmitter.Rate = kingdom.fx.rate * here * particleScale
+			end
 			fxEmitter.Enabled = w > 0.05
 			if kingdom.mood.sunShift then
 				sunShift = sunShift:Lerp(kingdom.mood.sunShift, w)
@@ -742,9 +754,9 @@ function Ambience.start()
 		local ground = CloudAtmosphereConfig.groundShare(camPos.Y)
 		-- then the underworld and the water: both go darker than the ambient floor and the sky's fill light allow
 		local caveFill, waterFill = 1, 1
-		look, caveFill = Realms.step(look, camPos)
+		look, caveFill = Realms.step(look, camPos, embers, particleScale)
 		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
-		look, waterFill = Underwater.step(look, camPos)
+		look, waterFill = Underwater.step(look, camera, particleScale)
 		local skyFill = caveFill * waterFill
 		local open = openAir(camPos)
 
