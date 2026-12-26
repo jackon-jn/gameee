@@ -649,7 +649,7 @@ function Ambience.start()
 		capitalWeight += math.clamp(inCapital - capitalWeight, -zoneStep, zoneStep)
 		townWeight += math.clamp(inTown - townWeight, -zoneStep, zoneStep)
 		local calm = LightingPresetConfig.townCalm(
-			Moods.nightAt(clockTime),
+			LightingPresetConfig.nightFloorShare(clockTime),
 			weights.Storm,
 			weights.Fog + weights.Snow + weights.Starfall
 		)
