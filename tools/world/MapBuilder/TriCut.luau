@@ -9,7 +9,8 @@
 --   MapBuilder("TriCut", "cut", "dry")   lists what would go, changes nothing
 --   MapBuilder("TriCut", "cut")          MapBuilder("TriCut", "uncut")
 -- They archive (never destroy) far trees, greybox pieces no viewpoint sees, the Terraces' kit walls and fences (the
--- collider slabs are shown instead, with a cap stone line) and every other small repeated prop in three dense folders.
+-- collider slabs are shown instead, with a cap stone line), every other small repeated prop in three dense folders and
+-- every other road lantern; the tower's lantern balls become cubes.
 local CollectionService = game:GetService("CollectionService")
 
 local FOLDERS = {
@@ -228,35 +229,59 @@ local function unseen(model: Model, far: { Vector3 }, ground: (number, number) -
 	return true
 end
 
--- The kit walls and fences go; their invisible collider slabs show in the painted stone, each parapet capped.
-local function plainTerraces(folder: Instance, archive: Instance, dry: boolean): number
-	local count = 0
-	for _, child in folder:GetChildren() do
-		if child:IsA("Model") and (child.Name:match("^WallStraight") or child.Name:match("^Fence")) then
-			count += 1
-			if not dry then
-				archiveModel(child, archive)
+-- The kit walls and fences go; their invisible collider slabs show in the painted stone, each parapet capped. They
+-- sit inside the SLIM models. A slab that comes anywhere near a protected spot keeps its kit pieces.
+local function plainTerraces(folder: Instance, archive: Instance, dry: boolean, clear: (Vector2) -> boolean): number
+	local slabs: { BasePart } = {}
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") and (d.Name == "RetainingWall" or d.Name == "Parapet") then
+			local long = if d.Size.X > d.Size.Z then Vector3.xAxis * d.Size.X else Vector3.zAxis * d.Size.Z
+			local steps = math.max(1, math.ceil(long.Magnitude / 10))
+			local ok = true
+			for i = 0, steps do
+				ok = ok and clear(flat(d.CFrame:PointToWorldSpace(long * (i / steps - 0.5))))
 			end
-		elseif
-			not dry
-			and child:IsA("BasePart")
-			and (child.Name == "RetainingWall" or child.Name == "Parapet")
-			and child.Transparency == 1
-		then
-			child.Transparency = 0
-			child.CastShadow = true
-			child:SetAttribute("TriCutShown", true)
-			if child.Name == "Parapet" then
+			if ok then
+				table.insert(slabs, d)
+			end
+		end
+	end
+	local count = 0
+	for _, d in folder:GetDescendants() do
+		if d:IsA("Model") and (d.Name:match("^WallStraight") or d.Name:match("^Fence")) then
+			local at = d:GetPivot().Position
+			for _, slab in slabs do
+				local off = slab.CFrame:PointToObjectSpace(at)
+				local over = off:Abs() - slab.Size / 2
+				if over.X < 1 and over.Y < 1 and over.Z < 1 and clear(flat(at)) then
+					count += 1
+					if not dry then
+						archiveModel(d, archive)
+					end
+					break
+				end
+			end
+		end
+	end
+	if not dry then
+		for _, slab in slabs do
+			if slab.Transparency ~= 1 then
+				continue
+			end
+			slab.Transparency = 0
+			slab.CastShadow = true
+			slab:SetAttribute("TriCutShown", true)
+			if slab.Name == "Parapet" then
 				local cap = Instance.new("Part")
 				cap.Name = "TriCutCap"
 				cap.Anchored = true
 				cap.CanCollide = false
-				cap.Material = child.Material
-				cap.MaterialVariant = child.MaterialVariant
-				cap.Color = child.Color:Lerp(Color3.new(1, 1, 1), 0.15)
-				cap.Size = Vector3.new(child.Size.X + 0.8, 0.8, child.Size.Z)
-				cap.CFrame = child.CFrame * CFrame.new(0, child.Size.Y / 2 + 0.4, 0)
-				cap.Parent = folder
+				cap.Material = slab.Material
+				cap.MaterialVariant = slab.MaterialVariant
+				cap.Color = slab.Color:Lerp(Color3.new(1, 1, 1), 0.15)
+				cap.Size = Vector3.new(slab.Size.X + 0.8, 0.8, slab.Size.Z)
+				cap.CFrame = slab.CFrame * CFrame.new(0, slab.Size.Y / 2 + 0.4, 0)
+				cap.Parent = slab.Parent
 			end
 		end
 	end
@@ -368,9 +393,46 @@ local function cut(Kit: any, map: Instance, dry: boolean): string
 		end
 	end
 
+	-- outside both arrival circles, off the sight line and off the walk from the hill to the square
+	local function clear(at: Vector2): boolean
+		return (at - hill).Magnitude > KEEP_SPOT
+			and (at - square).Magnitude > KEEP_SPOT
+			and toSegment(at, hill, CLOCK_TOWER) > SIGHT_HALF
+			and toSegment(at, hill, Vector2.zero) > WALK_HALF
+			and toSegment(at, Vector2.zero, square) > WALK_HALF
+	end
 	local terraces = owned("SpawnHub", "Terraces")
 	if terraces then
-		table.insert(report, `Terraces {plainTerraces(terraces, archive, dry)} kit walls and fences`)
+		table.insert(report, `Terraces {plainTerraces(terraces, archive, dry, clear)} kit walls and fences`)
+	end
+
+	-- every other road lantern (and its light) goes
+	local dressed = owned("OpenWorld", "KitDress")
+	if dressed then
+		local lanterns = {}
+		for _, model in units(dressed) do
+			local at = flat(model:GetPivot().Position)
+			if model.Name == "BiomeStoneLantern" and math.floor(at.X + at.Y) % 2 == 0 and clear(at) then
+				table.insert(lanterns, model)
+			end
+		end
+		take("KitDress road lanterns", lanterns)
+	end
+
+	-- a ball costs hundreds of triangles; a lantern that small reads the same as a cube
+	local tower = owned("SpawnHub", "BookTowerEntrance")
+	if tower then
+		local balls = 0
+		for _, d in tower:GetDescendants() do
+			if d:IsA("Part") and d.Name == "Lantern" and d.Shape == Enum.PartType.Ball then
+				balls += 1
+				if not dry then
+					d.Shape = Enum.PartType.Block
+					d:SetAttribute("TriCutBall", true)
+				end
+			end
+		end
+		table.insert(report, `BookTowerEntrance {balls} lantern balls to cubes`)
 	end
 	for key, count in refused do
 		table.insert(report, `kept {key} x{count}`)
@@ -392,13 +454,22 @@ local function uncut(Kit: any, map: Instance): number
 	local hub = map:FindFirstChild("SpawnHub")
 	local terraces = hub and hub:FindFirstChild("Terraces")
 	if terraces then
-		for _, d in terraces:GetChildren() do
+		for _, d in terraces:GetDescendants() do
 			if d.Name == "TriCutCap" then
 				d:Destroy()
 			elseif d:IsA("BasePart") and d:GetAttribute("TriCutShown") then
 				d.Transparency = 1
 				d.CastShadow = false
 				d:SetAttribute("TriCutShown", nil)
+			end
+		end
+	end
+	local tower = hub and hub:FindFirstChild("BookTowerEntrance")
+	if tower then
+		for _, d in tower:GetDescendants() do
+			if d:IsA("Part") and d:GetAttribute("TriCutBall") then
+				d.Shape = Enum.PartType.Ball
+				d:SetAttribute("TriCutBall", nil)
 			end
 		end
 	end

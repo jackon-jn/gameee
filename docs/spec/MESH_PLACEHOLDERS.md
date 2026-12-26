@@ -12,7 +12,7 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 
 | Name | Size | Triangles (max) | Materials | Collision | Tag | Where it stands |
 |---|---|---|---|---|---|---|
-| `ClockTower` | 36 x 144 x 36 | 8,000 | stone, slate, timber; lit clock face | box per storey | `AmbientLoop` (`Loop` = `BellTower`) on the belfry | capital, (-470, 74): behind the west wall, beside the Book Tower in the view from the hill |
+| `ClockTower` | 39 x 168 x 39 | 8,000 | stone, slate, timber; lit clock face | box per storey | `AmbientLoop` (`Loop` = `BellTower`) on the belfry | capital, (-470, 74): behind the west wall, beside the Book Tower in the view from the hill |
 | `PotteryShop` | 28 x 28 x 34 | 6,000 | plaster, timber, roof tile | walls and door opening | none | capital, west shop street south side, (-238, 47), door north |
 | `WallSection` | 8 x 70 x 40 | 600 | wall stone | one box | none | capital west wall, x = -552 (some runs stepped 6 to 7 studs), one per 40 studs, 13 each side of the gate |
 | `WestGate` | 16 x 124 x 52 | 8,000 | wall stone, timber, iron | two towers and lintel, 24-stud opening | none | capital, (-552, 0) |
@@ -31,7 +31,7 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 | `RiverbendMast` | 52 x 100 x 34 | 3,000 | driftwood, rope | the mast | `FarCull` on stays | Riverbend landmark |
 | `MillbrookCottage` | 20 x 26 x 18 | 4,000 | thatch, timber, plaster | walls | none | Millbrook, six |
 | `MillbrookBakery` | 32 x 26 x 16 | 4,000 | thatch, timber, plaster, fieldstone | walls and oven | none | Millbrook, south of the road |
-| `MillbrookInn` | 26 x 34 x 22 | 4,000 | thatch, timber, plaster | walls | `FarCull` on the upper windows | Millbrook, door on the road |
+| `MillbrookInn` | 26 x 34 x 22 | 4,000 | thatch, timber, plaster | walls | none | Millbrook, door on the road |
 | `MillbrookWindmill` | 36 x 95 x 30 | 8,000 | plaster, timber, canvas | tower | `Hover` on the `Sails` model inside (one turn in 11.5 s) | Millbrook landmark; the sails stay a model of their own |
 | `AshfordHouse` | 24 x 20 x 22 | 4,000 | cut stone, slate, black oak | walls and banks | `FarCull` on small fittings | Ashford, six |
 | `AshfordForge` | 38 x 112 x 26 | 8,000 | cut stone, iron, slate | walls and chimney | `FarCull` on anvil and block | Ashford landmark |
