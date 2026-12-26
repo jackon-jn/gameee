@@ -527,6 +527,17 @@ return function(Kit: any, mode: string?, how: string?): string
 			end
 		end
 	end
+	-- The kit's lone oaks and boulders out in the meadow also leave the lower tiers' view, as other far trees do.
+	local kit = map:FindFirstChild("KitDress", true)
+	local oaks = kit and kit:FindFirstChild("Trees")
+	local owner = kit and (kit:GetAttribute("Owner") or (kit.Parent :: Instance):GetAttribute("Owner"))
+	if oaks and owner == "jackon-jn" then
+		if mode == "revert" then
+			CollectionService:RemoveTag(oaks, "FarCullPlants")
+		else
+			CollectionService:AddTag(oaks, "FarCullPlants")
+		end
+	end
 	local plants = thin(Kit, map, mode)
 	if mode == "revert" then
 		plants += uncut(Kit, map)
