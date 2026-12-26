@@ -697,7 +697,9 @@ return function(Kit: any): string
 		{ 0.72, 0.2, 0.3, 0.2, -0.1, 2 },
 	}
 	for i, spot in P.SEA_STACKS do
-		slot("SeaStack", spot.at.X, spot.at.Y, i * 1.9)
+		slot("SeaStack", spot.at.X, spot.at.Y, i * 1.9)		-- the lookout looks at these: a low-memory phone must not drop them
+;
+		(holder :: Model).ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		local base = ground(spot.at.X, spot.at.Y) - 6
 		local high, width = top + 5 + spot.over - base, spot.width
 		local turns = Random.new(40 + i)
