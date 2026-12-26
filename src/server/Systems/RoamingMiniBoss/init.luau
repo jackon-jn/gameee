@@ -24,6 +24,7 @@ local Eclipse = require(script.Parent.WorldEvent.Eclipse)
 local Told = require(script.Parent.WorldEvent.Told)
 local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
+local JustDodge = require(script.Parent.JustDodge)
 local Limbs = require(script.Parent.Limbs)
 local MemoryBook = require(script.Parent.MemoryBook)
 local Omen = require(script.Parent.Omen)
@@ -102,6 +103,10 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	local root = model.PrimaryPart :: BasePart
 	local origin = root.Position
 	BossModel.setTransparency(model, 0.35) -- flash of the windup
+	local function inside(p: Vector3): boolean
+		return Bosses.inRing(origin, p, spec.swipeRadius, spec.height)
+	end
+	local judgeDodges = JustDodge.watch(spec.swipeWindup, inside)
 	task.wait(spec.swipeWindup)
 	BossModel.setTransparency(model, 0)
 	if humanoid.Health <= 0 or not model.Parent or PartBreaks.sinceBreak(model) <= spec.swipeWindup then
@@ -111,13 +116,14 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid)
 	for _, player in Players:GetPlayers() do
 		local theirs = rootOf(player)
 		local victim = player.Character
-		if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
+		if theirs and victim and inside(theirs.Position) then
 			local done = Harm.deal(model, victim, damage, "weapon")
 			if done > 0 then
 				Limbs.hit(player, done, "Swipe", origin)
 			end
 		end
 	end
+	judgeDodges()
 end
 
 -- By boss id. `forced` (RoamingMiniBoss.force) ends a life without a reward, or the wait for the next one.
