@@ -448,14 +448,21 @@ Casting.DIVE = {
 -- Head first and back up again is one whole turn forward.
 Casting.DIVE.fall.keys[4][15] = 360
 
--- The other kinds of recipe-tree weapons cast like the nearest of the six; the rest (bows, gauntlets) by hand.
-local LIKE: { [string]: string } =
-	{ Katana = "Sword", Daggers = "Sword", Axe = "Greatsword", Warhammer = "Greatsword", Scythe = "Greatsword" }
+-- The other kinds of recipe-tree weapons cast like the nearest of the six.
+local LIKE: { [string]: string } = {
+	Katana = "Sword",
+	Daggers = "Sword",
+	Gauntlets = "Sword",
+	Axe = "Greatsword",
+	Warhammer = "Greatsword",
+	Scythe = "Greatsword",
+	Bow = "Staff",
+}
 
 -- `weapon`: a kind ("Spear") or the id of a recipe-tree weapon.
 function Casting.style(weapon: string?): Style
 	local made = WeaponStyles.DATA[weapon or ""]
-	local kind = if made then made.kind else weapon or "Fists"
+	local kind = if made then made.class or made.kind else weapon or "Fists"
 	return Casting.STYLES[LIKE[kind] or kind] or Casting.STYLES.Fists
 end
 
