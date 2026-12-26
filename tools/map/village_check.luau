@@ -1,9 +1,9 @@
 --!nocheck
 -- Builds the four race villages without Studio and checks what the plan asks of them: every resident's spot, stall,
--- workplace and guard post stays free, every home keeps its door, nothing stands near the Waystone or on a road,
--- neighbours differ in plan, height and roof, and parts, triangles and lights stay inside the budget. The real
--- MapBuilder modules run on Lune's instances over the pure terrain model (WorldHeight), so voxel details (cobbles, the
--- Riverbend pond) need Studio.
+-- workplace and guard post stays free with room for the six who share it, every home keeps its door, nothing stands near
+-- the Waystone, on a road or outside the plot, no part hangs loose in the air, neighbours differ in plan, height and
+-- roof, no tag is lost, and parts, triangles and lights stay inside the budget. The real MapBuilder modules run on
+-- Lune's instances over the pure terrain model (WorldHeight), so voxel details (cobbles, the Riverbend pond) need Studio.
 -- From the repo root: lune run tools/map/village_check [builder folder] [folder for one JSON of parts per village]
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -183,18 +183,25 @@ local function dump(name: string, folder: any)
 	fs.writeFile(`{JSON_FOLDER}/{name}.json`, serde.encode("json", out))
 end
 
--- What the builders made before this rework: triangles by Kit.tally's count, and lights (WorldHearth doubles them).
+-- What the builders made before this rework: triangles by Kit.tally's count, lights (WorldHearth doubles them) and the
+-- tags other systems read.
 local BEFORE = {
-	Ashford = { triangles = 6532, lights = 6 },
-	Pinehollow = { triangles = 47296, lights = 6 },
-	Millbrook = { triangles = 14236, lights = 6 },
-	Riverbend = { triangles = 8112, lights = 6 },
+	Ashford = { triangles = 6532, lights = 6, tags = { "NightGlow", "FarCull" } },
+	Pinehollow = { triangles = 47296, lights = 6, tags = { "NightGlow", "FarCull" } },
+	Millbrook = { triangles = 14236, lights = 6, tags = { "NightGlow", "FarCull", "Hover" } },
+	Riverbend = { triangles = 8112, lights = 6, tags = { "NightGlow", "FarCull" } },
 }
 local MORE_TRIANGLES = 2500
 local WAYSTONE_CLEAR = 14 -- studs round the village centre
 local HEAD = 10 -- a rider's head: anything lower than this over a road is in the way
 local STEP = 0.7 -- paving, planks and other things people walk over are lower than this
 local LIGHTS_APART = 60
+local LANE = 2.5 -- studs round a shared spot that its people keep to (Civilians/Village.luau); twice that at a meeting
+local BEHIND = 6 -- studs back from the first stall, where the keeper stands (Civilians/Keepers.luau)
+-- Riverbend's own pond out to its uneven shore, offset from the centre. It reaches past the village circle, and only its
+-- boats and reeds stand there.
+local POND = { village = "Riverbend", at = Vector2.new(0, 122), radius = 102 }
+local TOUCH = 0.1 -- studs between two parts that still count as touching
 
 local failures = 0
 local function check(what: string, bad: { string })
@@ -251,6 +258,92 @@ local function standsIn(part: any, points: { any }, reach: number): boolean
 	return false
 end
 
+-- The point of a part nearest to (x, y, z), by its real shape. Plain numbers: half a million pairs of parts are measured.
+local function nearest(p: any, x: number, y: number, z: number): (number, number, number)
+	local dx, dy, dz = x - p.x, y - p.y, z - p.z
+	local a = dx * p.r00 + dy * p.r10 + dz * p.r20
+	local b = dx * p.r01 + dy * p.r11 + dz * p.r21
+	local c = dx * p.r02 + dy * p.r12 + dz * p.r22
+	if p.shape == "Ball" then
+		local over = math.max(1, math.sqrt(a * a + b * b + c * c) / p.a)
+		a, b, c = a / over, b / over, c / over
+	elseif p.shape == "Cylinder" then
+		local over = math.max(1, math.sqrt(b * b + c * c) / p.b)
+		a, b, c = math.clamp(a, -p.a, p.a), b / over, c / over
+	else
+		if p.shape == "Wedge" and b * p.c > c * p.b then -- over the slope that rises to +Z: down onto it
+			local t = math.clamp((b * p.b + c * p.c) / (p.b * p.b + p.c * p.c), -1, 1)
+			b, c = t * p.b, t * p.c
+		end
+		a, b, c = math.clamp(a, -p.a, p.a), math.clamp(b, -p.b, p.b), math.clamp(c, -p.c, p.c)
+	end
+	return p.x + a * p.r00 + b * p.r01 + c * p.r02,
+		p.y + a * p.r10 + b * p.r11 + c * p.r12,
+		p.z + a * p.r20 + b * p.r21 + c * p.r22
+end
+-- From one part's surface to the other's and back until the two points stop coming nearer.
+local function touching(p: any, q: any): boolean
+	local x, y, z = q.x, q.y, q.z
+	for _ = 1, 200 do
+		local ax, ay, az = nearest(p, x, y, z)
+		x, y, z = nearest(q, ax, ay, az)
+		if (x - ax) ^ 2 + (y - ay) ^ 2 + (z - az) ^ 2 <= TOUCH * TOUCH then
+			return true
+		end
+	end
+	return false
+end
+-- The parts that no chain of touching parts joins to the ground.
+local function loose(parts: { any }): { string }
+	local list, open = {}, {}
+	for i, part in parts do
+		local size, at = part.Size / 2, part.CFrame
+		local x, y, z, r00, r01, r02, r10, r11, r12, r20, r21, r22 = at:GetComponents()
+		local p: any = { part = part, shape = shapeOf(part), a = size.X, b = size.Y, c = size.Z, x = x, y = y, z = z }
+		p.r00, p.r01, p.r02, p.r10, p.r11, p.r12, p.r20, p.r21, p.r22 = r00, r01, r02, r10, r11, r12, r20, r21, r22
+		p.w = math.abs(r00) * size.X + math.abs(r01) * size.Y + math.abs(r02) * size.Z + TOUCH
+		p.h = math.abs(r10) * size.X + math.abs(r11) * size.Y + math.abs(r12) * size.Z + TOUCH
+		p.d = math.abs(r20) * size.X + math.abs(r21) * size.Y + math.abs(r22) * size.Z + TOUCH
+		-- its lowest point over the ground there
+		local lx, ly, lz = nearest(p, x, y - 1000, z)
+		if ly - groundAt(Vector2.new(lx, lz)) <= TOUCH or y - p.h <= groundAt(Vector2.new(x, z)) then
+			p.held = true
+			table.insert(open, p)
+		end
+		list[i] = p
+	end
+	while #open > 0 do
+		local p = table.remove(open) :: any
+		for _, q in list do
+			if
+				not q.held
+				and math.abs(p.x - q.x) < p.w + q.w
+				and math.abs(p.y - q.y) < p.h + q.h
+				and math.abs(p.z - q.z) < p.d + q.d
+				and touching(p, q)
+			then
+				q.held = true
+				table.insert(open, q)
+			end
+		end
+	end
+	local names, order = {}, {}
+	for _, p in list do
+		if not p.held then
+			local name = p.part.Name
+			if not names[name] then
+				names[name] = {}
+				table.insert(order, name)
+			end
+			table.insert(names[name], `({math.round(p.x)}, {math.round(p.y)}, {math.round(p.z)})`)
+		end
+	end
+	for i, name in order do
+		order[i] = `{#names[name]} {name} {table.concat(names[name], " ", 1, math.min(3, #names[name]))}`
+	end
+	return order
+end
+
 local function checkVillage(name: string, folder: any)
 	local village = load("src/shared/Villages.luau")["village" .. name]
 	local parts, lights, triangles, casting = {}, {}, 0, 0
@@ -259,45 +352,59 @@ local function checkVillage(name: string, folder: any)
 			table.insert(parts, d)
 			casting += if d.CastShadow then 1 else 0
 		elseif d:IsA("Light") then
-			table.insert(lights, d.Parent.CFrame.Position)
+			table.insert(lights, { at = d.Parent.CFrame.Position, range = d.Range })
 		end
 	end
 	triangles = tonumber(string.match(Kit.tally(folder), "about (%d+)")) :: number
 
-	-- 1. a person (2 wide, from the knee to the head) fits on every spot; the floor there is the ground or a low deck
+	-- 1. a person (2 wide, from the knee to the head) fits on every spot, on each of the six stands round a shared one
+	-- and behind the first stall, and stands there no higher than on the spot itself
 	local bad, spots = {}, 0
-	local groups = { homes = village.homes, work = village.work, stalls = village.stalls, guards = village.guards }
-	groups.meeting = { village.meeting }
-	for kind, list in groups do
-		for i, at in list do
-			spots += 1
-			local floor = groundAt(at)
-			for _, part in parts do
-				if part.CanCollide and (flat(part.CFrame.Position) - at).Magnitude < part.Size.Magnitude then
-					for up = 0, 3.6, 0.2 do
-						local y = groundAt(at) + up
-						floor = if inside(part, Vector3.new(at.X, y, at.Y)) then math.max(floor, y) else floor
-					end
-				end
-			end
-			for _, part in parts do
-				if part.CanCollide and (flat(part.CFrame.Position) - at).Magnitude < part.Size.Magnitude + 1 then
-					for turn = 0, 7 do
-						local way = Vector2.new(math.cos(turn * math.pi / 4), math.sin(turn * math.pi / 4))
-						for up = 1.6, 5, 1.7 do
-							if inside(part, Vector3.new(at.X + way.X, floor + up, at.Y + way.Y)) then
-								local line = `{kind} {i} blocked by {part.Name}`
-								if not table.find(bad, line) then
-									table.insert(bad, line)
-								end
-							end
-						end
+	local function stand(what: string, at: any, level: number?): number
+		spots += 1
+		local ground = groundAt(at)
+		local near, floor, on = {}, ground, "the ground"
+		for _, part in parts do
+			if part.CanCollide and (flat(part.CFrame.Position) - at).Magnitude < part.Size.Magnitude / 2 + 1 then
+				table.insert(near, part)
+				for up = 0, 10, 0.1 do -- people land on the first thing under a point 10 studs over the ground
+					if ground + up > floor and inside(part, Vector3.new(at.X, ground + up, at.Y)) then
+						floor, on = ground + up, part.Name
 					end
 				end
 			end
 		end
+		if level and floor - level > STEP then
+			table.insert(bad, `{what} on top of {on}`)
+		end
+		for _, part in near do
+			local hit = false
+			for turn = 0, 7 do
+				local way = Vector2.new(math.cos(turn * math.pi / 4), math.sin(turn * math.pi / 4))
+				for up = 1.6, 5, 0.85 do
+					hit = hit or inside(part, Vector3.new(at.X + way.X, floor + up, at.Y + way.Y))
+				end
+			end
+			if hit then
+				table.insert(bad, `{what} blocked by {part.Name}`)
+			end
+		end
+		return floor
 	end
-	check(`{spots} spots of the people are free`, bad)
+	local groups = { homes = village.homes, work = village.work, stalls = village.stalls, guards = village.guards }
+	groups.meeting = { village.meeting }
+	for kind, list in groups do
+		for i, at in list do
+			local level = stand(`{kind} {i}`, at)
+			local far = if kind == "meeting" then 2 * LANE elseif kind == "work" or kind == "stalls" then LANE else nil
+			for k = 1, if far then 6 else 0 do
+				local a = k / 6 * 2 * math.pi
+				stand(`{kind} {i}, person {k}`, at + Vector2.new(math.cos(a), math.sin(a)) * far, level)
+			end
+		end
+	end
+	stand("keeper", village.stalls[1] + (village.stalls[1] - village.meeting).Unit * BEHIND)
+	check(`{spots} places to stand are free`, bad)
 
 	-- every home still has its door: at the spot, or in Riverbend on the deck its ramp leads up to
 	bad = {}
@@ -332,6 +439,24 @@ local function checkVillage(name: string, folder: any)
 	end
 	check(`nothing within {WAYSTONE_CLEAR} studs of the Waystone`, bad)
 	check("nothing on the roads", onRoad)
+	bad = {}
+	for _, part in parts do
+		local size, cf = part.Size / 2, part.CFrame
+		for _, x in { -1, 1 } do
+			for _, y in { -1, 1 } do
+				for _, z in { -1, 1 } do
+					local p = flat(cf * (Vector3.new(x, y, z) * size)) - village.centre
+					local afloat = name == POND.village and (p - POND.at).Magnitude < POND.radius
+					if p.Magnitude > village.radius and not afloat and not table.find(bad, part.Name) then
+						table.insert(bad, part.Name)
+					end
+				end
+			end
+		end
+	end
+	check(`nothing further than {village.radius} studs from the centre, but for a village pond`, bad)
+	bad = loose(parts)
+	check("no part hangs loose in the air", bad)
 
 	-- 4. every house differs from its nearest neighbour in plan, height and roof
 	bad = {}
@@ -388,13 +513,46 @@ local function checkVillage(name: string, folder: any)
 	bad = {}
 	for i, a in lights do
 		for k = i + 1, #lights do
-			local apart = (a - lights[k]).Magnitude
+			local apart = (a.at - lights[k].at).Magnitude
 			if apart < LIGHTS_APART then
 				table.insert(bad, `{round2(apart)} studs between two`)
 			end
 		end
 	end
 	check(`{#lights} lights (before {BEFORE[name].lights}), {LIGHTS_APART} studs apart`, bad)
+	bad = {}
+	for _, a in lights do
+		for x = -a.range, a.range, 2 do
+			for y = -a.range, a.range, 2 do
+				for z = -a.range, a.range, 2 do
+					local reached = 0
+					for _, b in lights do
+						reached += if (a.at + Vector3.new(x, y, z) - b.at).Magnitude < b.range then 1 else 0
+					end
+					if reached > 2 and #bad == 0 then
+						table.insert(bad, `{reached} at {a.at + Vector3.new(x, y, z)}`)
+					end
+				end
+			end
+		end
+	end
+	check("at most two lights reach one place", bad)
+	bad = {}
+	for _, tag in BEFORE[name].tags do
+		local count = 0
+		for _, d in folder:GetDescendants() do
+			count += if d:HasTag(tag) then 1 else 0
+			if tag == "NightGlow" and d:HasTag(tag) and d:GetAttribute("GlowColor") == nil then
+				table.insert(bad, `{d.Name} has no GlowColor`)
+			elseif tag == "Hover" and d:HasTag(tag) and not (d:GetAttribute("Hover") and d:GetAttribute("Spin")) then
+				table.insert(bad, `{d.Name} does not turn`)
+			end
+		end
+		if count == 0 then
+			table.insert(bad, `no {tag}`)
+		end
+	end
+	check(`tags kept: {table.concat(BEFORE[name].tags, ", ")}`, bad)
 	bad = {}
 	for _, part in parts do
 		local size = part.Size
