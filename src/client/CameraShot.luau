@@ -11,6 +11,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local ShotRules = require(ReplicatedStorage.Shared.ShotRules)
 local Theme = require(script.Parent.Theme)
+local ViewAngle = require(script.Parent.ViewAngle)
 
 local BAR = 0.09 -- of the screen height, each
 local BARS_IN, BARS_OUT = 0.4, 0.6
@@ -88,7 +89,7 @@ function CameraShot.play(shot: Shot): boolean
 		return false
 	end
 	running = true
-	local fov = camera.FieldOfView
+	local fov = ViewAngle.base() -- without a sprint's extra degrees: CameraFeel adds those again by itself
 	local moves = not GuiService.ReducedMotionEnabled
 	local started = os.clock()
 	local barsUp = true
@@ -118,8 +119,10 @@ function CameraShot.play(shot: Shot): boolean
 		CameraShot.release(shot.name)
 		if moves then
 			camera.FieldOfView = fov
-			camera.CameraType = Enum.CameraType.Custom
-			camera.CFrame = shot.home() or camera.CFrame
+			if next(holders) == nil then -- else a waystone trip has the camera by now
+				camera.CameraType = Enum.CameraType.Custom
+				camera.CFrame = shot.home() or camera.CFrame
+			end
 		end
 	end
 	local function skip()
@@ -159,6 +162,10 @@ function CameraShot.play(shot: Shot): boolean
 		end
 	end
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, function()
+		if ShotRules.shared(holders, shot.name) then
+			finish()
+			return
+		end
 		local at = os.clock() - started
 		if not cutAt then
 			if at >= shot.seconds then

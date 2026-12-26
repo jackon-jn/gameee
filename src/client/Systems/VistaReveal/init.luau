@@ -14,6 +14,7 @@ local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local CameraShot = require(script.Parent.Parent.CameraShot)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
+local ViewAngle = require(script.Parent.Parent.ViewAngle)
 local Chronicler = require(script.Parent.Chronicler)
 
 local TAG = "VistaLandmark"
@@ -126,10 +127,8 @@ local function revealArrival(player: Player)
 	local root = character and character:WaitForChild("HumanoidRootPart", 10)
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local camera = workspace.CurrentCamera
-	if not player:GetAttribute("FirstArrival") then
-		return -- over before the shot began
-	end
-	if not root or not root:IsA("BasePart") or not camera or camera.CameraType ~= Enum.CameraType.Custom then
+	local missed = not player:GetAttribute("FirstArrival") -- over before the shot began
+	if missed or not root or not root:IsA("BasePart") or not camera or camera.CameraType ~= Enum.CameraType.Custom then
 		Chronicler.say("firstSteps") -- no shot, but the story still begins
 		return
 	end
@@ -148,7 +147,7 @@ local function revealArrival(player: Player)
 			* CFrame.new(0, 0, PLAY_DISTANCE)
 	end
 
-	local fov = camera.FieldOfView
+	local fov = ViewAngle.base()
 	local function eased(seconds: number, over: number): number
 		local share = math.clamp(seconds / over, 0, 1)
 		return TweenService:GetValue(share, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
