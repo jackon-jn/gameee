@@ -6,7 +6,7 @@
 local Sheet = {}
 
 export type Shape = "Block" | "Wedge" | "CornerWedge" | "Cylinder"
-export type Role = "Wall" | "Walk" | "Route" | "Use" | "Danger" | "Mass"
+export type Role = "Wall" | "Walk" | "Route" | "Use" | "Danger" | "Mass" | "Frame"
 export type Row = {
 	name: string,
 	role: Role,
