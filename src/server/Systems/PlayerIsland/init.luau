@@ -10,6 +10,7 @@ local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
+local Reputation = require(script.Parent.Reputation)
 local Shop = require(script.Shop)
 
 local TELEPORT_GAP = 2 -- seconds between two teleports per player
@@ -352,13 +353,17 @@ local function onPlace(player: Player, id: string, x: number, z: number, level: 
 	if not supported(isle, cells, level) then
 		return say(player, false, "Nothing underneath to build on")
 	end
-	if not Inventory.spendGold(player, def.cost) then
+	local price = Reputation.price(player, def.cost)
+	if not price then
+		return say(player, false, "Nobody sells you timber while the Watch wants you")
+	end
+	if not Inventory.spendGold(player, price) then
 		return say(player, false, "Not enough gold")
 	end
 	local entry: { any } = { id, x, z, level, rot }
 	local ok = pcall(place, isle, entry, keys)
 	if not ok then
-		Inventory.addGold(player, def.cost)
+		Inventory.addGold(player, price)
 		return say(player, false, "Could not place that")
 	end
 	table.insert(isle.state.pieces, entry)

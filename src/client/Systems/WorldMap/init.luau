@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Fog = require(ReplicatedStorage.Shared.MapFog)
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapPan = require(ReplicatedStorage.Shared.MapPan)
@@ -25,6 +26,7 @@ local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local MemoryBookRules = require(ReplicatedStorage.Shared.MemoryBook)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OpenWorld = require(ReplicatedStorage.Shared.OpenWorld)
+local Islands = require(ReplicatedStorage.Shared.Islands)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Icons = require(script.Parent.Parent.Icons)
@@ -36,6 +38,7 @@ local MemoryBook = require(script.Parent.MemoryBook)
 local Minimap = require(script.Parent.Minimap)
 
 local HALF = WorldLayout.HALF
+local REACH = HALF + Islands.beyondHome() -- how far the view goes: past the painted sheet only for a far island
 local MAX_SCALE = 0.4 -- px per stud
 local REALM_ZOOM = 0.16 -- below this realm names show, from it on place names show
 local LABEL_MIN_PX = 90 -- underground zone label shows once its box is this wide on screen
@@ -73,8 +76,8 @@ local FILTERS = {
 	{ "site", "Landmark", "castle" },
 	{ "boss", "Boss", "boss" },
 } -- category, name in the legend, MapArt icon (a pin is drawn as an ink cross)
--- Where to take what was gathered. On the map from the start, by name; switched with the landmarks.
-local SHOPS = {
+-- The places one goes to for something. On the map from the start, by name; switched with the landmarks.
+local SHOPS: { { name: string, icon: string?, hud: string?, at: Vector2, about: string } } = {
 	{
 		name = "Forge",
 		icon = "Blade",
@@ -86,6 +89,18 @@ local SHOPS = {
 		icon = "Fish",
 		at = HubLayout.FISH_STALL,
 		about = "Tobin the Fishmonger buys your catch.",
+	},
+	{
+		name = "Healer",
+		icon = "HealingDraught",
+		at = HubLayout.BUILDINGS.PotionShop.c,
+		about = "The apothecary sells a first-aid kit.",
+	},
+	{
+		name = "Request board",
+		hud = "Scroll",
+		at = HubLayout.BUILDINGS.GuildHall.c,
+		about = "In the Guild Hall: take a side request here, or hand one in.",
 	},
 }
 local HEARTLANDS = "The open land between the realms."
@@ -147,6 +162,7 @@ local totals: TextLabel
 local you: Frame -- the player's marker
 local pointer: Frame -- the part of it that turns
 local golem: ImageLabel
+local huntMark: Frame
 local scaleLine: Frame
 local scaleText: TextLabel
 local legend: Frame
@@ -257,11 +273,11 @@ end
 -- How far the centre may go on each axis: the map's edge comes a little inside the view.
 local function limits(): Vector2
 	local reach = view.AbsoluteSize * 0.4 / math.max(scale, 1e-4)
-	return Vector2.new(math.max(0, HALF - reach.X), math.max(0, HALF - reach.Y))
+	return Vector2.new(math.max(0, REACH - reach.X), math.max(0, REACH - reach.Y))
 end
 
 local function layout()
-	minScale = math.min(view.AbsoluteSize.X, view.AbsoluteSize.Y) / (2 * HALF) * 0.95
+	minScale = math.min(view.AbsoluteSize.X, view.AbsoluteSize.Y) / (2 * REACH) * 0.95
 	scale = math.clamp(scale, minScale, MAX_SCALE)
 	for _, item in items do
 		place(item)
@@ -648,7 +664,7 @@ local function buildWorld()
 	end
 	local swell = string.rep("~ ~ ~                ~ ~ ~                ~ ~ ~\n~ ~ ~                ~ ~ ~\n", 3)
 	for _, side in { -1, 1 } do -- the sea beyond the sheet's square, seen when the whole world is on it
-		waves(Vector2.new(side * 2.1 * HALF, 0), Vector2.new(1.9 * HALF, 1.8 * HALF), swell)
+		waves(Vector2.new(side * (2.1 * HALF + REACH - HALF), 0), Vector2.new(1.9 * HALF, 1.8 * HALF), swell)
 	end
 	local out = (WorldLayout.PLAY_HALF + HALF) / 2 + 40 -- the strip of open sea round the continent
 	for along = -out, out - WAVE_EVERY / 2, WAVE_EVERY do
@@ -657,7 +673,9 @@ local function buildWorld()
 			for _ = 1, turn do
 				at = Vector2.new(-at.Y, at.X)
 			end
-			waves(at, Vector2.new(WAVE_WIDE, WAVE_WIDE), "~ ~ ~\n~ ~")
+			if Islands.shore(at.X, at.Y) <= 0 then -- no sea mark on an island
+				waves(at, Vector2.new(WAVE_WIDE, WAVE_WIDE), "~ ~ ~\n~ ~")
+			end
 		end
 	end
 
@@ -669,7 +687,7 @@ local function buildWorld()
 			frame.AnchorPoint = Vector2.new(0.5, 0.5)
 			frame.BorderSizePixel = 0
 			frame.ZIndex = 2 + rank
-			Theme.stroke(frame, Theme.GOLD, 1, 0.4)
+			Theme.stroke(frame, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 			local label = Theme.label(
 				frame,
 				"",
@@ -795,6 +813,7 @@ local function buildWorld()
 					sub = `Landmark  ·  {regionOf(at.X, at.Y)}`,
 					at = at,
 					glyph = MapArt.poiGlyph(key),
+					about = if Villages[key] then "A keeper at the first stall sells first-aid kits." else nil,
 				})
 			end)
 			addItem({
@@ -844,7 +863,11 @@ local function buildWorld()
 	for _, shop in SHOPS do
 		local button, art = iconButton("blank", 34, 30)
 		button.Name = shop.name
-		Icons.setBag(art, shop.icon)
+		if shop.icon then
+			Icons.setBag(art, shop.icon)
+		elseif shop.hud then
+			Icons.setHud(art, shop.hud)
+		end
 		art.ImageColor3 = Theme.INK_TEXT
 		local name = plate(shop.name, 14)
 		name.AnchorPoint = Vector2.new(0.5, 0)
@@ -916,6 +939,12 @@ local function buildWorld()
 	}
 	addItem(beaconItem)
 
+	huntMark = Minimap.huntArt(30) -- placed every frame: the hunt can change while the map is open
+	huntMark.AnchorPoint = Vector2.new(0.5, 1) -- stands above the place's own icon
+	huntMark.ZIndex = 32
+	huntMark.Visible = false
+	huntMark.Parent = view
+
 	golem = MapArt.icon(view, "boss", 52)
 	golem.ZIndex = 34
 	golem.Visible = false
@@ -949,7 +978,7 @@ end
 local function crossPin(colour: Color3, drawn: boolean): TextButton
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Size = UDim2.fromOffset(40, 40)
+	button.Size = UDim2.fromOffset(44, 44)
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
@@ -1065,7 +1094,7 @@ local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
 	card.Position = UDim2.new(1, if small then -72 else -136, if small then 0.5 else 0.45, 0) -- clear of the hand below and the map's own seal
-	card.Size = UDim2.fromOffset(290, 0)
+	card.Size = UDim2.fromOffset(332, 0)
 	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Active = true
 	card.ZIndex = 300
@@ -1124,7 +1153,7 @@ local function buildCard(small: boolean)
 	local function choiceRow(key: string, order: number): (Frame, (value: number, face: Color3) -> TextButton)
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.new(1, 0, 0, 36)
+		frame.Size = UDim2.new(1, 0, 0, 44)
 		local flow = Instance.new("UIListLayout")
 		flow.FillDirection = Enum.FillDirection.Horizontal
 		flow.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
@@ -1135,7 +1164,7 @@ local function buildCard(small: boolean)
 		return frame,
 			function(value: number, face: Color3): TextButton
 				local button = Instance.new("TextButton")
-				button.Size = UDim2.fromOffset(36, 34)
+				button.Size = UDim2.fromOffset(44, 44)
 				button.Text = ""
 				button.BackgroundColor3 = face
 				button.LayoutOrder = value
@@ -1163,7 +1192,7 @@ local function buildCard(small: boolean)
 			button.Text = "X"
 			button.FontFace = Theme.TITLE_FONT
 			button.TextColor3 = Theme.INK_TEXT
-			button.TextSize = 22
+			button.TextSize = 20
 		else
 			local art = MapArt.image(button, glyph, 26)
 			art.ImageColor3 = Theme.INK_TEXT
@@ -1180,7 +1209,7 @@ local function buildCard(small: boolean)
 	noteBox.PlaceholderColor3 = Theme.INK_MUTED
 	noteBox.Text = ""
 	noteBox.TextColor3 = Theme.INK_TEXT
-	noteBox.TextSize = 15
+	noteBox.TextSize = 16
 	noteBox.TextTruncate = Enum.TextTruncate.AtEnd
 	noteBox.ClearTextOnFocus = false
 	Theme.corner(noteBox)
@@ -1573,7 +1602,7 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 		button.FontFace = Theme.TITLE_FONT
 		button.Text = entry[1]
 		button.TextColor3 = Theme.INK_TEXT
-		button.TextSize = 28
+		button.TextSize = 26
 		Theme.stroke(button, Theme.INK_TEXT, 1, 0.3)
 		button.Activated:Connect(function()
 			Sounds.play("UiClick")
@@ -1658,7 +1687,7 @@ local function updateHint()
 		badge.Size = UDim2.fromScale(0, 1)
 		badge.TextWrapped = false
 		Theme.corner(badge, 99)
-		Theme.stroke(badge, Theme.GOLD, 1, 0.4)
+		Theme.stroke(badge, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 		pad.Parent = badge
@@ -1722,6 +1751,12 @@ local function live()
 	if golem.Visible and at then
 		local s = toScreen(at.X, at.Y)
 		golem.Position = UDim2.fromOffset(s.X, s.Y)
+	end
+	local hunt = Minimap.hunt()
+	huntMark.Visible = layer == OVER and hunt ~= nil
+	if hunt then
+		local s = toScreen(hunt.X, hunt.Y)
+		huntMark.Position = UDim2.fromOffset(s.X, s.Y)
 	end
 end
 
@@ -1790,25 +1825,13 @@ local function makeInput()
 	end)
 end
 
-local function makeButton()
-	local screen = Theme.screen("MapButton", 4)
-	local button = Theme.touchButton(screen, "Map", "Map")
-	button.Activated:Connect(function()
-		setOpen(not isOpen)
-	end)
-	local function placeButton()
-		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		button.Visible = touch -- desktop opens it from the CombatHud system menu (M), clear of the skill cluster
-		button.Position = Theme.touchRowPosition(0)
-	end
-	placeButton()
+-- A tap on the minimap opens the map on touch; the hint under it follows the input in use.
+local function watchInput()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(function()
-		placeButton()
 		if hints then
 			updateHint()
 		end
 	end)
-	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(placeButton)
 end
 
 local function attachKiosk(inst: Instance)
@@ -1892,7 +1915,7 @@ function WorldMap.start()
 	Minimap.openMap = WorldMap.toggle
 	build()
 	makeInput()
-	makeButton()
+	watchInput()
 	updateHint()
 	rebuildPins()
 

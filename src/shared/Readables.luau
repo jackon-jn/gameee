@@ -255,6 +255,14 @@ Readables.PAGES.LoreThrone = {
 		"The fire still keeps his place. What was his is yours, if your hand is steady.",
 	},
 }
+Readables.PAGES.HillSignpost = {
+	action = "Read",
+	title = "Signpost",
+	lines = {
+		"Town is behind you. The hill road goes on up.",
+		"Someone has scratched underneath: it is farther than it looks.",
+	},
+}
 Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = worldMapLines() }
 
 return Readables

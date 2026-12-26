@@ -250,8 +250,6 @@ function TomeMenu.show(handover: () -> ())
 		hint.AnchorPoint = Vector2.new(0.5, 1)
 		hint.FontFace = Page.ITALIC
 		hint.Size = UDim2.new(1, -40, 0, HINT_SIZE + 8)
-		hint.TextStrokeColor3 = Theme.INK
-		hint.TextStrokeTransparency = 0.25
 		hint.ZIndex = 2
 		-- With no room under the book the hint sits on the desk, over a soft dark band.
 		local band = Instance.new("Frame")

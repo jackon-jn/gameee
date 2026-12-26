@@ -41,6 +41,13 @@ function Quality.tier(): string
 	return chosen
 end
 
+-- The setting this session restored from: the panel saves to the same one, whatever input is in hand later.
+local saveKey = "QualityPc"
+
+function Quality.savedKey(): string
+	return saveKey
+end
+
 function Quality.start()
 	local player = Players.LocalPlayer
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -63,6 +70,11 @@ function Quality.start()
 		terrain.WaterWaveSize = if tier.flatWater then 0 else wave
 		terrain.WaterReflectance = if tier.flatWater then reflect / 2 else reflect
 		FarCull.set(tier.cull)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		-- pcall: Decoration is not a documented script write; if refused the blades simply stay
+		pcall(function()
+			(terrain :: any).Decoration = VisualDirection.blades(tier, touch)
+		end)
 	end
 	FarCull.start()
 	-- from the attribute, so tools/perf/measure.luau can force a tier by setting it
@@ -74,9 +86,8 @@ function Quality.start()
 	-- The choice saved for this kind of device (server Settings): 1, 2, 3 = the tier in TIER_ORDER, 0 or missing = Auto.
 	-- It arrives after the data loads; once the player has pressed the button, their press wins.
 	local pressed = false
-	local key = if UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		then "Setting_QualityPhone"
-		else "Setting_QualityPc"
+	saveKey = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "QualityPhone" else "QualityPc"
+	local key = "Setting_" .. saveKey
 	local function restore()
 		local saved = player:GetAttribute(key)
 		local name = if type(saved) == "number" then VisualDirection.TIER_ORDER[saved] else nil

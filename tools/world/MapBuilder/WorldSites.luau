@@ -718,12 +718,11 @@ return function(Kit: any, only: string?): string
 		local biome = H.biome(c.X, c.Z)
 		local rMin = if site.beacon then math.max(site.half * 0.55, REACH + 8) else site.half * 0.55
 		local rMax = site.half * 1.1
-		local spec = if site.beacon then Bosses.MINI[C.BOSS[site.id]] else nil
-		-- a collidable top in a beacon's reach the boss cannot step onto, low enough that it still targets a player
-		-- there (the boss may stand a stride up), and wider than its swipe lands from its standoff, is a free perch.
+		-- a collidable top in a beacon's reach a boss of the site cannot step onto, low enough that it still targets a
+		-- player there (the boss may stand a stride up), and wider than its swipe lands from its standoff, is a free perch.
 		-- Each part is judged alone: two parts joined into one wide top are not.
 		local function perch(p: BasePart): boolean
-			if not spec or not p.CanCollide then
+			if not p.CanCollide then
 				return false
 			end
 			local cf, size = p.CFrame, p.Size
@@ -734,10 +733,18 @@ return function(Kit: any, only: string?): string
 			) / 2
 			local top = p.Position.Y + ext.Y - cy
 			local flat = Vector2.new(p.Position.X - c.X, p.Position.Z - c.Z).Magnitude
-			return flat - math.max(ext.X, ext.Z) <= REACH
-				and top > C.STEP_UP
-				and top + PERCH_ROOT <= spec.height + C.STEP_UP
-				and math.min(ext.X, ext.Z) + STANDOFF > spec.swipeRadius
+			for _, id in C.BOSSES[site.id] or {} do
+				local spec = Bosses.MINI[id]
+				if
+					flat - math.max(ext.X, ext.Z) <= REACH
+					and top > C.STEP_UP
+					and top + PERCH_ROOT <= spec.height + C.STEP_UP
+					and math.min(ext.X, ext.Z) + STANDOFF > spec.swipeRadius
+				then
+					return true
+				end
+			end
+			return false
 		end
 		local rng = Random.new(SEED + math.floor(c.X) * 7 + math.floor(c.Z))
 		local overlap = OverlapParams.new()

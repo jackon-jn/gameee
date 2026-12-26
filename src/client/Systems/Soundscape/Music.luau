@@ -11,6 +11,7 @@ local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Sounds = require(script.Parent.Parent.Parent.Sounds)
 
 local BOSS_SECONDS = 0.5 -- how often the bosses are looked for
 local NOCTIS = { Noctis = true, RealmNoctis = true } -- WorldLayout zone ids
@@ -22,6 +23,7 @@ local Music = {}
 local tracks: { [string]: Track } = {}
 local bossNear, bossAt = false, 0
 local inCapital = false
+local stepBack = 1 -- eased toward AudioMix.musicStepBack of the playing track
 
 local function livingBossNear(at: Vector3): boolean
 	for _, inst in CollectionService:GetTagged("Enemy") do
@@ -54,13 +56,8 @@ local function track(name: string, folder: Instance): Track
 	player.Asset = AudioMix.IDS[name]
 	player.Looping = AudioMix.MUSIC[name] == 0
 	player.Volume = 0
-	local output = Instance.new("AudioDeviceOutput")
-	output.Parent = player
-	local wire = Instance.new("Wire")
-	wire.SourceInstance = player
-	wire.TargetInstance = output
-	wire.Parent = player
 	player.Parent = folder
+	Sounds.wire(player)
 	local made: Track = { player = player, weight = 0, nextAt = 0 }
 	player.Ended:Connect(function()
 		made.nextAt = os.clock() + AudioMix.MUSIC[name]
@@ -102,6 +99,12 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 		track(wanted, folder)
 	end
 	local step = dt / AudioMix.MUSIC_FADE
+	local back = AudioMix.musicStepBack(
+		wanted or "",
+		workspace:GetAttribute("Weather"),
+		type(eclipse) == "number" and eclipse >= 0.5
+	)
+	stepBack += math.clamp(back - stepBack, -step, step)
 	for name, entry in tracks do
 		entry.weight = math.clamp(entry.weight + (if name == wanted then step else -step), 0, 1)
 		local player = entry.player
@@ -112,7 +115,7 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 			player.TimePosition = 0 -- a track that comes back starts from its beginning
 			entry.nextAt = 0
 		else
-			player.Volume = AudioMix.CUES[name].volume * AudioMix.BUSES.Music * gain * entry.weight
+			player.Volume = AudioMix.CUES[name].volume * AudioMix.BUSES.Music * gain * entry.weight * stepBack
 			if not player.IsPlaying and os.clock() >= entry.nextAt then
 				player.TimePosition = 0
 				player:Play()

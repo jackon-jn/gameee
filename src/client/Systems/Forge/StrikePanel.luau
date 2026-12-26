@@ -255,7 +255,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	local bar = row(frame, 16, 3)
 	bar.BackgroundTransparency = Theme.INK_ALPHA
 	bar.BackgroundColor3 = Theme.INK
-	Theme.stroke(bar, Theme.GOLD, 1, 0.5)
+	Theme.stroke(bar, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	local fill = Instance.new("Frame")
 	fill.BorderSizePixel = 0
 	fill.BackgroundColor3 = ForgeRules.RARITIES[1].color
@@ -314,7 +314,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		chip.BackgroundColor3 = Theme.INK
 		chip.TextColor3 = Theme.GOLD
 		Theme.corner(chip, 2)
-		Theme.stroke(chip, Theme.GOLD, 1, 0.5)
+		Theme.stroke(chip, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 		local chipPad = Instance.new("UIPadding")
 		chipPad.PaddingLeft = UDim.new(0, 6)
 		chipPad.PaddingRight = UDim.new(0, 6)
