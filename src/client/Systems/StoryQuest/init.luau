@@ -188,7 +188,11 @@ local function buildLight()
 	folder = group
 end
 
+local lit = false -- the guiding light stands somewhere
+local pillarShade = -1
+
 local function hideLight()
+	lit = false
 	for _, m in motes do
 		m.glow.ImageTransparency = 1
 		m.tail.Enabled = false
@@ -218,6 +222,9 @@ local function update()
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
 	local n = if player:GetAttribute("ForgeHint") then 0 else step() -- 0: a new player's first errand, the forge
 	local point = if n == 0 then FORGE else HubLayout.STORY[n]
+	if not point and not lit and shownMetres == -1 then
+		return -- the story is over and nothing is left to put out
+	end
 	if not folder or not root or not root:IsA("BasePart") or not point then
 		hideLight()
 		showDistance(nil)
@@ -242,6 +249,7 @@ local function update()
 		local ahead = CapitalLayout.ahead(FORGE_WAY, Vector2.new(root.Position.X, root.Position.Z), REACH)
 		dir = Vector3.new(ahead.X - root.Position.X, 0, ahead.Y - root.Position.Z).Unit
 	end
+	lit = true
 	local side = Vector3.new(-dir.Z, 0, dir.X)
 	local t = os.clock()
 	local camPos = workspace.CurrentCamera.CFrame.Position
@@ -261,8 +269,14 @@ local function update()
 	if pillar and pillarBeam then
 		pillar.Position = ground + Vector3.new(0, PILLAR_HEIGHT / 2, 0)
 		pillarBeam.Enabled = true
-		pillarBeam.Transparency =
-			NumberSequence.new(0.6 + 0.1 * math.sin(t * 2) + (1 - math.clamp((dist - ARRIVED) / 30, 0, 1)) * 0.3)
+		-- steps of 0.02: a new NumberSequence only when the pulse shows
+		local shade = math.floor(
+			(0.6 + 0.1 * math.sin(t * 2) + (1 - math.clamp((dist - ARRIVED) / 30, 0, 1)) * 0.3) * 50 + 0.5
+		) / 50
+		if shade ~= pillarShade then
+			pillarShade = shade
+			pillarBeam.Transparency = NumberSequence.new(shade)
+		end
 	end
 end
 

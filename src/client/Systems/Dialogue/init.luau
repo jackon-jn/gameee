@@ -71,6 +71,7 @@ local function setStackHidden(hidden: boolean)
 	local gui = player:FindFirstChildOfClass("PlayerGui")
 	local hotbar = gui and gui:FindFirstChild("Hotbar")
 	if hotbar and hotbar:IsA("ScreenGui") then
+		hotbar:SetAttribute("Shut", hidden or nil) -- a sheet that closes now must not bring it back over the box
 		hotbar.Enabled = not hidden
 	end
 	local hud = gui and gui:FindFirstChild("CombatHud")

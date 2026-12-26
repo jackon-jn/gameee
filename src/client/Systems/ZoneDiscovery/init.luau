@@ -131,6 +131,13 @@ local function zoneName(id: string): string?
 end
 
 local function show(id: string, first: boolean)
+	local player = Players.LocalPlayer
+	if player:GetAttribute("Cinematic") then -- after the camera shot, as Banners.toast
+		player:GetAttributeChangedSignal("Cinematic"):Once(function()
+			show(id, first)
+		end)
+		return
+	end
 	local text = zoneName(id)
 	if not text then
 		return
