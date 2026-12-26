@@ -18,6 +18,13 @@ EffectBudget.CAPS = {
 	beams = { pc = 48, phone = 20 },
 }
 
+-- A PC surfing at sea stays over CAPS.perSecond, alone and `beside` a second rider: the board's foam and the sun on the
+-- water were there before, and fewer, larger foam discs read as coins (seen in Studio). So these two may not grow.
+EffectBudget.SEA_PC = {
+	storm = { alone = 575, beside = 710 },
+	clear = { alone = 615, beside = 750 },
+}
+
 -- Particles per second, and the longest a particle lives in seconds.
 EffectBudget.RATES = {
 	Gale = { pc = 6, phone = 2 }, -- a blizzard's long wind lines
@@ -28,6 +35,8 @@ EffectBudget.RATES = {
 	Vent = { pc = 3, phone = 1.5 }, -- bubbles, per vent
 	Swimmer = { pc = 7, phone = 7 }, -- bubbles, per swimmer under water
 	SeaGlints = { pc = 260, phone = 40 }, -- sun on the open sea, by day in dry weather
+	-- gold dust at the waystone beside you; none on a phone, which is at its 12 emitters when surfing past in a storm
+	StoneMotes = { pc = 4, phone = 0 },
 } :: { [string]: Pair }
 EffectBudget.LIFE = {
 	Gale = 0.5,
@@ -38,12 +47,14 @@ EffectBudget.LIFE = {
 	Vent = 5,
 	Swimmer = 2.2,
 	SeaGlints = 0.6,
+	StoneMotes = 3,
 } :: { [string]: number }
 
 -- Soft light shafts at once (client LightShaft draws each with two beams).
 EffectBudget.BEAMS = {
 	Eclipse = { pc = 7, phone = 3 }, -- the black sun's rays
 	Water = { pc = 6, phone = 3 }, -- daylight in the sea
+	Waystones = { pc = 6, phone = 3 }, -- over the nearest stones not found yet; fewer when beams run short (below)
 } :: { [string]: Pair }
 
 -- The surf, per second for each stud a second of speed, except the first and the last.
@@ -58,6 +69,7 @@ EffectBudget.SURF = {
 	foam = { pc = 3.2, phone = 0 },
 	others = { pc = 0.5, phone = 0 }, -- share of all that for the other riders in view together; trails always show
 } :: { [string]: Pair }
+EffectBudget.WARP = { pc = 24, phone = 10 } -- streaks thrown up at once where someone warps away or finds a stone
 EffectBudget.TURN_BOOST = 0.5 -- extra grass at a full turn
 
 EffectBudget.MOTES = { pc = 1, phone = 0.6 } -- share of a look's own dust motes
@@ -95,6 +107,14 @@ end
 function EffectBudget.godRays(busy: number, scale: number): number
 	local fog = { pc = VolumetricConfig.SIDES * #VolumetricConfig.RINGS, phone = 0 }
 	return math.max(0, math.floor(pick(EffectBudget.CAPS.beams, scale) - pick(fog, scale) - busy))
+end
+
+-- What the waystones may show beside the `busy` other beams of LightShaft: the ring of the stone the player is `beside`
+-- (one beam), and how many shafts over far ones.
+function EffectBudget.waystones(beside: boolean, busy: number, scale: number): (boolean, number)
+	local room = EffectBudget.godRays(busy, scale)
+	local ring = beside and room > 0
+	return ring, math.min(EffectBudget.beams("Waystones", scale), (room - (if ring then 1 else 0)) // 2)
 end
 
 -- What the first layer still emits once `extra` joins it. On a phone the new layer is paid for by the old one, so the

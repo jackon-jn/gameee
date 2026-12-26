@@ -81,7 +81,7 @@ LightingPresetConfig.CAPITAL = {
 		ambient = Color3.fromRGB(104, 114, 134),
 		outdoor = Color3.fromRGB(124, 136, 158),
 	},
-	-- Rainy dusk (lantern towns, rain, about 17.8 to 19): colder and bluer than the day's rain, so the warm amber lamps
+	-- Wet dusk (lantern towns, about 17.8 to 19): colder and bluer than the day's rain, so the warm amber lamps
 	-- are the brightest thing on the street. The lamps themselves are not touched.
 	dusk = {
 		brightness = 0.9,
@@ -111,8 +111,9 @@ LightingPresetConfig.STORM_TOWN_NIGHT = {
 }
 
 -- How much of a town's own look the weather leaves. Fog, snow and starfall (`other`) and a storm by day look the same in
--- town as outside. At night (`night`, 0..1) a storm keeps the town's look: the open land's lifted wet night is lighter
--- than the lantern night, so a storm that dropped the town's look came out lighter than its rain.
+-- town as outside. While the night floor holds (`night` is nightFloorShare, so dusk and dawn count) a storm keeps the
+-- town's look: the open land's lifted wet night is lighter than the lantern night, so a storm that dropped the town's
+-- look came out lighter than its rain.
 function LightingPresetConfig.townCalm(night: number, storm: number, other: number): number
 	return math.max(0, 1 - storm * (1 - night) - other)
 end

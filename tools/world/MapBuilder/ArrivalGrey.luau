@@ -2,19 +2,25 @@
 -- The first walk, finished looks: the west gate and its wall, the clock tower, the stone arch, the lake's bridge, the
 -- market street, the cart and the signpost. Ground read by raycast. Run MapBuilder("ArrivalGrey"); it rebuilds Workspace.Map.ArrivalPlan.Grey and touches nothing else.
 local P = require(script.Parent.HubParts)
+local CapitalParts = require(script.Parent.CapitalParts)
 
 local V3 = Vector3.new
 local C = Color3.fromRGB
 
-type Finish = { look: string, tones: { Color3 } }
+-- `byRun`: one tone for a whole run of wall. A new tone on every block made the wall a chequerboard.
+type Finish = { look: string, tones: { Color3 }, byRun: boolean? }
 -- The capital's painted materials. The tints keep the wall warmer and darker than the Book Tower and the clock tower.
-local STONE: Finish = { look = "CastleAshlar", tones = { C(222, 206, 184), C(214, 199, 178), C(228, 211, 188) } }
-local DRESSED: Finish = { look = "CastleAshlar", tones = { C(255, 244, 226), C(246, 235, 216) } }
-local MENDED: Finish = { look = "CastleAshlar", tones = { C(255, 222, 168), C(250, 212, 160) } }
+local STONE: Finish =
+	{ look = "CastleAshlar", tones = { C(232, 216, 192), C(212, 202, 186), C(240, 222, 190) }, byRun = true }
+local DRESSED: Finish = { look = "CreamPlaster", tones = { C(232, 224, 208) } } -- the cap line and every edge: flat paint
+local BASE: Finish =
+	{ look = "CastleAshlar", tones = { C(150, 138, 122), C(138, 131, 122), C(158, 144, 122) }, byRun = true }
+local MENDED: Finish = { look = "CastleAshlar", tones = { C(255, 222, 168) } }
 local DEEP: Finish = { look = "CastleAshlar", tones = { C(164, 142, 122) } } -- every second stone of the gate's arch
-local PALE: Finish = { look = "HMarble", tones = { C(255, 250, 240) } }
+local PALE: Finish = { look = "CastleAshlar", tones = { C(255, 252, 246) } }
 local PAVING: Finish = { look = "PlazaPaving", tones = { C(222, 220, 216), C(214, 211, 206) } }
-local SLATE: Finish = { look = "SlateRoof", tones = { C(255, 255, 255) } }
+local SLATE: Finish =
+	{ look = "SlateRoof", tones = { C(255, 255, 255), C(222, 230, 248), C(238, 228, 246) }, byRun = true }
 local VERDIGRIS: Finish = { look = "CreamPlaster", tones = { C(108, 196, 170) } } -- its map is smooth, like old copper
 local TIMBER: Finish = { look = "DarkTimber", tones = { C(255, 255, 255), C(236, 226, 218) } }
 local PLANK: Finish = { look = "WoodPlanks", tones = { C(236, 214, 190), C(222, 200, 178) } }
@@ -22,9 +28,10 @@ local IRON: Finish = { look = "Iron", tones = { C(84, 82, 84) } }
 local BRONZE: Finish = { look = "Iron", tones = { C(255, 190, 112) } }
 local DIAL: Finish = { look = "CreamPlaster", tones = { C(255, 252, 242) } }
 local DARK: Finish = { look = "NightStone", tones = { C(46, 40, 44) } }
-local IVY: Finish = { look = "Moss", tones = { C(98, 130, 56), C(88, 118, 52), C(110, 142, 62) } }
+local LEAF: Finish = { look = "CreamPlaster", tones = { C(94, 142, 72), C(114, 162, 82) } } -- smooth: leaf materials go black at night
 local CRIMSON: Finish = { look = "Cloth", tones = { C(150, 40, 46) } }
-local IVORY: Finish = { look = "Cloth", tones = { C(234, 224, 198) } }
+local BLUE: Finish = { look = "Cloth", tones = { C(38, 74, 142) } }
+local GOLD: Finish = { look = "CreamPlaster", tones = { C(216, 169, 74) } }
 
 return function(Kit: any): string
 	local H = Kit.shared("HubLayout")
@@ -44,22 +51,25 @@ return function(Kit: any): string
 	end
 
 	local into: Instance = folder -- the slot model being built
-	local count = 0
+	local count, stretch = 0, 0 -- `stretch`: which straight run of the wall is being built
 	local function paint(part: BasePart, finish: Finish): BasePart
 		Kit.apply(part, finish.look)
 		part.CanTouch = false
-		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
+		part.Color = finish.tones[1 + (if finish.byRun then stretch else count * 5) % #finish.tones]
 		count += 1
 		return part
 	end
 	-- Parts that are never looked at: the far stand-in, the NPC spots and the windmill's marker.
-	local function plain(name: string, size: Vector3, cf: CFrame, grey: number): BasePart
-		local part = Kit.part(into, name, size, cf, "HStone", false)
+	local function flat(part: BasePart, colour: Color3): BasePart
 		part.Material = Enum.Material.SmoothPlastic
 		part.MaterialVariant = ""
-		part.Color = C(grey, grey, grey)
+		part.Color = colour
+		part.CastShadow = false
 		count += 1
 		return part
+	end
+	local function plain(name: string, size: Vector3, cf: CFrame, colour: Color3): BasePart
+		return flat(Kit.part(into, name, size, cf, "HStone", false), colour)
 	end
 	local function box(name: string, size: Vector3, cf: CFrame, finish: Finish, collide: boolean?): BasePart
 		return paint(Kit.part(into, name, size, cf, finish.look, collide or false), finish)
@@ -84,19 +94,9 @@ return function(Kit: any): string
 	local function bracket(name: string, size: Vector3, cf: CFrame, finish: Finish): BasePart
 		return slope(name, size, cf * CFrame.Angles(0, 0, math.pi), finish)
 	end
-	-- A pointed roof on `eaves`: four corner wedges, whose peak is at their local +X/-Z corner.
 	local function spire(name: string, eaves: CFrame, across: number, high: number, finish: Finish)
-		for quarter = 0, 3 do
-			local part = Instance.new("CornerWedgePart")
-			part.Name = name
-			part.Anchored = true
-			part.CanCollide = true
-			part.Size = V3(across / 2, high, across / 2)
-			part.CFrame = eaves
-				* CFrame.Angles(0, quarter * math.pi / 2, 0)
-				* CFrame.new(-across / 4, high / 2, across / 4)
+		for _, part in CapitalParts.spire(into, name, eaves, across, high) do
 			paint(part, finish)
-			part.Parent = into
 		end
 	end
 	-- Dark glass by day, lit by NightGlow after dusk.
@@ -125,15 +125,16 @@ return function(Kit: any): string
 	local function yaw(side: number): CFrame -- +Z of a slope turned to z = side
 		return CFrame.Angles(0, if side > 0 then 0 else math.pi, 0)
 	end
-	-- A long cloth that hangs from a pole and looks at the hill, with a lozenge and a forked end.
+	-- A long gold-edged cloth that hangs from a pole and looks at the hill, with a lozenge and a forked end.
 	local function banner(top: Vector3, long: number, wide: number)
 		box("BannerPole", V3(0.9, 0.9, wide + 2.4), CFrame.new(top), TIMBER)
-		box("Banner", V3(0.5, long, wide), CFrame.new(top - Vector3.yAxis * long / 2), CRIMSON)
+		box("BannerEdge", V3(0.3, long, wide + 1.2), CFrame.new(top + V3(0.2, -long / 2, 0)), GOLD)
+		box("Banner", V3(0.5, long, wide), CFrame.new(top - Vector3.yAxis * long / 2), BLUE)
 		local mark = CFrame.new(top + V3(-0.1, -long * 0.3, 0)) * CFrame.Angles(math.pi / 4, 0, 0)
-		box("BannerMark", V3(0.5, wide * 0.5, wide * 0.5), mark, IVORY)
+		box("BannerMark", V3(0.5, wide * 0.5, wide * 0.5), mark, GOLD)
 		for _, side in { -1, 1 } do
 			local tail = CFrame.new(top + V3(0, -long - wide * 0.35, side * wide / 4))
-			bracket("BannerTail", V3(0.5, wide * 0.7, wide / 2), tail * yaw(side), CRIMSON)
+			bracket("BannerTail", V3(0.5, wide * 0.7, wide / 2), tail * yaw(side), BLUE)
 		end
 	end
 	local hill = H.HILL.at
@@ -144,151 +145,229 @@ return function(Kit: any): string
 		m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		return m
 	end
-	-- The great wall on the hub edge and its west gate: two heavy gate towers over a 24 stud opening, then buttressed
-	-- curtain wall. The two sides are unlike: turrets at unequal gaps, a tall tower at another distance and height, and
-	-- runs stepped towards the hill (-x) or back, with a corner turret at each step.
-	local WALL, TOWER, PIECES = 70, 110, 13 -- 13 pieces of 40 studs carry each side out to about 550
-	-- -1 is the north side, 1 the south. `step` is a piece's x offset; a turret stands after a piece. `looks` names each
-	-- piece's face, from the gate outwards: Slits, Hoarding, Ivy or Banner. No two neighbours match.
+	-- The great wall on the hub edge and its west gate: two heavy gate towers over a 24 stud opening, then curtain wall
+	-- in runs of unequal height, tone and crown, with a tower at every change. From the hill the line has to break often
+	-- and never at an even step. 13 pieces of 40 studs carry each side out to about 550.
+	local PIECES = 13
+	-- -1 is the north side, 1 the south, pieces count from the gate outwards. A run: its last piece, the wall's height,
+	-- its x offset (-7 is 7 studs nearer the hill) and its crown: 4 or 3 merlons a piece, or a roofed walk (0).
+	-- `towers`: the piece it stands after, height, width, the roof's height as a share of the width; `round` ones are the
+	-- great ones, `turn` is in degrees, `flag` carries a banner. South runs 1 and 2 stay low in front of the clock tower.
+	-- `looks` is each piece's face: Slits, Arches, Plain, Leaves or Repaired.
 	local SIDES: { [number]: any } = {
 		[-1] = {
-			turrets = { [1] = true },
-			great = 4,
-			height = TOWER - 8,
-			width = 22,
-			step = { [8] = -7, [9] = -7 },
-			looks = { "S", "I", "H", "S", "B", "H", "S", "I", "S", "H", "B", "S", "H" },
+			runs = { { 4, 70, 0, 4 }, { 7, 62, 0, 0 }, { 9, 78, -7, 3 }, { 13, 66, 0, 4 } },
+			towers = {
+				[0] = { height = 104, width = 22, roof = 1.25, round = true, flag = true },
+				[1] = { height = 84, width = 13, roof = 1.5 },
+				[4] = { height = 126, width = 25, roof = 1.45, round = true, flag = true },
+				[7] = { height = 92, width = 15, roof = 1.7, turn = 45 },
+				[9] = { height = 108, width = 18, roof = 1.2 },
+				[13] = { height = 86, width = 16, roof = 1.4, turn = 20 },
+			} :: { [number]: any },
+			looks = { "S", "L", "P", "S", "A", "S", "P", "S", "A", "P", "L", "S", "P" },
 		},
 		[1] = {
-			turrets = {},
-			great = 9,
-			height = TOWER + 30,
-			width = 28,
-			step = { [3] = -6, [4] = -6, [5] = -6, [12] = 6, [13] = 6 },
-			looks = { "H", "S", "B", "S", "H", "I", "S", "H", "I", "S", "H", "S", "B" },
+			runs = { { 2, 66, 0, 4 }, { 5, 78, -6, 3 }, { 9, 70, 0, 4 }, { 11, 62, 0, 0 }, { 13, 74, 6, 3 } },
+			towers = {
+				[0] = { height = 118, width = 22, roof = 1.5, round = true, flag = true },
+				[2] = { height = 90, width = 14, roof = 1.35 },
+				[5] = { height = 101, width = 17, roof = 1.6, turn = 45 },
+				[9] = { height = 138, width = 28, roof = 1.3, round = true },
+				[11] = { height = 88, width = 14, roof = 1.75, turn = 12 },
+				[13] = { height = 104, width = 20, roof = 1.25 },
+			} :: { [number]: any },
+			looks = { "P", "S", "A", "R", "S", "P", "L", "S", "P", "S", "A", "P", "S" },
 		},
 	}
-	local stands: { { at: Vector3, height: number, width: number } } = {} -- the wall's towers, for the far stand-in
-	-- `slits` are heights as a share of the tower's.
-	local function tower(at: Vector3, height: number, width: number, slits: { number })
-		column("Tower", at, height, width, STONE, true)
-		column("TowerCollar", at + Vector3.yAxis * (height - 6), 6, width + 4, DRESSED, true)
-		local eaves = CFrame.new(at + Vector3.yAxis * height)
-		local rise = width * 1.05
-		if width > 20 then -- a second pyramid, turned, rounds the roof of the four big ones
-			spire("TowerRoof", eaves, width + 4, rise, SLATE)
-			spire("TowerRoof", eaves * CFrame.Angles(0, math.pi / 4, 0), width + 4, rise, SLATE)
-		else
-			spire("TowerRoof", eaves, width + 5, rise, SLATE)
-		end
-		for _, share in slits do
-			pane("TowerSlit", V3(0.9, 8, 2), CFrame.new(at + V3(-width / 2, height * share, 0)))
-		end
-		table.insert(stands, { at = at, height = height, width = width })
-	end
-
-	-- The faces of a wall piece whose ground centre is `at`; its outer face is at x -4 and the buttress at z 13 to 19.
-	local FACES: { [string]: (Vector3) -> () } = {}
-	local function merlons(at: Vector3, places: { number })
-		for _, z in places do
-			box("Merlon", V3(3.5, 6.5, 6), CFrame.new(at + V3(-2.75, WALL + 3.25, z)), STONE)
-		end
-	end
-	local function course(at: Vector3)
-		box("Course", V3(9.2, 1.4, 40), CFrame.new(at + Vector3.yAxis * 30), DRESSED)
-	end
-	local function slit(at: Vector3, z: number)
-		box("SlitFrame", V3(1, 12, 4), CFrame.new(at + V3(-4, 46, z)), DRESSED)
-		pane("Slit", V3(1, 9, 1.6), CFrame.new(at + V3(-4.2, 46, z)))
-	end
-	function FACES.S(at: Vector3)
-		course(at)
-		merlons(at, { -15, -5, 5, 15 })
-		for _, z in { -13, -3, 7 } do
-			slit(at, z)
-		end
-	end
-	-- Two blind arches, and a roofed timber gallery hung over them in place of the crenels.
-	function FACES.H(at: Vector3)
-		merlons(at, { 15 })
-		for _, z in { -18.6, -3.3, 12 } do
-			box("Pilaster", V3(1.4, 44, 2.4), CFrame.new(at + V3(-4, 30, z)), DRESSED)
-		end
-		for _, bay in { -10.95, 4.35 } do
-			for _, side in { -1, 1 } do
-				local head = CFrame.new(at + V3(-4, 48.5, bay + side * 3.25)) * yaw(side)
-				bracket("BlindArch", V3(1.2, 7, 6.5), head, DRESSED)
+	local stands: { any } = {} -- the towers and runs as built, for the far stand-in
+	-- Dark foot, body, pale corbel, a wider head and a roof in two pitches that overhangs it.
+	local function tower(at: Vector3, plan: any)
+		local height, width = plan.height, plan.width
+		local frame = CFrame.new(at) * CFrame.Angles(0, math.rad(plan.turn or 0), 0)
+		local head = height - 16
+		local function part(name: string, y: number, high: number, wide: number, finish: Finish, collide: boolean?)
+			if plan.round then
+				column(name, at + Vector3.yAxis * y, high, wide, finish, collide)
+			else
+				box(name, V3(wide, high, wide), frame * CFrame.new(0, y + high / 2, 0), finish, collide)
 			end
 		end
-		box("ArchBand", V3(1.6, 3, 33), CFrame.new(at + V3(-4, 53.5, -3.3)), DRESSED)
-		for _, z in { -16, 9.5 } do
-			bracket("GalleryBracket", V3(1.6, 7, 6), CFrame.new(at + V3(-7, 58.5, z)) * OUT, TIMBER)
+		part("TowerFoot", 0, 14, width + 2, BASE, true)
+		part("Tower", 14, head - 14, width, STONE, true)
+		part("TowerCorbel", head, 2.5, width + 3, DRESSED)
+		part("TowerHead", head + 2.5, 13.5, width + 2, STONE, true)
+		local eaves = frame * CFrame.new(0, height, 0)
+		box("TowerEave", V3(width + 4, 1, width + 4), eaves * CFrame.new(0, 0.2, 0), TIMBER)
+		local rise = width * plan.roof
+		for quarter = 0, if plan.round then 1 else 0 do -- a second pyramid, turned, rounds the roof of the great ones
+			local turned = eaves * CFrame.new(0, 0.6, 0) * CFrame.Angles(0, quarter * math.pi / 4, 0)
+			spire("TowerRoof", turned, width + 8, width * 0.45, SLATE)
+			spire("TowerRoof", turned * CFrame.new(0, width * 0.12, 0), width + 1, rise, SLATE)
 		end
-		box("GalleryFloor", V3(7.4, 1, 31), CFrame.new(at + V3(-7.6, 62.4, -3.3)), PLANK)
-		box("Gallery", V3(6.4, 9, 30), CFrame.new(at + V3(-7.2, 67.2, -3.3)), TIMBER)
-		slope("GalleryRoof", V3(32, 6.5, 11), CFrame.new(at + V3(-6.2, 74.9, -3.3)) * OUT, SLATE)
-		for _, z in { -12.3, -3.3, 5.7 } do
-			pane("GalleryWindow", V3(0.6, 3, 3.4), CFrame.new(at + V3(-10.4, 67.8, z)))
+		box("TowerFinial", V3(0.9, 7, 0.9), eaves * CFrame.new(0, rise + width * 0.12 + 2.5, 0), GOLD)
+		-- arrow slits up the body at uneven heights, and the watch room's windows
+		local face = -width / 2 - (if plan.turn == 45 then 0.05 else 0.15)
+		for i, share in { 0.36, 0.62 } do
+			local aside = if plan.round then 0 else (if i == 1 then -0.18 else 0.14) * width
+			pane("TowerSlit", V3(0.8, 8, 1.8), frame * CFrame.new(face, head * share, aside))
+		end
+		local panes: { number } = if width > 16 then { -3.6, 3.6 } else { 0 }
+		for _, aside in panes do
+			local out = if plan.round then math.sqrt((width / 2 + 1) ^ 2 - aside ^ 2) else width / 2 + 1
+			pane("TowerWindow", V3(0.8, 6, 2.6), frame * CFrame.new(-out, head + 9, aside))
+		end
+		if plan.flag then
+			banner(at + V3(-width / 2 - 0.7, head - 2, 0), width * 1.7, width * 0.4)
+		end
+		table.insert(stands, { at = at, height = height, width = width, rise = rise })
+	end
+
+	-- The faces of a wall piece. `at` is its frame on the ground; its outer face is at x -4 and a buttress may stand at
+	-- z 13 to 19. A piece with `flip` -1 is mirrored and has no buttress, so no rhythm repeats along the wall.
+	local FACES: { [string]: (CFrame, number, number) -> () } = {}
+	local function course(at: CFrame, y: number)
+		box("Course", V3(9, 1.6, 40), at * CFrame.new(0, y, 0), DRESSED)
+	end
+	local function slit(at: CFrame, y: number, z: number)
+		box("SlitFrame", V3(1, 12, 4), at * CFrame.new(-4, y, z), DRESSED)
+		pane("Slit", V3(1, 9, 1.6), at * CFrame.new(-4.2, y, z))
+	end
+	function FACES.S(at: CFrame, top: number, flip: number)
+		course(at, 30)
+		slit(at, top - 24, -14 * flip)
+		slit(at, top - 24, -6 * flip)
+		slit(at, top - 24, 7 * flip)
+	end
+	function FACES.P(at: CFrame, top: number, flip: number)
+		course(at, 38)
+		slit(at, top - 22, -3 * flip)
+	end
+	-- Two blind arches of unequal width.
+	function FACES.A(at: CFrame, top: number, flip: number)
+		local spring = top - 25
+		for _, z in { -18.6, -1, 11.4 } do
+			box("Pilaster", V3(1.4, spring - 6, 2.4), at * CFrame.new(-4, spring / 2 + 6, z * flip), DRESSED)
+		end
+		for _, bay in { { -9.8, 7.6 }, { 5.2, 5 } } do
+			for _, side in { -1, 1 } do
+				local head = at * CFrame.new(-4, spring, bay[1] * flip + side * bay[2] / 2) * yaw(side)
+				bracket("BlindArch", V3(1.2, 7, bay[2]), head, DRESSED)
+			end
+		end
+		box("ArchBand", V3(1.6, 3, 33), at * CFrame.new(-4, spring + 4.8, -3.6 * flip), DRESSED)
+	end
+	-- A few flat leaf masses that lean on each other: y, z, height, width, turn. The last two hang down to a point.
+	function FACES.L(at: CFrame, top: number, flip: number)
+		course(at, 30)
+		slit(at, top - 22, 8 * flip)
+		for i, leaf in
+			{ { 12, -9, 24, 15, 6 }, { 30, -13, 20, 11, -14 }, { 21, -3, 14, 10, 28 }, { 43, -11, 13, 8, 20 } }
+		do
+			local cf = at * CFrame.new(-4.3 - i * 0.15, leaf[1], leaf[2] * flip)
+			cf *= CFrame.Angles(math.rad(leaf[5] * flip), 0, 0)
+			box("LeafMass", V3(0.8, leaf[3], leaf[4]), cf, LEAF).CastShadow = false
+		end
+		for _, tip in { { 41, -4, 1 }, { 50, -16, -1 } } do
+			local cf = at * CFrame.new(-4.5, tip[1], tip[2] * flip) * yaw(tip[3] * flip)
+			bracket("LeafMass", V3(0.8, 13, 6), cf, LEAF).CastShadow = false
 		end
 	end
-	-- A breach closed with paler stone, and one broken merlon.
-	local function mended(at: Vector3)
-		course(at)
-		merlons(at, { -15, 5, 15 })
-		box("BrokenMerlon", V3(3.5, 2.6, 6), CFrame.new(at + V3(-2.75, WALL + 1.3, -5)), STONE)
-		box("Mend", V3(1.2, 25, 24), CFrame.new(at + V3(-4.1, 20.5, -5)), MENDED)
-		box("Mend", V3(1, 17, 13), CFrame.new(at + V3(-4.1, 40, -11.5)), MENDED)
-	end
-	function FACES.I(at: Vector3)
-		mended(at)
-		slit(at, 6)
-		-- a patch of round leaf clumps that climbs out of the breach, wide at the foot and thinning upwards
-		local rng = Random.new(math.floor(at.Z))
-		for i = 0, 17 do
-			local up = i / 17
-			-- left and right in turn: one column of discs reads as a chain of beads
-			local side = (if i % 2 == 0 then 2 else -2) * (1 - up * 0.5)
-			local z = -13.5 + rng:NextNumber(-4, 4) * (1 - up * 0.7) + side
-			local spot = V3(-4.7 - rng:NextNumber(0, 0.6), 3 + 30 * up, z)
-			-- wide enough against the 1.7 studs between heights that the discs overlap into one mass
-			local leaf = round("Ivy", 0.8, rng:NextNumber(8, 12) * (1 - up * 0.45), CFrame.new(at + spot), IVY)
-			leaf.Material = Enum.Material.Grass -- LeafyGrass reads black on a shaded wall
+
+	-- A roofed timber walk in place of the merlons, 12 high.
+	local function walk(at: CFrame, top: number)
+		box("WallWalk", V3(9.4, 5.5, 40), at * CFrame.new(0, top + 2.7, 0), TIMBER)
+		for _, side in { -1, 1 } do
+			local cf = at * CFrame.new(side * 3.4, top + 8.6, 0) * (if side < 0 then OUT else OUT:Inverse())
+			slope("WalkRoof", V3(40, 6.6, 6.8), cf, SLATE)
+		end
+		for _, z in { -11, 4 } do
+			pane("WalkWindow", V3(0.6, 2.6, 5), at * CFrame.new(-4.7, top + 3, z))
 		end
 	end
-	function FACES.B(at: Vector3)
-		mended(at)
-		banner(at + V3(-5.6, 60, 2), 34, 9)
+	-- The one breach: the wall fell to this height, was patched with paler stone and closed with a timber hoarding.
+	local BROKEN = 52
+	local function repaired(at: CFrame, top: number)
+		local low = BROKEN
+		box("Wall", V3(8, low, 40), at * CFrame.new(0, low / 2, 0), STONE, true)
+		box("Wall", V3(8, top - low, 9), at * CFrame.new(0, (top + low) / 2, 15.5), STONE, true)
+		box("Wall", V3(7.8, 11, 5), at * CFrame.new(0, low + 5.5, 8.5), STONE, true)
+		box("Parapet", V3(11, 3, 9), at * CFrame.new(0, top - 1.5, 15.5), DRESSED)
+		box("Mend", V3(1.2, 26, 25), at * CFrame.new(-4.1, 27, -6), MENDED)
+		box("Mend", V3(1, 14, 14), at * CFrame.new(-4.1, 45, -11), MENDED)
+		for _, z in { -17, -6, 4 } do
+			bracket("HoardingBracket", V3(1.6, 9, 5), at * CFrame.new(-6.4, 48, z) * OUT, TIMBER)
+		end
+		box("Hoarding", V3(13, 13, 27), at * CFrame.new(-2.4, low + 6.8, -6.5), PLANK, true)
+		box("HoardingBeam", V3(13.6, 1.2, 28), at * CFrame.new(-2.4, low + 0.6, -6.5), TIMBER)
+		for _, z in { -14, -5, 2.5 } do
+			pane("HoardingWindow", V3(0.6, 3, 4), at * CFrame.new(-9, low + 8, z))
+		end
+		slope("HoardingRoof", V3(30, 8, 16), at * CFrame.new(-2.6, low + 17.2, -6.5) * OUT, SLATE)
 	end
 
 	local gate = ground(-552, 0)
 	local westGate = landmark("WestGate", gate)
 	for _, side in { -1, 1 } do
-		into = westGate
-		tower(ground(-552, side * 23), TOWER, 22, { 0.28, 0.88 })
 		local plan = SIDES[side]
+		local index, first = 1, 1
+		stretch = 1
+		into = westGate
+		tower(ground(-552, side * 24), plan.towers[0]) -- its foot stops at the edge of the opening
 		for i = 1, PIECES do -- one WallSection each
-			local dx = plan.step[i] or 0
-			local at = ground(-552 + dx, side * (34 + i * 40 - 20))
-			into = Kit.slot(folder, "WallSection", CFrame.new(at))
-			box("Wall", V3(8, WALL, 40), CFrame.new(at + Vector3.yAxis * WALL / 2), STONE, true)
-			box("Buttress", V3(5, WALL - 16, 6), CFrame.new(at + V3(-6, (WALL - 16) / 2, 16)), DRESSED, true)
-			slope("ButtressCap", V3(6, 7, 4.5), CFrame.new(at + V3(-6.25, WALL - 12.5, 16)) * OUT, SLATE)
-			box("Parapet", V3(11, 3, 40), CFrame.new(at + Vector3.yAxis * (WALL - 5)), DRESSED)
-			slope("Plinth", V3(40, 8, 3), CFrame.new(at + V3(-5.5, 4, 0)) * OUT, DRESSED)
-			FACES[plan.looks[i]](at)
-			local after = if i == PIECES then dx else plan.step[i + 1] or 0
-			local corner = ground(-552 + (dx + after) / 2, side * (34 + i * 40))
-			if i == plan.great then
-				tower(corner, plan.height, plan.width, { 0.32, 0.58, 0.85 })
-			elseif i == PIECES then
-				tower(corner, WALL + 28, 18, { 0.62 })
-			elseif after ~= dx or plan.turrets[i] then
-				tower(corner, WALL + 16, 14, { 0.6 })
+			local last, top, dx, crown = table.unpack(plan.runs[index])
+			local look = plan.looks[i]
+			local foot = ground(-552 + dx, side * (34 + i * 40 - 20))
+			into = Kit.slot(folder, "WallSection", CFrame.new(foot))
+			local flip = if (i * 7) % 5 < 2 then -1 else 1
+			local at = CFrame.new(foot)
+			if look == "R" then
+				repaired(at, top)
+			else
+				box("Wall", V3(8, top, 40), at * CFrame.new(0, top / 2, 0), STONE, true)
+				box("Parapet", V3(11, 3, 40), at * CFrame.new(0, top - 1.5, 0), DRESSED)
+				if crown == 0 then
+					walk(at, top)
+				end
+				for m = 1, crown do
+					local wide = if crown == 3 then 8 else 6
+					local z = (m - (crown + 1) / 2) * 40 / crown
+					box("Merlon", V3(3.5, 6.5, wide), at * CFrame.new(-2.75, top + 3.25, z), STONE)
+				end
+				FACES[look](at, top, flip)
+			end
+			slope("Plinth", V3(40, 13, 3.4), at * CFrame.new(-5.7, 6.5, 0) * OUT, BASE)
+			if flip == 1 and look ~= "R" then
+				local high = top - 17
+				box("Buttress", V3(5, high, 6), at * CFrame.new(-6, high / 2, 16), STONE, true)
+				slope("ButtressCap", V3(6.6, 7, 5), at * CFrame.new(-6.3, high + 3.5, 16) * OUT, SLATE)
+			end
+			local after = plan.runs[index + 1]
+			if plan.towers[i] then
+				local beyond = if i == last and after then after[3] else dx
+				tower(ground(-552 + (dx + beyond) / 2, side * (34 + i * 40)), plan.towers[i])
+			end
+			-- one stand for each run, but the breach has its own, so no far wall stands in the hoarding's place; the run
+			-- before it stops a stud short, so the two end faces never share a plane
+			local short = if plan.looks[i + 1] == "R" and i < last then 1 else 0
+			if i == last or look == "R" or short == 1 then
+				table.insert(stands, {
+					x = -552 + dx,
+					z0 = side * (34 + (first - 1) * 40),
+					z1 = side * (34 + i * 40 - short),
+					top = if look == "R" then BROKEN else top,
+				})
+				first = i + 1
+			end
+			if i == last then
+				index += 1
+				stretch += 1
 			end
 		end
 	end
+	stretch = 0
 	into = westGate
-	box("GateArch", V3(10, 20, 26), CFrame.new(gate + Vector3.yAxis * 36), STONE, true)
+	box("GateArch", V3(10, 20, 28), CFrame.new(gate + Vector3.yAxis * 36), STONE, true)
 	box("GateCrown", V3(12, 6, 30), CFrame.new(gate + Vector3.yAxis * 49), DRESSED)
 	for _, z in { -8.5, 0, 8.5 } do
 		box("Merlon", V3(3.5, 5.5, 5), CFrame.new(gate + V3(-4.2, 54.75, z)), STONE)
@@ -318,10 +397,9 @@ return function(Kit: any): string
 		for _, y in { -8, 0, 8 } do
 			trim("DoorStrap", V3(9.4, 1.2, 1.3), leaf * CFrame.new(-5, y, 0), IRON)
 		end
-		banner(gate + V3(-11.7, 89, side * 23), 40, 8.5)
 		-- a fire basket on the tower's shoulder, over the door
 		local basket = gate + V3(-10.8, 28, side * 14.2)
-		local arm = CFrame.lookAt(basket, gate + V3(0, 28, side * 23)) * CFrame.new(0, -0.6, -2.4)
+		local arm = CFrame.lookAt(basket, gate + V3(0, 28, side * 24)) * CFrame.new(0, -0.6, -2.4)
 		trim("BasketArm", V3(0.8, 0.8, 4), arm, IRON)
 		column("FireBasket", basket - Vector3.yAxis * 1.2, 2.4, 4.8, IRON)
 		local coals = box("Coals", V3(3, 0.8, 3), CFrame.new(basket + Vector3.yAxis * 1.4), EMBER)
@@ -329,26 +407,26 @@ return function(Kit: any): string
 		P.fire(coals, 8)
 	end
 
-	-- The wall's line and towers, hidden inside them: it is what a far player still sees when the pieces are not sent.
+	-- The wall's line, towers and roofs, hidden inside them: what a far player still sees when the pieces are not sent.
 	into = landmark("WallSkyline", gate)
-	for _, side in { -1, 1 } do
-		local step = SIDES[side].step
-		local first = 1
-		for i = 1, PIECES do
-			if i == PIECES or (step[i] or 0) ~= (step[i + 1] or 0) then -- one box per straight run
-				local length = (i - first + 1) * 40
-				local at = ground(-552 + (step[i] or 0), side * (34 + (first - 1) * 40 + length / 2))
-				local size = V3(6, WALL - 4, length)
-				plain("Line", size, CFrame.new(at + Vector3.yAxis * (WALL - 4) / 2), 132).CastShadow = false
-				first = i + 1
+	local FAR_WALL, FAR_TOWER, FAR_ROOF = C(176, 164, 146), C(196, 183, 162), C(104, 116, 138)
+	for _, stand in stands do
+		if stand.top then
+			local length = math.abs(stand.z1 - stand.z0)
+			local at = ground(stand.x, (stand.z0 + stand.z1) / 2)
+			local high = stand.top - 4
+			plain("Line", V3(6, high, length), CFrame.new(at + Vector3.yAxis * high / 2), FAR_WALL)
+		else
+			local thick, high = stand.width * 0.65, stand.height - 2
+			local at = stand.at
+			plain("Core", V3(thick, high, thick), CFrame.new(at + Vector3.yAxis * high / 2), FAR_TOWER)
+			-- a thin gable that fits inside the pointed roof and still draws its outline
+			local half, rise = stand.width * 0.4, stand.rise * 0.8
+			for _, side in { -1, 1 } do
+				local cf = CFrame.new(at + V3(0, stand.height + 0.6 + rise / 2, -side * half / 2)) * yaw(side)
+				flat(Kit.wedge(into, "FarRoof", V3(1.6, rise, half), cf, "SlateRoof", false), FAR_ROOF)
 			end
 		end
-	end
-	for _, stand in stands do
-		local at, height, width = stand.at, stand.height, stand.width
-		local thick = if math.abs(at.Z) < 30 then 16 else width * 0.65 -- the gate's two cores stay as they were
-		local size = V3(thick, height - 2, thick)
-		plain("Core", size, CFrame.new(at + Vector3.yAxis * size.Y / 2), 140).CastShadow = false
 	end
 
 	-- The clock tower behind the wall, south of the avenue: from the hill it stands clear of the Book Tower. Pale stone
@@ -359,7 +437,7 @@ return function(Kit: any): string
 		return CFrame.new(clock + Vector3.yAxis * y)
 	end
 	box("ClockTower", V3(30, 112, 30), up(56), PALE, true)
-	box("ClockPlinth", V3(34, 6, 34), up(3), DRESSED)
+	box("ClockPlinth", V3(34, 9, 34), up(4.5), BASE)
 	for _, y in { 36, 74 } do
 		box("ClockBand", V3(32.6, 2, 32.6), up(y), DRESSED)
 	end
@@ -368,7 +446,7 @@ return function(Kit: any): string
 	for quarter = 0, 3 do
 		-- one side of the tower; -X looks out of it, and the third quarter looks at the road
 		local face = up(0) * CFrame.Angles(0, quarter * math.pi / 2, 0)
-		box("ClockQuoin", V3(4, 106, 4), face * CFrame.new(-14, 59, -14), DRESSED)
+		box("ClockQuoin", V3(4, 103, 4), face * CFrame.new(-14, 60.5, -14), STONE)
 		round("ClockRim", 0.8, 24, face * CFrame.new(-15.2, 93, 0), BRONZE)
 		P.night(round("ClockFace", 0.8, 21.6, face * CFrame.new(-15.5, 93, 0), DIAL), Glow.NIGHT_LAMP)
 		for hour = 0, 5 do -- a bar across the dial is two hour marks
@@ -414,12 +492,12 @@ return function(Kit: any): string
 		slope("ArchBack", V3(5, 3, 15.5), CFrame.new(arch + V3(0, 22.5, side * 7.75)) * yaw(-side), STONE)
 		for _, leaf in { { 17, 1, 3.6 }, { 13.6, 1.7, 2.8 }, { 10.8, 1, 2 } } do
 			local cf = CFrame.new(foot + V3(-0.7, leaf[1] + side, side * leaf[2])) * CFrame.Angles(0.8, 0, 0)
-			trim("Ivy", V3(5.6, leaf[3], leaf[3]), cf, IVY)
+			trim("Ivy", V3(5.6, leaf[3], leaf[3]), cf, LEAF)
 		end
 	end
 	box("Arch", V3(5, 4, 31), CFrame.new(arch + Vector3.yAxis * 19), STONE)
 	box("ArchKey", V3(6.2, 6.4, 2.6), CFrame.new(arch + Vector3.yAxis * 19.4), DRESSED)
-	trim("Ivy", V3(5.4, 1.4, 11), CFrame.new(arch + V3(0, 22.6, -9)) * CFrame.Angles(-0.19, 0, 0), IVY)
+	trim("Ivy", V3(5.4, 1.4, 11), CFrame.new(arch + V3(0, 22.6, -9)) * CFrame.Angles(-0.19, 0, 0), LEAF)
 
 	-- An arched deck of six segments over broad piers, so the hill reads arches and not a plank.
 	local water = V3(-676, H.LAKE.y + 0.5, 6)
@@ -666,14 +744,14 @@ return function(Kit: any): string
 		}
 	do
 		local at = ground(npc.x, npc.z) + Vector3.yAxis * 2.5
-		local anchor = plain("NpcAnchor", V3(2, 5, 2), CFrame.new(at), 180)
+		local anchor = plain("NpcAnchor", V3(2, 5, 2), CFrame.new(at), C(180, 180, 180))
 		anchor.Transparency = 1
 		Kit.tag(anchor, "NPC_Anchor", { Role = "Townsfolk", Label = npc.label, Giver = npc.giver })
 	end
 
 	-- The windmill stands on its hill already; the unseen marker says which way it must face the path.
 	local mill = ground(-1043, 8)
-	plain("WindmillFace", V3(1, 1, 30), CFrame.new(mill + V3(20, 40, 0)), 90).Transparency = 1
+	plain("WindmillFace", V3(1, 1, 30), CFrame.new(mill + V3(20, 40, 0)), C(90, 90, 90)).Transparency = 1
 
-	return `{count} parts, path {math.round((-440 - hill.X))} studs`
+	return `{CapitalParts.tally({ folder })}, path {math.round((-440 - hill.X))} studs`
 end
