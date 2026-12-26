@@ -33,20 +33,28 @@ return function()
 		assert(FishData.weigh(fish, 0) == fish.minG and FishData.weigh(fish, 1) == fish.maxG, `{fish.id}: weigh`)
 	end
 
+	-- everything WorldClock.conditions() can return: night or day, one weather or clear, the eclipse or not
+	local skies: { { string } } = {}
+	for _, weather in { "Clear", "Rain", "Storm", "Fog", "Snow", "Starfall" } do
+		for _, night in { false, true } do
+			for _, eclipse in { false, true } do
+				local sky = {}
+				if night then
+					table.insert(sky, "Night")
+				end
+				if weather ~= "Clear" then
+					table.insert(sky, weather)
+				end
+				if eclipse then
+					table.insert(sky, "Eclipse")
+				end
+				table.insert(skies, sky)
+			end
+		end
+	end
+
 	for water in FishData.WATER_NAMES do
-		for _, conditions in
-			{
-				{},
-				{ "Night" },
-				{ "Rain" },
-				{ "Night", "Storm" },
-				{ "Fog" },
-				{ "Night", "Fog" },
-				{ "Night", "Starfall" },
-				{ "Eclipse" },
-				{ "Night", "Rain", "Eclipse" },
-			}
-		do
+		for _, conditions in skies do
 			local odds = FishData.odds(water, conditions, 1)
 			local total, common, gold = 0, false, 0
 			for _, entry in odds do
