@@ -1,6 +1,7 @@
 --!strict
 -- How each weapon type blocks (poses: `block` in scripts/style_design.luau, effects: client WeaponFx.Blocks, spec:
 -- docs/anims/block.md). A block raised just before the blow lands is a parry: no damage, and the attacker is thrown back.
+local WeaponPacks = require(script.Parent.WeaponPacks)
 local WeaponStyles = require(script.Parent.WeaponStyles)
 
 export type Block = {
@@ -20,9 +21,12 @@ local function block(name: string, through: number, cost: number, perfect: numbe
 end
 
 WeaponBlocks.DATA = {
-	Sword = block("Parry", 0.2, 25, 0.25, 0),
-	Staff = block("Ward", 0.1, 25, 0.2, 14),
+	Sword = block("Kingsguard", 0.15, 25, 0.25, 6),
+	Staff = block("Hourglass Ward", 0.1, 25, 0.2, 14),
 } :: { [string]: Block }
+for id, pack in WeaponPacks do
+	WeaponBlocks.DATA[id] = pack.block
+end
 
 -- The weapon type of a weapon.
 function WeaponBlocks.kind(weapon: string): string

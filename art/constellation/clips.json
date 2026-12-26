@@ -1,0 +1,385 @@
+{
+ "outline": [
+  -3.62,
+  5.55,
+  -0.5,
+  0.5,
+  -0.1,
+  0.1,
+  -0.12,
+  0.12,
+  -0.2,
+  0.2,
+  -1.32,
+  1.24,
+  -1.2,
+  1.1
+ ],
+ "deep": [
+  0.4,
+  0.1,
+  0.12,
+  0.15,
+  0.31,
+  0.15
+ ],
+ "clips": [
+  {
+   "name": "ConstellationStab",
+   "file": "../game-new/images/night-run/Constellation/motion/kim30.glb",
+   "from": 1.38,
+   "to": 1.62,
+   "speed": 1.3,
+   "aim": 1,
+   "toward": [
+    0.05,
+    -0.08,
+    -1
+   ],
+   "clip": "s11_05",
+   "then": [
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim30.glb",
+     "from": 1.6,
+     "to": 1.88,
+     "speed": 1.9,
+     "aim": 1,
+     "toward": [
+      -0.03,
+      0.04,
+      -1
+     ],
+     "blend": 0.06,
+     "clip": "s11_05"
+    },
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim30.glb",
+     "from": 1.86,
+     "to": 1.99,
+     "speed": 0.6,
+     "aim": 1,
+     "toward": [
+      -0.03,
+      0.05,
+      -1
+     ],
+     "blend": 0.06,
+     "clip": "s11_05"
+    }
+   ]
+  },
+  {
+   "name": "ConstellationLunge",
+   "file": "../game-new/images/night-run/Constellation/motion/kim75.glb",
+   "from": 0.2,
+   "to": 0.58,
+   "speed": 1.5,
+   "aim": 1,
+   "toward": [
+    0.05,
+    -0.1,
+    -1
+   ],
+   "clip": "s11_01",
+   "then": [
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim75.glb",
+     "from": 0.55,
+     "to": 0.88,
+     "speed": 1.9,
+     "aim": 1,
+     "toward": [
+      -0.04,
+      0.06,
+      -1
+     ],
+     "blend": 0.06,
+     "clip": "s11_01"
+    },
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim75.glb",
+     "from": 0.86,
+     "to": 1.12,
+     "speed": 1,
+     "aim": 1,
+     "toward": [
+      -0.04,
+      0.08,
+      -1
+     ],
+     "blend": 0.06,
+     "clip": "s11_01"
+    }
+   ]
+  },
+  {
+   "name": "ConstellationSweep",
+   "file": "../game-new/images/night-run/Constellation/motion/kim2.glb",
+   "from": 0.42,
+   "to": 0.72,
+   "speed": 1.4,
+   "aim": 1,
+   "toward": [
+    -1,
+    0.06,
+    -0.3
+   ],
+   "clip": "t11_00",
+   "then": [
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim2.glb",
+     "from": 0.7,
+     "to": 0.9,
+     "speed": 1.1,
+     "aim": 1,
+     "toward": [
+      0,
+      -0.12,
+      -1
+     ],
+     "blend": 0.1,
+     "clip": "t11_00"
+    },
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim2.glb",
+     "from": 0.86,
+     "to": 1.12,
+     "speed": 1.2,
+     "aim": 1,
+     "toward": [
+      1,
+      0.1,
+      -0.1
+     ],
+     "blend": 0.1,
+     "clip": "t11_00"
+    },
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim2.glb",
+     "from": 1.1,
+     "to": 1.36,
+     "speed": 1,
+     "aim": 1,
+     "toward": [
+      0.8,
+      0.12,
+      -0.6
+     ],
+     "blend": 0.08,
+     "clip": "t11_00"
+    }
+   ]
+  },
+  {
+   "name": "ConstellationOverhand",
+   "file": "m2m/spear-throw.glb",
+   "from": 0.12,
+   "to": 0.5,
+   "speed": 1.15,
+   "aim": 1,
+   "toward": [
+    -0.05,
+    -0.04,
+    -1
+   ],
+   "then": [
+    {
+     "file": "m2m/spear-throw.glb",
+     "from": 0.5,
+     "to": 0.78,
+     "speed": 1.7,
+     "aim": 1,
+     "toward": [
+      -0.05,
+      -0.34,
+      -1
+     ],
+     "blend": 0.06
+    },
+    {
+     "file": "m2m/spear-throw.glb",
+     "from": 0.76,
+     "to": 1.05,
+     "speed": 1.1,
+     "aim": 1,
+     "toward": [
+      -0.05,
+      -0.3,
+      -1
+     ],
+     "blend": 0.06
+    }
+   ]
+  },
+  {
+   "name": "ConstellationComet",
+   "file": "m2m/staff-spin.glb",
+   "from": 0,
+   "to": 0.3,
+   "speed": 1.3,
+   "aim": 0,
+   "toward": [
+    0,
+    0,
+    -1
+   ],
+   "then": [
+    {
+     "file": "m2m/staff-spin.glb",
+     "from": 0.3,
+     "to": 0.62,
+     "speed": 1.45,
+     "aim": 1,
+     "toward": [
+      -1,
+      0.1,
+      0.25
+     ],
+     "blend": 0.06
+    },
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim90.glb",
+     "from": 0.2,
+     "to": 0.62,
+     "speed": 1.5,
+     "aim": 1,
+     "toward": [
+      -0.5,
+      0.05,
+      -0.9
+     ],
+     "blend": 0.2,
+     "clip": "s23_01"
+    },
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim90.glb",
+     "from": 0.58,
+     "to": 0.88,
+     "speed": 2,
+     "aim": 1,
+     "toward": [
+      0,
+      0.3,
+      -1
+     ],
+     "blend": 0.1,
+     "clip": "s23_01"
+    },
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim90.glb",
+     "from": 0.86,
+     "to": 1.16,
+     "speed": 0.9,
+     "aim": 1,
+     "toward": [
+      0,
+      0.3,
+      -1
+     ],
+     "blend": 0.06,
+     "clip": "s23_01"
+    }
+   ]
+  },
+  {
+   "name": "ConstellationTaurus",
+   "file": "m2m/jump-attack.glb",
+   "from": 0.4,
+   "to": 1.02,
+   "speed": 1.05,
+   "aim": 1,
+   "toward": [
+    0.04,
+    0.1,
+    -1
+   ],
+   "then": [
+    {
+     "file": "m2m/jump-attack.glb",
+     "from": 1,
+     "to": 1.09,
+     "speed": 0.9,
+     "aim": 1,
+     "toward": [
+      0.1,
+      -1,
+      -0.7
+     ],
+     "blend": 0.08
+    },
+    {
+     "file": "m2m/jump-attack.glb",
+     "from": 1.08,
+     "to": 1.16,
+     "speed": 0.14,
+     "aim": 1,
+     "toward": [
+      0.1,
+      -1,
+      -0.7
+     ],
+     "blend": 0.06
+    }
+   ]
+  },
+  {
+   "name": "ConstellationIdle",
+   "file": "m2m/spear-thrust.glb",
+   "from": 0,
+   "to": 0.1,
+   "speed": 0.08,
+   "aim": 1,
+   "toward": [
+    -0.12,
+    0.2,
+    -1
+   ],
+   "loop": true,
+   "then": [
+    {
+     "file": "m2m/spear-thrust.glb",
+     "from": 0.1,
+     "to": 0,
+     "speed": -0.08,
+     "aim": 1,
+     "toward": [
+      -0.12,
+      0.2,
+      -1
+     ],
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "ConstellationBlock",
+   "file": "../game-new/images/night-run/Constellation/motion/kim110.glb",
+   "from": 0.97,
+   "to": 1.15,
+   "speed": 1.2,
+   "aim": 1,
+   "toward": [
+    -0.8,
+    0.5,
+    -0.4
+   ],
+   "clip": "s11_05",
+   "then": [
+    {
+     "file": "../game-new/images/night-run/Constellation/motion/kim110.glb",
+     "from": 1.15,
+     "to": 1.35,
+     "speed": 0.5,
+     "aim": 1,
+     "toward": [
+      -0.8,
+      0.5,
+      -0.4
+     ],
+     "blend": 0.06,
+     "clip": "s11_05"
+    }
+   ]
+  }
+ ]
+}

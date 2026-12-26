@@ -66,3 +66,5 @@
 /src/shared/Abilities/ @omivie
 /src/shared/Pvp.luau @omivie
 /src/client/Systems/PvpNotice/ @omivie
+/src/shared/WeaponPacks/ @omivie
+/src/client/WeaponPacks/ @omivie

@@ -5,6 +5,7 @@
 local WeaponStyles = require(script.Parent.WeaponStyles)
 local StyleClips = require(script.Parent.StyleClips) :: any
 local MoveAnims = require(script.Parent.MoveAnims)
+local WeaponPacks = require(script.Parent.WeaponPacks)
 
 local StyleMoves = { DATA = {} :: { [string]: any }, SETS = {} :: { [string]: any } }
 
@@ -100,18 +101,23 @@ local RANGED = 0.8 -- share of a blade's damage: who fights from afar is struck 
 -- What a blow of a ranged weapon throws: a thrust flies faster, a slam bursts, the last one is a giant spear:
 -- fast, and a near miss counts, so that a step aside does not save anyone from its storm.
 local function shotOf(clip: any, last: boolean): any
-	return {
+	local shot = {
 		speed = if last then 260 elseif clip.shape == "thrust" then 190 else 150,
 		range = 120,
 		radius = if last then 8 else 1.3,
 		size = if last then 3 elseif clip.slam then 2 else 1.6,
 		blast = if last then 12 elseif clip.slam then 5 else nil,
 	}
+	for key, value in clip.shot or {} do -- what a clip says itself
+		shot[key] = value
+	end
+	return shot
 end
 
 for id, style in WeaponStyles.DATA do
-	local kind = StyleClips[style.kind]
-	local body = BODY[style.kind]
+	local pack = WeaponPacks[id]
+	local kind = if pack then pack.clips else StyleClips[style.kind]
+	local body = if pack then pack.body else BODY[style.kind]
 	local dps = WeaponStyles.dps(style.tier)
 	local band = WeaponStyles.band(style.tier)
 	local combo, boxes, strokes = {}, {}, {}
@@ -132,7 +138,7 @@ for id, style in WeaponStyles.DATA do
 			table.insert(extra, more[3])
 		end
 		local blows, last = #extra + 1, step == count
-		combo[step], boxes[step], hitAt[step] = clip, box(clip.shape, style.reach), clip.hit
+		combo[step], boxes[step], hitAt[step] = clip, clip.box or box(clip.shape, style.reach), clip.hit
 		if #extra > 0 then
 			strokes[step] = extra
 		end
@@ -161,6 +167,7 @@ for id, style in WeaponStyles.DATA do
 		box = boxes[1],
 		boxes = boxes,
 		push = 40 + 3 * style.tier,
+		pull = style.pull,
 		hitstop = hitstop,
 		shake = shake,
 		finale = true,
