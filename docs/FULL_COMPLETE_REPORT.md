@@ -2,15 +2,15 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head e5f30693 (#318). Draft PR #306 (integration to `main`) is open for the owner.
-- Checks at that head: 116/116 specs, contract 147 remotes / 25 save keys. PENDING: final run of all five checks on the final head.
+- Integration branch: `feat/aevrathos-full-complete`, head da16cc57. Draft PR #306 (integration to `main`) is open for the owner.
+- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys); CI green. PENDING: final run of all five checks on the final head.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
 Proof classes: **PLAYED** (normal play in Studio), **HARNESS** (staged or simulated), **READ** (code read only), **NOT CHECKED**. Most Studio results come from builder sessions; the lead did not rerun them.
 
 ## 1. Finished work
 
-"Open" means not merged, so it is not in the integration branch. #308, #312 and #316 are merged into the villages branch (#247), not into integration. Merged PRs not tied to one item: #202, #204, #206.
+"Open" means not merged, so it is not in the integration branch. #308, #312 and #316 came in through the villages branch (#247). Merged PRs not tied to one item: #202, #204, #206, #321.
 
 ### W1: Admin
 
@@ -28,13 +28,13 @@ Not checked: the two real admin ids on a live server.
 
 | Item | Built | PR | Proof |
 |---|---|---|---|
-| 286 unclear sounds (229 are footsteps) | The other 57 (286 minus 229) replaced and merged; credits updated. The 229 footsteps are ready in #220, **not merged** | #209, #217; #220 (open, omivie) | HARNESS (ids load) |
+| 286 unclear sounds (229 are footsteps) | The other 57 (286 minus 229) replaced and merged; credits updated. The 229 footstep replacements exist only in the unmerged #220 | #209, #217; #220 (open, omivie) | HARNESS (ids load) |
 | Buses, cross-fade, underwater filter | `AudioMix.BUSES`; capital bell; music 60 % in storm and eclipse | #209, #299 | HARNESS (window before #299; #299 itself NOT CHECKED) |
 | Drizzle, windmill, blizzard | New ids; drizzle replaced again | #299, #303, #314 | HARNESS (ids load) |
 | Second candidates (footsteps, sword, hit) | In the listening script | #217 | NOT CHECKED |
 | One-click listening script | In the body of #217 | #217 | NOT CHECKED |
 | Footsteps; weapon-pack sounds (159 ids, every id loads) | Separate PRs | #220, #307 (open, omivie) | NOT CHECKED |
-| Bell and windmill loops | One bell, one windmill | #247 (open) | NOT CHECKED |
+| Bell and windmill loops | One bell, one windmill | #247 | NOT CHECKED |
 
 Nobody has heard any sound. All volumes are computed. The weapon packs from #193 brought sounds with no licence text; #307 replaces them.
 
@@ -44,15 +44,16 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 |---|---|---|---|
 | Same weather on all servers | Unix time, about 38 %, never twice in a row; eclipse every 90 to 120 min; one time of day for all | #216, #259 | NOT CHECKED |
 | Cloud sets (golden, night, storm) | Structure only, empty | #297 | NOT CHECKED |
-| Night and rain readability | Night floor; eclipse ground colour | #269, #271; #290 (open into the villages branch) | READ |
+| Night and rain readability | Night floor, eclipse ground colour, a blue floor from dusk to dawn, a blue rainy dusk in the lantern towns. Noctis at 0 h is still nearly black | #269, #271, #290, #319, #322 | #322 HARNESS (hill at 0 h); #319 NOT CHECKED; others READ |
 | Surf, dash, zipline, fall damage | Dash landing safe | #246, #252 | HARNESS (dash landing) |
 | Zipline or ragdoll blocks dash | Refused | #297 | READ |
-| Low / Balanced / High, PC and phone | Saved per device kind; the grass switch of #264 has no effect (game scripts cannot write `Terrain.Decoration`). A blade-free terrain slot is coming: hill 928k to 603k on Low | #223, #226, #210, #264 | NOT CHECKED |
+| Low / Balanced / High, PC and phone | Saved per device kind. A game script cannot switch `Terrain.Decoration` (the write is refused in Play, so #264 had no effect); #320 moves the grass terrain slots to LeafyGrass on Low and on touch Balanced: arrival hill 928k to 603k triangles (PC, Performance, dusk, without #317; no phone) | #223, #226, #210, #264, #320 | #320 HARNESS; others NOT CHECKED |
 | Far trees hidden on Low (and Balanced on touch) | Gone at 500 studs; hill 899k to 742k | #317 | HARNESS (test window, Low set by attribute) |
 | Surf sword over long grass | Rides 1.2 studs higher | #318 | NOT CHECKED |
 | Far players skip pose math | 0.108 to 0.069 ms per player (Ultra) | #260 | HARNESS (2 clients, Performance range only) |
 | Sleeping bosses | Golem 4 steps/s; others poll every 0.5 s | #266 | HARNESS (saving at normal server speed not measured) |
-| Far Book Tower outline | Draft | #305 (open) | READ |
+| Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes | #324 (open) | NOT CHECKED (computed drawing only) |
+| Far Book Tower outline | One tapered outline in the sky's haze. At dusk its top is still a flat gold block | #305 | HARNESS (PC, pictures) |
 
 ### W4: UI
 
@@ -71,21 +72,21 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 
 | Item | Built | PR | Proof |
 |---|---|---|---|
-| First arrival on the west hill | Camera from the title book into play | #203, #247 (open) | PLAYED (with the older tilt); final tilt HARNESS |
-| Three-layer view | Grass, bridge, wall and gate; tower top not in frame | #247 (open) | HARNESS (art review of pictures: pass) |
-| Surf line moved north of the lake | 615 samples, no water or solid | #247 (open) | HARNESS |
-| Arrival walk production | 321 to 1,019 parts | #312 (merged into the villages branch) | NOT CHECKED (Blender pictures only) |
-| Capital district | Lights, sound points, paving | #249 (open) | READ |
-| MeshPart placeholder table | Table and villages table | #214, #213, #247 (open) | NOT CHECKED |
+| First arrival on the west hill | Camera from the title book into play | #203, #247 | PLAYED (with the older tilt); final tilt HARNESS |
+| Three-layer view | Grass, bridge, wall and gate; tower top not in frame | #247 | HARNESS (art review of pictures: pass) |
+| Surf line moved north of the lake | 615 samples, no water or solid | #247 | HARNESS |
+| Arrival walk production | 321 to 1,019 parts | #312 (through #247) | NOT CHECKED (Blender pictures only) |
+| Capital district | Lights, sound points, paving | #249 (open, being finished) | READ |
+| MeshPart placeholder table | Table and villages table | #214, #213, #247 | NOT CHECKED |
 
 ### W6: Four villages
 
 | Item | Built | PR | Proof |
 |---|---|---|---|
-| Pinehollow, Ashford, Millbrook | Built; art review pass | #247 (open) | HARNESS |
-| Riverbend | Art review fail (dry pond); later fix not built | #247 (open) | READ (fix) |
-| Village production and finishes | Details and lights | #308, #312, #316 (merged into the villages branch), #247 | NOT CHECKED (estimates) |
-| Walk tests | 10/12, 11/12, 10/12, 11/13 points | #247 (open) | HARNESS |
+| Pinehollow, Ashford, Millbrook | Built; art review pass | #247 | HARNESS |
+| Riverbend | Dry pond fixed; art review pass on the later build | #316, #247 | HARNESS |
+| Village production and finishes | Details and lights | #308, #312, #316 (through #247) | NOT CHECKED (estimates) |
+| Walk tests | 10/12, 11/12, 10/12, 11/13 points | #247 | HARNESS |
 
 ### W7: NPCs
 
@@ -113,7 +114,7 @@ Not checked: walled-in guard, reset or rejoin while kneeling, the four peoples s
 | New save fields | One step, 5 to 6 | #272 | NOT CHECKED |
 | Night-hunter hint on the Town Bulletin | Mirefang, southern marsh | #318 | NOT CHECKED |
 | Sea, fishing rating, mining | Server rating, eclipse fish | #228, #270 | #228 HARNESS; #270 eclipse fish NOT CHECKED |
-| Sandstone plateau with the chapter 6 place | Opens in Week 1 through this PR | #243, #261 (open) | HARNESS (old head); latest changes NOT CHECKED. Art review: fail (palms missing) |
+| Sandstone plateau with the chapter 6 place | Opens in Week 1; palms added; its own day light; art review pass | #243, #261 | HARNESS (art review); #261 light READ |
 
 ## 2. Test numbers
 
@@ -138,23 +139,24 @@ Before (`main`, full map copy, PC 1128x548, 16.5 h, clear). The three quality ti
 | west meadow | about 585k | PENDING: draws | PENDING: FPS | PENDING: memory |
 | Noctis road | 497-508k | PENDING: draws | PENDING: FPS | PENDING: memory |
 
-After (first build of the rebuilt map, older rules; Performance, 20 s still). Camera points differ a little from "before". Grass was switched off through the test tool, which a game script cannot do, so every number here is too good.
+After the full map rebuild (16.5 h, PC). **May still change: a last cut is being measured.** Triangles / draw calls:
 
-| Point | Triangles | Draws | FPS | Memory |
+| Point | Low before rebuild | Low after | High before rebuild | High after |
 |---|---|---|---|---|
-| hill (first build, older rules) | 748,747 | 721 | PENDING: FPS | PENDING: memory |
-| hill (next map build) | PENDING: triangles | PENDING: draws | PENDING: FPS | PENDING: memory |
-| gate street | 180,255 | 357 | PENDING: FPS | PENDING: memory |
-| square | 633,601 | 710 | PENDING: FPS | PENDING: memory |
-| Ashford east | 129,255 | 279 | PENDING: FPS | PENDING: memory |
-| west meadow | PENDING: triangles | PENDING: draws | PENDING: FPS | PENDING: memory |
-| Noctis road | PENDING: triangles | PENDING: draws | PENDING: FPS | PENDING: memory |
+| hill | 372k / 574 | 538k / 745 | 889k / 677 | 860k / 688 |
+| gate street | 522k / 766 | 492k / 740 | 725k / 825 | 689k / 795 |
+| square | 686k / 710 | 611k / 682 | 793k / 720 | 673k / 682 |
+| Ashford east | 152k / 298 | 171k / 308 | 400k / 317 | 388k / 308 |
+| west meadow | PENDING | PENDING | PENDING | PENDING |
+| Noctis road | PENDING | PENDING | PENDING | PENDING |
 
-- PENDING: Low, Balanced and High on PC, after.
-- PENDING: Low, Balanced and High on phone, after.
-- Phone target: 500,000 triangles. The hill is over it. Caps per folder compute to 467,990 at the hill. PENDING: measured hill with the caps.
+- Phone target: 500,000 triangles. On Low the hill (538k) and the square (611k) are over it. The hill on Low rose by 166k in the rebuild; cause not proven.
+- PENDING: FPS and memory after, at every point.
+- PENDING: Balanced on PC, after.
+- PENDING: Low, Balanced and High on a phone, after.
+- Single changes, measured before the rebuild on other camera points: hiding far trees 899k to 742k (#317); grass blades off 928k to 603k (#320).
+- #323 (hide more small parts) was closed: it saved nothing (Low 552k with it, 553k without).
 - No house is removed: lighter house meshes would need an upload.
-- A deeper cut gained nothing (hill 773,486 to 784,267, another build): 2,922 choppable trees must stay, and some rules matched nothing. New rules are computed only (107/107 terrace walls, 194/194 fences, 42/94 road lanterns).
 
 ### UI recount (same tool, `main` 53c2e35 and 2677d4d6)
 
@@ -188,7 +190,7 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 ## 4. Owner checklist (most important first)
 
 1. **Save live work before any sync.** 37 live scripts are in no GitHub commit (19 only in never-pushed local commits, 18 nowhere). A sync would roll them back. List: `C:\dev\references\phase1-prompts\LIVE-SYNC.md`, part 1.
-2. **The live place still runs the old admin and blink code.** The fixes arrive only with a sync (blink also needs #208). Do this soon after item 1.
+2. **The live place is behind on server checks**; the open remotes are listed for the owner privately. Sync soon after item 1.
 3. **Listen to the sounds:** open #217, "Listening script". Include drizzle (quiet), blizzard, windmill, storm and eclipse music.
 4. **omivie's PRs** (agree together; all open, separate):
 
@@ -204,7 +206,7 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **Merge the open PRs** you want: #243, #247 (with #290), #249, #261, #305. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
+5. **PRs:** #243, #247, #261, #290 and #305 are merged. Still open: #249 (being finished), #324 (needs a game picture), and the [omivie] drafts #208, #220, #224, #225, #248, #251, #307, which stay unmerged on purpose. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
 6. **Release steps:** run the world scripts in order (`LIVE-SYNC.md`, part 2; the full order has not been run in one go). Delete old live scripts by hand (part 1a). Then **restart all servers**: the save step 5 to 6 (#272) makes old servers reject new saves.
 7. **Uploads:** cloud sets in `C:\dev\references\uploads\clouds\<golden|night|storm>\dome_1..8.png`, ids in order into `CloudAtmosphereConfig.TEXTURES.sets.<name>[1..8]`.
 8. **Settings switch:** EditableMesh / EditableImage access (Experience Settings, Security).
@@ -231,19 +233,19 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 | Blink left as it is | Changes with #208 and a sync |
 | Weather and clock from unix time | Same on every server; a new player sees golden sky for the first minute while the chip shows the real time |
 | Snow in the hot area shows as rain | The area is hot |
-| Grass length is a place setting | A game script's write has no effect in Play |
+| Grass blades are removed by moving the grass terrain slots to LeafyGrass, not by the terrain switch | A game script cannot write `Terrain.Decoration` (refused in Play) |
 | One save step 5 to 6 for all new fields | Old servers refuse instead of dropping fields |
 | A locked item can still be crafted, eaten or worn | The lock only stops losing it by drop or listing |
-| Fishing rating computed on the server | No reason recorded |
+| Fishing rating computed on the server | The client's own rating could be faked for gold |
 | Boss pay needs 2 %, mend or relight | Reward by real contribution |
 | 22 waystones stay; village buildings moved | Keep the coordinates |
 | Capital windmill dropped | Millbrook's is the biggest |
 | One set of sound buses | No second fader tree |
-| Only the starter can change a sparring fight | No reason recorded |
+| Only the starter may change or stop a sparring fight (#224, open, omivie) | Otherwise anybody can end another player's fight |
 | Far players skip only joint math | Saves about 0.04 ms per player per frame |
 | Plateau has its own material slot | Shared sand and sandstone stay |
 | Bag repair uses the standing price | So Wanted is refused |
-| Crosshair not re-shown after respawn unless shift lock | No reason recorded |
+| After a respawn the crosshair comes back only while the mouse is locked to the screen centre (shift lock or first person) | The HUD hider uses the same rule as the crosshair's own code, which is omivie's file |
 | Dialogue text one step bigger on tall screens | 16 px is small on 1080p |
 | Arrival camera in two beats, tilt fixed at 26 degrees | One angle cannot show both; computed tilt showed only sky |
 | Global grass colour stays; arrival ground has its own slot | Other areas use the global colour |
@@ -251,14 +253,14 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 | Hunter may swap a hunt; cap counts paid hand-ins | A failed rally should not cost a turn |
 | Sea mood 0.25 on the shore, 1 out at sea | Same as the south coast |
 | No rematch marker at boss doors | Not in the checklist |
-| Cyber ore left for Week 2 | No reason recorded |
+| Cyber ore left out | Week 2 content |
 
 ## 7. Leftovers
 
 - Checklist audit (15 gaps): 2 to 12 and 15 fixed (part of 11 only in #247). Report only: 1 (lab buttons), 13 (raw remotes), 14 (`PlayerIsland.Shop` has no caller).
 - Look: grey village paving, plain capital wall with no lit windows, Riverbend water, orange patches at Ashford, flat Pinehollow crowns, two flat crags at sea. Some have later fixes not seen.
 - Art review asks: two wall variants, bridge end posts, three tree styles, stalls, lit windows, sea wedges at EastLookout.
-- Night at 3.9 h: the lake is a black hole and the hill is very dark.
+- Night: the lake at 3.9 h is a black hole (cause not explained); Noctis at 0 h is nearly black, before and after #322.
 - Two pale spikes in the sky at the East Lookout; cause unknown.
 - CinderScar's two spikes are a safe spot for players; the boss stays home and heals.
 - A warden can be drawn by a player out of reach above it. A boss keeps group health until the next hit.
