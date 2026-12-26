@@ -31,20 +31,21 @@ local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
 
--- Dark smoke against strong fire. Its air is classic fog, not the Atmosphere: an Atmosphere scatters the open sky's blue
--- into its haze even down here. Ambience takes the Atmosphere out while the camera is inside, which turns FOG on.
+-- Plum haze behind dark rock: the haze is lighter than the rock, so pillars and the keep read as shapes and fire is the
+-- only warm colour. Its air is classic fog, not the Atmosphere: an Atmosphere scatters the open sky's blue into its haze
+-- even down here. Ambience takes the Atmosphere out while the camera is inside, which turns FOG on.
 local EMBER = {
-	ambient = rgb(150, 112, 98),
-	outdoor = rgb(150, 112, 98),
+	ambient = rgb(132, 112, 140),
+	outdoor = rgb(132, 112, 140),
 	brightness = 0.4,
 	exposure = 0.3,
-	tint = rgb(255, 230, 218),
+	tint = rgb(248, 236, 250),
 	saturation = -0.1,
 	contrast = 0,
 	rays = 0,
 	motes = 0,
 }
-Realms.FOG = { color = rgb(96, 40, 26), from = 40, to = 950 }
+Realms.FOG = { color = rgb(116, 76, 126), from = 60, to = 1250 }
 
 -- The isles' warm bounce light: marble and gold in any hour's light, night included.
 local HALCYON = { ambient = rgb(176, 158, 132), outdoor = rgb(196, 176, 146), blend = 0.55, exposure = 0.12 }
