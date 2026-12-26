@@ -11,6 +11,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Waystones)
 local Banners = require(script.Parent.Banners)
 local Beams = require(script.Beams)
+local CameraShot = require(script.Parent.Parent.CameraShot)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -187,7 +188,7 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 		end
 		finished = true
 		restoreTrip = nil
-		player:SetAttribute("Cinematic", nil) -- the HUD comes back on every way out
+		CameraShot.release("Waystone") -- the HUD comes back on every way out
 		pcall(function()
 			if shakeConn then
 				shakeConn:Disconnect()
@@ -221,7 +222,7 @@ local function runTrip(from: Vector3, to: Vector3, startAt: number, facing: Vect
 	restoreTrip = restore
 
 	local ok, err = pcall(function(): any
-		player:SetAttribute("Cinematic", true) -- no HUD over the camera shot
+		CameraShot.take("Waystone") -- no HUD over the camera shot
 		if controls then
 			controls.Enabled = false
 		end
