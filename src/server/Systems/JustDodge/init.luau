@@ -1,8 +1,8 @@
 --!strict
 -- Tells every client that a player dashed out of a blow at the last moment (rule: Shared.JustDodge): the character
--- attribute `Dodge` goes up by one and ImpactFrames draws a picture for it. Nothing else may hang on it, no reward,
--- resource or change of damage: a body's position and speed come from its player's own client, so a cheater can fake a
--- dodge, and that picture is all it gains.
+-- attribute `Dodge` goes up by one and ImpactFrames draws a picture for it. SkillTree/Effects adds to the same count when
+-- a dodge rune softens a blow. Nothing else may hang on the count, no reward, resource or change of damage: a body's
+-- position and speed come from its player's own client, so a cheater can fake a dodge, and that picture is all it gains.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -36,7 +36,8 @@ end
 local function ownSpeed(player: Player, character: Model, humanoid: Humanoid, root: BasePart): number
 	if
 		humanoid.PlatformStand
-		or root:FindFirstChild("Shove") -- Combat.Shove pushes as fast as a dash
+		or root:FindFirstChild("Shove") -- Combat.Shove and Cast.push move a body as fast as a dash
+		or root:FindFirstChild("AbilityPush")
 		or character:GetAttribute("Stunned")
 		or player:GetAttribute("Riding")
 		or player:GetAttribute("Surfing") ~= nil
