@@ -509,6 +509,28 @@ W.ROADS = {
 		width = 20,
 		points = { P.villageMillbrook + V2(0, -14), P.villageMillbrook + V2(-18, 0), NOCTIS + V2(326, 124) },
 	},
+	-- the shepherds' road: leaves the Pilgrim Road at the Noctis edge, passes Barrow Camp and ends at the Forest Well
+	-- (road 6), so the old trees stay where they stand; its stops are MapBuilder/RoadStops
+	{
+		width = 18,
+		points = {
+			V2(-1960, 381),
+			V2(-2070, 500),
+			V2(-2140, 760),
+			V2(-2120, 1100),
+			V2(-2130, 1480),
+			V2(-2125, 1740),
+			V2(-2050, 1950),
+			V2(-1900, 2075),
+			V2(-1683, 1991),
+			V2(-1496, 2025),
+			V2(-1199, 2124),
+			V2(-940, 2060),
+			V2(-713, 2037),
+			V2(-595, 1915),
+			P.wellHouse,
+		},
+	},
 } :: { { width: number, points: { Vector2 } } }
 
 -- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
