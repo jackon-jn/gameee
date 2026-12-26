@@ -4,6 +4,7 @@
 -- so a step can run again. Run after the place's own builder and after the road steps (its ground is raycast):
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("SurfaceArt", "Noctis")   one place
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("SurfaceArt", "check")    PASS or FAIL for each place
+--   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("SurfaceArt", "undo")     the greybox as it was
 -- Everything is a flat painted colour in three values (dark foot, body, light cap): no photo textures. The shapes come
 -- from a sine roll, not from Random, so a second run and a run outside Studio draw the same picture.
 type Colours = { [string]: Color3 }
@@ -14,9 +15,238 @@ local rgb = Color3.fromRGB
 local v3 = Vector3.new
 local REPLACED = "SurfaceArtReplaced" -- in ServerStorage: the greybox pieces the art stands in for
 
+-- every tag the place's own pieces carry, counted: the art adds none and takes none away
+local function tagsIn(at: Instance): string
+	local count: { [string]: number }, list = {}, {}
+	for _, d in at:GetDescendants() do
+		if not d:FindFirstAncestor("SpecialArt") then
+			for _, tag in d:GetTags() do
+				count[tag] = (count[tag] or 0) + (if tag == "StandingFx" then 0 else 1)
+			end
+		end
+	end
+	for tag, n in count do
+		if n > 0 then
+			table.insert(list, `{tag} {n}`)
+		end
+	end
+	table.sort(list)
+	return table.concat(list, ", ")
+end
+
 -- a colour in another value: 0.75 is the dark foot, 1.12 the light cap
 local function tone(color: Color3, k: number): Color3
 	return Color3.new(math.min(color.R * k, 0.95), math.min(color.G * k, 0.95), math.min(color.B * k, 0.95))
+end
+
+-- The self-check ("check"): what can be measured without a player. It reads boxes, so a kit mesh counts as 4/5 of its
+-- box, and it reads only what the art added: the greybox under it is as its own builder left it.
+local ROUTE = 8 -- half of the 16 studs a road keeps free
+local HIGH = 12 -- what hangs higher than this over a road is an arch
+local PLATE = 0.7 -- a flatter thing on a road is paving
+local GAP = 0.5 -- wider daylight than this floats
+local CLEAR = { -- studs a solid piece keeps from what a player uses
+	Waystone = 14,
+	AltarAnchor = 5,
+	InteriorAnchor = 5,
+	LandmarkPortal = 5,
+	SeaChest = 5,
+	TrapChest = 5,
+	UnwrittenError = 5,
+	WellElevator = 5,
+	Readable = 4,
+	PocketExit = 5,
+}
+local GRAIN = { [Enum.Material.Sandstone] = true, [Enum.Material.Mud] = true, [Enum.Material.Marble] = true }
+type Box = { part: BasePart, cf: CFrame, half: Vector3, r: number, points: { Vector3 }, ok: boolean }
+
+local function boxOf(p: BasePart): Box
+	local half = p.Size / 2 * (if p:IsA("MeshPart") then 0.8 else 1)
+	local points, cf = {}, p.CFrame
+	local nx, ny, nz =
+		math.min(math.ceil(half.X / 3), 8), math.min(math.ceil(half.Y / 3), 8), math.min(math.ceil(half.Z / 3), 8)
+	for i = -nx, nx do
+		for j = -ny, ny do
+			for k = -nz, nz do
+				if math.abs(i) == nx or math.abs(j) == ny or math.abs(k) == nz then
+					table.insert(points, cf * v3(half.X * i / nx, half.Y * j / ny, half.Z * k / nz))
+				end
+			end
+		end
+	end
+	if p:IsA("MeshPart") then -- its foot and its top do reach the box
+		table.insert(points, cf * v3(0, -p.Size.Y / 2, 0))
+		table.insert(points, cf * v3(0, p.Size.Y / 2, 0))
+	end
+	return { part = p, cf = cf, half = half, r = half.Magnitude, points = points, ok = false }
+end
+
+-- do two turned boxes come within GAP of each other? (separating axes)
+local function touch(a: Box, b: Box): boolean
+	local between = b.cf.Position - a.cf.Position
+	if between.Magnitude > a.r + b.r + GAP then
+		return false
+	end
+	local A = { a.cf.RightVector, a.cf.UpVector, a.cf.LookVector }
+	local B = { b.cf.RightVector, b.cf.UpVector, b.cf.LookVector }
+	local axes = { A[1], A[2], A[3], B[1], B[2], B[3] }
+	for _, u in A do
+		for _, w in B do
+			local cross = u:Cross(w)
+			if cross.Magnitude > 0.01 then
+				table.insert(axes, cross.Unit)
+			end
+		end
+	end
+	for _, axis in axes do
+		local reach = math.abs(axis:Dot(A[1])) * a.half.X
+			+ math.abs(axis:Dot(A[2])) * a.half.Y
+			+ math.abs(axis:Dot(A[3])) * a.half.Z
+			+ math.abs(axis:Dot(B[1])) * b.half.X
+			+ math.abs(axis:Dot(B[2])) * b.half.Y
+			+ math.abs(axis:Dot(B[3])) * b.half.Z
+		if math.abs(axis:Dot(between)) > reach + GAP then
+			return false
+		end
+	end
+	return true
+end
+
+-- how far a point is from the middle of the nearest road
+local function offRoad(Kit: any, at: Vector2): number
+	local near = math.huge
+	for _, road in Kit.shared("WorldLayout").ROADS do
+		for i = 2, #road.points do
+			local from, along = road.points[i - 1], road.points[i] - road.points[i - 1]
+			local u = math.clamp((at - from):Dot(along) / along:Dot(along), 0, 1)
+			near = math.min(near, (from + along * u - at).Magnitude)
+		end
+	end
+	return near
+end
+
+local function check(Kit: any, map: any, art: Instance, ground: (number, number) -> number): { string }
+	local faults: { string } = {}
+	local function fault(what: string, p: Instance)
+		local at = if p:IsA("BasePart") then p.CFrame.Position else (p.Parent :: any).CFrame.Position
+		table.insert(faults, string.format("%s %s (%d, %d, %d)", p.Name, what, at.X, at.Y, at.Z))
+	end
+	local boxes: { Box }, lights: { any }, emitters = {}, {}, 0
+	local low, high = Vector2.new(math.huge, math.huge), Vector2.new(-math.huge, -math.huge)
+	for _, d in art:GetDescendants() do
+		if d:IsA("BasePart") then
+			local b = boxOf(d)
+			table.insert(boxes, b)
+			local at = Vector2.new(b.cf.Position.X, b.cf.Position.Z)
+			low, high = low:Min(at - Vector2.one * b.r), high:Max(at + Vector2.one * b.r)
+			if d.Material == Enum.Material.Neon and d.Name ~= "CrackEmber" and not d:FindFirstChild("Hearth") then
+				fault("is neon", d)
+			elseif d.Material ~= SMOOTH and d.Material ~= Enum.Material.Neon or d.MaterialVariant ~= "" then
+				fault("has photo grain", d)
+			end
+		elseif d:IsA("Light") then
+			table.insert(lights, d)
+			if (d :: any).Range > 28 or d.Shadows then
+				fault("shines too far or casts shadows", d)
+			end
+		elseif d:IsA("ParticleEmitter") then
+			emitters += 1
+			if not d:HasTag("StandingFx") and not d:FindFirstAncestor("Hearth") then
+				fault("is an emitter without StandingFx", d)
+			end
+		end
+	end
+	if #boxes > 400 then
+		table.insert(faults, `{#boxes} parts`)
+	end
+	for i, a in lights do
+		for j = i + 1, #lights do
+			if (a.Parent.CFrame.Position - lights[j].Parent.CFrame.Position).Magnitude < 60 then
+				fault("has another light within 60 studs", a)
+			end
+		end
+	end
+
+	-- the things a player uses
+	local used, near = {}, {}
+	for _, d in map:GetDescendants() do
+		if d:IsDescendantOf(art) then
+			continue
+		end
+		for tag, clear in CLEAR do
+			if d:HasTag(tag) then
+				local at = if d:IsA("Model") then (d:GetBoundingBox()).Position else (d :: any).CFrame.Position
+				table.insert(used, { tag = tag, at = at, clear = clear })
+			end
+		end
+		if d:IsA("BasePart") and d.Transparency < 1 then
+			local at, r = d.CFrame.Position, d.Size.Magnitude / 2
+			if at.X + r > low.X and at.X - r < high.X and at.Z + r > low.Y and at.Z - r < high.Y then
+				table.insert(near, d)
+			end
+		end
+	end
+	for _, b in boxes do
+		local top, bottom = -math.huge, math.huge
+		for _, p in b.points do
+			local over = p.Y - ground(p.X, p.Z)
+			top, bottom = math.max(top, over), math.min(bottom, over)
+		end
+		b.ok = bottom <= GAP
+		if top < -GAP then
+			fault("is buried", b.part)
+		end
+		local blocked = nil
+		for _, p in b.points do
+			local over = p.Y - ground(p.X, p.Z)
+			if over > PLATE and over < HIGH and offRoad(Kit, Vector2.new(p.X, p.Z)) < ROUTE then
+				blocked = "stands on a road"
+			end
+			for _, u in used do
+				if b.part.CanCollide and (p - u.at).Magnitude < u.clear then
+					blocked = `is too close to a {u.tag}`
+				end
+			end
+		end
+		if blocked then
+			fault(blocked, b.part)
+		end
+	end
+
+	-- what stands on the ground holds what touches it, and so on; then what the place's own pieces hold
+	local function spread(from: { Box })
+		while #from > 0 do
+			local held = table.remove(from) :: Box
+			for _, b in boxes do
+				if not b.ok and touch(held, b) then
+					b.ok = true
+					table.insert(from, b)
+				end
+			end
+		end
+	end
+	local from = {}
+	for _, b in boxes do
+		if b.ok then
+			table.insert(from, b)
+		end
+	end
+	spread(from)
+	for _, b in boxes do
+		if not b.ok then
+			for _, d in near do
+				if touch(b, boxOf(d)) then
+					b.ok = true
+					spread({ b })
+					break
+				end
+			end
+		end
+		if not b.ok then
+			fault("floats", b.part)
+		end
+	end
+	return faults
 end
 
 return function(Kit: any, only: string?): string
@@ -275,7 +505,7 @@ return function(Kit: any, only: string?): string
 			block("PierCourse", v3(9, 1.2, 15), at * CFrame.new(0, 29.6, 0), tone(NIGHT, 1.5))
 		end
 
-		-- the way in: lamps on alternate sides, 24 to 40 studs apart; every second one throws light
+		-- the way in: lamps on alternate sides, 24 to 40 studs apart; every third one throws light
 		for i, l in
 			{
 				{ -2562, 402 },
@@ -292,7 +522,7 @@ return function(Kit: any, only: string?): string
 			block("LampFoot", v3(2.6, 2.4, 2.6), at * CFrame.new(0, 1.2, 0), tone(NIGHT, 0.8), true)
 			block("LampPost", v3(0.8, 13, 0.8), at * CFrame.new(0, 7.5, 0), IRON, true)
 			block("LampArm", v3(3.4, 0.6, 0.6), at * CFrame.new(1.4, 13.2, 0), IRON)
-			glow("LampGlass", v3(1.5, 2.2, 1.5), at * CFrame.new(2.6, 11.6, 0), if i % 2 == 1 then 26 else nil)
+			glow("LampGlass", v3(1.5, 2.2, 1.5), at * CFrame.new(2.6, 11.6, 0), if i % 3 == 1 then 26 else nil)
 			block("LampCap", v3(2.2, 0.7, 2.2), at * CFrame.new(2.6, 13, 0), IRON)
 		end
 		-- the field of leaning markers, its broken iron fence and the bare trees
@@ -964,7 +1194,10 @@ return function(Kit: any, only: string?): string
 			local r = radius + roll(-2, 3)
 			local at = CFrame.new(cx + r * math.cos(a), top - 0.35 + roll(-0.1, 0.15), cz + r * math.sin(a))
 			local tilt = CFrame.Angles(roll(-0.05, 0.05), -a + roll(-0.4, 0.4), roll(-0.05, 0.05))
-			block("RimSlab", v3(roll(5, 11), 1.3, roll(5, 10)), at * tilt, tone(color, roll(0.78, 1.1)))
+			local size, shade = v3(roll(5, 11), 1.3, roll(5, 10)), tone(color, roll(0.78, 1.1))
+			if offRoad(Kit, Vector2.new(at.X, at.Z)) > ROUTE + 7 then
+				block("RimSlab", size, at * tilt, shade)
+			end
 		end
 	end
 	-- a banner of torn cloth hanging down from `top`
@@ -1067,7 +1300,9 @@ return function(Kit: any, only: string?): string
 			local a = math.rad(200 + i * 31)
 			local x, z = cx + 43 * math.cos(a), cz + 43 * math.sin(a)
 			local h = 27 - i * 2.4
-			pillar(CFrame.new(x, foot(x, z, 3) + 0.4, z), h, 4.6, tone(OLD, 1 - 0.02 * i), i < 3)
+			if offRoad(Kit, Vector2.new(x, z)) > ROUTE + 5 then -- the Cinderhold road cuts through the ring
+				pillar(CFrame.new(x, foot(x, z, 3) + 0.4, z), h, 4.6, tone(OLD, 1 - 0.02 * i), i < 3)
+			end
 		end
 		-- the arch behind it all: one leg whole, the crown broken off
 		local arch = CFrame.new(cx - 51, foot(cx - 51, cz - 2, 8), cz - 2) * CFrame.Angles(0, math.pi / 2 + 0.2, 0)
@@ -1109,7 +1344,7 @@ return function(Kit: any, only: string?): string
 		local heart =
 			block("ShardGlow", v3(1.2, 1.2, 1.2), CFrame.new(cx + 0.6, top + 0.8, cz - 11.4), rgb(176, 140, 214))
 		Kit.light(heart, rgb(178, 132, 226), 22, 1.4)
-		for _, r in { { 26, 30, 5 }, { -30, 26, 6 }, { 34, -30, 4 }, { -24, -40, 5 } } do
+		for _, r in { { 26, 30, 5 }, { -30, 26, 6 }, { 2, -46, 4 }, { -24, -40, 5 } } do
 			rock(
 				v3(r[3] * 2.2, 0.9, r[3] * 1.8),
 				CFrame.new(cx + r[1], top + 0.1, cz + r[2]),
@@ -1607,7 +1842,7 @@ return function(Kit: any, only: string?): string
 					* CFrame.new(roll(-1.4, 1.4), long * (k - 0.5), roll(-1.4, 1.4))
 					* CFrame.Angles(roll(-0.05, 0.05), i + k * 1.9, 0)
 				rock(
-					v3(w, long * 1.5, w * 0.94),
+					v3(w, long * (if i == 1 and k == s[5] then 1 else 1.5), w * 0.94), -- no peak through the nest
 					at,
 					tone(CRAG, (0.74 + 0.36 * share) * (if k % 2 == 0 then 1.06 else 0.94)),
 					true
@@ -1655,7 +1890,7 @@ return function(Kit: any, only: string?): string
 		local keystone = seat(f * CFrame.new(0, 0, -62), 6)
 		rock(v3(25, 10, 12), keystone * CFrame.new(1, 37, 0) * CFrame.Angles(0, 0, 0.16), tone(CRAG, 1.06), true)
 		for k = -1, 1 do
-			local mark = f * CFrame.new(k * 3.4 - 4, 38 - math.abs(k) * 4, -23.4) * CFrame.Angles(0.06, 0, -0.3)
+			local mark = f * CFrame.new(k * 3.4 - 4, 38 - math.abs(k) * 4, -17) * CFrame.Angles(0.06, 0, -0.3)
 			block("ClawMark", v3(1.1, 22 - math.abs(k) * 5, 6), mark, rgb(66, 54, 54))
 		end
 	end
@@ -1678,7 +1913,7 @@ return function(Kit: any, only: string?): string
 			local x, out = 8.6 + order * 2.1, -4.6 - (2 - order) * 0.2 - order * 0.9
 			local color = tone(STONE, 0.86 + 0.14 * order)
 			for _, side in { -1, 1 } do
-				drum("DoorShaft", 18, 1.9, f * CFrame.new(side * x, 9, out), color, order == 2)
+				drum("DoorShaft", 18, 1.9, f * CFrame.new(side * x, 9, out), color)
 				block("DoorCapital", v3(2.6, 1.3, 2.4), f * CFrame.new(side * x, 18.4, out), tone(STONE, 1.2))
 				local from = v3(side * x, 19, out)
 				for k = 1, 4 do -- a two-centred arch: each side is an arc about the other side's foot
@@ -2119,7 +2354,7 @@ return function(Kit: any, only: string?): string
 		block("NaveRidge", v3(1.6, 1.4, 24), n * CFrame.new(0, 8.2, 3.4), tone(ROOF, 1.34))
 		for k = 0, 2 do
 			limb(
-				n * CFrame.new(-7, -4, -17 - k * 4) * CFrame.Angles(0, 0, -0.62),
+				n * CFrame.new(-7, 3, -17 - k * 4) * CFrame.Angles(0, 0, -0.62), -- the shore stands higher there
 				2,
 				9 - k,
 				1.3,
@@ -2365,7 +2600,7 @@ return function(Kit: any, only: string?): string
 		local cx, cz = -404, 2898
 		local ring = CFrame.new(cx, ground(cx, cz) + 7, cz) * CFrame.Angles(0, 0.2, 0) * CFrame.Angles(0.2, 0, 0.08)
 		local R = 27
-		for i = 0, 14 do
+		for i = 1, 13 do -- its lowest stones lie in the slope
 			local a = math.rad(-34 + i * 18)
 			local pale = i >= 7
 			if i == 6 or i == 7 then
@@ -2398,8 +2633,14 @@ return function(Kit: any, only: string?): string
 		end
 		-- between the halves: a sky dial, half pale and half black, that no longer agrees with itself
 		local dx, dz = cx + 1, cz + 3
-		local dial = CFrame.new(dx, foot(dx, dz, 8) + 1.6, dz) * CFrame.Angles(0, 0.2, 0)
-		drum("DialFoot", 5, 17, dial * CFrame.new(0, -1.4, 0), rgb(116, 110, 128), true)
+		local high = ground(dx, dz) -- the slope's highest point under it: the dial lies level above that
+		for i = 0, 7 do
+			local a = i * math.pi / 4
+			high = math.max(high, ground(dx + 7.4 * math.cos(a), dz + 7.4 * math.sin(a)))
+		end
+		local dial = CFrame.new(dx, high - 0.7, dz) * CFrame.Angles(0, 0.2, 0)
+		local deep = high + 0.4 - foot(dx, dz, 8)
+		drum("DialFoot", deep, 17, dial * CFrame.new(0, 1.1 - deep / 2, 0), rgb(116, 110, 128), true)
 		drum("DialTop", 0.7, 14.6, dial * CFrame.new(0, 1.2, 0), tone(STAR, 0.94), true)
 		block("DialHalf", v3(6.6, 0.3, 12), dial * CFrame.new(3.5, 1.5, 0), VOID)
 		for i = 0, 7 do
@@ -2488,7 +2729,7 @@ return function(Kit: any, only: string?): string
 		end
 		piece(
 			"WindsweptPine",
-			h * CFrame.new(5, 34, 5) * CFrame.Angles(0.1, 2.2, -0.09),
+			h * CFrame.new(5, 33, 5) * CFrame.Angles(0.1, 2.2, -0.09),
 			0.46,
 			{ Bark = rgb(88, 70, 58), Leaf = rgb(92, 122, 72) }
 		)
@@ -2818,6 +3059,10 @@ return function(Kit: any, only: string?): string
 
 	local map: any = workspace:FindFirstChild("Map")
 	local report = {}
+	local checking = only ~= nil and string.sub(only, 1, 5) == "check"
+	if checking then
+		only = string.match(only :: string, "^check:(%w+)$") -- "check:Noctis" for one place
+	end
 	for name, place in PLACES do
 		if only and only ~= name then
 			continue
@@ -2835,9 +3080,31 @@ return function(Kit: any, only: string?): string
 		end
 		assert(owner == "jackon-jn", `SurfaceArt: {name} belongs to {owner}`)
 		local folder = Kit.folder(at, "SpecialArt")
+		if checking then
+			local faults = check(Kit, map, folder, ground)
+			for _, d in at:GetDescendants() do
+				if d:IsA("BasePart") and d.Transparency < 1 and GRAIN[d.Material] then
+					table.insert(faults, `{d.Name} has photo grain`)
+				end
+			end
+			table.insert(
+				report,
+				if #faults == 0
+					then `PASS {name}`
+					else `FAIL {name}: {#faults}: {table.concat(faults, ", ", 1, math.min(#faults, 12))}`
+			)
+			continue
+		end
 		folder:ClearAllChildren()
 		home, site, seed, rolls = folder, at, place.seed, 0
+		local tags = tagsIn(at)
 		place.draw()
+		for _, d in at:GetDescendants() do -- what the greybox keeps loses its photo texture, not its colour
+			if d:IsA("BasePart") and GRAIN[d.Material] then
+				d.Material, d.MaterialVariant = SMOOTH, ""
+			end
+		end
+		assert(tagsIn(at) == tags, `SurfaceArt: {name} had tags {tags}, now {tagsIn(at)}`)
 		table.insert(report, `{name}: {Kit.tally(folder)}`)
 		Kit.flush()
 	end
