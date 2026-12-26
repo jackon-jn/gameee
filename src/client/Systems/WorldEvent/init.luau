@@ -26,6 +26,7 @@ local Banners = require(script.Parent.Banners)
 local Minimap = require(script.Parent.Minimap)
 
 local LOOK = GlowConfig.EVENT_BEACON
+local BEACON_FADE = 1.5 -- seconds: the beacon's light comes and goes
 local TOAST = Color3.fromRGB(255, 178, 102)
 local FLAG_SIZE = 32 -- px: the flag over a fire that is out
 local PLATE_RANGE = 260 -- studs from the camera within which the boss plate shows and the fire's news counts
@@ -156,15 +157,30 @@ end
 
 local WorldEvent = {}
 
+local function toward(from: number, to: number, step: number): number
+	return from + math.clamp(to - from, -step, step)
+end
+
 function WorldEvent.start()
-	local column: { host: Part, shaft: LightShaft.Shaft, ring: LightShaft.Shaft, grounded: boolean, nextLook: number }? =
+	local column: {
+		host: Part,
+		shaft: LightShaft.Shaft,
+		ring: LightShaft.Shaft,
+		light: number, -- what the shaft and the ring show now, on the way to what the distance asks
+		ringLight: number,
+		grounded: boolean,
+		nextLook: number,
+	}? =
 		nil
 	local columnSite: WorldLayout.Site? = nil
 	local ours: Vector2? = nil -- where we put the minimap beacon (nil: the player tracks a spot of their own)
 
 	local function clear()
-		if column then
-			column.host:Destroy()
+		if column then -- the old light fades on its own: an event that starts meanwhile raises a new one
+			local host = column.host
+			LightShaft.fade(column.shaft, 0, BEACON_FADE)
+			LightShaft.fade(column.ring, 0, BEACON_FADE)
+			task.delay(BEACON_FADE + 0.1, host.Destroy, host)
 		end
 		column, columnSite = nil, nil
 		-- only while it still stands where we put it: the player may have moved it since
@@ -185,6 +201,8 @@ function WorldEvent.start()
 			host = host,
 			shaft = LightShaft.shaft(host, LOOK.color, 0.5),
 			ring = LightShaft.ring(host, LOOK.color, 0.5),
+			light = 0,
+			ringLight = 0,
 			grounded = false, -- the ring waits until the ground there has streamed in
 			nextLook = 0,
 		}
@@ -351,8 +369,9 @@ function WorldEvent.start()
 	end
 
 	-- the column fades out as the camera comes close, so it marks the place from afar but never fills the screen, and
-	-- widens with distance, so it keeps a few pixels' width on a phone from the far side of the map
-	RunService.Heartbeat:Connect(function()
+	-- widens with distance, so it keeps a few pixels' width on a phone from the far side of the map; the ring on the
+	-- ground is the other way round: it shows the arena's edge to those who stand in it
+	RunService.Heartbeat:Connect(function(dt: number)
 		local camera = workspace.CurrentCamera
 		if not column or not columnSite or not camera then
 			return
@@ -373,13 +392,17 @@ function WorldEvent.start()
 			params.FilterDescendantsInstances = { workspace.Terrain }
 			local sky = Vector3.new(columnSite.at.X, LOOK.height, columnSite.at.Y)
 			local hit = workspace:Raycast(sky, Vector3.new(0, -LOOK.height - 100, 0), params)
-			if hit then
+			if hit then -- the whole arena is levelled to one height (tools/world WorldSites)
 				column.grounded = true
-				LightShaft.placeRing(ring, hit.Position + Vector3.new(0, 1, 0), LOOK.ring)
+				LightShaft.placeRing(ring, hit.Position + Vector3.new(0, 1, 0), C.ARENA_RADIUS, Vector3.yAxis)
 			end
 		end
-		LightShaft.show(shaft, (1 - LOOK.farTransparency) * seen)
-		LightShaft.show(ring, if column.grounded then (1 - LOOK.farTransparency) * seen else 0)
+		local near = math.clamp((LOOK.ringGone - flat) / (LOOK.ringGone - LOOK.ringSeen), 0, 1)
+		local full, step = 1 - LOOK.farTransparency, dt / BEACON_FADE
+		column.light = toward(column.light, full * seen, step)
+		column.ringLight = toward(column.ringLight, if column.grounded then full * near else 0, step)
+		LightShaft.show(shaft, column.light)
+		LightShaft.show(ring, column.ringLight)
 	end)
 end
 

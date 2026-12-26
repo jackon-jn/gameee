@@ -8,6 +8,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
 local SwimConfig = require(ReplicatedStorage.Shared.SwimConfig)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
@@ -18,7 +19,7 @@ local FOAM = Color3.fromRGB(205, 222, 230)
 local PALE = Color3.fromRGB(158, 196, 212)
 
 local BUBBLE_LIFT = 4 -- studs a second, each second
-local BUBBLE_RATE = 7
+local BUBBLE_RATE = EffectBudget.RATES.Swimmer.pc
 local SPLASH_PARTICLES = 34
 local TRAILED = { "Left Arm", "Right Arm", "Left Leg", "Right Leg" }
 

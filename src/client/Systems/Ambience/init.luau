@@ -756,7 +756,7 @@ function Ambience.start()
 		local caveFill, waterFill = 1, 1
 		look, caveFill = Realms.step(look, camPos, embers, particleScale)
 		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
-		look, waterFill = Underwater.step(look, camera, particleScale)
+		look, waterFill = Underwater.step(look, camera, particleScale, (1 - weights.Storm) * (1 - eclipseWeight))
 		local skyFill = caveFill * waterFill
 		local open = openAir(camPos)
 
@@ -797,7 +797,10 @@ function Ambience.start()
 		if bloom then
 			bloom.Intensity = look.bloom
 		end
-		local moteRate = look.motes * tier.motes * ground * (1 - math.min(1, rain + weights.Storm))
+		local moteRate = look.motes
+			* math.min(tier.motes, EffectBudget.pick(EffectBudget.MOTES, particleScale))
+			* ground
+			* (1 - math.min(1, rain + weights.Storm))
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
 

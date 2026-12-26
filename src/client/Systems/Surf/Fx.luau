@@ -131,7 +131,7 @@ local function step(dt: number)
 		local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
 			or VisualDirection.TIERS.Ultra
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		local rate = EffectBudget.SURF.wind * frac * WeatherConfig.particleScale(tier.weather, touch) / 2 -- per strip
+		local rate = EffectBudget.surf("wind", WeatherConfig.particleScale(tier.weather, touch)) * frac / 2 -- per strip
 		for i, part in wind do
 			part.CFrame = camera.CFrame
 				* CFrame.new(if i == 1 then -WIND_SIDE else WIND_SIDE, 0, -6) -- ahead of the camera, streaming toward it

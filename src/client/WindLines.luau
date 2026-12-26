@@ -24,6 +24,7 @@ return function(part: BasePart, color: Color3): ParticleEmitter
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	e.LightEmission = 0.5
+	e.LightInfluence = 1 -- lit by the sky: at night the lines are as dim as the rest
 	e.Color = ColorSequence.new(color)
 	e.Parent = part
 	return e

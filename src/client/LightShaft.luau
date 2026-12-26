@@ -13,6 +13,7 @@ export type Shaft = {
 	beams: { Beam },
 	width: number,
 	shown: number,
+	fades: number, -- counts its fades, so that only the newest one runs
 }
 
 local STRIP = "rbxassetid://79892533546000" -- the soft strip of the leash and the trails; its two ends match
@@ -21,6 +22,8 @@ local RING_REACH = 0.41 -- the drawn ring's radius, as a share of its picture's 
 local KNEE = 0.15 -- how far along a shaft it is brightest
 local CLEAR = 0.99 -- a large beam is not drawn at all when its transparency ends at 1
 local WARM_SECONDS = 10
+
+local drawn: { Beam } = {} -- every beam made here that still exists, for LightShaft.count
 
 function LightShaft.host(name: string, parent: Instance?): Part
 	local part = Instance.new("Part")
@@ -50,6 +53,7 @@ local function beam(from: Attachment, to: Attachment, texture: string, color: Co
 	b.Segments = 6
 	b.Enabled = false
 	b.Parent = from.Parent
+	table.insert(drawn, b)
 	return b
 end
 
@@ -58,14 +62,14 @@ end
 function LightShaft.shaft(host: BasePart, color: Color3, emission: number): Shaft
 	local from, knee, to = point(host), point(host), point(host)
 	local beams = { beam(from, knee, STRIP, color, emission), beam(knee, to, STRIP, color, emission) }
-	return { from = from, knee = knee, to = to, beams = beams, width = 0, shown = 0 }
+	return { from = from, knee = knee, to = to, beams = beams, width = 0, shown = 0, fades = 0 }
 end
 
 function LightShaft.ring(host: BasePart, color: Color3, emission: number): Shaft
 	local from, to = point(host), point(host)
 	local flat = beam(from, to, RING, color, emission)
 	flat.FaceCamera, flat.Segments = false, 1
-	return { from = from, to = to, beams = { flat }, width = 0, shown = 0 }
+	return { from = from, to = to, beams = { flat }, width = 0, shown = 0, fades = 0 }
 end
 
 function LightShaft.place(shaft: Shaft, from: Vector3, to: Vector3, width: number, farWidth: number)
@@ -77,12 +81,13 @@ function LightShaft.place(shaft: Shaft, from: Vector3, to: Vector3, width: numbe
 	shaft.width = width
 end
 
--- A flat ring round `at` (one beam holds the whole picture: it runs along X and its width along Z).
-function LightShaft.placeRing(ring: Shaft, at: Vector3, radius: number)
+-- A ring round `at`, flat on ground that faces `up` (one beam holds the whole picture: it runs along one side of it).
+function LightShaft.placeRing(ring: Shaft, at: Vector3, radius: number, up: Vector3)
 	local side = radius / RING_REACH
-	local along = Vector3.xAxis * side / 2
-	ring.from.CFrame = CFrame.fromMatrix(at - along, Vector3.xAxis, Vector3.zAxis)
-	ring.to.CFrame = CFrame.fromMatrix(at + along, Vector3.xAxis, Vector3.zAxis)
+	local along = up:Cross(Vector3.zAxis).Unit
+	local across = along:Cross(up)
+	ring.from.CFrame = CFrame.fromMatrix(at - along * side / 2, along, across)
+	ring.to.CFrame = CFrame.fromMatrix(at + along * side / 2, along, across)
 	ring.beams[1].Width0, ring.beams[1].Width1 = side, side
 	ring.width = side
 end
@@ -103,17 +108,33 @@ function LightShaft.show(shaft: Shaft, strength: number)
 	end
 end
 
--- From what it shows now to `strength` over `seconds`; ends early if the shaft is destroyed.
+-- From what it shows now to `strength` over `seconds`; ends early if the shaft is destroyed or fades anew.
 function LightShaft.fade(shaft: Shaft, strength: number, seconds: number)
 	local from, began = shaft.shown, os.clock()
+	shaft.fades += 1
+	local mine = shaft.fades
 	task.spawn(function()
 		local done = 0
-		while done < 1 and shaft.beams[1].Parent do
+		while done < 1 and shaft.fades == mine and shaft.beams[1].Parent do
 			done = math.min(1, (os.clock() - began) / seconds)
 			LightShaft.show(shaft, from + (strength - from) * done)
 			RunService.Heartbeat:Wait()
 		end
 	end)
+end
+
+-- How many of these beams show now: the world's god rays (client Rays) get what they leave of the budget.
+function LightShaft.count(): number
+	local showing = 0
+	for i = #drawn, 1, -1 do
+		local b = drawn[i]
+		if not b.Parent then
+			table.remove(drawn, i)
+		elseif b.Enabled then
+			showing += 1
+		end
+	end
+	return showing
 end
 
 -- Draws both pictures once, as good as invisible, before the eye: until a beam's picture has been drawn it is a solid

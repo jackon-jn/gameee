@@ -17,7 +17,7 @@ local ROOF_SECONDS = 0.25 -- between roof checks
 local ROOF_REACH = 150
 local AHEAD = 48 -- studs the box moves forward under a roof: past its own half width
 local MAX_LEAD = 30 -- studs the box runs ahead of a fast mount
-local SPLASH_POOL = 10
+
 local SPLASH_SPREAD = 30
 local WIND_DIRECTION = VisualDirection.WIND.Unit
 
@@ -132,7 +132,7 @@ function Weather.start(camera: Camera)
 
 	host = hiddenPart("WeatherSplashes", Vector3.one)
 	host.CFrame = CFrame.identity
-	for _ = 1, SPLASH_POOL do
+	for _ = 1, EffectBudget.SPLASHES.pc do
 		table.insert(splashes, buildSplash())
 	end
 	Weather.reparent(camera)
@@ -191,7 +191,8 @@ local function checkRoof(camera: Camera)
 	end
 end
 
-local function splash(camera: Camera)
+-- `pool`: how many of the emitters take turns.
+local function splash(camera: Camera, pool: number)
 	local from = camera.CFrame.Position
 		+ camera.CFrame.LookVector * Vector3.new(18, 0, 18)
 		+ Vector3.new((math.random() - 0.5) * 2 * SPLASH_SPREAD, 20, (math.random() - 0.5) * 2 * SPLASH_SPREAD)
@@ -199,7 +200,7 @@ local function splash(camera: Camera)
 	if not hit or hit.Normal.Y < 0.3 or not openSky(hit.Position + Vector3.yAxis) then
 		return
 	end
-	splashIndex = splashIndex % SPLASH_POOL + 1
+	splashIndex = splashIndex % pool + 1
 	local emitter = splashes[splashIndex]
 	local at = emitter.Parent :: Attachment
 	local side = if math.abs(hit.Normal.X) < 0.9 then Vector3.xAxis else Vector3.zAxis
@@ -249,10 +250,11 @@ function Weather.step(dt: number, camera: Camera, rain: number, storm: number, s
 		splashDebt = 0
 		return
 	end
-	splashDebt = math.min(splashDebt + rates.splashes * dt, SPLASH_POOL) -- a long frame never pays back in raycasts
+	local pool = math.round(EffectBudget.pick(EffectBudget.SPLASHES, particleScale))
+	splashDebt = math.min(splashDebt + rates.splashes * dt, pool) -- a long frame never pays back in raycasts
 	while splashDebt >= 1 do
 		splashDebt -= 1
-		splash(camera)
+		splash(camera, pool)
 	end
 end
 

@@ -2,7 +2,8 @@
 -- The board under every surfing character near the camera (any Player with the "Surfing" attribute). "Page": a
 -- parchment slab with a thin matte gold rim, round bow spray at the front corners, white wake trails at the tail and, at
 -- speed, sparkling droplets thrown off behind. "Sword": a broad steel blade with a thin matte gold inlay, a gold guard
--- at the tail, wind streaks off its edges and grass and dust kicked up behind.
+-- at the tail, wind streaks off its edges and grass and dust kicked up behind. Other riders throw less of all that than
+-- the player's own board, and on a phone only their trails show (rates: shared/EffectBudget).
 -- Scanned at 10 Hz; the board is removed when the attribute clears, the character goes or the player walks far off.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -44,7 +45,6 @@ local DUST_COLORS: { [Enum.Material]: Color3 } = {
 }
 local GRASSY = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
 local KICK_MIN_SPEED = 10
-local KICK = EffectBudget.SURF -- the sword's grass (extra at a full turn: a yaw spin of 2 rad/s or more) and dust
 local GROUND_LOOK = 14 -- studs the downward ray reaches under the rider
 local GROUND_EVERY = 0.2 -- seconds between those rays, per rider
 local GROUND_RANGE = 200 -- studs from the camera within which a rider gets its ground looked at
@@ -52,8 +52,6 @@ local PUFF = "rbxasset://textures/particles/smoke_main.dds"
 local SCAN_SECONDS = 0.1
 local TRAIL_MIN_SPEED = 8
 local SPRAY_MIN_SPEED = 5
-local SPRAY_RATE = 2.2 -- particles per second per stud/s of speed
-local GLINT_RATE = 0.8
 local DROPLET = "rbxasset://textures/whiteCircle.png" -- built-in round white disc
 local GLINT = "rbxasset://textures/glow.png" -- built-in soft dot
 
@@ -65,6 +63,8 @@ type Entry = {
 	blades: { ParticleEmitter }, -- sword: grass blades flung up to both sides
 	dust: ParticleEmitter?, -- sword: low soft tail behind
 	ground: Enum.Material?, -- sword: the material last seen under it (nil: air or water, nothing is kicked up)
+	dusted: Enum.Material?, -- the material and the grass its dust and blades have the colour of
+	lush: boolean?,
 	nextLook: number,
 	glints: ParticleEmitter?,
 	trails: { Trail },
@@ -110,7 +110,7 @@ local function sprayEmitter(parent: BasePart, x: number): ParticleEmitter
 	e.Speed = NumberRange.new(8, 14)
 	e.SpreadAngle = Vector2.new(18, 18)
 	e.Acceleration = Vector3.new(0, -35, 0)
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.45), NumberSequenceKeypoint.new(1, 0.12) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.8), NumberSequenceKeypoint.new(1, 0.2) }) -- few, so large
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.15), NumberSequenceKeypoint.new(1, 1) })
 	e.Color = ColorSequence.new(Color3.new(1, 1, 1))
 	e.LightEmission = 0.2
@@ -131,7 +131,7 @@ local function glintEmitter(parent: BasePart): ParticleEmitter
 	e.Speed = NumberRange.new(8, 16) -- out past the white foam, where they show against the water
 	e.SpreadAngle = Vector2.new(60, 35)
 	e.Acceleration = Vector3.new(0, -22, 0)
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.85), NumberSequenceKeypoint.new(1, 0) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.1), NumberSequenceKeypoint.new(1, 0) })
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(1, 0.6) })
 	e.Color = ColorSequence.new(Color3.fromRGB(235, 250, 255))
 	e.LightEmission = 1
@@ -176,7 +176,7 @@ local function dustEmitter(parent: BasePart): ParticleEmitter
 	e.SpreadAngle = Vector2.new(30, 20)
 	e.Acceleration = Vector3.new(0, -4, 0)
 	e.Drag = 2
-	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.2), NumberSequenceKeypoint.new(1, 3) })
+	e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1.6), NumberSequenceKeypoint.new(1, 4.5) })
 	e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) })
 	e.Color = ColorSequence.new(DUST_BARE)
 	e.Parent = attach
@@ -211,9 +211,10 @@ local function bladeEmitter(parent: BasePart, x: number): ParticleEmitter
 	return e
 end
 
--- The sword's grass blades and dust follow the ground under it, looked at 5 times a second.
-local function kickUp(entry: Entry, speed: number, camera: Camera, kick: number, now: number)
-	if now >= entry.nextLook then
+-- The sword's grass blades and dust follow the ground under it, looked at 5 times a second. `share`: 1 for the player's
+-- own board, less for the others.
+local function kickUp(entry: Entry, speed: number, camera: Camera, scale: number, share: number, now: number)
+	if share > 0 and now >= entry.nextLook then
 		entry.nextLook = now + GROUND_EVERY
 		local root = entry.root
 		entry.ground = nil
@@ -223,30 +224,34 @@ local function kickUp(entry: Entry, speed: number, camera: Camera, kick: number,
 			if hit and hit.Material ~= Enum.Material.Water then -- the ray stops at the water's surface
 				entry.ground = hit.Material
 				local dust = entry.dust
-				if dust then
+				if dust and entry.dusted ~= hit.Material then
+					entry.dusted = hit.Material
 					dust.Color = ColorSequence.new(DUST_COLORS[hit.Material] or DUST_BARE)
 				end
 				if GRASSY[hit.Material] then
 					local lush = Kingdoms.realmAt(WorldLayout.ZONES, root.Position) == "DawnMeadow" -- holds the capital
-					for _, e in entry.blades do
-						e.Color = if lush then LUSH else WILD
+					if lush ~= entry.lush then
+						entry.lush = lush
+						for _, e in entry.blades do
+							e.Color = if lush then LUSH else WILD
+						end
 					end
 				end
 			end
 		end
 	end
 	local ground = entry.ground
-	local moving = ground ~= nil and speed > KICK_MIN_SPEED
+	local moving = ground ~= nil and speed > KICK_MIN_SPEED and share > 0
 	local grassy = ground ~= nil and moving and GRASSY[ground] == true
-	local turn = math.min(math.abs(entry.root.AssemblyAngularVelocity.Y) / 2, 1)
+	local turn = math.min(math.abs(entry.root.AssemblyAngularVelocity.Y) / 2, 1) -- full at a yaw spin of 2 rad/s
 	for _, e in entry.blades do
 		e.Enabled = grassy
-		e.Rate = speed * KICK.blades * (1 + KICK.turnBoost * turn) * kick
+		e.Rate = speed * EffectBudget.surf("blades", scale) * (1 + EffectBudget.TURN_BOOST * turn) * share
 	end
 	local dust = entry.dust
 	if dust then
 		dust.Enabled = moving
-		dust.Rate = speed * KICK.dust * kick
+		dust.Rate = speed * EffectBudget.surf("dust", scale) * share
 	end
 end
 
@@ -341,9 +346,12 @@ local function scan()
 	local now = os.clock()
 	local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
 		or VisualDirection.TIERS.Ultra
-	local scale = 0.4 + 0.6 * tier.motes -- Performance throws less spray (as Seascape's Wake)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local kick = WeatherConfig.particleScale(tier.weather, touch) -- the sword's grass and dust: about a third on a phone
+	local scale = WeatherConfig.particleScale(tier.weather, touch)
+	local others = 0 -- riders in view beside the player: they split one share
+	for player in entries do
+		others += if player == Players.LocalPlayer then 0 else 1
+	end
 	for _, player in Players:GetPlayers() do
 		local char = player.Character
 		local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -370,18 +378,20 @@ local function scan()
 		if entry then
 			local v = entry.root.AssemblyLinearVelocity
 			local speed = Vector3.new(v.X, 0, v.Z).Magnitude
-			local sword = entry.mode == "Sword"
+			local share = if player == Players.LocalPlayer
+				then 1
+				else EffectBudget.surf("others", scale) / math.max(1, others)
 			for _, e in entry.spray do
-				e.Enabled = speed > SPRAY_MIN_SPEED
-				e.Rate = speed * SPRAY_RATE * scale
+				e.Enabled = speed > SPRAY_MIN_SPEED and share > 0
+				e.Rate = speed * EffectBudget.surf("spray", scale) * share
 			end
-			if sword and camera then
-				kickUp(entry, speed, camera, kick, now)
+			if entry.mode == "Sword" and camera then
+				kickUp(entry, speed, camera, scale, share, now)
 			end
 			local glints = entry.glints
 			if glints then
-				glints.Enabled = speed > SurfConfig.SPEED / 2
-				glints.Rate = speed * GLINT_RATE * scale
+				glints.Enabled = speed > SurfConfig.SPEED / 2 and share > 0
+				glints.Rate = speed * EffectBudget.surf("sparkle", scale) * share
 			end
 			for _, t in entry.trails do
 				t.Enabled = speed > TRAIL_MIN_SPEED

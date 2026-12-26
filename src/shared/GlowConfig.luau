@@ -49,17 +49,18 @@ GlowConfig.LOOT = {
 	transparency = 0.55,
 }
 
--- The world-event beacon (client WorldEvent): a soft flame-toned shaft of light over its site with a ring at its foot,
--- seen across the map, fading out as the camera comes close so it never fills the screen.
+-- The world-event beacon (client WorldEvent): a soft flame-toned shaft of light over its site, seen across the map,
+-- fading out as the camera comes close so it never fills the screen; there a ring on the ground shows the arena's edge.
 GlowConfig.EVENT_BEACON = {
 	color = c(255, 150, 64),
 	width = 12, -- studs, up close; its edges are soft, so about half of it reads as light
 	widthPerStud = 0.02, -- and this much per stud of distance past that (30 wide at 1,500, 60 at 3,000)
 	height = 1400,
-	ring = 24, -- studs: the radius of the ring at its foot
 	farTransparency = 0.4,
 	fadeFrom = 900, -- studs: fully at farTransparency beyond this
 	fadeTo = 250, -- studs: invisible within this
+	ringSeen = 250, -- studs: the ring is at farTransparency too within this
+	ringGone = 400, -- studs: and invisible beyond this
 }
 
 return GlowConfig

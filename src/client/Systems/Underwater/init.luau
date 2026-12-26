@@ -38,9 +38,14 @@ function Underwater.water(own: Color3): Color3
 	return own:Lerp(Color3.new(own.R * waterLeft.R, own.G * waterLeft.G, own.B * waterLeft.B), share)
 end
 
--- Called by Ambience with its finished look and WeatherConfig.particleScale. Returns the look and the share of the sky's
--- fill light left, 0 to 1.
-function Underwater.step(look: Palettes.Look, camera: Camera, particleScale: number): (Palettes.Look, number)
+-- Called by Ambience with its finished look, WeatherConfig.particleScale and how much of the sun a storm or an eclipse
+-- leaves (0 to 1). Returns the look and the share of the sky's fill light left, 0 to 1.
+function Underwater.step(
+	look: Palettes.Look,
+	camera: Camera,
+	particleScale: number,
+	sun: number
+): (Palettes.Look, number)
 	local eye = camera.CFrame.Position
 	local now = os.clock()
 	local dt = math.min(now - lastStep, 0.5)
@@ -54,7 +59,7 @@ function Underwater.step(look: Palettes.Look, camera: Camera, particleScale: num
 	local move = dt / Config.EASE
 	share += math.clamp(target - share, -move, move)
 	local night = Moods.nightAt(Lighting.ClockTime)
-	Fx.step(camera, share, depth, 1 - night, particleScale)
+	Fx.step(camera, share, depth, (1 - night) * sun, particleScale)
 	if share <= 0.001 then
 		return look, 1
 	end

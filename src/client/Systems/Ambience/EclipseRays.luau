@@ -22,20 +22,28 @@ function EclipseRays.build(disc: BasePart, radius: number): (number, number) -> 
 	for _ = 1, EffectBudget.BEAMS.Eclipse.pc do
 		table.insert(rays, LightShaft.shaft(disc, COLOR, 1))
 	end
+	local laid = 0 -- how many rays stand still in their places (reduced motion): they are placed only once
 	return function(share: number, scale: number)
 		local count = EffectBudget.beams("Eclipse", scale)
+		local still = GuiService.ReducedMotionEnabled
+		local lay = not still or laid ~= count
 		for i, ray in rays do
 			local shown = i <= count and share > 0
 			LightShaft.show(ray, if shown then share * STRENGTH else 0)
-			if shown then
+			if shown and lay then
 				local angle = SPREAD * (2 * (i - 0.5) / count - 1)
-				if not GuiService.ReducedMotionEnabled then
+				if not still then
 					angle += SWAY * math.sin(os.clock() * 2 * math.pi / SWAY_SECONDS + i * 1.7)
 				end
 				local way = Vector3.new(math.sin(angle), -math.cos(angle), 0)
 				local length = if i % 2 == 0 then LENGTH * 0.7 else LENGTH -- uneven, as drawn rays are
 				LightShaft.place(ray, way * radius * 1.05, way * (radius + length), radius * 0.3, radius * 1.1)
 			end
+		end
+		if not still then
+			laid = 0
+		elseif share > 0 then
+			laid = count
 		end
 	end
 end

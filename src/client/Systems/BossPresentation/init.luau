@@ -24,6 +24,7 @@ local TINT_RECHECK = 2 -- seconds between looks for a boss in a later phase whil
 local FRAME_IN, FRAME_OUT = 0.25, 0.5
 local FRAME_GAP = 3 -- studs the push stops short of the camera focus (first person: no push)
 local RING_COLOR = Color3.fromRGB(255, 96, 40)
+local FILL_CLEAR = 0.85 -- the transparency of a telegraph's inside
 local FLASH_COLOR = Color3.fromRGB(255, 200, 150)
 local DANGER_COLOR = Color3.fromRGB(220, 60, 60)
 
@@ -287,19 +288,30 @@ local function drawTelegraph(position: Vector3, radius: number, delay: number)
 	if camera == nil then
 		return
 	end
-	-- a ring where the blow reaches, and a second one that grows to meet it the moment it lands
+	-- a ring where the blow reaches, faintly filled so that inside reads as inside, and a second one that grows to meet
+	-- it the moment it lands; all of it lies along the ground (or the bridge, or the floor) under the middle
 	local host = LightShaft.host("BossTelegraph", camera)
-	local ground = position + Vector3.new(0, 0.3, 0)
+	local params = RaycastParams.new()
+	params.FilterType, params.RespectCanCollide = Enum.RaycastFilterType.Include, true
+	params.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Map") or workspace.Terrain }
+	local hit = workspace:Raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -12, 0), params)
+	local up = if hit and hit.Normal.Y > 0.7 then hit.Normal else Vector3.yAxis -- steeper is a boulder, not the ground
+	local ground = (if hit then hit.Position else position) + up * 0.3
 	local edge = LightShaft.ring(host, RING_COLOR, 0.5)
 	local clock = LightShaft.ring(host, RING_COLOR, 0.5)
-	LightShaft.placeRing(edge, ground, radius)
+	local fill = LightShaft.host("Fill", host)
+	fill.Shape = Enum.PartType.Cylinder
+	fill.Material, fill.Color, fill.Transparency = Enum.Material.SmoothPlastic, RING_COLOR, FILL_CLEAR
+	fill.Size = Vector3.new(0.1, 2 * radius, 2 * radius)
+	fill.CFrame = CFrame.fromMatrix(ground, up, up:Cross(Vector3.zAxis).Unit)
+	LightShaft.placeRing(edge, ground, radius, up)
 	LightShaft.show(edge, 1)
 	LightShaft.show(clock, 0.7)
 	local began = os.clock()
 	local growing: RBXScriptConnection
 	growing = RunService.RenderStepped:Connect(function()
 		local done = if delay > 0 then math.min(1, (os.clock() - began) / delay) else 1
-		LightShaft.placeRing(clock, ground, math.max(0.1, radius * done))
+		LightShaft.placeRing(clock, ground, math.max(0.1, radius * done), up)
 		if done < 1 then
 			return
 		end
@@ -309,6 +321,7 @@ local function drawTelegraph(position: Vector3, radius: number, delay: number)
 			LightShaft.show(ring, 1)
 			LightShaft.fade(ring, 0, 0.3)
 		end
+		TweenService:Create(fill, TweenInfo.new(0.3), { Transparency = 1 }):Play()
 		task.delay(0.4, host.Destroy, host)
 	end)
 end

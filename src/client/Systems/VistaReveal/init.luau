@@ -1,6 +1,6 @@
 --!strict
 -- VistaReveal (client): when the server announces a freshly found waystone (Waystones.Unlocked), every part tagged
--- VistaLandmark whose RevealBy is that stone's id gets a gold light pillar and a Label + Hint billboard for 10 s.
+-- VistaLandmark whose RevealBy is that stone's id gets a soft gold shaft of light and a Label + Hint billboard for 10 s.
 -- Saved stones loading in at join announce nothing, so a returning player sees no replay.
 -- A landmark that streams in during the 10 s window is shown when it arrives. Nothing is sent to the server.
 local CollectionService = game:GetService("CollectionService")
@@ -44,7 +44,7 @@ local function show(part: BasePart, seconds: number)
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	local ground = workspace:Raycast(foot + Vector3.new(0, 20, 0), Vector3.new(0, -400, 0), params)
-	LightShaft.placeRing(ring, (if ground then ground.Position else foot) + Vector3.new(0, 1, 0), 20)
+	LightShaft.placeRing(ring, (if ground then ground.Position else foot) + Vector3.new(0, 1, 0), 20, Vector3.yAxis)
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "VistaLabel"
