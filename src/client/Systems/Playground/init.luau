@@ -263,7 +263,11 @@ local function inside(part: BasePart, position: Vector3): boolean
 end
 
 local function decorateUpdraft(part: Instance)
-	if not part:IsA("BasePart") or part:FindFirstChild("UpdraftWisps") then
+	if not part:IsA("BasePart") then
+		return
+	end
+	part:AddTag("StandingFx") -- Rays thins it out on a phone; set again on a part that streams back in
+	if part:FindFirstChild("UpdraftWisps") then
 		return
 	end
 	local power = part:GetAttribute("Power")
@@ -286,7 +290,6 @@ local function decorateUpdraft(part: Instance)
 	wisps.LightEmission = 0.6
 	wisps.Squash = NumberSequence.new(2) -- stretched along the motion, so they read as streaks
 	wisps.Parent = part
-	part:AddTag("StandingFx") -- Rays thins it out on a phone
 end
 
 local updrafts: { [Instance]: true } = {} -- kept from the tag signals, so no GetTagged call per frame

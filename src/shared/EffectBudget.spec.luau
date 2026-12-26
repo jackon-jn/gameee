@@ -21,8 +21,9 @@ type Sum = { perSecond: number, alive: number, large: number, emitters: number }
 
 local REALM_LIFE, LEAF_LIFE, MOTE_LIFE = 9, 6, 9
 local SWIMMERS = 3 -- other swimmers in sight under water
--- a mount's own, a second, one emitter each: the dust of its hooves (Mount/Look) and the wind lines of a gallop (Mount/Fx)
-local HOOFS, STREAKS = 26, 60
+-- a mount's own, a second, one emitter each: the dust of its hooves on land or the shark's bubbles under water
+-- (Mount/Look), and the wind lines of a gallop, wherever it runs (Mount/Fx)
+local HOOFS, BUBBLES, STREAKS = 26, 40, 60
 
 return function()
 	local phone = WeatherConfig.particleScale(VisualDirection.TIERS.Ultra.weather, true)
@@ -322,9 +323,10 @@ return function()
 			{ 0, true, nil, SurfConfig.SPEED, "stormRide" },
 			{ 0, true, nil, EffectBudget.STILL, "storm" }, -- standing on the sword
 			{ dry, false, horse.gallop, 0, "calm" }, -- in the saddle beside a fire
-			{ dry, false, horse.gallop, horse.trot, "calmRide" },
-			{ 0, false, horse.gallop, horse.trot, "stormRide" },
-			{ dry, false, horse.gallop, fast - 0.1, "calmRide" },
+			{ dry, false, horse.gallop, horse.trot, "calmTrot" },
+			{ 0, false, horse.gallop, horse.trot, "stormTrot" },
+			{ 0, false, horse.gallop, 9, "stormTrot" }, -- hooves throw dust up from 8 studs a second (Mount/Look)
+			{ dry, false, horse.gallop, fast - 0.1, "calmTrot" },
 			{ dry, false, horse.gallop, fast, "gallop" },
 			{ 0, false, horse.gallop, horse.gallop, "gallop" },
 		} :: { { any } }
@@ -340,30 +342,33 @@ return function()
 	-- fires add nothing; the places that pass the cap then do so by the mount's own numbers.
 	local stormy = { storm = true, blizzard = true, volcanoStorm = true, seaStorm = true }
 	local over: { [string]: number } = {}
-	local ways: { [string]: { number } } = { -- the speed, and what a mount adds to the place's own
-		foot = { 0, 0, 0 },
-		surf = { SurfConfig.SPEED, 0, 0 },
-		trot = { horse.trot, HOOFS, 1 },
-		gallop = { horse.gallop, HOOFS + STREAKS, 2 },
-	}
-	for how, way in ways do
-		local speed, mount, layers = way[1], way[2], way[3]
+	local speeds: { [string]: number } = { foot = 0, surf = SurfConfig.SPEED, trot = horse.trot, gallop = horse.gallop }
+	for how, speed in speeds do
+		local mounted = how == "trot" or how == "gallop"
 		for place, total in places(phone, if how == "surf" then 1 else nil, false) do
 			local crowd = {}
 			for i = 1, 20 do
 				crowd[i] = fire(i * 10)
 			end
-			local mounted = if mount > 0 then horse.gallop else nil
-			local row = EffectBudget.taken(if stormy[place] then 0 else dry, how == "surf", mounted, speed)
+			local row = EffectBudget.taken(
+				if stormy[place] then 0 else dry,
+				how == "surf",
+				if mounted then horse.gallop else nil,
+				speed
+			)
+			-- the shark's place is the sea: no hooves on it, and bubbles under it
+			local under = if not mounted or place:find("^sea") then 0 elseif place == "dive" then BUBBLES else HOOFS
+			local streaks = if how == "gallop" then STREAKS else 0
+			local layers = math.sign(under) + math.sign(streaks)
 			local perSecond, on = drawn(crowd, row)
-			local all, where = total.perSecond + mount + perSecond, `{place} with fires, {how}`
+			local all, where = total.perSecond + under + streaks + perSecond, `{place} with fires, {how}`
 			assert(
 				total.emitters + layers + on <= caps.emitters.phone,
 				`{where}: {total.emitters} + {layers} + {on} emitters`
 			)
 			if how == "gallop" then
 				assert(perSecond == 0, `{where}: the fires add {perSecond}`)
-				if all > caps.perSecond.phone and not place:find("^sea") then -- no hooves at sea
+				if all > caps.perSecond.phone then
 					over[place] = all
 				end
 			else
@@ -372,8 +377,16 @@ return function()
 		end
 	end
 	-- shortcut: known, over the cap until Mount thins its streaks and dust on a phone.
-	local known: { [string]: number } =
-		{ storm = 160.5, volcanoStorm = 160.2, blizzard = 124.4, rain = 128.3, meadow = 121.5 }
+	local known: { [string]: number } = {
+		storm = 160.5,
+		volcanoStorm = 160.2,
+		blizzard = 124.4,
+		rain = 128.3,
+		meadow = 121.5,
+		seaStorm = 134.2, -- the shark; its wake is not counted (see the top)
+		seaClear = 121.2,
+		dive = 132.5,
+	}
 	for place, all in over do
 		assert(known[place] and math.abs(all - known[place]) < 0.1, `{place} at a gallop: {all} particles a second`)
 	end
@@ -389,6 +402,8 @@ return function()
 	draws("calm", 58, 5)
 	draws("calmRide", 16, 1) -- the nearest flame, all of it
 	draws("stormRide", 0, 0) -- a ride in a storm fills a phone by itself; the fires keep their light
+	draws("stormTrot", 15, 4)
+	draws("calmTrot", 32, 4)
 	draws("gallop", 0, 0)
 
 	-- the capital's square in a storm: from its middle all four braziers burn, and beside one it keeps its core too

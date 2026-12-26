@@ -81,14 +81,16 @@ EffectBudget.TURN_BOOST = 0.5 -- extra grass at a full turn
 EffectBudget.MOTES = { pc = 1, phone = 0.6 } -- share of a look's own dust motes
 EffectBudget.SPLASHES = { pc = 10, phone = 3 } -- emitters the rain's splash rings take turns on: one 0.1 s step uses them
 
--- The most that everything else draws on a phone, in a storm and in any other weather, on foot and riding (the surf at
--- top speed, a mount at a trot). The fires, the forge and the realm lifts share what is left of CAPS (EffectBudget.fires).
+-- The most that everything else draws on a phone, in a storm and in any other weather: on foot, surfing at top speed
+-- (Ride) and on a mount at a trot. The fires, the forge and the realm lifts share what is left of CAPS (EffectBudget.fires).
 -- shortcut: the storm keeps 4.5 a second for the hub's anvil glow; 75 is enough once it carries StandingFx in the place.
 EffectBudget.TAKEN = {
 	storm = { perSecond = 79, emitters = 7 },
 	calm = { perSecond = 62, emitters = 7 },
 	stormRide = { perSecond = 117, emitters = 12 }, -- fills a phone by itself: a fire keeps only its light
 	calmRide = { perSecond = 104, emitters = 11 },
+	stormTrot = { perSecond = 105, emitters = 8 }, -- on foot, and the 26 a second of the hooves' dust (Mount/Look)
+	calmTrot = { perSecond = 88, emitters = 8 },
 	-- a mount near its gallop throws up 86 a second itself (Mount/Fx, Mount/Look): with any rain that passes the cap
 	gallop = { perSecond = 120, emitters = 12 },
 } :: { [string]: { perSecond: number, emitters: number } }
@@ -158,7 +160,10 @@ function EffectBudget.taken(sinceStorm: number, surfing: boolean, gallop: number
 		return "gallop"
 	end
 	local weather = if sinceStorm < WeatherConfig.BLEND_SECONDS then "storm" else "calm"
-	return if (surfing or gallop ~= nil) and speed > EffectBudget.STILL then weather .. "Ride" else weather
+	if speed <= EffectBudget.STILL then
+		return weather
+	end
+	return if gallop then weather .. "Trot" elseif surfing then weather .. "Ride" else weather
 end
 
 -- Sets the share of every standing emitter on a phone; a PC runs them all as built. As many as there is room for stay
