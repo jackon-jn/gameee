@@ -20,6 +20,9 @@ PlayerData.register("Reputation", { score = 0, bounty = 0, debt = 0 })
 
 local lastBlow: { [Player]: number } = {}
 local forgetting: { [Player]: thread } = {} -- the wait after which a small bounty is dropped
+-- UserId to what has come off the debt, so `debtPaid` names the whole sum when it was paid in parts.
+-- shortcut: per server, a debt paid off across two servers names the later part; save it if the contract gets a field.
+local settled: { [number]: number } = {}
 local paid: { [number]: boolean } = {} -- UserIds whose last paid rescue was under RESCUE_COOLDOWN ago (rejoining keeps it)
 
 local function saved(player: Player): Saved?
@@ -49,8 +52,13 @@ local function publish(player: Player, rep: Saved, quiet: boolean?)
 	if standing ~= Config.standing(score, bounty) then
 		Chronicle.note("standing", { who = player.UserId, to = standing })
 	end
-	if owed > 0 and Config.debt(rep.debt) == 0 then
-		Chronicle.note("debtPaid", { who = player.UserId, gold = owed })
+	local left = Config.debt(rep.debt)
+	if left < owed then
+		settled[player.UserId] = (settled[player.UserId] or 0) + owed - left
+		if left == 0 then
+			Chronicle.note("debtPaid", { who = player.UserId, gold = settled[player.UserId] })
+			settled[player.UserId] = nil
+		end
 	end
 end
 
