@@ -157,6 +157,7 @@ LightingPresetConfig.DUSK_EXPOSURE = 0.6
 -- 18.0 through the night (90,100,118 with no exposure left the hill nearly black).
 LightingPresetConfig.WET_NIGHT_FLOOR = Color3.fromRGB(145, 155, 180)
 LightingPresetConfig.WET_NIGHT_EXPOSURE = 0.6
+LightingPresetConfig.STORM_NIGHT_EXPOSURE = 0.5 -- after dusk a thunderstorm is the darkest weather
 
 -- 0 by day, 1 from 18.1 to 19.5, 0 again from 20.0: how much the night floor is raised to the dusk one.
 function LightingPresetConfig.duskFloorShare(clock: number): number
@@ -166,7 +167,8 @@ end
 -- The floor under Ambient / OutdoorAmbient and the least exposure for a night or dusk in the open. `wet` is how much
 -- rain, storm or fog shows, `town` how much of the lantern town's own look is mixed in: its night, rain and dusk looks
 -- are tuned on their own, so the dusk and wet lifts fade out there and only the plain night floor stays under them.
-function LightingPresetConfig.nightFloor(clock: number, wet: number, town: number): (Color3, number)
+-- `storm` is how much of `wet` is a storm.
+function LightingPresetConfig.nightFloor(clock: number, wet: number, town: number, storm: number): (Color3, number)
 	local dusk = LightingPresetConfig.duskFloorShare(clock) * (1 - town)
 	local rain = wet * (1 - town)
 	local colour = LightingPresetConfig.NIGHT_FLOOR
@@ -174,7 +176,9 @@ function LightingPresetConfig.nightFloor(clock: number, wet: number, town: numbe
 		:Lerp(LightingPresetConfig.WET_NIGHT_FLOOR, rain)
 	local exposure = LightingPresetConfig.NIGHT_EXPOSURE
 		+ (LightingPresetConfig.DUSK_EXPOSURE - LightingPresetConfig.NIGHT_EXPOSURE) * dusk
-	return colour, exposure + (LightingPresetConfig.WET_NIGHT_EXPOSURE - exposure) * rain
+	local wetExposure = LightingPresetConfig.WET_NIGHT_EXPOSURE
+		+ (LightingPresetConfig.STORM_NIGHT_EXPOSURE - LightingPresetConfig.WET_NIGHT_EXPOSURE) * storm * (1 - dusk)
+	return colour, exposure + (wetExposure - exposure) * rain
 end
 
 -- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
