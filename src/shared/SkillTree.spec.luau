@@ -1,5 +1,6 @@
 --!strict
 local Bosses = require(script.Parent.Bosses)
+local Mana = require(script.Parent.Mana)
 local SeaMonsterData = require(script.Parent.SeaMonsterData)
 local SkillTree = require(script.Parent.SkillTree)
 local StoryQuest = require(script.Parent.StoryQuest)
@@ -53,6 +54,9 @@ end
 
 -- The whole tree at once is more than anybody can carry, and even that stays under three times as strong: the most
 -- damage one kind of attack gains, times how much longer the health lasts when every blow is dodged and warded.
+-- Four things are not in that product, because what they give hangs on the foe and the fight. Each has its bound below:
+-- Mirror gives back under half of a blow and at most 40; the two heals give at most 1% of full health a second each;
+-- Stagger slows one foe for at most a third of the time; one mana rune gives less a second than resting does.
 local function strength()
 	local weapon = (1 + P.parry_2.share) * (1 + P.ailment_6.share)
 	local skill = 1 + P.mana_3.share
@@ -65,9 +69,12 @@ local function strength()
 			assert(value > 0 and value < math.huge, `{id}.{key} is a sane number`)
 		end
 		assert((power.share or 0) <= 0.5 and (power.heal or 0) <= 0.05, `{id} stays small`)
-		assert(not power.heal or power.every >= 4, `{id} heals at most 1% a second`)
-		assert(not power.mana or not power.every or power.mana / power.every <= 5, `{id} gives less mana than resting`)
+		assert(not power.heal or power.heal / power.every <= 0.01, `{id} heals at most 1% a second`)
+		local times = if id == "mana_1" then P.mana_4.times else 1
+		assert(not power.mana or power.mana * times / power.every < Mana.REGEN, `{id} gives less mana than resting`)
 	end
+	assert(P.parry_6.share < 0.5 and P.parry_6.most <= 40, "Mirror stays small")
+	assert(P.parry_4.lasts / P.parry_4.every <= 1 / 3, "Stagger never holds a foe slow")
 end
 
 local function points()

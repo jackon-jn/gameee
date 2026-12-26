@@ -494,6 +494,7 @@ function MemoryBook.setOpen(open: boolean)
 	elseif gui then
 		GuiService.TouchControlsEnabled = touchWasOn
 		QuestsTab.closed()
+		SkillTree.closed()
 		if paper then
 			paper.setOpen(false)
 		end

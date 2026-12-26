@@ -20,6 +20,7 @@ local COLUMNS, ROWS = 8, 4 -- the sky's cells; every rune's button fills one
 -- the sky's edge then (the engine clips no turned frame). Only screens under 667 px wide get there.
 local SKY_MIN = Vector2.new(376, 188)
 local SURE_TIME = 3 -- seconds in which a second press confirms a reset
+local ANSWER_TIME = 2 -- seconds the server has to take a rune before the screen says it did not
 local STARS = 40 -- faint ones, only to look at
 
 local NAMES = { parry = "Parry", dodge = "Dodge", ailment = "Ailment", mana = "Mana" }
@@ -33,6 +34,34 @@ local SPOTS = {
 	{ out = 2.5, down = 0.5, dx = 0.04, dy = -0.12 },
 	{ out = 2.5, down = 1.5, dx = 0.12, dy = -0.08 },
 	{ out = 3.5, down = 1, dx = -0.04, dy = 0.14 },
+}
+
+-- Every rune has a picture of its own: a cell of the Bag's sheet, a cell of the HUD's, or a whole image.
+local ART: { [string]: { bag: string?, hud: string?, image: string? } } = {
+	parry_1 = { bag = "Stamina" },
+	parry_2 = { bag = "Blade" },
+	parry_3 = { bag = "OffHand" },
+	parry_4 = { bag = "Lock" },
+	parry_5 = { bag = "Health" },
+	parry_6 = { bag = "Defense" }, -- a bolt thrown off a shield
+	dodge_1 = { hud = "Dash" },
+	dodge_2 = { bag = "Legs" },
+	dodge_3 = { bag = "SwiftTonic" },
+	dodge_4 = { bag = "WildHerb" },
+	dodge_5 = { bag = "Speed" },
+	dodge_6 = { bag = "Blink" },
+	ailment_1 = { hud = "Wave" },
+	ailment_2 = { bag = "Fireball" },
+	ailment_3 = { bag = "Glowcap" },
+	ailment_4 = { bag = "Emberroot" }, -- spreading roots
+	ailment_5 = { image = Icons.CHAPTER.Blood },
+	ailment_6 = { bag = "Attack" },
+	mana_1 = { bag = "Mana" },
+	mana_2 = { image = Icons.BOOK },
+	mana_3 = { hud = "Scroll" },
+	mana_4 = { image = Icons.CHAPTER["The Unwritten"] },
+	mana_5 = { bag = "Chest" },
+	mana_6 = { bag = "Starglass" },
 }
 
 type Star = {
@@ -71,6 +100,10 @@ local function round(parent: Instance): Frame
 	return frame
 end
 
+local function isTip(node: Rules.Node): boolean
+	return node.n == #SPOTS
+end
+
 local function newStar(sky: Frame, node: Rules.Node): Star
 	local cell, at = spotOf(node)
 	local button = Instance.new("TextButton")
@@ -99,29 +132,44 @@ local function newStar(sky: Frame, node: Rules.Node): Star
 	local disc = round(button)
 	disc.Position = middle
 	local rim = Theme.stroke(disc, Theme.PARCHMENT, 2, 0)
-	local icon = Icons.image(disc, "", Theme.PARCHMENT)
+	local art = ART[node.id]
+	local icon = Icons.image(disc, art.image or "", Theme.PARCHMENT)
 	icon.Size = UDim2.fromScale(0.62, 0.62)
-	if node.branch == "dodge" then
-		Icons.setHud(icon, "Dash")
-	else
-		Icons.setBag(
-			icon,
-			if node.branch == "parry" then "OffHand" elseif node.branch == "ailment" then "Fireball" else "Mana"
-		)
+	if art.hud then
+		Icons.setHud(icon, art.hud)
+	elseif art.bag then
+		Icons.setBag(icon, art.bag)
+	end
+	if isTip(node) then -- the end of a branch is a diamond, not a disc
+		(disc:FindFirstChildOfClass("UICorner") :: UICorner):Destroy()
+		disc.Rotation = 45
+		icon.Rotation = -45
+	end
+	if node.number then -- a small plus on the edge
+		local plus = round(disc)
+		plus.BackgroundColor3 = Theme.PARCHMENT
+		plus.Position = UDim2.fromScale(0.86, 0.86)
+		plus.Size = UDim2.fromOffset(14, 14)
+		local sign =
+			Theme.label(plus, "+", { size = 12, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
+		sign.Size = UDim2.fromScale(1, 1)
 	end
 	button.Parent = sky
 	return { node = node, button = button, disc = disc, rim = rim, icon = icon, ring = ring, rays = rays }
 end
 
--- Three shapes, so the colours are not needed to tell them apart: a small dot no line leads to yet, a dark disc with a
--- light rim that can be taken, and a full gold star with rays that is taken.
+-- Three looks, so the colours are not needed to tell them apart: an empty thin outline no line leads to yet, a dark disc
+-- with a thick light rim that can be taken, and a full gold star with rays that is taken.
 local function paint(star: Star, size: number, reached: boolean, taken: boolean)
-	local across = if taken or reached then size else 10
+	local across = if isTip(star.node) then size * 0.85 else size -- a diamond's corners stand out as far as the ring
 	star.disc.Size = UDim2.fromOffset(across, across)
-	star.disc.BackgroundColor3 = if taken then Theme.GOLD elseif reached then Theme.GLASS_LIFT else Theme.MUTED
-	star.rim.Enabled = reached and not taken
-	star.icon.Visible = taken or reached
+	star.disc.BackgroundColor3 = if taken then Theme.GOLD else Theme.GLASS_LIFT
+	star.disc.BackgroundTransparency = if taken or reached then 0 else 1
+	star.rim.Enabled = not taken
+	star.rim.Thickness = if reached then 2 else 1
+	star.rim.Transparency = if reached then 0 else 0.6
 	star.icon.ImageColor3 = if taken then Theme.INK else Theme.PARCHMENT
+	star.icon.ImageTransparency = if taken or reached then 0 else 0.5
 	star.ring.Size = UDim2.fromOffset(size + 8, size + 8)
 	for i, ray in star.rays do
 		ray.Visible = taken
@@ -224,7 +272,16 @@ function SkillTree.build(body: Frame, ctx: Ui.Ctx, entries: () -> { { id: string
 	local selected: string? = nil
 	local shown: { string }? = nil -- the taken runes on the screen, to tell which one is new
 	local armed: thread? = nil -- running while the reset waits for its second press
+	local asked: thread? = nil -- running while a take waits for the server
+	local refused: string? = nil -- the rune the server did not take
 	local canTake, canReset = false, false
+
+	-- The white ring: the rune that is read, and the one the pointer or a gamepad's selection rests on.
+	local function showRing(star: Star)
+		star.ring.Visible = star.node.id == selected
+			or star.button.GuiState == Enum.GuiState.Hover
+			or GuiService.SelectedObject == star.button
+	end
 
 	local function refresh()
 		local phone = ctx.phone()
@@ -245,7 +302,7 @@ function SkillTree.build(body: Frame, ctx: Ui.Ctx, entries: () -> { { id: string
 			local id = star.node.id
 			local has = table.find(taken, id) ~= nil
 			paint(star, size, Rules.reached(taken, star.node), has)
-			star.ring.Visible = id == selected or star.button.GuiState == Enum.GuiState.Hover
+			showRing(star)
 			if has and shown and not table.find(shown, id) then
 				Sounds.play("LanternLight")
 				if not GuiService.ReducedMotionEnabled then
@@ -279,7 +336,7 @@ function SkillTree.build(body: Frame, ctx: Ui.Ctx, entries: () -> { { id: string
 
 		local node = if selected then Rules.BY_ID[selected] else nil
 		local refusal = if node then Rules.refusal(taken, earned, node.id) else nil
-		canTake = type(raw) == "string" and node ~= nil and refusal == nil and not fighting
+		canTake = type(raw) == "string" and node ~= nil and refusal == nil and not fighting and asked == nil
 		points.Text = `Points {left}   Runes {#taken}/{Rules.MAX_TAKEN}`
 		name.Text = if node then node.name else "Runes"
 		effect.Text = if node
@@ -289,9 +346,12 @@ function SkillTree.build(body: Frame, ctx: Ui.Ctx, entries: () -> { { id: string
 		status.Text = if type(raw) ~= "string"
 			then "Your save is still loading."
 			elseif fighting then "Not while you are fighting."
-			elseif node then refusal or "Ready to take."
-			else ""
-		take.Text = "Take"
+			elseif asked then ""
+			elseif node and refusal then refusal
+			elseif node and refused == node.id then "The server did not take it. Try again."
+			elseif node then "Ready to take."
+			else "Diamond: branch end.\n+: just a number."
+		take.Text = if asked then "Taking..." else "Take"
 		setEnabled(take, canTake)
 
 		local price = Rules.resetPrice(player:GetAttribute("SkillResetFree") ~= true)
@@ -301,13 +361,23 @@ function SkillTree.build(body: Frame, ctx: Ui.Ctx, entries: () -> { { id: string
 		setEnabled(reset, canReset)
 	end
 
+	local function refreshOpen()
+		if ctx.open() and root.Visible then
+			refresh()
+		end
+	end
+
 	for _, star in stars do
-		star.button:GetPropertyChangedSignal("GuiState"):Connect(function()
-			star.ring.Visible = star.node.id == selected or star.button.GuiState == Enum.GuiState.Hover
-		end)
+		local function ring()
+			showRing(star)
+		end
+		star.button:GetPropertyChangedSignal("GuiState"):Connect(ring)
+		star.button.SelectionGained:Connect(ring)
+		star.button.SelectionLost:Connect(ring)
 		star.button.Activated:Connect(function()
 			Sounds.play("UiClick")
 			selected = if selected == star.node.id then nil else star.node.id
+			refused = nil
 			refresh()
 			if canTake and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 				GuiService.SelectedObject = take -- one press more takes it
@@ -315,8 +385,15 @@ function SkillTree.build(body: Frame, ctx: Ui.Ctx, entries: () -> { { id: string
 		end)
 	end
 	take.Activated:Connect(function()
-		if canTake and selected then
-			Net.fireServer("SkillTree.Take", selected)
+		local id = selected
+		if canTake and id then
+			refused = nil
+			asked = task.delay(ANSWER_TIME, function()
+				asked, refused = nil, id
+				refreshOpen()
+			end)
+			Net.fireServer("SkillTree.Take", id)
+			refresh()
 		end
 	end)
 	reset.Activated:Connect(function()
@@ -335,16 +412,38 @@ function SkillTree.build(body: Frame, ctx: Ui.Ctx, entries: () -> { { id: string
 		refresh()
 	end)
 
-	local function refreshOpen()
-		if ctx.open() and root.Visible then
-			refresh()
+	player:GetAttributeChangedSignal("SkillNodes"):Connect(function()
+		if asked then -- the server's answer
+			task.cancel(asked)
+			asked = nil
 		end
-	end
-	for _, attribute in { "SkillNodes", "SkillResetFree", "InFight", "Gold" } do
+		refused = nil
+		refreshOpen()
+	end)
+	for _, attribute in { "SkillResetFree", "InFight", "Gold" } do
 		player:GetAttributeChangedSignal(attribute):Connect(refreshOpen)
 	end
 	sky:GetPropertyChangedSignal("AbsoluteSize"):Connect(refreshOpen)
+
+	-- Out of sight, by another ribbon or with the whole book: the next look starts calm. No reset is half pressed, and
+	-- a rune taken in the meantime is not celebrated late.
+	local function leave()
+		if armed then
+			task.cancel(armed)
+			armed = nil
+		end
+		shown, refused = nil, nil
+	end
+	root:GetPropertyChangedSignal("Visible"):Connect(function()
+		if not root.Visible then
+			leave()
+		end
+	end)
+	SkillTree.closed = leave
 	return { root = root, update = refreshOpen }
 end
+
+-- The book closed; `build` fills it in.
+SkillTree.closed = function() end
 
 return SkillTree
