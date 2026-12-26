@@ -3146,6 +3146,9 @@ return function(Kit: any, only: string?): string
 		local folder = Kit.folder(at, "SpecialArt")
 		if checking then
 			local faults = check(Kit, map, folder, ground)
+			if name ~= "WorldTree" and #folder:GetChildren() == 0 then
+				table.insert(faults, "nothing is built")
+			end
 			for _, d in at:GetDescendants() do
 				if d:IsA("BasePart") and d.Transparency < 1 and GRAIN[d.Material] then
 					table.insert(faults, `{d.Name} has photo grain`)
