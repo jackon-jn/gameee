@@ -21,11 +21,12 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	local tabRow = Ui.tabRow(root)
 	local count = Ui.text(root, "", 16, { bold = true, alignX = Enum.TextXAlignment.Right })
 	count.AnchorPoint = Vector2.new(1, 0)
-	count.Position = UDim2.new(1, -14, 0, 46)
+	local top = Ui.hit() + 2 -- px of the page the tabs take
+	count.Position = UDim2.new(1, -14, 0, top)
 	count.Size = UDim2.fromOffset(160, 24)
 	local grid = Ui.list(root)
-	grid.Position = UDim2.fromOffset(2, 70)
-	grid.Size = UDim2.new(1, -6, 1, -74)
+	grid.Position = UDim2.fromOffset(2, top + 24)
+	grid.Size = UDim2.new(1, -6, 1, -top - 28)
 	local layout = grid:FindFirstChildOfClass("UIListLayout")
 	if layout then
 		layout:Destroy() -- the grid has its own layout
@@ -49,7 +50,7 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	local function showTip(text: string?)
 		tip.Text = text or ""
 		tip.Visible = text ~= nil
-		grid.Size = UDim2.new(1, -6, 1, if text then -114 else -74)
+		grid.Size = UDim2.new(1, -6, 1, -top - (if text then 68 else 28))
 	end
 
 	local refresh: () -> () = function() end
@@ -73,8 +74,11 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			return
 		end
 		local phone = ctx.phone()
+		-- on a phone the tabs share the page's width, so the last is not cut off (no width yet before the first layout)
+		local share = tabRow.AbsoluteSize.X // #d.collections - 6
+		local width = if not phone then 112 elseif share > 0 then math.min(share, 74) else 74
 		for i, c in d.collections do
-			local tab = Ui.tab(tabRow, c.name, if phone then 74 else 112, i) -- 74: all seven fit a phone page
+			local tab = Ui.tab(tabRow, c.name, width, i)
 			tab.TextWrapped = true
 			Theme.openTab(tab, i == picked)
 			tab.Activated:Connect(function()
@@ -83,7 +87,7 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			end)
 		end
 		count.Text = `{collection.have} / {collection.total}`
-		cells.CellSize = if phone then UDim2.fromOffset(104, 44) else UDim2.fromOffset(136, 64)
+		cells.CellSize = if phone then UDim2.fromOffset(104, Ui.hit()) else UDim2.fromOffset(136, 64)
 		local openTip: string? = nil
 		for i, item in collection.items do
 			local note = item.tip
@@ -121,6 +125,9 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		showTip(openTip)
 	end
 	refresh()
+	tabRow:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+		refresh()
+	end)
 
 	return {
 		root = root,

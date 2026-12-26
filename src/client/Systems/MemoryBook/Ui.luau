@@ -1,5 +1,9 @@
 --!strict
 -- Shared bits of the journal tabs: the snapshot type and its checked parse, ink-on-paper builders, number formats.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local PhoneLayout = require(ReplicatedStorage.Shared.PhoneLayout)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local Ui = {}
@@ -149,6 +153,11 @@ function Ui.span(seconds: number): string
 	return `{minutes} m`
 end
 
+-- px a button of the book is high: a finger's size on a touch screen, where the held sheet draws a little smaller.
+function Ui.hit(): number
+	return if UserInputService.PreferredInput == Enum.PreferredInput.Touch then PhoneLayout.HIT else 44
+end
+
 -- Ink text on paper (no stroke).
 function Ui.text(parent: Instance, text: string, size: number, options: Theme.LabelOptions?): TextLabel
 	local opts: Theme.LabelOptions = options or {}
@@ -219,7 +228,7 @@ function Ui.tabRow(parent: Instance): ScrollingFrame
 	row.ScrollBarThickness = 3
 	row.ScrollBarImageColor3 = Ui.INK
 	row.Selectable = false
-	row.Size = UDim2.new(1, -16, 0, 47) -- 44 for the tabs, 3 for the bar
+	row.Size = UDim2.new(1, -16, 0, Ui.hit() + 3) -- 3 for the bar
 	row.Position = UDim2.fromOffset(8, 2)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
@@ -233,7 +242,7 @@ end
 -- One tab of a tabRow: Theme.openTab(tab, true) underlines it.
 function Ui.tab(row: ScrollingFrame, name: string, width: number, order: number): TextButton
 	local tab = Theme.tab(row, name, 16)
-	tab.Size = UDim2.fromOffset(width, 44)
+	tab.Size = UDim2.fromOffset(width, Ui.hit())
 	tab.LayoutOrder = order
 	return tab
 end

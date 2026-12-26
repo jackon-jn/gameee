@@ -33,7 +33,7 @@ CombatUIConfig.SIZES = { skill = 48, touch = 46 }
 
 -- Touch: Q E R F stand on an arc round Roblox's jump button, counted from its left side (0 degrees) up and over it. The
 -- first one is high enough to clear the touch row under it.
-CombatUIConfig.ARC = { radius = 121, first = 25.5, step = 26 }
+CombatUIConfig.ARC = { radius = 130, first = 24.5, step = 26 }
 
 -- The jump button, as Roblox places it: 70 px on screens whose short side is 500 or less, 120 px otherwise; `right` and
 -- `bottom` are its centre's distance from those screen edges.
@@ -53,12 +53,22 @@ function CombatUIConfig.touchReach(big: boolean): number
 	return math.ceil(CombatUIConfig.arc(1, big).right + CombatUIConfig.SIZES.touch / 2)
 end
 
--- Touch hotbar slot size on a phone `width` px wide: the bar must fit left of the skill arc. Where it does not fit
--- centred it slides left (client Hotbar). Full size on phones, never under 28.
-function CombatUIConfig.touchSlot(width: number): number
+-- The tool bar's slot size and slots per row in `room` px: one row of all six, or two rows of three where that row would
+-- take a slot under the touch size.
+function CombatUIConfig.barFit(room: number, most: number): (number, number)
 	local bar = CombatUIConfig.HOTBAR
-	local room = width - CombatUIConfig.touchReach(false) - 2 * bar.gap - (bar.slots - 1) * bar.gap
-	return math.clamp(math.floor(room / bar.slots), 28, bar.touchSlot)
+	local function fit(across: number): number
+		return math.floor((room - (across - 1) * bar.gap) / across)
+	end
+	local across = if fit(bar.slots) < bar.touchSlot then bar.slots // 2 else bar.slots
+	return math.clamp(fit(across), bar.touchSlot, most), across
+end
+
+-- The touch tool bar on a screen `width` px wide: it must fit left of the skill arc. Where it does not fit centred it
+-- slides left (client Hotbar).
+function CombatUIConfig.touchSlot(width: number): (number, number)
+	local bar = CombatUIConfig.HOTBAR
+	return CombatUIConfig.barFit(width - CombatUIConfig.touchReach(false) - 2 * bar.gap, bar.touchSlot)
 end
 
 -- The desktop hotbar on a screen `width` px wide: the scale that fits it on a narrow window, and half its width.
@@ -90,6 +100,62 @@ end
 function CombatUIConfig.lineTop(touch: boolean): number
 	local bar = CombatUIConfig.HOTBAR
 	return CombatUIConfig.stackTop(touch) + (if touch then bar.touchSlot else bar.tool) + bar.gap
+end
+
+-- The tracked spot's marker (client BeaconMark). Off screen it waits on an oval round the middle of the view, `oval`
+-- shares of it wide and high. `ring` and `arrow` are how many px they reach from its centre. On touch it keeps out of a
+-- box round the character, `clear` px each way from the middle, and under the quest card, whose single line (client
+-- Objective) ends `card` px down. The distance ends `foot` px under the ring's centre, the note under it `note` px. A
+-- marker right of the character goes back to its left only when its spot is less than `back` px to the right.
+CombatUIConfig.BEACON = {
+	oval = Vector2.new(0.22, 0.18),
+	ring = 20,
+	arrow = 39,
+	clear = Vector2.new(60, 80),
+	back = 30,
+	card = 158,
+	foot = 40,
+	note = 57,
+}
+
+-- Where that marker stands on a touch screen, from the middle of it, and whether its note shows. The distance is `half`
+-- px to each side of it and the note `noteHalf` (nil: no note). It stands on its spot, `from`, unless that is out of
+-- sight (`off`: `from` is on the oval) or the words would touch the skills or the potions: then beside the character,
+-- over the height of the potions. `right`: it stands right of the character now.
+function CombatUIConfig.beaconSpot(
+	view: Vector2,
+	from: Vector2,
+	off: boolean,
+	half: number,
+	noteHalf: number?,
+	right: boolean
+): (Vector2, boolean)
+	local mark, bar = CombatUIConfig.BEACON, CombatUIConfig.HOTBAR
+	local noted = noteHalf ~= nil
+	local foot = if noted then mark.note else mark.foot
+	local skills = view.X / 2 - CombatUIConfig.touchReach(math.min(view.X, view.Y) > 500)
+	local potions = view.Y / 2 - CombatUIConfig.stackTop(true)
+	local widest = math.max(half, noteHalf or 0)
+	local words, wide = math.max(mark.ring, widest), math.max(mark.arrow, widest)
+	if not off and from.X + words <= skills and from.Y + foot <= potions then
+		return from, noted
+	end
+	local top = mark.card + mark.arrow - view.Y / 2
+	if noted and potions - foot < top then -- a low phone: no room for the note between the quest card and the potions
+		return CombatUIConfig.beaconSpot(view, from, off, half, nil, right)
+	end
+	local y = math.min(math.max(from.Y, top), potions - foot)
+	if y - mark.arrow >= mark.clear.Y or y + foot <= -mark.clear.Y then -- a tablet: over or under the box
+		return Vector2.new(math.min(from.X, skills - wide), y), noted
+	end
+	-- Right of the character only for a spot well to the right, and where the words fit before the skills. One straight
+	-- ahead or behind stays left, so the marker does not jump from side to side while the player runs at it.
+	local near, far = mark.clear.X + words, skills - wide
+	if from.X > (if right then mark.back else mark.clear.X) and near <= far then
+		return Vector2.new(math.clamp(from.X, near, far), y), noted
+	end
+	local row = 1.5 * CombatUIConfig.SIZES.touch + bar.gap -- half of Tools and the two potions
+	return Vector2.new(math.min(from.X, -row - bar.gap - wide), y), noted
 end
 
 -- The width of a centred parchment line with a mouse or gamepad, at most `most`: clear of the skill cluster (`reach` px

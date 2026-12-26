@@ -10,8 +10,14 @@ return function()
 	assert(from <= 16.2 and to >= 16.8 and to < 18.5, "the golden look covers 16.2 to 16.8")
 	assert(g.atmosphere.density >= 0.18 and g.atmosphere.density <= 0.36, "atmosphere density 0.18-0.36")
 	local a, o = g.lighting.ambient, g.lighting.outdoor
-	-- Meadow Gold (2026-12-21): warm, readable shade, never black and never washed out
-	assert(a.R >= a.B and o.R >= o.B and a.R > 0.3 and a.R < 0.6 and o.R < 0.8, "shade is warm and readable")
+	-- Cool shade against the warm sun (2026-12-27), also after the warm tint; never black and never washed out
+	local tint = g.grade.tint
+	for _, shade in { a, o } do
+		assert(shade.B >= shade.R + 10 / 255 and shade.B * tint.B > shade.R * tint.R, "golden shade is violet-blue")
+	end
+	assert(a.R > 0.3 and a.R < 0.6 and o.R < 0.8, "and readable")
+	assert(tint.R > tint.B and g.atmosphere.color.R > g.atmosphere.color.B, "the sunny side stays warm")
+	assert(g.sky.cover >= 0.6 and g.sky.cover <= 0.7, "blue shows between the golden hour's clouds")
 	assert(g.atmosphere.glare >= 0 and g.atmosphere.glare <= 1, "glare in range")
 	assert(g.atmosphere.haze >= 0 and g.atmosphere.haze <= 10, "haze in range")
 	assert(g.lighting.brightness > 0 and g.lighting.brightness <= 6, "brightness in range")
@@ -92,6 +98,27 @@ return function()
 		local colour, exposure = floorFor(case[1], case[2], 1, 0)
 		assert(colour == blue, "a lantern town keeps its own dusk and rain")
 		assert(exposure == LightingPresetConfig.NIGHT_EXPOSURE, "and its own exposure")
+	end
+	-- the same storm in a lantern town: it used to drop the town's night for the lighter open land
+	local calm, lamps = LightingPresetConfig.townCalm, LightingPresetConfig.CAPITAL.night :: { [string]: any }
+	assert(calm(0, 1, 0) == 0 and calm(1, 0, 1) == 0 and calm(1, 0, 0) == 1, "a day storm and fog look as outside")
+	for _, clock in { 18, 18.3, 19, 0, 5.5 } do -- the floor is full before the night look comes (18.5) and after it goes
+		local rainColour, rainExposure = floorFor(clock, 1, calm(floorShare(clock), 0, 0), 0)
+		stormColour, stormExposure = floorFor(clock, 1, calm(floorShare(clock), 1, 0), 1)
+		assert(
+			stormColour.G <= rainColour.G and stormExposure <= rainExposure,
+			`a town's storm at {clock} h gets no more light than its rain`
+		)
+	end
+	for key, value in LightingPresetConfig.STORM_TOWN_NIGHT :: { [string]: any } do
+		local storm, rain = value, lamps[key]
+		if type(value) ~= "number" then
+			storm, rain = value.R + value.G + value.B, rain.R + rain.G + rain.B
+		end
+		assert(
+			storm < rain and storm > 0.8 * rain,
+			key .. ": a stormy town night is a step darker than rain, never black"
+		)
 	end
 	local zones = {}
 	for _, zone in WorldLayout.ZONES do

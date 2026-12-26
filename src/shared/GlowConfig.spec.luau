@@ -34,6 +34,8 @@ return function()
 	assert(crowns == 5, "five crowns")
 	local beam = G.WAYSTONE_BEAM
 	assert(beam.width > 0 and beam.width <= 5, "beam width")
+	assert(beam.widthPerStud * 4000 <= 30, "and is still a thin shaft across the map")
+	assert(beam.fadeTo < beam.fadeFrom, "it fades out toward the stone")
 	assert(beam.farTransparency >= 0.5 and beam.farTransparency < 1, "beam stays faint but visible")
 	assert(beam.color.R >= beam.color.B, "beam is warm, not sci-fi cyan")
 	assert(G.FLAME_CORE.transparency > 0 and G.FLAME_CORE.transparency < 0.8, "flame core is seen but soft")

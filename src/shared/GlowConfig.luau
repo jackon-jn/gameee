@@ -32,11 +32,15 @@ GlowConfig.CROWN_TONES = {
 	WtCrownE = c(214, 186, 78),
 } :: { [string]: Color3 }
 
--- Beams over undiscovered waystones: a thin pale-gold shaft, faint from afar.
+-- Light over undiscovered waystones: a thin pale-gold shaft, faint from afar.
 GlowConfig.WAYSTONE_BEAM = {
 	color = c(255, 224, 170),
-	width = 2.5,
-	farTransparency = 0.88, -- 0.78 drew six bright streaks across the golden-hour sky
+	width = 5, -- studs, up close; its edges are soft, so about half of it reads as light
+	widthPerStud = 0.006, -- and this much per stud of distance past that (18 wide at 3,000)
+	-- at its brightest point; as solid Neon 0.78 drew six bright streaks across the golden-hour sky, this fades out
+	farTransparency = 0.82,
+	fadeFrom = 400, -- studs: fully at farTransparency beyond this
+	fadeTo = 60, -- studs: invisible within this
 }
 
 -- Personal loot pillars (client Loot): thin and half-clear, toned by what the drop is.
@@ -49,16 +53,18 @@ GlowConfig.LOOT = {
 	transparency = 0.55,
 }
 
--- The world-event beacon (client WorldEvent): a flame-toned column over its site, seen across the map, fading out
--- as the camera comes close so it never fills the screen.
+-- The world-event beacon (client WorldEvent): a soft flame-toned shaft of light over its site, seen across the map,
+-- fading out as the camera comes close so it never fills the screen; there a ring on the ground shows the arena's edge.
 GlowConfig.EVENT_BEACON = {
 	color = c(255, 150, 64),
-	width = 8, -- studs, up close
-	widthPerStud = 0.01, -- and this much per stud of distance past that (30 wide at 3,000: ~6 pixels on a phone)
+	width = 12, -- studs, up close; its edges are soft, so about half of it reads as light
+	widthPerStud = 0.02, -- and this much per stud of distance past that (30 wide at 1,500, 60 at 3,000)
 	height = 1400,
-	farTransparency = 0.55,
+	farTransparency = 0.4,
 	fadeFrom = 900, -- studs: fully at farTransparency beyond this
 	fadeTo = 250, -- studs: invisible within this
+	ringSeen = 250, -- studs: the ring is at farTransparency too within this
+	ringGone = 400, -- studs: and invisible beyond this
 }
 
 return GlowConfig

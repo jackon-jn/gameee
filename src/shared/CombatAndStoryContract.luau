@@ -147,6 +147,8 @@ Contract.REMOTES = {
 	{ name = "Rockfall.Warn", direction = "toClient", payload = { "Vector3", "number", "number" } }, -- floor, roof's height over it, lands at (server time)
 	{ name = "Secrets.Hint", direction = "toClient", payload = { "string" } },
 	{ name = "Secrets.Rune", direction = "toClient", payload = { "number", "number", "number" } }, -- index, found, total
+	{ name = "SkillTree.Reset", direction = "toServer", payload = {} },
+	{ name = "SkillTree.Take", direction = "toServer", payload = { "string" } }, -- node id
 	{ name = "SparringBot.Set", direction = "toServer", payload = { "string", "string", "boolean" } }, -- weapon id, ability name ("" none), normal damage
 	{ name = "Starfall.Fall", direction = "toAll", payload = { "Vector3", "number", "string" } }, -- position, lands at, label
 	{ name = "Starfall.Taken", direction = "toClient", payload = { "boolean", "string" } },
@@ -279,6 +281,7 @@ Contract.SAVE = {
 			QualityPhone = "number",
 		},
 	},
+	{ key = "SkillTree", owner = "SkillTree", fields = { taken = "{ string }", freeUsed = "boolean" } }, -- node ids
 	{ key = "StoryQuest", owner = "StoryQuest", fields = { step = "number", unlocks = "table" } },
 	{ key = "Waystones", owner = "Waystones", fields = { Unlocked = "{ [stoneId]: true }" } },
 	{ key = "ZoneDiscovery", owner = "ZoneDiscovery", fields = { found = "{ string }" } },

@@ -152,7 +152,7 @@ function Kit.furnish(
 		flag.Color, flag.CastShadow = tone, false
 	end
 	for _, spot in village.stalls :: { Vector2 } do
-		local foot = at(spot + (meeting - spot).Unit * 4)
+		local foot = at(spot + (meeting - spot).Unit * 4.6) -- clear of everyone who comes to stand round the spot
 		local look = Vector3.new(meeting.X, foot.Y, meeting.Y)
 		box(Vector3.new(7, 3, 2), CFrame.lookAt(foot, look) + Vector3.yAxis * 1.5, 128, true)
 	end
@@ -165,7 +165,7 @@ function Kit.furnish(
 	local foot = at(meeting + (meeting - centre).Unit * 4)
 	local facing = CFrame.lookAt(foot, Vector3.new(meeting.X, foot.Y, meeting.Y))
 	for _, x in { -2.5, 2.5 } do
-		box(Vector3.new(0.5, 6, 0.5), facing * CFrame.new(x, 3, 0), 90, false).CastShadow = false
+		box(Vector3.new(0.5, 6, 0.7), facing * CFrame.new(x, 3, 0), 90, false).CastShadow = false
 	end
 	box(Vector3.new(6, 3.4, 0.5), facing * CFrame.new(0, 4.4, 0), 205, false)
 end
@@ -178,6 +178,25 @@ function Kit.clear(folder: Instance)
 			task.wait()
 		end
 	end
+end
+
+-- What a builder made, for its report: parts, triangles (box 12, wedge 8, cylinder 96, ball 400) and lights.
+function Kit.tally(folder: Instance): string
+	local parts, triangles, lights = 0, 0, 0
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+			local shape = if d:IsA("Part") then d.Shape else nil
+			triangles += if d:IsA("WedgePart")
+				then 8
+				elseif shape == Enum.PartType.Cylinder then 96
+				elseif shape == Enum.PartType.Ball then 400
+				else 12
+		elseif d:IsA("Light") then
+			lights += 1
+		end
+	end
+	return `{parts} parts, about {triangles} triangles, {lights} lights`
 end
 
 local pending = 0

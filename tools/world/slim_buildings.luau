@@ -21,6 +21,10 @@ local FOLDERS = {
 	"SpawnHub.SpawnGrove.Ruins",
 	"SpawnHub.SpawnFrame",
 	"SpawnHub.CapitalStreet", -- the capital pilot (#173); skipped while it is not built
+	"Ashford.Grey", -- the four race villages
+	"Millbrook.Grey",
+	"Pinehollow.Grey",
+	"Riverbend.Grey",
 	"OpenWorld.Coast",
 	"OpenWorld.POIs",
 	"OpenWorld.Portals",

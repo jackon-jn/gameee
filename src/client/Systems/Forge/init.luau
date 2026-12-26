@@ -532,7 +532,13 @@ function Forge.Result(anvil: BasePart, result: Result)
 		local title = `{if result.mutation then result.mutation .. " " else ""}{result.rarity} {result.base}`
 		-- The forger sees the toast after the reveal, so it does not spoil the climb.
 		task.delay(if isLocal then revealSeconds(rarity.rank, mutation ~= nil) else 0, function()
-			Banners.toast(title, `forged by {result.name}`, if mutation then mutation.color else rarity.color)
+			Banners.toast(
+				title,
+				`forged by {result.name}`,
+				if mutation then mutation.color else rarity.color,
+				nil,
+				if isLocal then nil else 30 -- somebody else's news grows old
+			)
 		end)
 	end
 end

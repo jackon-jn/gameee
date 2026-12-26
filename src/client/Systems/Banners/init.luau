@@ -11,23 +11,25 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OmenConfig = require(ReplicatedStorage.Shared.OmenConfig)
+local ToastRule = require(ReplicatedStorage.Shared.ToastRule)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Banners = {}
 
-local MAX_TOASTS = 3
 local TOAST_SECONDS = 4.5
 local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
 -- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
 local PHONE_PLACE = UDim2.new(0.5, 0, 0, -44)
 local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which start 12 px under the strip
-local RIBBON_PLACE = UDim2.fromScale(0.5, 0.37) -- below the chapter ribbon while it shows
-local RIBBON_TOP = 62 -- px, on a phone: under the Bag and Settings buttons
+local UNDER_CARD = UDim2.fromScale(0.5, 0.37) -- while a chapter or place card shows
+local CARD_Y, CARD_TALL = 0.24, 0.14 -- of the screen: its middle, and its height
 local STRIP_GAP = 6 -- px between the Chronicler's strip and the toasts under it
 local FADE = 0.35
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
+-- On a phone: the centre x and width a card may take at this screen width (Minimap.lineSpan, set by ZoneDiscovery).
+Banners.lane = nil :: ((screenWidth: number) -> (number?, number))?
 Banners.CHIP_TALL = 26
 Banners.CHIP_WIDTH = 190 -- on a phone; on the map's rim the badge is as wide as its text
 Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line take under the map's rim
@@ -35,8 +37,9 @@ Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line t
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
-local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
-local chapterGroup: CanvasGroup? = nil
+local queue: { ToastRule.Entry } = {} -- toasts that wait (ToastRule)
+type Card = { screen: ScreenGui, group: CanvasGroup, name: TextLabel, rule: Frame, sub: TextLabel }
+local placeCard: Card? = nil
 local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
 local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the badge is built
 
@@ -47,8 +50,8 @@ end
 local function toastPlace(): UDim2
 	if onPhone() then
 		return PHONE_PLACE
-	elseif chapterGroup and chapterGroup.Visible then
-		return RIBBON_PLACE
+	elseif placeCard and placeCard.group.Visible then
+		return UNDER_CARD
 	elseif stripFoot and gui then
 		return UDim2.new(0.5, 0, 0, math.max(TOAST_PLACE.Y.Offset, stripFoot - gui.AbsolutePosition.Y + STRIP_GAP))
 	end
@@ -97,10 +100,6 @@ local function dismiss(slot: Frame)
 	local index = table.find(active, slot)
 	if index then
 		table.remove(active, index)
-		local nextToast = table.remove(queue, 1)
-		if nextToast then
-			task.delay(FADE, nextToast)
-		end
 	end
 	local card = slot:FindFirstChildOfClass("CanvasGroup")
 	if not card then
@@ -120,24 +119,53 @@ local function dismiss(slot: Frame)
 end
 
 local toastCount = 0
+local releasing = false -- one loop empties the queue
+local narrated = false -- the narrator's first line has gone up and come down
+local show: (title: string, body: string?, color: Color3?, big: boolean?) -> ()
 
--- `big` makes a taller, gold-edged toast for rare events.
-function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
-	if Players.LocalPlayer:GetAttribute("Cinematic") then -- shown when the camera shot is over, not lost under it
-		Players.LocalPlayer:GetAttributeChangedSignal("Cinematic"):Once(function()
-			Banners.toast(title, body, color, big)
-		end)
-		return
+local function held(): boolean
+	return ToastRule.held(Players.LocalPlayer, narrated)
+end
+
+-- Shows what waits in `queue`, oldest first: on every screen what ToastRule held back, on a phone each toast in turn.
+local function release()
+	releasing = true
+	local last = 0
+	while #queue > 0 do
+		if not held() then
+			local _, list = ensureGui()
+			local up = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
+			if ToastRule.nextMay(up, onPhone(), os.clock() - last) then
+				local entry = ToastRule.take(queue, os.clock())
+				if entry then
+					last = os.clock()
+					task.spawn(show, entry.title, entry.body, entry.color, entry.big)
+				end
+			end
+		end
+		task.wait(0.1)
 	end
+	releasing = false
+end
+
+-- `big` makes a taller, gold-edged toast for rare events. `lasts` is for news of the world: seconds it may wait before it
+-- is too old to show (10 with a time left in it, else 30). `over`: the title of a waiting toast that this one makes
+-- untrue; that one goes and this one waits first.
+function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, over: string?)
+	local new = { title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }
+	local entry = ToastRule.add(queue, new, over)
+	if ToastRule.atOnce(held(), onPhone(), #active, #queue - 1, lasts) then
+		table.remove(queue, table.find(queue, entry))
+		show(title, body, color, big)
+	elseif not releasing then
+		task.spawn(release)
+	end
+end
+
+function show(title: string, body: string?, color: Color3?, big: boolean?)
 	local _, list = ensureGui()
 	local phone = onPhone()
-	if phone and #active > 0 then
-		table.insert(queue, function()
-			Banners.toast(title, body, color, big)
-		end)
-		return
-	end
-	while #active >= MAX_TOASTS do
+	while #active >= ToastRule.MAX do
 		dismiss(active[1])
 	end
 	toastCount += 1
@@ -194,88 +222,94 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	end)
 end
 
--- A chapter banner: a dark glass ribbon across the upper third, faded at both ends, one at a time.
-local chapterGui: ScreenGui? = nil
-local chapterHead: TextLabel? = nil
-local chapterBody: TextLabel? = nil
-local chapterTicket = 0
+-- The one card style, for a chapter, a village and a special zone: a serif name over a thin gold rule and a small line,
+-- straight on the world without a slab.
+local function buildCard(): Card
+	local screen = Theme.screen("ChapterBanner", 16)
+	screen.IgnoreGuiInset = true
+	local group = Instance.new("CanvasGroup")
+	group.BackgroundTransparency = 1
+	group.BorderSizePixel = 0
+	group.AnchorPoint = Vector2.new(0.5, 0.5)
+	group.GroupTransparency = 1
+	group.Visible = false
+	local function text(y: number, tall: number, color: Color3, serif: boolean): TextLabel
+		local label = Theme.label(group, "", { title = serif, color = color, alignX = Enum.TextXAlignment.Center })
+		label.Position = UDim2.fromScale(0, y)
+		label.Size = UDim2.fromScale(1, tall)
+		label.TextScaled = true
+		local shade = label:FindFirstChildOfClass("UIShadow")
+		if shade then -- wider and darker than a HUD label's: these words stand on a bright sky
+			shade.BlurRadius = UDim.new(0, 6)
+			shade.Transparency = 0.1
+		end
+		return label
+	end
+	local name = text(0.03, 0.5, Theme.PARCHMENT, true)
+	local sub = text(0.66, 0.31, Theme.TAN_LIGHT, false)
+	local rule = Instance.new("Frame")
+	rule.AnchorPoint = Vector2.new(0.5, 0.5)
+	rule.Position = UDim2.fromScale(0.5, 0.6)
+	rule.Size = UDim2.new(0.3, 0, 0, 1)
+	rule.BackgroundColor3 = Theme.LINE
+	rule.BorderSizePixel = 0
+	local ends = Instance.new("UIGradient")
+	ends.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	ends.Parent = rule
+	rule.Parent = group
+	group.Parent = screen
+	return { screen = screen, group = group, name = name, rule = rule, sub = sub }
+end
 
-function Banners.chapterShows(): boolean
-	return chapterGroup ~= nil and chapterGroup.Visible
+-- False while a card shows, or something that a card would cover or be lost under: the Chronicler's strip, a camera shot.
+function Banners.cardFree(): boolean
+	return not (placeCard and placeCard.group.Visible)
+		and not stripFoot
+		and not Players.LocalPlayer:GetAttribute("Cinematic")
+end
+
+-- Shows a card; the caller has asked cardFree. `quiet`: the name alone, smaller and shorter.
+function Banners.card(title: string, subtitle: string?, quiet: boolean?)
+	local shown = placeCard or buildCard()
+	placeCard = shown
+	local group, view = shown.group, shown.screen.AbsoluteSize
+	Theme.resize(shown.name, math.min(100, view.Y * (if quiet then 0.04 else 0.055)))
+	Theme.resize(shown.sub, math.max(Theme.TEXT_CAPTION, view.Y * 0.024))
+	shown.name.Text, shown.sub.Text = title, subtitle or ""
+	shown.rule.Visible = not quiet
+	local centre: number?, width = nil, 0
+	if Banners.lane then
+		centre, width = Banners.lane(view.X)
+	end
+	-- on a phone in the gap between the map and the menu row, where the quest cards step aside for it
+	group.Position = UDim2.new(if centre then 0 else 0.5, centre or 0, CARD_Y, 0)
+	group.Size = UDim2.new(if centre then 0 else 0.6, width, CARD_TALL, 0)
+	CardsAside.set(Players.LocalPlayer, "chapter", centre ~= nil)
+	group.Visible = true
+	placeToasts()
+	local fadeIn, hold, fadeOut = 0.6, 2.5, 0.8
+	if quiet then
+		fadeIn, hold, fadeOut = 0.3, 0.8, 0.4
+	end
+	TweenService:Create(group, TweenInfo.new(fadeIn, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
+	task.delay(fadeIn + hold, function()
+		TweenService:Create(group, TweenInfo.new(fadeOut, Enum.EasingStyle.Sine), { GroupTransparency = 1 }):Play()
+		task.wait(fadeOut)
+		group.Visible = false
+		CardsAside.set(Players.LocalPlayer, "chapter", false)
+		placeToasts()
+	end)
 end
 
 function Banners.chapter(title: string, subtitle: string)
-	if not chapterGui or not chapterGroup or not chapterHead or not chapterBody then
-		local screen = Theme.screen("ChapterBanner", 16)
-		screen.IgnoreGuiInset = true
-		local group = Instance.new("CanvasGroup")
-		group.BackgroundColor3 = Theme.GLASS
-		group.BorderSizePixel = 0
-		group.AnchorPoint = Vector2.new(0, 0.5)
-		group.Position = UDim2.fromScale(0, 0.3)
-		group.Size = UDim2.fromScale(1, 0.14)
-		group.GroupTransparency = 1
-		group.Visible = false
-		local fade = Instance.new("UIGradient")
-		fade.Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.25, Theme.GLASS_ALPHA),
-			NumberSequenceKeypoint.new(0.75, Theme.GLASS_ALPHA),
-			NumberSequenceKeypoint.new(1, 1),
-		})
-		fade.Parent = group
-		local head = Theme.label(
-			group,
-			"",
-			{ size = 26, title = true, color = Theme.PARCHMENT, alignX = Enum.TextXAlignment.Center }
-		)
-		head.AnchorPoint = Vector2.new(0.5, 0)
-		head.Position = UDim2.fromScale(0.5, 0.08)
-		head.Size = UDim2.fromScale(0.9, 0.55)
-		head.TextScaled = true
-		head.TextStrokeTransparency = 1
-		local body = Theme.label(group, "", { size = 20, color = Theme.TAN_LIGHT, alignX = Enum.TextXAlignment.Center })
-		body.AnchorPoint = Vector2.new(0.5, 0)
-		body.Position = UDim2.fromScale(0.5, 0.64)
-		body.Size = UDim2.fromScale(0.9, 0.28)
-		body.TextScaled = true
-		body.TextStrokeTransparency = 1
-		group.Parent = screen
-		chapterGui, chapterGroup, chapterHead, chapterBody = screen, group, head, body
-	end
-	local group, head, body = chapterGroup :: CanvasGroup, chapterHead :: TextLabel, chapterBody :: TextLabel
-	chapterTicket += 1
-	local ticket = chapterTicket
-	while stripFoot do -- the Chronicler's strip stands in the same place: one after the other
+	while not Banners.cardFree() do -- one after the other
 		task.wait(0.25)
 	end
-	if ticket ~= chapterTicket then
-		return
-	end
-	head.Text = title
-	body.Text = subtitle
-	if onPhone() then
-		local inset = -(chapterGui :: ScreenGui).AbsolutePosition.Y
-		group.Position = UDim2.new(0, 0, 0.07, inset + RIBBON_TOP) -- 0.07: half its height
-		CardsAside.set(Players.LocalPlayer, "chapter", true) -- the quest cards stand there
-	end
-	group.Visible = true
-	placeToasts()
-	TweenService:Create(group, TweenInfo.new(0.6, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
-	task.delay(3.6, function()
-		if ticket ~= chapterTicket then
-			return
-		end
-		local out = TweenService:Create(group, TweenInfo.new(0.8, Enum.EasingStyle.Sine), { GroupTransparency = 1 })
-		out.Completed:Once(function()
-			if ticket == chapterTicket then
-				group.Visible = false
-				CardsAside.set(Players.LocalPlayer, "chapter", false)
-				placeToasts()
-			end
-		end)
-		out:Play()
-	end)
+	Banners.card(title, subtitle)
 end
 
 local function formatCountdown(seconds: number): string
@@ -368,20 +402,26 @@ end
 
 -- Toast for a weather that is active now or has just begun.
 local function announceWeather(id: string)
+	if Players.LocalPlayer:GetAttribute("FirstArrival") then -- the arrival sky is shown clear (Ambience)
+		return
+	end
 	local info = WorldClock.WEATHER[id]
 	local mutation = mutationFor(id)
 	local body = if mutation then `Forge now: {math.round(mutation.chance * 100)}% {mutation.id}` else nil
 	if info and info.rare then
-		Banners.toast(string.upper(info.name), body, Theme.GOLD, true)
+		Banners.toast(string.upper(info.name), body, Theme.GOLD, true, 30)
 	else
-		Banners.toast(weatherName(id), body, if mutation then mutation.color else nil)
+		Banners.toast(weatherName(id), body, if mutation then mutation.color else nil, nil, 30)
 	end
 end
 
 local function announceNight()
+	if Players.LocalPlayer:GetAttribute("FirstArrival") then -- the sky is held at the arrival hour (Ambience)
+		return
+	end
 	local mutation = mutationFor("Night")
 	local body = if mutation then `{string.lower(mutation.id)} forges may carry a mutation` else nil
-	Banners.toast("Night falls", body, Theme.PARCHMENT)
+	Banners.toast("Night falls", body, Theme.PARCHMENT, nil, 30)
 end
 
 local started = false
@@ -401,8 +441,8 @@ function Banners.start()
 	end
 	started = true
 	local startedAt = os.clock()
-	local function quiet(): boolean
-		return os.clock() - startedAt < QUIET_SECONDS
+	local function quiet(): boolean -- announceNow tells what came under the title screen
+		return not Players.LocalPlayer:GetAttribute("IntroDone") or os.clock() - startedAt < QUIET_SECONDS
 	end
 
 	buildChip()
@@ -421,21 +461,34 @@ function Banners.start()
 		announceWeather(id)
 	end)
 
+	local coming: { [string]: boolean } = {} -- the weathers whose notice waits, so that each waits once
 	workspace:GetAttributeChangedSignal("NextWeather"):Connect(function()
 		local id = workspace:GetAttribute("NextWeather")
 		local info = if type(id) == "string" then WorldClock.WEATHER[id] else nil
-		if not info or not info.rare or quiet() then
+		if not info or not info.rare or coming[id] or os.clock() - startedAt < QUIET_SECONDS then
 			return
 		end
+		coming[id] = true
 		task.defer(function() -- NextWeatherAt may be written just after NextWeather
+			while held() do -- the time left is told when the toast shows
+				task.wait(0.5)
+			end
+			coming[id] = nil
+			if workspace:GetAttribute("NextWeather") ~= id then -- it has begun meanwhile, and that has its own toast
+				return
+			end
 			local at = workspace:GetAttribute("NextWeatherAt")
 			local left = if type(at) == "number" then formatCountdown(at - workspace:GetServerTimeNow()) else "soon"
-			Banners.toast(`A {info.name} is coming`, `in {left}`, Theme.GOLD, true)
+			Banners.toast(`A {info.name} is coming`, `in {left}`, Theme.GOLD, true, 10)
 		end)
 	end)
 
 	-- Once the intro ends, say what the world is like right now (once).
 	local player = Players.LocalPlayer
+	local lineUp = false
+	player:GetAttributeChangedSignal("ProseUp"):Connect(function() -- first up, then down
+		narrated, lineUp = lineUp, true
+	end)
 	local function announceNow()
 		local cycleStart = workspace:GetAttribute("CycleStart")
 		if type(cycleStart) == "number" then
@@ -509,7 +562,12 @@ function Banners.start()
 		else
 			nextLabel.Text = ""
 		end
-		nextLabel.Visible = nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
+		-- the sky is held at the arrival hour on a first arrival (Ambience), so no other hour is shown beside it
+		local told = player:GetAttribute("FirstArrival") ~= true
+		if chip then
+			chip.Visible = told
+		end
+		nextLabel.Visible = told and nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
 	end)
 end
 

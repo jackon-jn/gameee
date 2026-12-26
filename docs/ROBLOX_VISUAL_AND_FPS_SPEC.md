@@ -90,7 +90,7 @@ What the work showed, for the next cut:
 
 ## Culling
 
-God-rays and valley mist are switched on only within 350 studs (`CULL_DISTANCE`) of the camera, checked twice a second by client `Rays`. Beyond that they cost nothing.
+God-rays and valley mist are switched on only within 350 studs (`CULL_DISTANCE`) of the camera, checked twice a second by client `Rays`. Beyond that they cost nothing. The nearest god-rays come first while the beam budget lasts (`EffectBudget.godRays`), and a phone runs only the nearest box of mist.
 
 ## Quality tiers
 

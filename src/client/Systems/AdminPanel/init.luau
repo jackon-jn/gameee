@@ -372,6 +372,7 @@ local function build(gui: ScreenGui)
 	open.Size = UDim2.fromOffset(ROW, ROW)
 
 	local panel = Theme.panel(gui, "Panel")
+	panel.BackgroundTransparency = 0 -- the quest card under it must not shine through the header
 	panel.Active = true -- a click on it is not a blow
 	panel.AnchorPoint = Vector2.new(0, 0.5)
 	panel.Visible = false

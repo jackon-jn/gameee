@@ -9,7 +9,7 @@ LightingPresetConfig.GOLDEN_FROM = 16.2 -- the full golden look holds between th
 LightingPresetConfig.GOLDEN_TO = 17.2
 
 -- Meadow Gold (owner's sword-surf reference, 2026-12-21, "Mix" rule): a warm low sun over honey-cream haze that
--- fades to a peach horizon, beige shade with a breath of lilac, and big lit cream cumulus over a blue sky. The hub and the
+-- fades to a peach horizon, cool violet-blue shade against it, and big lit cream cumulus over a blue sky. The hub and the
 -- open land use it; lairs, far landmarks and the night keep their own dark moods (Ambience/Moods, Kingdoms).
 LightingPresetConfig.GOLDEN = {
 	atmosphere = {
@@ -22,8 +22,9 @@ LightingPresetConfig.GOLDEN = {
 	lighting = {
 		brightness = 2.8,
 		exposure = 0.1,
-		ambient = Color3.fromRGB(116, 105, 114), -- beige-lilac shade, a step cooler than the sun: soft, never black or muddy
-		outdoor = Color3.fromRGB(166, 151, 160),
+		-- violet-blue shade, as light as the beige it replaced (2026-12-27); the warm tint below takes part of the blue back
+		ambient = Color3.fromRGB(100, 104, 134),
+		outdoor = Color3.fromRGB(146, 150, 188),
 	},
 	grade = {
 		contrast = 0.1,
@@ -31,8 +32,8 @@ LightingPresetConfig.GOLDEN = {
 		tint = Color3.fromRGB(255, 240, 216),
 	},
 	sunRays = { intensity = 0.2 },
-	-- warm cloud over most of the sky, so the top of the picture is warm too; patches of blue stay
-	sky = { cover = 0.78, cloudDensity = 0.55, cloudColor = Color3.fromRGB(235, 238, 235), motes = 26 },
+	-- warm cloud over two thirds of the sky; the blue between is what the warm light plays against
+	sky = { cover = 0.65, cloudDensity = 0.55, cloudColor = Color3.fromRGB(235, 238, 235), motes = 26 },
 }
 
 -- The royal capital's own looks (keys of Ambience/Palettes.Look), blended over the world's by Moods.capital. Dawn, the
@@ -80,7 +81,7 @@ LightingPresetConfig.CAPITAL = {
 		ambient = Color3.fromRGB(104, 114, 134),
 		outdoor = Color3.fromRGB(124, 136, 158),
 	},
-	-- Rainy dusk (lantern towns, rain, about 17.8 to 19): colder and bluer than the day's rain, so the warm amber lamps
+	-- Wet dusk (lantern towns, about 17.8 to 19): colder and bluer than the day's rain, so the warm amber lamps
 	-- are the brightest thing on the street. The lamps themselves are not touched.
 	dusk = {
 		brightness = 0.9,
@@ -98,6 +99,24 @@ LightingPresetConfig.CAPITAL = {
 		outdoor = Color3.fromRGB(128, 142, 172),
 	},
 }
+
+-- A thunderstorm over a lantern town at night, on top of CAPITAL.night: a step darker sky, haze and light. The lamps, the
+-- ambient floor and the exposure stay the rainy night's, so the street stays readable between the bolts.
+LightingPresetConfig.STORM_TOWN_NIGHT = {
+	brightness = 0.75,
+	cloudColor = Color3.fromRGB(48, 57, 82),
+	atmoColor = Color3.fromRGB(49, 59, 88),
+	decay = Color3.fromRGB(35, 44, 71),
+	tint = Color3.fromRGB(205, 213, 234),
+}
+
+-- How much of a town's own look the weather leaves. Fog, snow and starfall (`other`) and a storm by day look the same in
+-- town as outside. While the night floor holds (`night` is nightFloorShare, so dusk and dawn count) a storm keeps the
+-- town's look: the open land's lifted wet night is lighter than the lantern night, so a storm that dropped the town's
+-- look came out lighter than its rain.
+function LightingPresetConfig.townCalm(night: number, storm: number, other: number): number
+	return math.max(0, 1 - storm * (1 - night) - other)
+end
 
 -- Eclipse (client look only; Ambience eases to it while workspace attribute `Eclipse` is up): a deep red sky, a black sun
 -- ringed in thin red, orange-red light on the ground. Measured from the reference clip: sky about (82, 0, 3), grass in the

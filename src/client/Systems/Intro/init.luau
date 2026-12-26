@@ -72,7 +72,8 @@ local function showHint()
 		text.TextSize = if touch then 14 else 16
 		local up = CombatUIConfig.lineTop(touch)
 		panel.Position = UDim2.new(0.5, 0, 1, -up)
-		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(420, 32)
+		-- 260: wide enough for the words, and clear of the Bag button in a small window (872 px).
+		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(260, 32)
 		local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
 		if touch and centre then
 			panel.Position = UDim2.new(0, centre, 1, -up)

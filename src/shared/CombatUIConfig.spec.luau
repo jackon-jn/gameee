@@ -29,6 +29,10 @@ return function()
 				local last = CombatUIConfig.arc(i - 1, big)
 				local apart = math.sqrt((at.right - last.right) ^ 2 + (at.bottom - last.bottom) ^ 2)
 				assert(apart - size >= 8, `skills {i - 1} and {i} are under 8 px apart`)
+				assert(
+					math.abs(at.right - last.right) >= size or math.abs(at.bottom - last.bottom) >= size,
+					`the boxes of skills {i - 1} and {i} overlap`
+				)
 			end
 		end
 	end
@@ -37,10 +41,87 @@ return function()
 	assert(CombatUIConfig.HOTBAR.tool < CombatUIConfig.HOTBAR.slot, "the tool bar is the smaller one on a PC")
 	assert(CombatUIConfig.METRES_PER_STUD == 0.28, "metres per stud")
 	local bar = CombatUIConfig.HOTBAR
-	for _, width in { 667, 724, 812, 874 } do
-		assert(CombatUIConfig.touchSlot(width) == bar.touchSlot, `a {width} px phone keeps full-size touch slots`)
+	assert(bar.touchSlot >= 44, "a hotbar slot is a full touch target")
+	for _, width in { 667, 749, 844, 872, 932, 1280 } do
+		local slot, across = CombatUIConfig.touchSlot(width)
+		assert(slot == bar.touchSlot and across == bar.slots, `a {width} px phone keeps one row of full-size slots`)
+		-- slid left of the arc, the row is still on the screen
+		local wide = across * slot + (across - 1) * bar.gap
+		assert(wide <= width - CombatUIConfig.touchReach(false) - bar.gap, `the tool bar reaches the arc at {width}`)
 	end
-	assert(CombatUIConfig.touchSlot(300) == 28, "touch slots never shrink under 28 px")
+	local slot, across = CombatUIConfig.touchSlot(480)
+	assert(slot >= 44 and across == 3, "a narrow window takes a second row, not smaller slots")
+	local docked, columns = CombatUIConfig.barFit(300, bar.slot)
+	assert(columns == 3, "a bar docked in 300 px takes a second row, not slots too small to touch")
+	assert(columns * docked + (columns - 1) * bar.gap <= 300, "the docked bar runs out of its room")
+	-- The beacon's ring, arrow and words, whichever way its spot is, touch no skill, potion or Tools button, nor the box
+	-- round the character, nor the quest card's strip.
+	local beacon = CombatUIConfig.BEACON
+	for _, view in { Vector2.new(667, 375), Vector2.new(749, 388), Vector2.new(844, 390), Vector2.new(932, 430) } do
+		local middle = view / 2
+		local taken: { [string]: { Vector2 } } = { -- the low and the high corner of each
+			["the character"] = { middle - beacon.clear, middle + beacon.clear },
+			["the quest card"] = { Vector2.zero, Vector2.new(view.X, beacon.card) },
+			["Tools and the potions"] = {
+				Vector2.new(middle.X - 1.5 * size - bar.gap, view.Y - bar.touchBottom - size),
+				Vector2.new(middle.X + 1.5 * size + bar.gap, view.Y - bar.touchBottom),
+			},
+		}
+		for i = 1, 4 do
+			local at = CombatUIConfig.arc(i, false)
+			local centre = Vector2.new(view.X - at.right, view.Y - at.bottom)
+			taken[`skill {i}`] = { centre - Vector2.one * size / 2, centre + Vector2.one * size / 2 }
+		end
+		-- "1234 m" is 27 px to each side: alone, then with a short and with the longest note under it
+		for _, note in { 0, 60, 90 } do
+			local noteHalf = if note > 0 then note else nil
+			local function clear(from: Vector2, off: boolean, right: boolean, what: string)
+				local spot, noted = CombatUIConfig.beaconSpot(view, from, off, 27, noteHalf, right)
+				assert(noted == (noteHalf ~= nil and view.Y >= 390), `the note, {what}, at {view}`) -- under 390 it has no room
+				local at = middle + spot
+				local words = if noted then Vector2.new(note, beacon.note) else Vector2.new(27, beacon.foot)
+				local arrow = at + from.Unit * 30 -- as BeaconMark draws it, 18 px
+				local pieces = {
+					{ at - Vector2.one * beacon.ring, at + Vector2.one * beacon.ring },
+					{ arrow - Vector2.one * 9, arrow + Vector2.one * 9 },
+					{ at + Vector2.new(-words.X, beacon.ring), at + words },
+				}
+				for name, box in taken do
+					for i, piece in pieces do
+						local over = piece[1]:Max(box[1])
+						local to = piece[2]:Min(box[2])
+						assert(over.X >= to.X or over.Y >= to.Y, `beacon piece {i} is on {name}, {what}, at {view}`)
+					end
+				end
+				assert(at.X - words.X >= 0, `the beacon's words leave the screen, {what}, at {view}`)
+			end
+			for degrees = 0, 355, 5 do
+				local way = Vector2.new(math.cos(math.rad(degrees)), math.sin(math.rad(degrees)))
+				for _, right in { false, true } do
+					clear(view * beacon.oval * way, true, right, `spot out of sight, {degrees} degrees, right {right}`)
+				end
+			end
+			clear(Vector2.new(0, 60), false, false, "spot low in sight, behind the potions")
+		end
+		local function side(x: number, right: boolean): boolean
+			return (CombatUIConfig.beaconSpot(view, Vector2.new(x, -60), true, 27, nil, right)).X > 0
+		end
+		assert(not side(-3, false) and not side(3, false), "it jumps sides on a straight run")
+		assert(side(61, false) and not side(59, false), "it goes right for a spot well to the right")
+		for x = 31, 60 do
+			assert(side(x, true) and not side(x, false), `it does not keep its side at {x} px`)
+		end
+		assert(not side(29, true), "it stays right for a spot straight ahead")
+		local inSight = Vector2.new(10, -40)
+		local spot, noted = CombatUIConfig.beaconSpot(view, inSight, false, 27, 90, false)
+		assert(spot == inSight and noted, "a spot in sight has its marker and its note on it")
+	end
+	local tablet = Vector2.new(1024, 768)
+	local low = tablet * beacon.oval * Vector2.yAxis
+	local under, noteUnder = CombatUIConfig.beaconSpot(tablet, low, true, 27, 90, false)
+	assert(under == low and noteUnder, "a tablet has room under the character, for the note too")
+	-- the arc's top stays under the 58 px top bar on the lowest phone
+	assert(CombatUIConfig.arc(4, false).bottom + size / 2 <= 375 - 58, "the arc runs into the top bar")
 	local full = CombatUIConfig.bottomRow(1280)
 	assert(full.scale == 1, "the hotbar is full size at 1280 px")
 	assert(full.half * 2 == bar.slots * (bar.slot + bar.gap) - bar.gap, "half the hotbar's width")
