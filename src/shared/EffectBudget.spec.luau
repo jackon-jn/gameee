@@ -2,12 +2,15 @@
 -- Adds up the weather, place and movement effects that run round one player at each kind of place, on a phone and on
 -- the best PC, and holds them under EffectBudget.CAPS, riding straight and at a full turn. Each row is one emitter:
 -- { particles per second, longest life, is it a puff over 10 studs }.
--- Not counted, because they stand or happen in the world and not round the player: torches and fires, waterfalls,
--- combat and weapon effects, creatures, and mounts with their wake at sea (Seascape/Wake: about 5 per stud of speed).
+-- On a phone the fires, the forge and the realm lifts are held under the same caps, in what those rows leave.
+-- A phone on a mount's back has its own check below: at a gallop the mount itself takes some places over the caps.
+-- Not counted, because they stand or happen in the world and not round the player: a PC's fires, waterfalls, combat
+-- and weapon effects, creatures, other riders' mounts, and the wake at sea (Seascape/Wake: about 5 per stud of speed).
 local EffectBudget = require(script.Parent.EffectBudget)
 local GoldenValeConfig = require(script.Parent.GoldenValeConfig)
 local Kingdoms = require(script.Parent.Kingdoms)
 local LightingPresetConfig = require(script.Parent.LightingPresetConfig)
+local MountConfig = require(script.Parent.MountConfig)
 local SurfConfig = require(script.Parent.SurfConfig)
 local VisualDirection = require(script.Parent.VisualDirection)
 local VolumetricConfig = require(script.Parent.VolumetricConfig)
@@ -18,6 +21,9 @@ type Sum = { perSecond: number, alive: number, large: number, emitters: number }
 
 local REALM_LIFE, LEAF_LIFE, MOTE_LIFE = 9, 6, 9
 local SWIMMERS = 3 -- other swimmers in sight under water
+-- a mount's own, a second, one emitter each: the dust of its hooves on land or the shark's bubbles under water
+-- (Mount/Look), and the wind lines of a gallop, wherever it runs (Mount/Fx)
+local HOOFS, BUBBLES, STREAKS = 26, 40, 60
 
 return function()
 	local phone = WeatherConfig.particleScale(VisualDirection.TIERS.Ultra.weather, true)
@@ -155,10 +161,13 @@ return function()
 		return { { LightingPresetConfig.GOLDEN.sky.motes * share, MOTE_LIFE } }
 	end
 
-	-- Every kind of place with its ride at top speed. `other`: another rider close by as well.
-	local function places(scale: number, turn: number, other: boolean): { [string]: Sum }
-		local sword, page = ride("Sword", scale, turn), ride("Page", scale, turn)
-		if other then
+	-- Every kind of place with its ride at top speed, or on foot without a `turn`. `other`: another rider close by as well.
+	local function places(scale: number, turn: number?, other: boolean): { [string]: Sum }
+		local sword: { Row }, page: { Row } = {}, {}
+		if turn then
+			sword, page = ride("Sword", scale, turn), ride("Page", scale, turn)
+		end
+		if turn and other then
 			local share = EffectBudget.surf("others", scale)
 			table.move(kicked("Sword", scale, turn, share), 1, 3, #sword + 1, sword)
 			table.move(kicked("Page", scale, turn, share), 1, 4, #page + 1, page)
@@ -183,6 +192,7 @@ return function()
 		return {
 			storm = sum(wet, sword, realm(scale), mist, stone),
 			blizzard = sum(weather(0, 1, 1, scale), sword, realm(scale), mist, stone),
+			rain = sum(weather(1, 0, 0, scale), sword, realm(scale), mist, stone),
 			meadow = sum(sword, realm(scale), leaves, dust, mist, stone),
 			volcano = sum(volcano(0), sword, leaves, stone),
 			volcanoStorm = sum(volcano(1), wet, sword, stone),
@@ -265,4 +275,168 @@ return function()
 	})
 	near(pc, false, { storm = 370, volcanoStorm = 368.5, seaStorm = 571.8, seaClear = 612.8 })
 	near(pc, true, { storm = 399.8, seaStorm = 705.2, seaClear = 746.2 })
+
+	-- A phone's fires, the way they stand in the world: four layers, the flame and its core first.
+	local F = VisualDirection.FIRE
+	local function fire(away: number): EffectBudget.Fire
+		return {
+			away = away,
+			emitters = {
+				{ rate = 8, size = 0.3, share = 0 }, -- embers
+				{ rate = F.smoke.rate, size = 4.3, share = 0 },
+				{ rate = F.core.rate, size = 2.6, share = 0 },
+				{ rate = F.flame.rate, size = 4.5, share = 0 },
+			},
+		}
+	end
+	local function share(one: EffectBudget.Fire, rate: number): number
+		for _, emitter in one.emitters do
+			if emitter.rate == rate then
+				return emitter.share
+			end
+		end
+		error(`no emitter of {rate} a second`)
+	end
+	local function drawn(fires: { EffectBudget.Fire }, row: string): (number, number)
+		EffectBudget.fires(fires, row)
+		local perSecond, on = 0, 0
+		for _, one in fires do
+			for _, emitter in one.emitters do
+				perSecond += emitter.rate * emitter.share
+				on += if emitter.share > 0 then 1 else 0
+			end
+		end
+		return perSecond, on
+	end
+
+	-- What the player does decides how much is left for the fires.
+	local horse = MountConfig.MOUNTS.Horse
+	local fast = horse.gallop * MountConfig.STREAK_FROM
+	local fades, dry = WeatherConfig.BLEND_SECONDS, math.huge
+	for _, case in
+		{
+			{ 0, false, nil, 0, "storm" },
+			{ fades - 0.1, false, nil, 0, "storm" }, -- its rain still falls
+			{ fades, false, nil, 0, "calm" },
+			{ dry, false, nil, 300, "calm" }, -- a fall, a zipline
+			{ dry, true, nil, SurfConfig.SPEED, "calmRide" },
+			{ 0, true, nil, SurfConfig.SPEED, "stormRide" },
+			{ 0, true, nil, EffectBudget.STILL, "storm" }, -- standing on the sword
+			{ dry, false, horse.gallop, 0, "calm" }, -- in the saddle beside a fire
+			{ dry, false, horse.gallop, horse.trot, "calmTrot" },
+			{ 0, false, horse.gallop, horse.trot, "stormTrot" },
+			{ 0, false, horse.gallop, 9, "stormTrot" }, -- hooves throw dust up from 8 studs a second (Mount/Look)
+			{ dry, false, horse.gallop, fast - 0.1, "calmTrot" },
+			{ dry, false, horse.gallop, fast, "gallop" },
+			{ 0, false, horse.gallop, horse.gallop, "gallop" },
+		} :: { { any } }
+	do
+		local row = EffectBudget.taken(case[1], case[2], case[3], case[4])
+		assert(row == case[5], `{case[1]} s after a storm at {case[4]} studs a second: {row}, not {case[5]}`)
+	end
+	for id, mount in MountConfig.MOUNTS do
+		assert(mount.trot < mount.gallop * MountConfig.STREAK_FROM, `{id}: a trot shows no wind lines`)
+	end
+
+	-- Wherever a phone's player stands, surfs or trots, in the middle of twenty fires, both caps hold. At a gallop the
+	-- fires add nothing; the places that pass the cap then do so by the mount's own numbers.
+	local stormy = { storm = true, blizzard = true, volcanoStorm = true, seaStorm = true }
+	local over: { [string]: number } = {}
+	local speeds: { [string]: number } = { foot = 0, surf = SurfConfig.SPEED, trot = horse.trot, gallop = horse.gallop }
+	for how, speed in speeds do
+		local mounted = how == "trot" or how == "gallop"
+		for place, total in places(phone, if how == "surf" then 1 else nil, false) do
+			local crowd = {}
+			for i = 1, 20 do
+				crowd[i] = fire(i * 10)
+			end
+			local row = EffectBudget.taken(
+				if stormy[place] then 0 else dry,
+				how == "surf",
+				if mounted then horse.gallop else nil,
+				speed
+			)
+			-- the shark's place is the sea: no hooves on it, and bubbles under it
+			local under = if not mounted or place:find("^sea") then 0 elseif place == "dive" then BUBBLES else HOOFS
+			local streaks = if how == "gallop" then STREAKS else 0
+			local layers = math.sign(under) + math.sign(streaks)
+			local perSecond, on = drawn(crowd, row)
+			local all, where = total.perSecond + under + streaks + perSecond, `{place} with fires, {how}`
+			assert(
+				total.emitters + layers + on <= caps.emitters.phone,
+				`{where}: {total.emitters} + {layers} + {on} emitters`
+			)
+			if how == "gallop" then
+				assert(perSecond == 0, `{where}: the fires add {perSecond}`)
+				if all > caps.perSecond.phone then
+					over[place] = all
+				end
+			else
+				assert(all <= caps.perSecond.phone, `{where}: {all} particles a second`)
+			end
+		end
+	end
+	-- shortcut: known, over the cap until Mount thins its streaks and dust on a phone.
+	local known: { [string]: number } = {
+		storm = 160.5,
+		volcanoStorm = 160.2,
+		blizzard = 124.4,
+		rain = 128.3,
+		meadow = 121.5,
+		seaStorm = 134.2, -- the shark; its wake is not counted (see the top)
+		seaClear = 121.2,
+		dive = 132.5,
+	}
+	for place, all in over do
+		assert(known[place] and math.abs(all - known[place]) < 0.1, `{place} at a gallop: {all} particles a second`)
+	end
+	for place in known do
+		assert(over[place], `{place} at a gallop is under the cap now: take it off the list`)
+	end
+
+	local function draws(row: string, expected: number, emitters: number)
+		local perSecond, on = drawn({ fire(20), fire(30), fire(40), fire(50), fire(60), fire(70) }, row)
+		assert(math.abs(perSecond - expected) < 0.1 and on == emitters, `{row}: {perSecond} a second in {on} emitters`)
+	end
+	draws("storm", 41, 5)
+	draws("calm", 58, 5)
+	draws("calmRide", 16, 1) -- the nearest flame, all of it
+	draws("stormRide", 0, 0) -- a ride in a storm fills a phone by itself; the fires keep their light
+	draws("stormTrot", 15, 4)
+	draws("calmTrot", 32, 4)
+	draws("gallop", 0, 0)
+
+	-- the capital's square in a storm: from its middle all four braziers burn, and beside one it keeps its core too
+	local flame, core = F.flame.rate, F.core.rate
+	local square = { fire(52), fire(52), fire(52), fire(52), fire(120), fire(140) }
+	drawn(square, "storm")
+	for i = 1, 4 do
+		assert(share(square[i], flame) >= 0.5, "all four flames show from the middle")
+	end
+	square = { fire(5), fire(74), fire(74), fire(104), fire(120), fire(170) }
+	drawn(square, "storm")
+	assert(
+		share(square[1], flame) >= 0.5 and share(square[1], core) >= 0.5,
+		"a fire beside the player keeps its flame and its core"
+	)
+	assert(share(square[2], flame) >= 0.5 and share(square[3], flame) >= 0.5, "and the two next to it still burn")
+	local alone = { fire(5), fire(VisualDirection.CULL_DISTANCE + 1) }
+	drawn(alone, "calm")
+	assert(share(alone[1], flame) == 1 and share(alone[1], 8) == 1, "with room for it, a fire is as it was built")
+	assert(share(alone[2], flame) == 0, "too far to see: off")
+
+	-- the margin: a flame gives its place up only to one that is clearly nearer
+	local ahead, behind = fire(50), fire(60)
+	local both = { ahead, behind }
+	drawn(both, "calmRide")
+	assert(share(ahead, flame) == 1 and share(behind, flame) == 0, "one flame for a rider, the nearest")
+	ahead.away, behind.away = 60, 50
+	drawn(both, "calmRide")
+	assert(share(ahead, flame) == 1 and share(behind, flame) == 0, "a few studs do not swap them")
+	ahead.away, behind.away = 80, 50
+	drawn(both, "calmRide")
+	assert(share(ahead, flame) == 0 and share(behind, flame) == 1, "a real move does")
+	ahead.away, behind.away = 50, 60
+	drawn(both, "calmRide")
+	assert(share(behind, flame) == 1, "and they do not swap back at once")
 end

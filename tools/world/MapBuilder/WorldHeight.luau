@@ -149,9 +149,11 @@ return function(Kit: any): any
 	end
 
 	local circuit = prep(W.GOLEM.circuit, true)
-	local roads: { { poly: Poly, w: number, cum: { number }, ys: { number }, ds: number } } = {}
+	local roads: { { poly: Poly, w: number, calm: number, cum: { number }, ys: { number }, ds: number } } = {}
 	for _, road in W.ROADS do
-		table.insert(roads, { poly = prep(road.points, false), w = road.width, cum = {}, ys = {}, ds = 1 })
+		local row =
+			{ poly = prep(road.points, false), w = road.width, calm = road.calm or 320, cum = {}, ys = {}, ds = 1 }
+		table.insert(roads, row)
 	end
 	local channels: { { poly: Poly, w: number } } = {}
 	for _, list in { W.RIVERS, W.LAVA_RIVERS } do
@@ -165,8 +167,8 @@ return function(Kit: any): any
 		local k = 1
 		for _, road in roads do
 			local half = road.w / 2
-			local d = nearPoly(road.poly, x, z, half + 320)
-			k = math.min(k, smooth(half + 40, half + 320, d))
+			local d = nearPoly(road.poly, x, z, half + road.calm)
+			k = math.min(k, smooth(half + 40, half + road.calm, d))
 		end
 		k = math.min(k, smooth(60, 320, (nearPoly(circuit, x, z, 320))))
 		for _, ch in channels do
