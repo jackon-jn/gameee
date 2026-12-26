@@ -24,13 +24,14 @@ end
 
 -- A clear frame over the screen above the hotbar; on touch it can also stay clear of the skill cluster at both sides.
 function Reel.safeArea(parent: Instance, clearSides: boolean): Frame
-	local bar, sizes = CombatUIConfig.HOTBAR, CombatUIConfig.SIZES
+	local bar = CombatUIConfig.HOTBAR
 	local touch = Reel.isTouch()
 	local bottom = (if touch then bar.touchBottom + bar.touchSlot else bar.bottom + bar.slot) + bar.gap
+	local size = (parent :: ScreenGui).AbsoluteSize
+	local big = math.min(size.X, size.Y) > 500 -- the large jump button, so a wider skill arc (CombatHud)
 	local side = 0
 	if clearSides then
-		local cluster = sizes.attack / 2 - CombatUIConfig.OFFSETS.Ability1.x + sizes.ability / 2
-		side = if touch then math.ceil(8 + cluster * CombatUIConfig.SCALE.touch + 5) else 16
+		side = if touch then CombatUIConfig.touchReach(big) + 5 else 16
 	end
 	local area = Instance.new("Frame")
 	area.Name = "Safe"
@@ -74,7 +75,7 @@ function Reel.meter(alpha: number?)
 		back.AnchorPoint = Vector2.new(0.5, 1)
 		back.Position = UDim2.new(0.5, 0, 1, -Reel.VITALS)
 		back.Size = UDim2.fromOffset(160, 10)
-		Theme.stroke(back)
+		Theme.stroke(back, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 		meterGui, meterFill = gui, box(back, Theme.GOLD, 0)
 		local upTo = 1
 		for _, cast in FishingConfig.CASTS do -- best first: the zones at the top of the meter
@@ -102,7 +103,6 @@ function Reel.rating(bobber: BasePart, id: string)
 		{ size = 24, title = true, color = RATING_COLORS[id], alignX = Enum.TextXAlignment.Center }
 	)
 	word.Size = UDim2.fromScale(1, 1)
-	word.TextStrokeTransparency = 0.2
 	board.Parent = bobber
 	task.delay(1, board.Destroy, board)
 end
@@ -143,7 +143,6 @@ function Reel.bite(bobber: BasePart?)
 	local mark =
 		Theme.label(board, "!", { size = 48, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })
 	mark.Size = UDim2.fromScale(1, 1)
-	mark.TextStrokeTransparency = 0
 	board.Parent = bobber
 	bang = board
 end
@@ -184,7 +183,7 @@ function Reel.show(rarity: string)
 	track.AnchorPoint = Vector2.new(0.5, 0)
 	track.Position = UDim2.fromScale(0.5, 0)
 	track.Size = UDim2.new(0, width, 1, -36)
-	Theme.stroke(track, Theme.GOLD, 1, 0.25)
+	Theme.stroke(track, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	playerBar = box(track, Theme.GOLD, 0.1)
 	playerBar.AnchorPoint = Vector2.new(0, 1)
 	marker = box(track, Theme.PARCHMENT, 0)
@@ -205,7 +204,6 @@ function Reel.show(rarity: string)
 	hint.AnchorPoint = Vector2.new(0, 1)
 	hint.Position = UDim2.fromScale(0, 1)
 	hint.Size = UDim2.new(1, 0, 0, 32)
-	hint.TextStrokeTransparency = 0.2
 end
 
 -- 0 is the bottom of the track.

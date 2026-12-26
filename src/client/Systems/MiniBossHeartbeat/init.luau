@@ -64,12 +64,7 @@ local function build()
 		audio.PlaybackSpeed = 0.45
 		audio.Volume = 0
 		audio.Parent = screen
-		local out = Instance.new("AudioDeviceOutput")
-		out.Parent = screen
-		local wire = Instance.new("Wire")
-		wire.SourceInstance = audio
-		wire.TargetInstance = out
-		wire.Parent = screen
+		Sounds.wire(audio)
 		sound = audio
 	end
 end

@@ -7,6 +7,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AdminCommands = require(ReplicatedStorage.Shared.AdminCommands)
+local BodyConfig = require(ReplicatedStorage.Shared.BodyConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local ManaConfig = require(ReplicatedStorage.Shared.Mana)
 local Realms = require(ReplicatedStorage.Shared.Realms)
@@ -20,6 +21,7 @@ local RoamingMiniBoss = require(Systems.RoamingMiniBoss)
 local WeaponLab = require(Systems.WeaponLab)
 local WorldClock = require(Systems.WorldClock)
 local WorldEvent = require(Systems.WorldEvent)
+local Eclipse = require(Systems.WorldEvent.Eclipse)
 
 type Args = { [string]: any }
 type Run = (player: Player, args: Args) -> (boolean, string)
@@ -106,7 +108,12 @@ end
 -- Next to `root`, or right where it is when a wall or a drop is beside it.
 local function beside(root: BasePart): Vector3
 	local side = root.CFrame.RightVector * BESIDE
-	if workspace:Raycast(root.Position, side, solid()) or not groundBelow(root.Position + side) then
+	local ground = groundBelow(root.Position + side)
+	if
+		not ground
+		or root.Position.Y - ground.Y > BodyConfig.LARGE_DROP
+		or workspace:Raycast(root.Position, side, solid())
+	then
 		return root.Position
 	end
 	return root.Position + side
@@ -260,7 +267,7 @@ local Commands: { [string]: Run } = {
 		return WorldClock.forceWeather(args.id), `Weather {args.id}`
 	end,
 	eclipse = function(_player: Player, args: Args): (boolean, string)
-		WorldClock.forceEclipse(args.on)
+		Eclipse.force(args.on)
 		return true, `Eclipse {if args.on then "on" else "off"}`
 	end,
 	boss = function(_player: Player, args: Args): (boolean, string)

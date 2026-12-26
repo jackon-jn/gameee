@@ -407,11 +407,13 @@ Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Sto
 | 9112766543 | Crowd Outdoor 3 (SFX) | ProSoundEffects | market crowd |
 | 9116970949 | Morning Forest Birds 6 (SFX) | ProSoundEffects | birds by day |
 | 9112764891 | Crickets Night 3 (SFX) | ProSoundEffects | crickets by night |
-| 9112794090 | Heavy Rain 4 (SFX) | ProSoundEffects | rain |
+| 9112794090 | Heavy Rain 4 (SFX) | ProSoundEffects | the rain of a storm |
 | 9113447191 | Blacksmith Anvil Hammer Hits 13 (SFX) | ProSoundEffects | forges |
 | 9120606601 | Water Stream 3 (SFX) | ProSoundEffects | streams |
 | 9125394114 | Big Surf Ocean Wave Impact Some Foam Sizzle  (SFX) | ProSoundEffects | the coast |
 | 9116496581 | Medium Size Waterfall 2 (SFX) | ProSoundEffects | waterfalls |
 | 9114625552 | Gods Wind Spooky Eerie 3 (SFX) | ProSoundEffects | the wind bed of Noctis |
-| 9113203961 | Attic Wind Whistley Cold Hollow 2 (SFX) | ProSoundEffects | wind over the snow ground |
-
+| 9113203961 | Attic Wind Whistley Cold Hollow 2 (SFX) | ProSoundEffects | wind over the snow ground and in Snow weather |
+| 9112852671 | Rain Continuous Drizzle 2 (SFX) | ProSoundEffects | light rain |
+| 9113286969 | Barstow Wind Light Blustery Low Howl 2 (SFX) | ProSoundEffects | blizzard (a storm over snow) |
+| 9120930651 | Wood Movement Slow 1 (SFX) | ProSoundEffects | windmills |

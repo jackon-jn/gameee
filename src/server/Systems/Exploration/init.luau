@@ -1,6 +1,7 @@
 --!strict
--- Exploration (server): Memory Shards, the ink-stain a death spills, and the shard leaderboards (docs/MVP-SPEC.md,
--- "Chronicle"). Saved key "Exploration" = { shards, ink = { x, y, z, n }? }. Clients send nothing; they only draw.
+-- Exploration (server): Memory Shards, the ink-stain a death spills, the story ranking (./Story) and the leaderboards
+-- of both (docs/MVP-SPEC.md, "Chronicle"). Saved key "Exploration" = { shards, story, ink = { x, y, z, n }? }. Clients
+-- send nothing; they only draw.
 local CollectionService = game:GetService("CollectionService")
 local DataStoreService = game:GetService("DataStoreService")
 local Players = game:GetService("Players")
@@ -8,11 +9,13 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
+local Rank = require(ReplicatedStorage.Shared.ChronicleRank)
 local Rules = require(ReplicatedStorage.Shared.Exploration)
 local Admins = require(script.Parent.Parent.Admins)
 local PlayerData = require(script.Parent.PlayerData)
+local Story = require(script.Story)
 
-local BOARD_FACE = Enum.NormalId.Front
+local BOARD_FACE = Enum.NormalId.Back -- the tablet stands with its frame and rune on +Z
 local GROUND_TICK = 1 -- seconds between samples of each player's last grounded spot
 local STAIN_FOLDER = "InkStains"
 local TEXT = Color3.fromRGB(232, 222, 196)
@@ -22,7 +25,7 @@ type Row = { name: string, shards: number }
 
 local Exploration = {}
 
-PlayerData.register("Exploration", { shards = 0 })
+PlayerData.register("Exploration", { shards = 0, story = 0 })
 Net.declare("Exploration.Shards")
 Net.declare("Chronicle.Line")
 
@@ -32,6 +35,8 @@ local lastSaved: { [Player]: number } = {}
 local names: { [number]: string } = {}
 local globalRows: { Row }? = nil
 local store: OrderedDataStore? = nil
+local storyStore: OrderedDataStore? = nil
+local storyPage = false -- the tablets show their story list, not their shards
 
 local function save(player: Player): any?
 	local data = PlayerData.get(player)
@@ -104,28 +109,49 @@ local function buildGui(face: BasePart): Frame
 	return (gui :: SurfaceGui):FindFirstChild("Body") :: Frame
 end
 
+local function shardLines(rows: { Row }): { string }
+	local lines: { string } = {}
+	for i, row in rows do
+		table.insert(lines, `{i}. {row.name}  -  {row.shards}`)
+	end
+	return lines
+end
+
+local function storyLines(rows: { Rank.Row }?): { string }
+	if not rows then
+		return { "Not available right now" }
+	elseif #rows == 0 then
+		return { "Nobody yet" }
+	end
+	local lines: { string } = {}
+	for i, row in rows do
+		table.insert(lines, `{i}. {row.name}  -  {row.points}`)
+	end
+	return lines
+end
+
 local function render(board: Model)
 	local face = board.PrimaryPart
-	if not face then
+	local kind = board:GetAttribute("Board")
+	if not face or (kind ~= "Shards" and kind ~= "ShardsHere") then
 		return
 	end
-	local kind = board:GetAttribute("Board")
-	local rows: { Row }, title: string
-	if kind == "Shards" then
-		rows, title =
-			if globalRows then globalRows else hereRows(), if globalRows then "Memory Shards" else "This realm"
-	elseif kind == "ShardsHere" then
-		rows, title = hereRows(), "This realm"
+	local everywhere = kind == "Shards"
+	local lines: { string }, title: string
+	if storyPage then
+		lines = storyLines(if everywhere then Story.allTime() else Story.today())
+		title = if everywhere then "Story points, all time" else "Story points today"
+	elseif everywhere and globalRows then
+		lines, title = shardLines(globalRows), "Memory Shards"
 	else
-		return
+		lines, title = shardLines(hereRows()), "This realm"
 	end
 	local body = buildGui(face)
 	local head = body:FindFirstChild("Title") :: TextLabel
 	head.Text = title
 	for i = 1, Rules.BOARD_SIZE do
-		local row = rows[i]
 		local label = body:FindFirstChild("Row" .. i) :: TextLabel
-		label.Text = if row then `{i}. {row.name}  -  {row.shards}` else ""
+		label.Text = lines[i] or ""
 	end
 end
 
@@ -280,14 +306,20 @@ function Exploration.grant(player: Player, id: string)
 	end
 end
 
+-- The book wrote a note: its story points (called only by the Chronicle server system). Never yields.
+Exploration.wrote = Story.add
+
 function Exploration.start()
-	local ok, ds = pcall(function()
-		local prefix = if RunService:IsStudio() then "MemoryShards_Studio_" else "MemoryShards_"
-		return DataStoreService:GetOrderedDataStore(prefix .. game.PlaceId)
+	local ok, ds, storyDs = pcall(function()
+		local name = (if RunService:IsStudio() then "MemoryShards_Studio_" else "MemoryShards_") .. game.PlaceId
+		return DataStoreService:GetOrderedDataStore(name), DataStoreService:GetOrderedDataStore(name, "Story")
 	end)
-	store = if ok then ds else nil
+	if ok then
+		store, storyStore = ds, storyDs
+	end
 
 	PlayerData.onLoaded(function(player, data)
+		Story.loaded(player, data.Exploration)
 		local stats = Instance.new("Folder")
 		stats.Name = "leaderstats"
 		local value = Instance.new("IntValue")
@@ -314,6 +346,9 @@ function Exploration.start()
 		track(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
+		if storyStore then
+			task.spawn(Story.write, storyStore, player)
+		end
 		saveScore(player)
 		clearStain(player)
 		grounded[player] = nil
@@ -371,13 +406,27 @@ function Exploration.start()
 			task.wait(Rules.SAVE_SCORE_EVERY)
 			for _, player in Players:GetPlayers() do
 				saveScore(player)
+				if storyStore then
+					Story.write(storyStore, player)
+				end
 			end
 		end
 	end)
 	task.spawn(function()
 		while true do
 			refreshGlobal()
+			if storyStore then
+				Story.refresh(storyStore)
+			end
 			task.wait(Rules.BOARD_REFRESH)
+		end
+	end)
+	task.spawn(function()
+		while true do
+			task.wait(Rank.BOARD_TURN)
+			storyPage = not storyPage
+			Story.turnDay()
+			renderAll()
 		end
 	end)
 end

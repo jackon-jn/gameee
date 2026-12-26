@@ -15,8 +15,8 @@ MomentsConfig.BUTTON_HEIGHT = 44 -- px, the phone touch minimum
 MomentsConfig.CARD_WIDTH = 320 -- two buttons side by side
 -- px from the bottom safe edge: above the vitals and the forge hint, between the thumbstick and the ability buttons
 -- (the left column holds the minimap and quest line, the right one the touch buttons)
-MomentsConfig.BOTTOM_OFFSET = CombatUIConfig.stackTop(false)
-MomentsConfig.TOUCH_BOTTOM_OFFSET = CombatUIConfig.stackTop(true)
+MomentsConfig.BOTTOM_OFFSET = CombatUIConfig.lineTop(false)
+MomentsConfig.TOUCH_BOTTOM_OFFSET = CombatUIConfig.lineTop(true)
 MomentsConfig.SHARE_TEXT = "Share"
 MomentsConfig.INVITE_TEXT = "Invite friends"
 MomentsConfig.TITLE_BOSS = "A legend is written"

@@ -12,13 +12,17 @@ local Banners = require(script.Parent.Banners)
 local Bubbles = require(script.Bubbles)
 local Config = require(ReplicatedStorage.Shared.CivilianConfig)
 local Figures = require(script.Figures)
+local Kneel = require(script.Kneel)
 local Net = require(ReplicatedStorage.Shared.Net)
 local R6Pose = require(script.Parent.Parent.R6Pose)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Seal = require(script.Seal)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Greeting = require(script.Greeting)
 local Talk = require(script.Talk)
 local Theme = require(script.Parent.Parent.Theme)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 
 local SMOOTH = 12 -- how fast a figure closes on its line; hides the joints between legs
 local SNAP = 25 -- studs off its line at which a figure jumps there instead
@@ -35,6 +39,8 @@ type Vis = {
 	id: string,
 	role: string,
 	look: Config.Look,
+	folk: Figures.Folk?, -- villagers only
+	keeper: boolean, -- sells at a stall: the prompt is the server's
 	from: Vector3,
 	to: Vector3,
 	t0: number,
@@ -129,10 +135,10 @@ local function step(dt: number)
 			at, moving = Config.positionAt(v.from, v.to, v.t0, v.speed, now)
 		end
 		local distance = (at - eye).Magnitude
-		local near = distance < Config.DRAW and (v.carrier == nil or arms ~= nil)
+		local near = distance < Config.DRAW and v.state ~= "Gone" and (v.carrier == nil or arms ~= nil)
 		if near and v.figure == nil and not built then
 			built = true -- one a frame
-			v.figure = Figures.build(v.role, v.look)
+			v.figure = Figures.build(v.role, v.look, v.folk)
 		end
 		local figure = v.figure
 		if figure == nil then
@@ -145,7 +151,8 @@ local function step(dt: number)
 		else
 			v.pos = if near ~= v.shown or (at - v.pos).Magnitude > SNAP then at else v.pos:Lerp(at, ease)
 			v.yaw = angleLerp(v.yaw, v.facing, math.min(1, dt * TURN))
-			cf = CFrame.new(v.pos + Vector3.new(0, figure.height, 0)) * CFrame.Angles(0, v.yaw, 0)
+			local float = if figure.hover then figure.hover + math.sin(os.clock() * 3 + v.t0) * 0.25 else 0
+			cf = CFrame.new(v.pos + Vector3.new(0, figure.height + float, 0)) * CFrame.Angles(0, v.yaw, 0)
 		end
 		if near ~= v.shown then
 			if near then
@@ -186,9 +193,15 @@ local function heroNear(at: Vector3): boolean
 	return false
 end
 
+local function debt(): number
+	return tonumber(player:GetAttribute("Debt")) or 0
+end
+
 -- What someone says to nobody in particular; nil when they have nothing to say now.
 local function smallTalk(v: Vis): string?
-	if v.role == "Townsperson" and (v.state == "Idle" or v.state == "Walk") then
+	if v.role ~= "Lost" and debt() > 0 then
+		return nil -- nobody chats with a debtor
+	elseif v.role == "Townsperson" and (v.state == "Idle" or v.state == "Walk") then
 		return "Chatter"
 	elseif v.role == "Guard" and v.state == "Idle" then
 		return "GuardIdle"
@@ -250,7 +263,7 @@ local function leadsSomeone(): boolean
 	return false
 end
 
-local SHOUTS = { Flee = "Hurt", Chase = "GuardChase", Safe = "LostSafe" } :: { [string]: string } -- on a new state
+local SHOUTS = { Shout = "Witness", Flee = "Hurt", Chase = "GuardChase", Safe = "LostSafe" } :: { [string]: string } -- on a new state
 
 -- Takes over what the server wrote about them.
 local function read(v: Vis)
@@ -296,6 +309,15 @@ local function add(model: Instance)
 		look = Config.GUARD_LOOK
 	elseif role == "Lost" then
 		look = Config.LOST_LOOK
+	elseif role == "Villager" then
+		look = table.clone(look)
+		look.name = model.Name
+	end
+	local folk: Figures.Folk? = nil
+	local village = (Villages :: any)[tostring(model:GetAttribute("Village"))] :: Villages.Village?
+	if village then
+		local id = tostring(model:GetAttribute("Id"))
+		folk = { race = village.race, i = tonumber(id:match("%d+$")) or 1, accent = village.accent }
 	end
 	local now = os.clock()
 	local v: Vis = {
@@ -304,6 +326,8 @@ local function add(model: Instance)
 		id = tostring(model:GetAttribute("Id")),
 		role = role,
 		look = look,
+		folk = folk,
+		keeper = model:GetAttribute("Keeper") == true,
 		from = root.Position,
 		to = root.Position,
 		t0 = 0,
@@ -352,15 +376,56 @@ local function remove(model: Instance)
 	end
 end
 
+-- A keeper's prompt says what the kit costs this player, or that there is no sale, while it is on screen.
+local function onPromptShown(prompt: ProximityPrompt)
+	local model = prompt:FindFirstAncestorOfClass("Model")
+	if not (model and model:GetAttribute("Keeper")) then
+		return
+	end
+	local function say()
+		local race = tostring(model:GetAttribute("Race"))
+		local wary = (tonumber(model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
+		local refused = wary or (tonumber(player:GetAttribute("Bounty")) or 0) > 0 -- the server's own two refusals
+		local price = if refused then nil else ReputationConfig.shown(player, Limbs.KIT_PRICE, race)
+		prompt.ActionText = if price then `Buy first-aid kit ({price} gold)` else "Won't sell to you"
+	end
+	say()
+	local mine, theirs = player.AttributeChanged:Connect(say), model.AttributeChanged:Connect(say)
+	prompt.PromptHidden:Once(function()
+		mine:Disconnect()
+		theirs:Disconnect()
+	end)
+end
+
 local function onPrompt(prompt: ProximityPrompt)
+	local line = prompt:GetAttribute("Line")
+	if type(line) == "string" then
+		Banners.toast(prompt.ObjectText, line) -- the thing at a meeting spot
+		return
+	end
 	local model = prompt:FindFirstAncestorOfClass("Model")
 	local v = if model then active[model] else nil
-	if v == nil then
-		return
+	if v == nil or v.keeper then
+		return -- a keeper's sale is the server's own
 	end
 	if v.carrier == player.UserId then
 		Net.fireServer("Civilians.Ask", v.id, "Stay")
 		return
+	end
+	local figure = v.figure
+	if v.role == "Townsperson" or v.role == "Villager" then
+		local wary = (tonumber(v.model:GetAttribute(`Wary{player.UserId}`)) or 0) > workspace:GetServerTimeNow()
+		if wary or debt() > 0 then
+			if figure then
+				Bubbles.say(figure.root, if wary then "Wary" else "Owes", true)
+			end
+			return
+		end
+	end
+	local village = (Villages :: any)[tostring(v.model:GetAttribute("Village"))] :: Villages.Village?
+	local said: string? = nil
+	if village then
+		said = Greeting.line(village.race, v.root) or "..."
 	end
 	Talk.open({
 		id = v.id,
@@ -369,6 +434,7 @@ local function onPrompt(prompt: ProximityPrompt)
 		root = v.root,
 		mine = v.leader == player.UserId,
 		leading = leadsSomeone(),
+		greeting = said,
 	})
 end
 
@@ -384,13 +450,26 @@ local function onNews(kind: any, gold: any)
 	elseif kind == "Arrested" then
 		Banners.toast(
 			"Arrested",
-			if gold > 0
-				then `The Watch took {gold} gold. You are free to go.`
-				else "No gold on you. You are free to go.",
+			if debt() > 0
+				then `The Watch took {gold} gold. You still owe {debt()}.`
+				else `The Watch took {gold} gold. You are free to go.`,
 			Theme.EMBER
 		)
 	elseif kind == "Paid" then
-		Banners.toast("Fine paid", `{gold} gold. The Watch lets it rest.`, Theme.GOLD)
+		Banners.toast(
+			"Fine paid",
+			if debt() > 0 then `{gold} gold. You still owe {debt()}.` else `{gold} gold. The Watch lets it rest.`,
+			Theme.GOLD
+		)
+	elseif kind == "Bought" then
+		Sounds.play("Coin")
+		Banners.toast("First-aid kit", `A splint and a bandage for {gold} gold.`, Theme.GOLD)
+	elseif kind == "Short" then
+		Banners.toast("Not enough gold", `The kit costs you {gold} gold here.`, Theme.EMBER)
+	elseif kind == "Full" then
+		Banners.toast("Your pack is full", "You cannot carry another kit.", Theme.EMBER)
+	elseif kind == "NoSale" then
+		Banners.toast("No sale", "They will not deal with you while your name is like this.", Theme.EMBER)
 	elseif kind == "Rescued" then
 		Sounds.play("QuestChime")
 		Banners.toast(
@@ -408,7 +487,9 @@ function Civilians.start()
 	folder.Name = "CivilianVisuals"
 	folder.Parent = workspace
 	Seal.start()
+	Kneel.start()
 	Net.onClient("Civilians.News", onNews)
+	ProximityPromptService.PromptShown:Connect(onPromptShown)
 	ProximityPromptService.PromptTriggered:Connect(onPrompt)
 	CollectionService:GetInstanceAddedSignal(Config.TAG):Connect(add)
 	CollectionService:GetInstanceRemovedSignal(Config.TAG):Connect(remove)

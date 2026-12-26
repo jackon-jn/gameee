@@ -77,10 +77,9 @@ function Fx.critical(at: Vector3)
 	board.ResetOnSpawn = false
 	board.Adornee = anchor
 	board.StudsOffsetWorldSpace = Vector3.new(0, 1.5, 0)
-	local word = Theme.label(board, "CRITICAL!", { size = 34, title = true, color = Theme.GOLD })
+	local word = Theme.label(board, "CRITICAL!", { size = 26, title = true, color = Theme.GOLD })
 	word.Size = UDim2.fromScale(1, 1)
 	word.TextXAlignment = Enum.TextXAlignment.Center
-	word.TextStrokeTransparency = 0.2
 	board.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	if not GuiService.ReducedMotionEnabled then
 		local size = Instance.new("UIScale")

@@ -10,7 +10,6 @@ local MemoryBook = {}
 MemoryBook.CAP = 200
 MemoryBook.NOTE_MAX = 60
 MemoryBook.ID_MAX = 40
-MemoryBook.CREDIT_RANGE = 120 -- studs: players this close to a boss when it falls all get the entry
 MemoryBook.ERROR_RANGE = 14 -- studs from an UnwrittenError that counts as finding it
 
 -- One chapter per kind: page title, and the sentence on the page ({note} is replaced by the entry's note).

@@ -31,7 +31,7 @@ Contract.REMOTES = {
 	{ name = "CharacterAnims.Parkour", direction = "toServer", payload = { "string" } }, -- move kind, "" when none
 	{ name = "Chronicle.Line", direction = "toClient", payload = { "string", "string?" } }, -- line id, argument
 	{ name = "Civilians.Ask", direction = "toServer", payload = { "string", "string" } }, -- person id, "Follow" | "Carry" | "Stay"
-	{ name = "Civilians.News", direction = "toClient", payload = { "string", "number" } }, -- "Warned" | "Wanted" | "Arrested" | "Paid" | "Rescued", gold
+	{ name = "Civilians.News", direction = "toClient", payload = { "string", "number" } }, -- "Warned" | "Wanted" | "Arrested" | "Paid" | "Rescued" | "Bought" | "Short" | "Full" | "NoSale", gold
 	{ name = "Civilians.PayFine", direction = "toServer", payload = {} },
 	{ name = "Combat.Aim", direction = "toServer", payload = { "Vector3" } }, -- which way the next shot goes (unit)
 	{ name = "Combat.Block", direction = "toServer", payload = { "boolean" } }, -- bare-hand block on/off
@@ -78,7 +78,8 @@ Contract.REMOTES = {
 	{ name = "Herbs.Known", direction = "toClient", payload = { "string", "string" } }, -- species id, "lantern" | "taste"
 	{ name = "Hotbar.Set", direction = "toServer", payload = { "number", "string" } }, -- slot 1..6, QuickSlots value
 	{ name = "Inventory.Drop", direction = "toServer", payload = { "string" } }, -- item id; one piece
-	{ name = "Inventory.Sync", direction = "toClient", payload = { "table" } }, -- items
+	{ name = "Inventory.Lock", direction = "toServer", payload = { "string", "boolean" } }, -- item id the player owns, on/off
+	{ name = "Inventory.Sync", direction = "toClient", payload = { "table", "table" } }, -- items, locked ids
 	{ name = "Journal.Accept", direction = "toServer", payload = { "string" } }, -- side request id
 	{ name = "Journal.Board", direction = "toClient", payload = {} }, -- open the journal on the board view
 	{ name = "Journal.Claim", direction = "toServer", payload = { "string", "number" } }, -- "daily" | "weekly", index
@@ -198,7 +199,7 @@ Contract.SAVE = {
 		owner = "Bloodline",
 		fields = { id = "string", at = "number", spins = "number", locked = "boolean" },
 	},
-	{ key = "Exploration", owner = "Exploration", fields = { shards = "number" } },
+	{ key = "Exploration", owner = "Exploration", fields = { shards = "number", story = "number" } },
 	{
 		key = "Gathering",
 		owner = "Gathering",
@@ -218,7 +219,11 @@ Contract.SAVE = {
 	{ key = "BodyGear", owner = "BodyGear", fields = { Worn = "{ [slot]: string }" } }, -- slot to Items id
 	{ key = "Hotbar", owner = "Hotbar", fields = { slots = "{ string }" } }, -- six QuickSlots values
 	{ key = "Intro", owner = "Funnel", fields = { seen = "boolean" } },
-	{ key = "Inventory", owner = "Inventory", fields = { Gold = "number", Items = "table" } },
+	{
+		key = "Inventory",
+		owner = "Inventory",
+		fields = { Gold = "number", Items = "table", Locked = "{ [itemId]: true }" },
+	},
 	{
 		key = "LimbGear",
 		owner = "LimbGear",
@@ -240,6 +245,7 @@ Contract.SAVE = {
 			tracked = "string",
 			met = "{ day, week, side, ever }: species sets",
 			stats = "{ walked, forged, travels, golems, playtime, questGold, mended }",
+			hunt = "{ site: string?, boss: string?, n: number, part: number, called: boolean, day: number, paid: number, last: number }",
 		},
 	},
 	{
@@ -255,7 +261,7 @@ Contract.SAVE = {
 	},
 	{ key = "PlayerIsland", owner = "PlayerIsland", fields = { pieces = "table", shop = "table" } },
 	{ key = "Referral", owner = "Referral", fields = { by = "number", credited = "{ [string]: true }" } },
-	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number" } },
+	{ key = "Reputation", owner = "Reputation", fields = { score = "number", bounty = "number", debt = "number" } },
 	{ key = "SeaTreasure", owner = "SeaTreasure", fields = { opened = "{ [chestId]: true }" } },
 	{
 		key = "Settings",
@@ -295,6 +301,7 @@ Contract.HOOKS = {
 		"meadowgate",
 		"nightFalls",
 		"seal",
+		"told",
 		"trapFell",
 		"wardenFell",
 		"way",

@@ -62,7 +62,7 @@ local function row(list: Instance, order: number, height: number): Frame
 	frame.BackgroundTransparency = 0.35
 	frame.BorderSizePixel = 0
 	Theme.corner(frame)
-	Theme.stroke(frame, Theme.GOLD, 1, 0.7)
+	Theme.stroke(frame, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	frame.Parent = list
 	return frame
 end
@@ -87,7 +87,7 @@ end
 local function frame(name: string, title: string, about: string): (Frame, ScrollingFrame)
 	local gui = Theme.screen(name, 21) -- as the Bag
 	screen = gui
-	local panel = Theme.panel(Reel.safeArea(gui, true), "Panel")
+	local panel = Theme.panel(Reel.safeArea(gui, false), "Panel") -- drawn over the skills, so full width
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.new(1, 0, 1, -8)

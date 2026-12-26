@@ -1,5 +1,5 @@
 --!strict
--- Readables client: shows the page of a triggered Readable prompt on a glass panel with a wax seal to close it.
+-- Readables client: shows the page of a triggered Readable prompt on a sheet of paper with a wax seal to close it.
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
@@ -36,7 +36,7 @@ local function openPage(part: BasePart, page: Data.Page)
 	if not (gui and gui.Parent) then
 		gui = Theme.screen("Readables", 15)
 	end
-	local panel = Theme.panel(gui :: ScreenGui, "Page")
+	local panel = Theme.paper(gui :: ScreenGui, "Page")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
