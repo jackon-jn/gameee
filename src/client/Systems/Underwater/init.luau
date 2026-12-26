@@ -1,13 +1,15 @@
 --!strict
--- The sea by depth, client only: teal shallows, navy, then almost no light, plus the depth gauge. Ambience stays the
--- only writer of Lighting: it passes its finished look through `step`. Whether the eye is in water is read from the
--- terrain, so lakes work too and an air pocket under the sea stays dry. Numbers: shared/DepthConfig.
+-- The sea by depth, client only: teal shallows, navy, then almost no light, plus the depth gauge, and (Fx) bubble
+-- vents and shafts of daylight. Ambience stays the only writer of Lighting: it passes its finished look through `step`.
+-- Whether the eye is in water is read from the terrain, so lakes work too and an air pocket under the sea stays dry.
+-- Numbers: shared/DepthConfig.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Config = require(ReplicatedStorage.Shared.DepthConfig)
+local Fx = require(script.Fx)
 local Minimap = require(script.Parent.Minimap)
 local Moods = require(script.Parent.Ambience.Moods)
 local Palettes = require(script.Parent.Ambience.Palettes)
@@ -36,8 +38,15 @@ function Underwater.water(own: Color3): Color3
 	return own:Lerp(Color3.new(own.R * waterLeft.R, own.G * waterLeft.G, own.B * waterLeft.B), share)
 end
 
--- Called by Ambience with its finished look. Returns the look and the share of the sky's fill light left, 0 to 1.
-function Underwater.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, number)
+-- Called by Ambience with its finished look, WeatherConfig.particleScale and how much of the sun a storm or an eclipse
+-- leaves (0 to 1). Returns the look and the share of the sky's fill light left, 0 to 1.
+function Underwater.step(
+	look: Palettes.Look,
+	camera: Camera,
+	particleScale: number,
+	sun: number
+): (Palettes.Look, number)
+	local eye = camera.CFrame.Position
 	local now = os.clock()
 	local dt = math.min(now - lastStep, 0.5)
 	lastStep = now
@@ -49,11 +58,12 @@ function Underwater.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, num
 	end
 	local move = dt / Config.EASE
 	share += math.clamp(target - share, -move, move)
+	local night = Moods.nightAt(Lighting.ClockTime)
+	Fx.step(camera, share, depth, (1 - night) * sun, particleScale)
 	if share <= 0.001 then
 		return look, 1
 	end
-	local water =
-		Config.at(depth, Moods.nightAt(Lighting.ClockTime), player:GetAttribute(Config.LANTERN_ATTRIBUTE) == true)
+	local water = Config.at(depth, night, player:GetAttribute(Config.LANTERN_ATTRIBUTE) == true)
 	waterLeft = water.water
 	local wet = table.clone(look)
 	wet.ambient, wet.outdoor = water.ambient, water.outdoor

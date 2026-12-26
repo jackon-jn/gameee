@@ -1,0 +1,119 @@
+--!strict
+-- How much each weather, place and movement effect draws, on the best PC and on a phone, in one place. Pure: the spec
+-- adds these numbers up with what else runs round the player and holds them under CAPS. `scale` is always
+-- WeatherConfig.particleScale: 1 on the best PC, TOUCH_SCALE on any phone and on the lowest tier.
+local VolumetricConfig = require(script.Parent.VolumetricConfig)
+local WeatherConfig = require(script.Parent.WeatherConfig)
+
+local EffectBudget = {}
+
+export type Pair = { pc: number, phone: number }
+
+-- What may run at once round one player. perSecond: sustained particles; large: puffs over 10 studs.
+EffectBudget.CAPS = {
+	perSecond = { pc = 400, phone = 120 },
+	emitters = { pc = 30, phone = 12 },
+	alive = { pc = 1500, phone = 400 },
+	large = { pc = 40, phone = 12 },
+	beams = { pc = 48, phone = 20 },
+}
+
+-- Particles per second, and the longest a particle lives in seconds.
+EffectBudget.RATES = {
+	Gale = { pc = 6, phone = 2 }, -- a blizzard's long wind lines
+	Embers = { pc = 10, phone = 4 }, -- over the volcano and in the underworld
+	SkyDust = { pc = 8, phone = 3 }, -- gold dust on the sky isles
+	RedMist = { pc = 0.7, phone = 0.35 }, -- the underworld's floor: 7 puffs alive on a PC
+	ValleyMist = { pc = 1.5, phone = 0.3 }, -- per box in a ravine; a phone runs only the nearest box
+	Vent = { pc = 3, phone = 1.5 }, -- bubbles, per vent
+	Swimmer = { pc = 7, phone = 7 }, -- bubbles, per swimmer under water
+	SeaGlints = { pc = 260, phone = 40 }, -- sun on the open sea, by day in dry weather
+} :: { [string]: Pair }
+EffectBudget.LIFE = {
+	Gale = 0.5,
+	Embers = 4,
+	SkyDust = 7,
+	RedMist = 10,
+	ValleyMist = 16,
+	Vent = 5,
+	Swimmer = 2.2,
+	SeaGlints = 0.6,
+} :: { [string]: number }
+
+-- Soft light shafts at once (client LightShaft draws each with two beams).
+EffectBudget.BEAMS = {
+	Eclipse = { pc = 7, phone = 3 }, -- the black sun's rays
+	Water = { pc = 6, phone = 3 }, -- daylight in the sea
+} :: { [string]: Pair }
+
+-- The surf, per second for each stud a second of speed, except the first and the last.
+EffectBudget.SURF = {
+	wind = { pc = 40, phone = 20 }, -- lines per second in all, at full speed (the rider's own screen only)
+	blades = { pc = 0.14, phone = 0.042 }, -- sword: grass, per side
+	dust = { pc = 0.2, phone = 0.1 }, -- sword
+	spray = { pc = 0.5, phone = 0.14 }, -- page: droplets at the bow, per side
+	sparkle = { pc = 0.4, phone = 0.1 }, -- page: bright drops thrown off behind
+	-- page: foam on the water behind. Few discs read as coins (seen in Studio), and a phone has no room for many: its
+	-- wake is the board's two white trails
+	foam = { pc = 3.2, phone = 0 },
+	others = { pc = 0.5, phone = 0 }, -- share of all that for the other riders in view together; trails always show
+} :: { [string]: Pair }
+EffectBudget.TURN_BOOST = 0.5 -- extra grass at a full turn
+
+EffectBudget.MOTES = { pc = 1, phone = 0.6 } -- share of a look's own dust motes
+EffectBudget.SPLASHES = { pc = 10, phone = 3 } -- emitters the rain's splash rings take turns on: one 0.1 s step uses them
+
+EffectBudget.VENTS = 3 -- bubble vents at one wreck, reef or ruin
+EffectBudget.VENT_RANGE = 60 -- studs from the eye to a vent; past it the vents are off
+EffectBudget.WATER_FULL, EffectBudget.WATER_GONE = 25, 60 -- studs deep: daylight shafts full above, gone below
+
+-- 0 on a phone, 1 on the best PC.
+local function richness(scale: number): number
+	local least = WeatherConfig.TOUCH_SCALE
+	return math.clamp((scale - least) / (1 - least), 0, 1)
+end
+
+function EffectBudget.pick(pair: Pair, scale: number): number
+	return pair.phone + (pair.pc - pair.phone) * richness(scale)
+end
+local pick = EffectBudget.pick
+
+function EffectBudget.rate(name: string, scale: number): number
+	return pick(EffectBudget.RATES[name], scale)
+end
+
+function EffectBudget.beams(name: string, scale: number): number
+	return math.round(pick(EffectBudget.BEAMS[name], scale))
+end
+
+function EffectBudget.surf(name: string, scale: number): number
+	return pick(EffectBudget.SURF[name], scale)
+end
+
+-- How many of the world's `GodRay` beams may show beside the `busy` ones that LightShaft draws now; the layered fog,
+-- which is off on a phone, keeps its own places.
+function EffectBudget.godRays(busy: number, scale: number): number
+	local fog = { pc = VolumetricConfig.SIDES * #VolumetricConfig.RINGS, phone = 0 }
+	return math.max(0, math.floor(pick(EffectBudget.CAPS.beams, scale) - pick(fog, scale) - busy))
+end
+
+-- What the first layer still emits once `extra` joins it. On a phone the new layer is paid for by the old one, so the
+-- two together are as many as the old one was alone; a PC has the room for both.
+function EffectBudget.under(first: number, extra: number, scale: number): number
+	return math.max(0, first - extra * (1 - richness(scale)))
+end
+
+-- Ash and embers per second over the volcano. `heat`: 0..1 of being there; `wet`: 0..1 of rain, which beats half the ash
+-- down and puts the embers out.
+function EffectBudget.volcano(ash: number, heat: number, wet: number, scale: number): (number, number)
+	local embers = EffectBudget.rate("Embers", scale) * heat * (1 - wet)
+	return EffectBudget.under(ash * heat * (1 - wet / 2), embers, scale), embers
+end
+
+-- 0..1 of the daylight shafts left at this depth in studs, by day (night is Ambience's).
+function EffectBudget.daylight(depth: number): number
+	local full, gone = EffectBudget.WATER_FULL, EffectBudget.WATER_GONE
+	return math.clamp((gone - depth) / (gone - full), 0, 1)
+end
+
+return EffectBudget
