@@ -327,8 +327,10 @@ return function(Kit: any, only: string?): string
 		for _, s in { -1, 1 } do
 			for i, tall in if small then { h * 1.12, h * 0.66 } else { h * 1.12, h * 0.8, h * 0.45 } do
 				local wide = w * (0.2 + 0.04 * i)
-				local x = s * (w / 2 + w * (0.2 * i - 0.04))
-				local lean = CFrame.Angles(0, s * 0.12 * i, s * 0.05 * i) -- the foot stands clear of the opening
+				-- a small door's first jamb stands upright, close to the veil: no gap beside it, nothing in the opening
+				local upright = small and i == 1
+				local x = s * (w / 2 + w * (0.2 * i - (if upright then 0.1 else 0.04)))
+				local lean = CFrame.Angles(0, s * 0.12 * i, if upright then 0 else s * 0.05 * i)
 				block(
 					parent,
 					"Jamb",
@@ -365,10 +367,10 @@ return function(Kit: any, only: string?): string
 		block(parent, "Brow", V3(w * 1.3, h * 0.2, w * 0.3), cf * CFrame.new(0, h * 1.08, -1), tones[2], true)
 	end
 
-	-- Repaints a landmark kit, whose meshes are named `<Piece>_<Look>`: the first rule whose word is in the name wins.
+	-- Repaints a landmark kit by name (its meshes are `<Piece>_<Look>`): the first rule whose word is in the name wins.
 	local function repaint(kit: Instance, rules: { { any } })
 		for _, p in kit:GetDescendants() do
-			if p:IsA("MeshPart") then
+			if p:IsA("BasePart") then
 				for _, rule in rules do
 					if p.Name:find(rule[1]) then
 						paint(p, rule[2])
@@ -902,7 +904,7 @@ return function(Kit: any, only: string?): string
 				if i % 2 == 0 then IVORY[2] else rgb(196, 186, 170)
 			)
 		end
-		for i, d in { { -34, 50, 1.3 }, { 58, -24, 0.4 }, { 47, -42, 2.2 } } do
+		for i, d in { { -34, 50, 1.3 }, { 62, -44, 0.4 }, { 45, -58, 2.2 } } do
 			local spot = landing + way * d[1] + side * d[2]
 			block(
 				ground,
@@ -980,8 +982,7 @@ return function(Kit: any, only: string?): string
 		each(place, { "Ceiling", "LuminousLake" }, function(p)
 			p.Transparency = 0
 		end)
-		repaint(kit, {
-			{ "Glow", STARGLASS[1] },
+		repaint(kit, { -- `AbyStar_Glow`, the star map's own small amber stars, stays as it is
 			{ "Crystal", STARGLASS[2] },
 			{ "Rock", NAVY[2] },
 			{ "Marble", rgb(204, 204, 230) },
@@ -1399,6 +1400,19 @@ return function(Kit: any, only: string?): string
 			{ "Cloth", rgb(204, 112, 96) },
 			{ "Rune", rgb(150, 196, 224) },
 			{ "Crystal", rgb(150, 196, 224) },
+			-- the ramps and the landing: open books laid as steps
+			{ "Pages", IVORY[1] },
+			{ "LandingBook3", IVORY[2] },
+			{ "Ribbon", rgb(204, 112, 96) },
+			{ "Rail", IVORY[2] },
+			{ "Spine", LEAF[2] },
+			{ "LandingEdge", LEAF[2] },
+			{ "LanternPost", LEAF[2] },
+			{ "Back", rgb(84, 116, 172) },
+			{ "LandingBook2", rgb(84, 116, 172) },
+			{ "Cover", rgb(112, 150, 204) },
+			{ "LandingTop", rgb(112, 150, 204) },
+			{ "StepDown", rgb(112, 150, 204) },
 		})
 		table.insert(report, "SkyIslands: repainted")
 	end
