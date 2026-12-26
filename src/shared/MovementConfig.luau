@@ -29,6 +29,9 @@ local MovementConfig = {
 	SLOW_MOST = 0.5, -- slows together never take more than this share, unless one alone does
 	SHARE_MAX = 2.5, -- the most the Humanoid attribute SpeedShare can multiply a speed by
 }
+-- Studs per second along the ground from which the server takes a body for dashing: a dash is the client's own move, so
+-- the server only sees its speed. The fastest boosted sprint is 58.
+MovementConfig.DASH_SEEN = MovementConfig.DASH_SPEED * 0.9
 
 -- A SpeedShare attribute as a multiplier: 1 when unset or not a real number, clamped to 0..SHARE_MAX.
 function MovementConfig.speedShare(value: any): number
