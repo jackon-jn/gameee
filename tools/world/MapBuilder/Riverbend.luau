@@ -201,8 +201,6 @@ return function(Kit: any): string
 		{
 			{ -81, -19, 12, 0 },
 			{ -80, 16, 6, 0 },
-			{ -28, 66, 7, 90 },
-			{ 24, 60, 6, 90 },
 			{ 80, 28, 5, 32 },
 			{ 97, -18, 8, 0 },
 		}
@@ -215,7 +213,9 @@ return function(Kit: any): string
 		)
 	end
 
-	-- Plank walk along the south bank, with three jetties running out towards the water.
+	-- Plank walk across the pond's north half, with three jetties running out. The landing keeps the work spot at
+	-- (-30, 82) out of the water.
+	plank(ground(-30, 76) + Vector3.yAxis * 0.3, ground(-30, 90) + Vector3.yAxis * 0.3, 9)
 	local walk = { { -74, 68 }, { -36, 88 }, { 8, 92 }, { 42, 90 }, { 74, 68 } }
 	for i = 1, #walk - 1 do
 		plank(
