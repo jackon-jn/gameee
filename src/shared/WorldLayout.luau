@@ -470,7 +470,8 @@ do
 end
 
 -- Roads (width, polyline) joining the hub avenues to the villages and to each kingdom's entrance; mossy cobbles,
--- graded for walking, no foliage. Indexes matter (Ecosystem.PATROL_ROADS; road 1 starts at the hub's north-east avenue).
+-- graded for walking, no foliage. `calm`: studs beside the road within which the wild ridges come down to it (320 if
+-- not given; MapBuilder/WorldHeight). Indexes matter (Ecosystem.PATROL_ROADS; road 1 starts at the hub's north-east avenue).
 W.ROADS = {
 	-- the royal causeway: straight up the castle's axis to its gate (south-west face), ramped onto the plateau
 	{ width = 20, points = { V2(389, -389), P.hilltopShrine, CASTLE + V2(-680, 680), CASTLE + V2(-100, 100) } },
@@ -509,7 +510,30 @@ W.ROADS = {
 		width = 20,
 		points = { P.villageMillbrook + V2(0, -14), P.villageMillbrook + V2(-18, 0), NOCTIS + V2(326, 124) },
 	},
-} :: { { width: number, points: { Vector2 } } }
+	-- the shepherds' road: leaves the Pilgrim Road at the Noctis edge, passes Barrow Camp and ends at the Forest Well
+	-- (road 6), so the old trees stay where they stand; its stops are MapBuilder/RoadStops
+	{
+		width = 18,
+		calm = 160,
+		points = {
+			V2(-1915, 377),
+			V2(-1920, 454),
+			V2(-2047, 809),
+			V2(-2155, 1078),
+			V2(-2141, 1479),
+			V2(-2058, 1721),
+			V2(-1950, 1993),
+			V2(-1885, 2030),
+			V2(-1683, 1991),
+			V2(-1496, 2025),
+			V2(-1199, 2124),
+			V2(-940, 2060),
+			V2(-713, 2037),
+			V2(-595, 1915),
+			P.wellHouse,
+		},
+	},
+} :: { { width: number, points: { Vector2 }, calm: number? } }
 
 -- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
 -- ones on their pocket's floor. "Hub" is the gazebo pedestal (HubLayout.GAZEBO), the only stone unlocked from the start.

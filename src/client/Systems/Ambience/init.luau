@@ -55,7 +55,6 @@ local function openAir(at: Vector3): number
 	return CloudAtmosphereConfig.groundShare(at.Y) * (1 - Underwater.share()) * (1 - CaveLayout.gloomAt(at))
 end
 
-local BLEND_SECONDS = 6 -- weather
 local HIDE_SECONDS = 1.2 -- fade to black and back, around the jump from the golden first minute to the real hour
 local ZONE_BLEND_SECONDS = 4 -- a region's mood
 local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
@@ -557,7 +556,7 @@ function Ambience.start()
 
 		local active = currentWeather()
 		local heat = moodWeights.RealmDraconic or 0 -- too hot for snow
-		local step, zoneStep = dt / BLEND_SECONDS, dt / ZONE_BLEND_SECONDS
+		local step, zoneStep = dt / WeatherConfig.BLEND_SECONDS, dt / ZONE_BLEND_SECONDS
 		for id, weight in weights do
 			local target = if id == active then 1 else 0
 			weights[id] = weight + math.clamp(target - weight, -step, step)

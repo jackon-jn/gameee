@@ -2,12 +2,18 @@
 -- How much each weather, place and movement effect draws, on the best PC and on a phone, in one place. Pure: the spec
 -- adds these numbers up with what else runs round the player and holds them under CAPS. `scale` is always
 -- WeatherConfig.particleScale: 1 on the best PC, TOUCH_SCALE on any phone and on the lowest tier.
+local MountConfig = require(script.Parent.MountConfig)
+local VisualDirection = require(script.Parent.VisualDirection)
 local VolumetricConfig = require(script.Parent.VolumetricConfig)
 local WeatherConfig = require(script.Parent.WeatherConfig)
 
 local EffectBudget = {}
 
 export type Pair = { pc: number, phone: number }
+-- One emitter that stands in the world: the rate it was built with, its largest puff in studs, and the share of that
+-- rate it runs at now, 0 when it is off.
+export type Standing = { rate: number, size: number, share: number }
+export type Fire = { away: number, emitters: { Standing } } -- all the emitters of one fire, forge or lift
 
 -- What may run at once round one player. perSecond: sustained particles; large: puffs over 10 studs.
 EffectBudget.CAPS = {
@@ -75,6 +81,23 @@ EffectBudget.TURN_BOOST = 0.5 -- extra grass at a full turn
 EffectBudget.MOTES = { pc = 1, phone = 0.6 } -- share of a look's own dust motes
 EffectBudget.SPLASHES = { pc = 10, phone = 3 } -- emitters the rain's splash rings take turns on: one 0.1 s step uses them
 
+-- The most that everything else draws on a phone, in a storm and in any other weather: on foot, surfing at top speed
+-- (Ride) and on a mount at a trot. The fires, the forge and the realm lifts share what is left of CAPS (EffectBudget.fires).
+-- shortcut: the storm keeps 4.5 a second for the hub's anvil glow; 75 is enough once it carries StandingFx in the place.
+EffectBudget.TAKEN = {
+	storm = { perSecond = 79, emitters = 7 },
+	calm = { perSecond = 62, emitters = 7 },
+	stormRide = { perSecond = 117, emitters = 12 }, -- fills a phone by itself: a fire keeps only its light
+	calmRide = { perSecond = 104, emitters = 11 },
+	stormTrot = { perSecond = 105, emitters = 8 }, -- on foot, and the 26 a second of the hooves' dust (Mount/Look)
+	calmTrot = { perSecond = 88, emitters = 8 },
+	-- a mount near its gallop throws up 86 a second itself (Mount/Fx, Mount/Look): with any rain that passes the cap
+	gallop = { perSecond = 120, emitters = 12 },
+} :: { [string]: { perSecond: number, emitters: number } }
+EffectBudget.STILL = 3 -- studs a second: a rider slower than this throws nothing up
+EffectBudget.KEEP = 0.8 -- a standing emitter that is on counts as this much of its distance, so none swaps back and forth
+EffectBudget.BESIDE = 15 -- studs: every fire nearer than this counts as this near
+
 EffectBudget.VENTS = 3 -- bubble vents at one wreck, reef or ruin
 EffectBudget.VENT_RANGE = 60 -- studs from the eye to a vent; past it the vents are off
 EffectBudget.WATER_FULL, EffectBudget.WATER_GONE = 25, 60 -- studs deep: daylight shafts full above, gone below
@@ -128,6 +151,53 @@ end
 function EffectBudget.volcano(ash: number, heat: number, wet: number, scale: number): (number, number)
 	local embers = EffectBudget.rate("Embers", scale) * heat * (1 - wet)
 	return EffectBudget.under(ash * heat * (1 - wet / 2), embers, scale), embers
+end
+
+-- The row of TAKEN that holds now. `sinceStorm`: seconds since it last stormed (its rain still fades for a while);
+-- `gallop`: the top speed of the mount ridden, nil without one.
+function EffectBudget.taken(sinceStorm: number, surfing: boolean, gallop: number?, speed: number): string
+	if gallop and speed >= gallop * MountConfig.STREAK_FROM then
+		return "gallop"
+	end
+	local weather = if sinceStorm < WeatherConfig.BLEND_SECONDS then "storm" else "calm"
+	if speed <= EffectBudget.STILL then
+		return weather
+	end
+	return if gallop then weather .. "Trot" elseif surfing then weather .. "Ride" else weather
+end
+
+-- Sets the share of every standing emitter on a phone; a PC runs them all as built. As many as there is room for stay
+-- on, and all slow down together until they fit. Nearest first, but the second emitter of a fire counts as 4 times
+-- as far and the third as 9 times: the flames around come before the smoke and sparks of the nearest fire.
+-- `row`: from EffectBudget.taken.
+function EffectBudget.fires(fires: { Fire }, row: string)
+	local taken = EffectBudget.TAKEN[row]
+	local perSecond = EffectBudget.CAPS.perSecond.phone - taken.perSecond
+	local emitters = EffectBudget.CAPS.emitters.phone - taken.emitters
+
+	local queue: { { one: Standing, key: number } } = {}
+	for _, fire in fires do
+		table.sort(fire.emitters, function(a, b)
+			return a.rate * a.size > b.rate * b.size
+		end)
+		for rank, one in fire.emitters do
+			local keep = if one.share > 0 then EffectBudget.KEEP else 1
+			one.share = 0
+			if fire.away * keep <= VisualDirection.CULL_DISTANCE then
+				table.insert(queue, { one = one, key = math.max(fire.away, EffectBudget.BESIDE) * keep * rank ^ 2 })
+			end
+		end
+	end
+	table.sort(queue, function(a, b)
+		return a.key < b.key
+	end)
+	local sum = 0
+	for i = 1, math.min(emitters, #queue) do
+		sum += queue[i].one.rate
+	end
+	for i = 1, math.min(emitters, #queue) do
+		queue[i].one.share = math.min(1, perSecond / sum)
+	end
 end
 
 -- 0..1 of the daylight shafts left at this depth in studs, by day (night is Ambience's).
