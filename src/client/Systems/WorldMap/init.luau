@@ -26,6 +26,7 @@ local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
 local MemoryBookRules = require(ReplicatedStorage.Shared.MemoryBook)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OpenWorld = require(ReplicatedStorage.Shared.OpenWorld)
+local PhoneLayout = require(ReplicatedStorage.Shared.PhoneLayout)
 local Islands = require(ReplicatedStorage.Shared.Islands)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
@@ -152,6 +153,9 @@ local world: Frame
 local hints: Frame -- the row of control badges in the foot of the sheet
 local items: { Item } = {}
 local pinItems: { Item } = {}
+local taps: { [GuiObject]: () -> () } = {} -- what each mark on the map does
+local pressAt: Vector2? = nil -- canvas point of the press in hand
+local shopNames: { { button: GuiObject, name: TextLabel } } = {}
 local zoneRects: { { frame: Frame, label: TextLabel, zone: any } } = {}
 local stoneMarks: { { id: string, art: ImageLabel } } = {}
 local realmTexts: { { zone: any, text: TextLabel, crest: Frame? } } = {}
@@ -165,7 +169,9 @@ local golem: ImageLabel
 local huntMark: Frame
 local scaleLine: Frame
 local scaleText: TextLabel
-local legend: Frame
+local legend: ScrollingFrame
+local refitLegend: (boolean) -> () -- true folds a phone's legend away again
+local fitCard: () -> ()
 local underButton: TextButton
 local quill: ImageLabel
 local filters: { [string]: boolean } = { way = true, site = true, pin = true, boss = true, you = true }
@@ -276,6 +282,42 @@ local function limits(): Vector2
 	return Vector2.new(math.max(0, REACH - reach.X), math.max(0, REACH - reach.Y))
 end
 
+-- A shop's name hangs under its mark, moves over it where another mark is in the way, else waits for a closer zoom.
+local function placeShopNames()
+	-- the middle of a mark's art: a pin's button is anchored at its tip
+	local function middle(mark: GuiObject): Vector2
+		local at, size = mark.Position, mark.Size
+		return Vector2.new(
+			at.X.Offset + (0.5 - mark.AnchorPoint.X) * size.X.Offset,
+			at.Y.Offset + (0.5 - mark.AnchorPoint.Y) * size.Y.Offset
+		)
+	end
+	local blockers: { PhoneLayout.Rect } = {}
+	for _, list in { items, pinItems } do
+		for _, item in list do
+			if taps[item.frame] and item.frame.Visible then
+				local at = middle(item.frame)
+				table.insert(blockers, { x = at.X - 17, y = at.Y - 17, w = 34, h = 34 })
+			end
+		end
+	end
+	local shown, names = {}, {}
+	for _, shop in shopNames do
+		if shop.button.Visible then
+			local at = middle(shop.button)
+			local width = math.max(shop.name.AbsoluteSize.X, shop.name.TextBounds.X)
+			table.insert(shown, shop.name)
+			table.insert(names, { x = at.X, y = at.Y, icon = 34, width = width, height = shop.name.Size.Y.Offset })
+		end
+	end
+	for i, side in PhoneLayout.placeNames(names, blockers) do
+		local label = shown[i]
+		label.Visible = side ~= "hidden"
+		label.AnchorPoint = Vector2.new(0.5, if side == "above" then 1 else 0)
+		label.Position = UDim2.new(0.5, 0, 0.5, if side == "above" then -13 else 13)
+	end
+end
+
 local function layout()
 	minScale = math.min(view.AbsoluteSize.X, view.AbsoluteSize.Y) / (2 * REACH) * 0.95
 	scale = math.clamp(scale, minScale, MAX_SCALE)
@@ -285,6 +327,7 @@ local function layout()
 	for _, item in pinItems do
 		place(item)
 	end
+	placeShopNames()
 	local origin = toScreen(0, 0)
 	world.Position = UDim2.fromOffset(origin.X, origin.Y)
 	world.Size = UDim2.fromOffset(HALF * 2 * scale, HALF * 2 * scale)
@@ -523,6 +566,7 @@ local function setOpen(want: boolean)
 		scale = 0
 		zoomTarget = nil
 		center = if root and layer == OVER then Vector2.new(root.Position.X, root.Position.Z) else Vector2.zero
+		refitLegend(true)
 		paint()
 		showFog(INK_AFTER)
 		layout()
@@ -571,11 +615,38 @@ local function addItem(item: Item)
 	table.insert(items, item)
 end
 
+-- A press on a mark. Where marks crowd each other their targets overlap, and the one nearest the finger is meant.
+local function onTap(button: GuiButton, act: () -> ())
+	taps[button] = act
+	button.Activated:Connect(function()
+		local at, chosen = pressAt, act
+		pressAt = nil
+		if at then
+			local marks: { GuiObject }, centres: { Vector2 } = {}, {}
+			for _, list in { items, pinItems } do
+				for _, item in list do
+					local mark = item.frame
+					if taps[mark] and mark.Visible then
+						table.insert(marks, mark)
+						table.insert(centres, mark.AbsolutePosition + mark.AbsoluteSize / 2)
+					end
+				end
+			end
+			local near = PhoneLayout.pick(at, button.AbsolutePosition + button.AbsoluteSize / 2, centres)
+			if near then
+				chosen = taps[marks[near]]
+			end
+		end
+		chosen()
+	end)
+end
+
 -- A clickable coloured icon in the middle of the spot it marks.
 local function iconButton(icon: string, size: number, z: number): (TextButton, ImageLabel)
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Size = UDim2.fromOffset(size, size)
+	local hit = math.max(size, PhoneLayout.HIT) -- the art keeps its size, the target grows round it
+	button.Size = UDim2.fromOffset(hit, hit)
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
@@ -585,11 +656,12 @@ local function iconButton(icon: string, size: number, z: number): (TextButton, I
 	return button, art
 end
 
--- A clickable pin: a 40 px touch target whose anchor is the pin's tip.
+-- A clickable pin, anchored at its tip, in a touch target of its own size or more.
 local function pinButton(glyph: string, size: number, z: number): (TextButton, ImageLabel)
 	local button = Instance.new("TextButton")
-	button.AnchorPoint = Vector2.new(0.5, 0.98)
-	button.Size = UDim2.fromOffset(size, size)
+	local hit = math.max(size, PhoneLayout.HIT)
+	button.AnchorPoint = Vector2.new(0.5, 0.5 + 0.48 * size / hit)
+	button.Size = UDim2.fromOffset(hit, hit)
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
@@ -798,7 +870,7 @@ local function buildWorld()
 			query.AnchorPoint = Vector2.new(0.5, 0.5)
 			query.Position = UDim2.fromScale(0.5, 0.5)
 			query.Parent = button
-			button.Activated:Connect(function()
+			onTap(button, function()
 				if query.Visible then
 					openCard({
 						title = "Unwritten place",
@@ -837,7 +909,7 @@ local function buildWorld()
 		local button = iconButton("mine", 34, 31)
 		local at = Vector2.new(hall.x, hall.z)
 		button.Name = "Hall" .. id
-		button.Activated:Connect(function()
+		onTap(button, function()
 			openCard({
 				title = hall.title,
 				sub = `Hidden hall  ·  {regionOf(at.X, at.Y)}`,
@@ -871,9 +943,10 @@ local function buildWorld()
 		art.ImageColor3 = Theme.INK_TEXT
 		local name = plate(shop.name, 14)
 		name.AnchorPoint = Vector2.new(0.5, 0)
-		name.Position = UDim2.new(0.5, 0, 1, -4)
+		name.Position = UDim2.new(0.5, 0, 0.5, 13)
 		name.Parent = button
-		button.Activated:Connect(function()
+		table.insert(shopNames, { button = button :: GuiObject, name = name })
+		onTap(button, function()
 			openCard({
 				title = shop.name,
 				sub = regionOf(shop.at.X, shop.at.Y),
@@ -893,7 +966,7 @@ local function buildWorld()
 
 	for _, stone in WorldLayout.WAYSTONES do
 		local button, art = iconButton(if stone.id == "Hub" then "hub" else "way", 46, 31)
-		button.Activated:Connect(function()
+		onTap(button, function()
 			local on = open[stone.id] == true
 			openCard({
 				title = stone.label,
@@ -978,7 +1051,7 @@ end
 local function crossPin(colour: Color3, drawn: boolean): TextButton
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Size = UDim2.fromOffset(44, 44)
+	button.Size = UDim2.fromOffset(PhoneLayout.HIT, PhoneLayout.HIT)
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
@@ -1013,6 +1086,7 @@ end
 local function rebuildPins()
 	local before = #pinItems
 	for _, item in pinItems do
+		taps[item.frame] = nil
 		item.frame:Destroy()
 	end
 	table.clear(pinItems)
@@ -1031,7 +1105,7 @@ local function rebuildPins()
 		if pin.n and pin.n ~= "" then
 			local note = plate(pin.n, 16)
 			note.AnchorPoint = Vector2.new(0.5, 0)
-			note.Position = UDim2.new(0.5, 0, 1, 2)
+			note.Position = UDim2.new(0.5, 0, 0.5, 22)
 			note.Parent = button
 		end
 		if tracking(at) then
@@ -1042,7 +1116,7 @@ local function rebuildPins()
 			shown.pin = pin
 			refreshCard()
 		end
-		button.Activated:Connect(function()
+		onTap(button, function()
 			local spec: Card
 			spec = {
 				title = "Your pin",
@@ -1093,9 +1167,8 @@ end
 local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
-	card.Position = UDim2.new(1, if small then -72 else -136, if small then 0.5 else 0.45, 0) -- clear of the hand below and the map's own seal
+	local right, middle = if small then -72 else -136, if small then 0.5 else 0.45 -- clear of the hand and the map's seal
 	card.Size = UDim2.fromOffset(332, 0)
-	card.AutomaticSize = Enum.AutomaticSize.Y
 	card.Active = true
 	card.ZIndex = 300
 	card.Visible = false
@@ -1105,18 +1178,38 @@ local function buildCard(small: boolean)
 		any[side] = UDim.new(0, if small then 9 else 14)
 	end
 	pad.Parent = card
+	local body = Instance.new("ScrollingFrame") -- a short sheet scrolls the rows instead of losing them off its edge
+	body.BackgroundTransparency = 1
+	body.BorderSizePixel = 0
+	body.Size = UDim2.fromScale(1, 1)
+	body.CanvasSize = UDim2.new()
+	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	body.ScrollingDirection = Enum.ScrollingDirection.Y
+	body.ScrollBarThickness = 4
+	body.Parent = card
 	local list = Instance.new("UIListLayout")
 	list.Padding = UDim.new(0, if small then 5 else 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Parent = card
+	list.Parent = body
+	function fitCard()
+		local content = list.AbsoluteContentSize.Y + 2 * pad.PaddingTop.Offset
+		local height, at = PhoneLayout.card(gui.CanvasSize.Y, content, middle)
+		card.Size = UDim2.fromOffset(332, height)
+		card.Position = UDim2.new(1, right, at, 0)
+	end
+	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitCard)
+	card:GetPropertyChangedSignal("Visible"):Connect(function()
+		body.CanvasPosition = Vector2.zero
+		fitCard()
+	end)
 
 	local function row(object: GuiObject, order: number)
 		object.LayoutOrder = order
-		object.Parent = card
+		object.Parent = body
 	end
 	local head = Instance.new("Frame")
 	head.BackgroundTransparency = 1
-	head.Size = UDim2.new(1, 0, 0, 30)
+	head.Size = UDim2.new(1, 0, 0, 44) -- as tall as its close seal
 	row(head, 1)
 	cardTitle = Theme.label(head, "", { size = 22, title = true, color = Theme.PARCHMENT })
 	cardTitle.Size = UDim2.new(1, -44, 1, 0)
@@ -1202,7 +1295,7 @@ local function buildCard(small: boolean)
 
 	noteBox = Instance.new("TextBox")
 	noteBox.Name = "Note"
-	noteBox.Size = UDim2.new(1, 0, 0, 34)
+	noteBox.Size = UDim2.new(1, 0, 0, 44)
 	noteBox.BackgroundColor3 = Theme.PAPER
 	noteBox.FontFace = Theme.BODY_FONT
 	noteBox.PlaceholderText = "Write a note"
@@ -1233,7 +1326,7 @@ local function buildCard(small: boolean)
 	end)
 
 	goButton = Theme.button(nil :: any, "Fast Travel", 16)
-	goButton.Size = UDim2.new(1, 0, 0, 40)
+	goButton.Size = UDim2.new(1, 0, 0, 44)
 	goButton.TextColor3 = Theme.INK
 	goButton.TextStrokeTransparency = 1 -- a dark outline smears dark text on gold
 	row(goButton, 8)
@@ -1245,7 +1338,7 @@ local function buildCard(small: boolean)
 	end)
 	local foot = Instance.new("Frame")
 	foot.BackgroundTransparency = 1
-	foot.Size = UDim2.new(1, 0, 0, 40)
+	foot.Size = UDim2.new(1, 0, 0, 44)
 	row(foot, 9)
 	trackButton = Theme.button(foot, "Track", 16)
 	trackButton.Activated:Connect(function()
@@ -1303,14 +1396,16 @@ local function buildRegions()
 end
 
 -- The legend, printed on the paper. Its rows switch their marks on and off; "Explored" turns it to the list of regions.
-local function buildLegend(small: boolean)
-	local rowHeight = if small then 36 else 28
-	local across = 0.5 -- two columns: the paper is short
-	legend = Instance.new("Frame")
+local function buildLegend(margin: number, foot: number)
+	legend = Instance.new("ScrollingFrame")
 	legend.Name = "Legend"
 	legend.Active = true
 	legend:SetAttribute("Paper", true)
-	legend.AutomaticSize = Enum.AutomaticSize.Y
+	legend.CanvasSize = UDim2.new()
+	legend.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	legend.ScrollingDirection = Enum.ScrollingDirection.Y
+	legend.ScrollBarThickness = 4
+	legend.ScrollBarImageColor3 = Theme.INK_TEXT
 	legend.BackgroundColor3 = Theme.PAPER
 	legend.BorderSizePixel = 0
 	legend.ZIndex = 250
@@ -1337,7 +1432,6 @@ local function buildLegend(small: boolean)
 		button.AutoButtonColor = false
 		button.FontFace = Theme.BODY_BOLD_FONT
 		button.LayoutOrder = order
-		button.Size = UDim2.new(if group then across else 1, 0, 0, rowHeight)
 		button.Text = text
 		button.TextColor3 = Theme.INK_TEXT
 		button.TextSize = 16
@@ -1393,7 +1487,6 @@ local function buildLegend(small: boolean)
 	end
 	row("Unexplored", "blank", marks).Interactable = false
 	underButton = row("Underground", "mine", marks)
-	underButton.Size = UDim2.new(1, 0, 0, rowHeight)
 	underButton.BackgroundColor3 = Theme.PAPER_SHADE
 	underButton.Activated:Connect(function()
 		setLayer(if layer == UNDER then OVER else UNDER)
@@ -1408,7 +1501,7 @@ local function buildLegend(small: boolean)
 		local line = Instance.new("Frame")
 		line.BackgroundTransparency = 1
 		line.LayoutOrder = order
-		line.Size = UDim2.new(across, 0, 0, 22)
+		line.Size = UDim2.new(0.5, 0, 0, 22)
 		line.Visible = false
 		line.Parent = legend
 		table.insert(shares, line)
@@ -1423,7 +1516,7 @@ local function buildLegend(small: boolean)
 		)
 		pct.TextStrokeTransparency = 1
 		pct.AnchorPoint = Vector2.new(1, 0)
-		pct.Position = UDim2.new(1, if small then -10 else 0, 0, 0)
+		pct.Position = UDim2.fromScale(1, 0)
 		pct.Size = UDim2.new(0, 44, 1, 0)
 		region.pct = pct
 	end
@@ -1441,30 +1534,58 @@ local function buildLegend(small: boolean)
 
 	local explored = row("")
 	explored.TextColor3 = Theme.INK_GOLD
-	if small then
-		title.LayoutOrder, explored.LayoutOrder = 0, 1 -- one row for both
-		explored.Size = UDim2.new(across, 0, 0, rowHeight)
-	end
 	overall = explored
+	local last = explored.LayoutOrder
 	local page = marks
-	local folded = small -- a phone's paper is too small to keep it open
+	local folded, wasSmall = false, false
+	local function size()
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local canvas = gui.CanvasSize
+		local small = PhoneLayout.small(touch, canvas.Y)
+		local box, height = PhoneLayout.legend(canvas, small, folded, margin, foot, list.AbsoluteContentSize.Y + 14)
+		legend.Position = UDim2.fromOffset(box.x, box.y)
+		legend.Size = UDim2.fromOffset(box.w, box.h)
+		return small, height
+	end
 	local function show()
+		local small, rowHeight = size()
 		title.Text = if folded then "Legend  +" else "Legend  –"
+		title.LayoutOrder, explored.LayoutOrder = 0, if small then 1 else last -- a phone's column keeps it at the top
+		local across = if small then 1 else 0.5 -- two columns on a wide sheet
+		for _, button in { title, explored, underButton } do
+			button.Size = UDim2.new(1, 0, 0, rowHeight)
+		end
+		for _, object in marks do
+			if object ~= underButton then
+				object.Size = UDim2.new(across, 0, 0, rowHeight)
+			end
+		end
+		for _, object in shares do
+			if object:IsA("Frame") then
+				object.Size = UDim2.new(across, 0, 0, 22)
+			end
+		end
 		for _, group in { marks, shares } do
 			for _, object in group do
 				object.Visible = group == page and not folded
 			end
 		end
 		explored.Visible = not folded
-		if not small then
-			legend.Position = UDim2.fromOffset(MARGIN + 12, MARGIN + 12)
-			legend.Size = UDim2.fromOffset(300, 0)
-		else
-			legend.Position = UDim2.fromOffset(if folded then 38 else 88, 36) -- opens beside the thumbstick
-			legend.Size = UDim2.fromOffset(if folded then 200 else 360, 0)
-			title.Size = UDim2.new(if folded then 1 else across, 0, 0, rowHeight)
-		end
+		size()
 	end
+	-- A phone's paper is too small to keep the legend open: it starts folded, each time the map is opened.
+	function refitLegend(fold: boolean)
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local small = PhoneLayout.small(touch, gui.CanvasSize.Y)
+		if fold or small ~= wasSmall then
+			folded, wasSmall = small, small
+			legend.CanvasPosition = Vector2.zero
+		end
+		show()
+	end
+	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		size()
+	end)
 	title.Activated:Connect(function()
 		folded = not folded
 		show()
@@ -1474,7 +1595,7 @@ local function buildLegend(small: boolean)
 		Sounds.play("UiClick")
 		show()
 	end)
-	show()
+	refitLegend(true)
 end
 
 -- What else is printed on the sheet: border, folds, compass, scale bar, the line of controls and the seal that closes it.
@@ -1595,8 +1716,8 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 		local button = Instance.new("TextButton")
 		button.Name = if i == 1 then "ZoomOut" else "ZoomIn"
 		button.AnchorPoint = Vector2.new(0, 1)
-		button.Position = UDim2.new(1, 8 + (i - 1) * 50, 1, 0)
-		button.Size = UDim2.fromOffset(44, 44)
+		button.Position = UDim2.new(1, 8 + (i - 1) * (PhoneLayout.HIT + 6), 1, 0)
+		button.Size = UDim2.fromOffset(PhoneLayout.HIT, PhoneLayout.HIT)
 		button.BackgroundColor3 = Theme.PAPER
 		button.BorderSizePixel = 0
 		button.FontFace = Theme.TITLE_FONT
@@ -1663,8 +1784,14 @@ local function build()
 	buildWorld()
 	buildRegions()
 	buildPrint(small, margin, foot)
-	buildLegend(small)
+	buildLegend(margin, foot)
 	buildCard(small)
+	local function refit()
+		refitLegend(false)
+		fitCard()
+	end
+	gui:GetPropertyChangedSignal("CanvasSize"):Connect(refit)
+	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refit)
 end
 
 local function updateHint()
@@ -1925,6 +2052,7 @@ function WorldMap.start()
 		if dragInput or not (kind == Enum.UserInputType.MouseButton1 or kind == Enum.UserInputType.Touch) then
 			return
 		end
+		pressAt = point(input)
 		dragInput, dragAt = input, nil
 		glide, dragged, zoomTarget = Vector2.zero, Vector2.zero, nil
 		pressTime, pressMoved, rustleMoved = os.clock(), 0, 0
