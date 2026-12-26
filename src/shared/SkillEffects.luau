@@ -1,6 +1,7 @@
 --!strict
 -- The decisions behind the dodge runes and Spread (docs/MVP-SPEC.md "Skill tree"), pure, so that the specs run them.
 -- The server's SkillTree/Effects asks here with what it saw. All times are seconds of one server clock.
+local JustDodge = require(script.Parent.JustDodge)
 local P = require(script.Parent.SkillTree).POWER
 
 local SkillEffects = {}
@@ -17,27 +18,15 @@ function SkillEffects.ready(readyAt: { [string]: number }, id: string, now: numb
 	return true
 end
 
--- What a body's fast run is, frame by frame; nil while it is slow. Once something else moved the body, all of the run is
--- a push: the speed outlives the push that gave it.
-export type Run = "dash" | "push"
-function SkillEffects.run(was: Run?, fast: boolean, moved: boolean): Run?
-	if not fast then
-		return nil
-	elseif moved or was == "push" then
-		return "push"
-	end
-	return "dash"
-end
-
 -- A blow at `now` meets a dash that was last seen at `dashed`.
 function SkillEffects.onTime(now: number, dashed: number, longStep: boolean): boolean
 	return now - dashed <= SkillEffects.GRACE + (if longStep then P.dodge_2.window else 0)
 end
 
--- A dash first seen at `began` was pressed against the blow that landed at `struck`: with lag the player saw that blow
--- late, and the server saw the dash late, together by the player's ping.
+-- A dash first seen at `began` was pressed against the blow that landed at `struck`: the server sees every dash late, and
+-- with lag the player saw that blow late too, together by the player's ping.
 function SkillEffects.late(began: number, struck: number, ping: number): boolean
-	return began >= struck and began - struck <= math.clamp(ping, 0, SkillEffects.LATE_MOST)
+	return began >= struck and began - struck <= JustDodge.SEEN_AFTER + math.clamp(ping, 0, SkillEffects.LATE_MOST)
 end
 
 -- The health a late dodge gives back, of what the blow took. Nothing raises the dead.
