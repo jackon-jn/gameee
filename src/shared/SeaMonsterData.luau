@@ -27,7 +27,6 @@ export type Kind = {
 	cooldown: number,
 	gold: number,
 	item: string?,
-	lootRadius: number,
 	respawn: number,
 	body: Color3,
 	accent: Color3,
@@ -57,7 +56,6 @@ Data.KINDS = {
 		damage = 12,
 		cooldown = 2.4,
 		gold = 10,
-		lootRadius = 80,
 		respawn = 90,
 		body = rgb(196, 92, 74),
 		accent = rgb(255, 214, 150),
@@ -83,7 +81,6 @@ Data.KINDS = {
 		damage = 24,
 		cooldown = 2.8,
 		gold = 30,
-		lootRadius = 100,
 		respawn = 180,
 		body = rgb(34, 58, 84),
 		accent = rgb(120, 230, 220),
@@ -110,7 +107,6 @@ Data.KINDS = {
 		cooldown = 4.5,
 		gold = 300,
 		item = "WardenSigil",
-		lootRadius = 150,
 		respawn = 600,
 		body = rgb(24, 20, 34),
 		accent = rgb(232, 220, 190),
@@ -167,8 +163,8 @@ function Data.inLeash(kind: Kind, home: Vector3, p: Vector3): boolean
 end
 
 -- Whether a monster of this home can bite a swimmer at `p`: inside its leash, with water it keeps to straight above or
--- below `p` and near enough. Only such a swimmer is hunted and paid, so nobody earns from the safe water over it, from a
--- shelf it cannot enter or from outside its leash.
+-- below `p` and near enough. Only such a swimmer is hunted, and only their hits count for pay, so nobody earns from the
+-- safe water over it, from a shelf it cannot enter or from outside its leash.
 function Data.reaches(kind: Kind, home: Vector3, p: Vector3): boolean
 	if not (Data.swims(p) and Data.inLeash(kind, home, p)) then
 		return false
