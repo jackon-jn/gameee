@@ -697,7 +697,8 @@ function Ambience.start()
 			-- the arrival view's lime slot is its own material, which Grass's colour does not reach
 			workspace.Terrain:SetMaterialSlot(
 				VisualDirection.ARRIVAL_GRASS_SLOT,
-				Enum.Material.Grass,
+				-- kept as it is now: a phone may hold this slot on LeafyGrass (no blades)
+				(workspace.Terrain :: any):GetMaterialSlot(VisualDirection.ARRIVAL_GRASS_SLOT),
 				"",
 				VisualDirection.ARRIVAL_GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
 			)
