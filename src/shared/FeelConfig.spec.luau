@@ -8,7 +8,7 @@ return function()
 		local tier = C.TIERS[name]
 		assert(tier, `tier {name} exists`)
 		assert(tier.trauma > 0 and tier.trauma <= 1, `{name} trauma in 0..1`)
-		assert(tier.hitstop >= 0 and tier.hitstop <= 0.2, `{name} hitstop in 0..0.2`)
+		assert(tier.hitstop >= 0 and tier.hitstop <= 0.07, `{name} hitstop in 0..0.07`)
 	end
 	assert(C.TIERS.small.trauma < C.TIERS.medium.trauma and C.TIERS.medium.trauma < C.TIERS.large.trauma, "tiers grow")
 	assert(C.TIERS[C.BOSS_HIT_TIER] and C.TIERS[C.BOSS_DEATH_TIER], "boss tiers exist")
