@@ -14,7 +14,7 @@ local TaggedSet = require(script.Parent.Parent.TaggedSet)
 local STEP = 0.5 -- seconds between culling passes (2 Hz)
 local SHAFT_COLOR = ColorSequence.new(Color3.fromRGB(255, 228, 170))
 local MIST_TEXTURE = "rbxasset://textures/particles/smoke_main.dds"
-local OPACITY = 0.18 -- peak beam opacity in the middle of its length, at full daylight
+local OPACITY = 0.5 -- peak beam opacity in the middle of its length, at full daylight
 
 local Rays = {}
 
@@ -38,7 +38,10 @@ local function addRay(part: BasePart)
 	local beam = Instance.new("Beam")
 	beam.Attachment0, beam.Attachment1 = top, bottom
 	beam.Width0, beam.Width1 = part.Size.X, part.Size.X
-	beam.Texture = ""
+	beam.Texture = MIST_TEXTURE -- a soft smoke card: an untextured beam draws a hard-edged wedge over the ground
+	beam.TextureMode = Enum.TextureMode.Stretch
+	beam.TextureLength = 1
+	beam.TextureSpeed = 0
 	beam.Color = SHAFT_COLOR
 	beam.LightEmission = 1
 	beam.LightInfluence = 0

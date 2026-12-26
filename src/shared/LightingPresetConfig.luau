@@ -127,8 +127,8 @@ LightingPresetConfig.ECLIPSE_SECONDS = 4 -- the ease in and out
 
 -- With the sun down the eclipse's own numbers go black-red, and wardens are fought in it: a red floor of its own,
 -- only while nightFloorShare holds, so a daytime eclipse keeps the measured look.
-LightingPresetConfig.ECLIPSE_NIGHT_FLOOR = Color3.fromRGB(185, 95, 80)
-LightingPresetConfig.ECLIPSE_NIGHT_EXPOSURE = 0.6
+LightingPresetConfig.ECLIPSE_NIGHT_FLOOR = Color3.fromRGB(225, 140, 125)
+LightingPresetConfig.ECLIPSE_NIGHT_EXPOSURE = 1
 
 -- 0 before 17.0, 1 from 17.8 to 19.0, 0 again by 20.0 (smooth): how much of the rainy dusk look shows. No dawn twin.
 function LightingPresetConfig.duskShare(clock: number): number
