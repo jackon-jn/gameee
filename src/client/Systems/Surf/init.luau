@@ -605,7 +605,7 @@ function Surf.start()
 				hinted = true
 				Banners.toast("Surf the sea", `Press {keyName()} to ride a page across the water`, Theme.GOLD)
 			end
-			local sword = ride == nil and not can and swordStartNow()
+			local sword = ride == nil and not can and not player:GetAttribute("Riding") and swordStartNow()
 			if sword and not swordHinted then
 				local _, root = liveCharacter()
 				local hit = root and groundUnder(root, Board.rideOffset(player.Character :: Model))

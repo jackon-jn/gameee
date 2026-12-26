@@ -34,6 +34,16 @@ return function()
 	local sunShift = LightingPresetConfig.ECLIPSE_SUN_SHIFT
 	assert(math.max(sunShift.R, sunShift.G, sunShift.B) < 0.25, "the eclipse sun shift is a tint")
 	assert(LightingPresetConfig.ECLIPSE_SECONDS > 0, "the eclipse eases")
+	local dark = LightingPresetConfig.ECLIPSE_NIGHT_FLOOR
+	assert(dark.R > 1.5 * dark.G and dark.G >= dark.B, "the night eclipse floor stays red")
+	for _, own in { eclipse.ambient, eclipse.outdoor } do
+		assert(dark.R >= own.R and dark.G >= own.G and dark.B >= own.B, "the night floor only lifts the eclipse")
+	end
+	assert(
+		LightingPresetConfig.ECLIPSE_NIGHT_EXPOSURE >= LightingPresetConfig.NIGHT_EXPOSURE,
+		"a night eclipse is no darker than the night floor's exposure"
+	)
+	assert(LightingPresetConfig.nightFloorShare(12) == 0, "a daytime eclipse keeps its measured look")
 	local night = LightingPresetConfig.CAPITAL.night
 	assert(night.ambient.B > night.ambient.R and night.outdoor.B > night.outdoor.R, "the capital's night shade is blue")
 	local noon = LightingPresetConfig.noonShare
@@ -59,6 +69,9 @@ return function()
 	)
 	local blue = LightingPresetConfig.NIGHT_FLOOR
 	assert(blue.B > blue.G and blue.G > blue.R and blue.G > 0.4, "the night floor is blue and readable")
+	local wet = LightingPresetConfig.WET_NIGHT_FLOOR
+	assert(wet.B > wet.R and wet.G >= blue.G, "a wet night is blue-grey and no darker than a clear one")
+	assert(LightingPresetConfig.WET_NIGHT_EXPOSURE >= LightingPresetConfig.DUSK_EXPOSURE, "a wet night stays readable")
 	local zones = {}
 	for _, zone in WorldLayout.ZONES do
 		zones[zone.id] = true
