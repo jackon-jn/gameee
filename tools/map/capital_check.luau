@@ -3,6 +3,7 @@
 -- arrival hill sees: a wall line that breaks, no two neighbouring towers alike, 10 to 14 unequal roof masses and two
 -- bridges, all off the avenues, the lawn, the Waystone and the line of sight from the hill to the clock tower. The
 -- real builders run on Lune's instances over HubLayout's ground; doors and houses that stand already need the map.
+-- The two builders that change what stands (CapitalTwins, CapitalLooks) run twice on three made-up houses.
 -- From the repo root: lune run tools/map/capital_check
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -206,6 +207,83 @@ check(
 	if parts <= BUDGET.parts and triangles <= BUDGET.triangles then {} else { "over" }
 )
 check("everything is anchored and nothing is neon", if loose + neon == 0 then {} else { `{loose} loose, {neon} neon` })
+
+-- 4. the repaint and the three houses: right once, and a second run changes nothing
+local hub = workspace.Map.SpawnHub
+local houses = roblox.Instance.new("Folder")
+houses.Name, houses.Parent = "Houses", hub
+local function mesh(parent: any, name: string, variant: string, size: any, at: any)
+	local part = roblox.Instance.new("Part")
+	part.Name, part.MaterialVariant, part.Size, part.CFrame = name, variant, size, at
+	part.Anchored = true
+	part:SetAttribute("PbrLook", "old")
+	part.Parent = parent
+	return part
+end
+for i, name in { "HouseD_6", "HouseD_20", "HouseD_32" } do
+	local foot = CFrame.new(-455, 31, 90 * i)
+	local house, glow = roblox.Instance.new("Model"), roblox.Instance.new("Model")
+	house.Name, glow.Name = name, name .. "_Glow"
+	house.Parent, glow.Parent = houses, houses
+	mesh(house, "DarkStone", "Aev_WeatheredStone", Vector3.new(24, 4, 22), foot * CFrame.new(0, 2, 0))
+	mesh(house, "Stone", "Aev_CarvedStone", Vector3.new(22, 14, 20), foot * CFrame.new(0, 11, 0))
+	mesh(house, "RoofBlue", "Aev_BlueRoofTiles", Vector3.new(26, 14, 24), foot * CFrame.new(0, 25, 0))
+	mesh(house, "Leaf", "Aev_Leaf", Vector3.new(2, 20, 8), foot * CFrame.new(0, 12, 11))
+	mesh(glow, "Glow", "", Vector3.new(4, 4, 1), foot * CFrame.new(0, 10, 10))
+end
+local function run(name: string): string
+	return load(`tools/world/MapBuilder/{name}.luau`)(Kit)
+end
+print(`CapitalTwins: {run("CapitalTwins")}`)
+print(`CapitalLooks: {run("CapitalLooks")}`)
+local function state(): string
+	local lines = {}
+	for _, part in houses:GetDescendants() do
+		if part:IsA("BasePart") then
+			table.insert(lines, `{part.Name} {part.Size} {part.CFrame} {part.Color} {part.MaterialVariant}`)
+		end
+	end
+	return table.concat(lines, "\n")
+end
+local once, wrong = state(), {}
+run("CapitalTwins")
+run("CapitalLooks")
+if state() ~= once then
+	table.insert(wrong, "a second run changes the houses")
+end
+local roofs = {}
+for i, name in { "HouseD_6", "HouseD_20", "HouseD_32" } do
+	local house, foot = houses[name], Vector3.new(-455, 31, 90 * i)
+	local roof, wall = house.RoofBlue, house.DarkStone
+	roofs[`{roof.MaterialVariant} {roof.Color}`] = true
+	if math.abs(wall.CFrame.Y - wall.Size.Y / 2 - foot.Y) > 0.01 then
+		table.insert(wrong, `{name} left the ground`)
+	end
+	if (house:FindFirstChild("Leaf") ~= nil) ~= (i == 1) then
+		table.insert(wrong, `{name}: wrong ivy`)
+	end
+	-- the pane of light, 10 studs before the door, turns and grows with its house
+	local glow = houses[name .. "_Glow"].Glow.CFrame.Position - foot
+	local want = if i == 2 then Vector3.new(9.5, 9, 0) else Vector3.new(0, if i == 3 then 11.4 else 10, 10)
+	if (glow - want).Magnitude > 0.01 then
+		table.insert(wrong, `{name}: its light stands at {glow}`)
+	end
+end
+for _, part in houses:GetDescendants() do
+	if part:IsA("BasePart") and part.Name ~= "Leaf" and part.Name ~= "Glow" then
+		if string.sub(part.MaterialVariant, 1, 4) ~= "Cap_" or part:GetAttribute("PbrLook") then
+			table.insert(wrong, `{part:GetFullName()} wears {part.MaterialVariant}`)
+		end
+	end
+end
+local kinds = 0
+for _ in roofs do
+	kinds += 1
+end
+if kinds ~= 3 then
+	table.insert(wrong, `{kinds} kinds of roof`)
+end
+check("the three houses differ, stand on the ground, wear painted looks, and a second run changes nothing", wrong)
 if failures > 0 then
 	print(`{failures} checks failed`)
 	process.exit(1)
