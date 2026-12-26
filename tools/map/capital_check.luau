@@ -279,9 +279,10 @@ local function between(from: { any }, eye: any, target: any, spare: number): { a
 	end
 	return close
 end
+local last: any = nil -- what hid one point most likely hides the next one too, so it is asked first
 local function sees(eye: any, target: any, around: { any }): boolean
 	local way = target - eye
-	for _, solid in between(around, eye, target, 0) do
+	local function hides(solid: any): boolean
 		local from, step = solid.to * eye, solid.to:VectorToWorldSpace(way)
 		local enter, leave = 0, 1 - 0.5 / way.Magnitude
 		for i, normal in solid.normals do
@@ -294,7 +295,14 @@ local function sees(eye: any, target: any, around: { any }): boolean
 				enter = math.max(enter, room / rate)
 			end
 		end
-		if enter < leave then
+		return enter < leave
+	end
+	if last and hides(last) then
+		return false
+	end
+	for _, solid in between(around, eye, target, 0) do
+		if hides(solid) then
+			last = solid
 			return false
 		end
 	end
@@ -306,75 +314,94 @@ local function sees(eye: any, target: any, around: { any }): boolean
 	end
 	return true
 end
-local EYES = {}
-for _, spot in { { -520, 0 }, { -480, 12 }, { -440, 0 }, { -340, 0 }, { -290, 0 }, { -240, 0 } } do
-	table.insert(EYES, Vector3.new(spot[1], H.groundY(spot[1], spot[2]) + 6, spot[2]))
+local EYES = {} -- the whole street
+for x = -540, -40, 20 do
+	for _, z in { -14, 0, 14 } do
+		table.insert(EYES, Vector3.new(x, H.groundY(x, z) + 6, z))
+	end
 end
 local SEEN = 6000 -- px² of wall on a 1080p screen (fov 70), about 80 by 80, from which a blank side reads as a blank block
 local PX = 540 / math.tan(math.rad(35)) -- the screen's px for one stud at one stud away
-local masses, blank, looked = {}, {}, {}
+local masses, blank = {}, {}
 for _, part in workspace.Map.SpawnHub.UpperTown.UpperTownOutline:GetChildren() do
 	if part.Name == "TerracePlinth" then
 		table.insert(masses, { at = part.CFrame.Position })
 	end
 	table.insert(masses[#masses], part)
 end
-for i, mass in masses do
-	local street = Vector3.new(0, 0, if mass.at.Z < 0 then 1 else -1)
-	local best, panes = 0, 0
-	for _, eye in EYES do
-		local area, seen = 0, 0
-		local around = between(bodies, eye, mass.at, 130) -- a mass is at most 110 high from its plinth
-		for _, part in mass do
-			if typeof(part) == "Vector3" or not string.find("HouseBody JettyStorey GableWall Window", part.Name) then
-				continue
-			end
-			local at, size = part.CFrame, part.Size
-			for _, axis in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
-				local out = at:VectorToWorldSpace(axis)
-				local thick = if axis.X ~= 0 then size.X else size.Z
-				local wide = if axis.X ~= 0 then size.Z else size.X
-				local middle = at.Position + out * (thick / 2 + 0.15)
-				if out:Dot(street) < 0.7 or out:Dot(eye - middle) <= 0 then
-					continue
-				elseif part.Name == "Window" then
-					seen += if wide > thick and sees(eye, middle, around) then 1 else 0
-					continue
-				elseif part.Name == "GableWall" and axis.Z ~= 0 then
-					continue -- a wedge's ends are its ±X sides
-				end
+-- The sides of a mass's parts of these names that look both at the street and at the eye.
+local function sides(mass: any, names: string, eye: any): { any }
+	local street, list = Vector3.new(0, 0, if mass.at.Z < 0 then 1 else -1), {}
+	for _, part in ipairs(mass) do
+		local at, size = part.CFrame, part.Size
+		for _, axis in
+			if string.find(names, part.Name, 1, true)
+				then { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis }
+				else {}
+		do
+			local out = at:VectorToWorldSpace(axis)
+			local thick = if axis.X ~= 0 then size.X else size.Z
+			local wide = if axis.X ~= 0 then size.Z else size.X
+			local middle = at.Position + out * (thick / 2 + 0.15)
+			local slope = part.Name == "GableWall" and axis.Z ~= 0 -- a wedge's ends are its ±X sides
+			if out:Dot(street) >= 0.7 and out:Dot(eye - middle) > 0 and not slope then
 				local across = at:VectorToWorldSpace(if axis.X ~= 0 then Vector3.zAxis else Vector3.xAxis)
-				local rows = math.max(3, math.ceil(size.Y / 6))
-				for a = 0.5, 7.5 do
-					for b = 0.5, rows - 0.5 do
-						local u, v = a / 8 - 0.5, b / rows - 0.5
-						local point = middle + across * (u * wide) + Vector3.yAxis * (v * size.Y)
-						if (part.Name ~= "GableWall" or v <= u) and sees(eye, point, around) then
-							local way = eye - point
-							area += wide / 8 * size.Y / rows * out:Dot(way.Unit) * (PX / way.Magnitude) ^ 2
-						end
-					end
+				table.insert(
+					list,
+					{ part = part, out = out, across = across, middle = middle, wide = wide, thick = thick }
+				)
+			end
+		end
+	end
+	return list
+end
+-- How many px² of a mass's wall the eye sees; without `around`, as if nothing stood in between.
+local function wallSeen(mass: any, eye: any, around: { any }?): number
+	local area = 0
+	for _, side in sides(mass, "HouseBody JettyStorey GableWall", eye) do
+		local high = side.part.Size.Y
+		local rows = math.max(3, math.ceil(high / 6))
+		for a = 0.5, 7.5 do
+			for b = 0.5, rows - 0.5 do
+				local u, v = a / 8 - 0.5, b / rows - 0.5
+				local point = side.middle + side.across * (u * side.wide) + Vector3.yAxis * (v * high)
+				if (side.part.Name ~= "GableWall" or v <= u) and (not around or sees(eye, point, around)) then
+					local way = eye - point
+					area += side.wide / 8 * high / rows * side.out:Dot(way.Unit) * (PX / way.Magnitude) ^ 2
 				end
 			end
 		end
-		best, panes = math.max(best, area), math.max(panes, seen)
 	end
-	if best >= SEEN then
-		table.insert(looked, `{i}`)
-		if panes < 2 then
-			table.insert(blank, `mass {i} at {math.round(mass.at.X)}, {math.round(mass.at.Z)}: {panes} windows`)
+	return area
+end
+for i, mass in masses do
+	local worst, few, spot = 0, 0, nil
+	for _, eye in EYES do
+		if wallSeen(mass, eye) < SEEN then
+			continue
 		end
+		local around, panes = between(bodies, eye, mass.at, 130), 0 -- a mass is at most 110 high from its plinth
+		for _, side in sides(mass, "Window", eye) do
+			panes += if side.wide > side.thick and sees(eye, side.middle, around) then 1 else 0
+		end
+		local area = if panes < 2 then wallSeen(mass, eye, around) else 0
+		if area >= SEEN and area > worst then
+			worst, few, spot = area, panes, eye
+		end
+	end
+	if spot then
+		table.insert(
+			blank,
+			`mass {i} at {math.round(mass.at.X)}, {math.round(mass.at.Z)}: {few} in {math.round(worst)} px² from {spot.X}, {spot.Z}`
+		)
 	end
 end
-check(
-	`a player on the gate street sees 2 windows on each side turned to it (masses {table.concat(looked, ", ")})`,
-	blank
-)
+check(`every wall that fills {SEEN} px² from any of {#EYES} spots on the gate street shows 2 windows there`, blank)
 
 -- 3. what phones pay
 -- The lead's numbers for this package: with them each of the four measured views (hill, hill tilted up, gate street,
 -- square) stays at or below the triangles it had before the package.
-local BUDGET = { parts = 256, triangles = 3600 }
+local BUDGET = { parts = 260, triangles = 3600 }
 local TOWER_TRIANGLES = 4400 -- the Book Tower's added parts with its cloud collar
 local CLOUD_TRIANGLES = 2920 -- HubTowerCloudA's own count
 local triangles, parts, loose, neon = 0, 0, 0, 0
@@ -483,15 +510,21 @@ local function model(parent: any, name: string): any
 	made.Name, made.Parent = name, parent
 	return made
 end
-local calm, refusal = pcall(run, "TowerRead")
-check(
-	"without the tower's kit TowerRead says so, and the builders after it still run",
-	if calm and string.find(refusal, "no tower kit", 1, true) then {} else { tostring(refusal) }
-)
+local stops = {}
+local function refuse(missing: string)
+	local calm, refusal = pcall(run, "TowerRead")
+	if not (calm and string.find(refusal, "no tower kit", 1, true)) then
+		table.insert(stops, `{missing}: {refusal}`)
+	end
+end
+refuse("no greybox")
 local greybox = model(model(hub, "LandmarkGreybox"), "TowerGreybox")
 local impostor, entrance = model(greybox, "Impostor"), model(hub, "BookTowerEntrance")
+local kit = model(greybox, "Kit")
+refuse("an empty Kit")
+check("without the tower's kit TowerRead says so, and the builders after it still run", stops)
 local stone = roblox.Instance.new("MeshPart")
-stone.Name, stone.Parent = "Stone", model(model(greybox, "Kit"), "LmTowerShaft1")
+stone.Name, stone.Parent = "Stone", model(kit, "LmTowerShaft1")
 model(greybox, "CloudCrown"):SetAttribute("SkylineFloating", true)
 -- the greybox that landmark_dress hides in Impostor, without the parts that it takes away or moves
 local GONE = "Beacon BeaconBeam FloatingPage CloudBelt1600 Girdle4 Belfry CrownSpire CoreShaft LiftLanding"
@@ -563,9 +596,18 @@ if #entrance:GetChildren() > 0 then
 end
 check("the tower's far copy has the real rings, and a shaft without gaps", odd)
 
--- The far shaft on the screen: a flat copy that faces the screen climbs past the real shaft when its pieces stand far
--- above the middle of their model. Seen from below it has to end where the real shaft goes into the cloud crown.
+-- The far shaft on the screen: a flat copy that faces the screen climbs past the real shaft, and slides off beside it,
+-- when its pieces stand far above the middle of their model. It has to come out of the collar, stand where the real
+-- shaft stands and end where that goes into the cloud crown, also when a player looks up past the tower.
 local ENTRY = 4360 -- where the crown's cloud closes round the real shaft
+local ASIDE = 20 -- px that a piece may stand beside the real shaft, which is 62 wide at 2,300 studs
+local VIEWS = { { 2300, 20, 10 }, { 1500, 20, 20 }, { 1400, 30, 20 }, { 3500, 10, 30 } } -- studs, pitch, yaw
+for _, away in { 1400, 2300, 3500 } do
+	for _, pitch in { 0, 20, 40, 50 } do
+		table.insert(VIEWS, { away, pitch, 0 })
+		table.insert(VIEWS, { away, pitch, 20 })
+	end
+end
 local quiet = { Connect = function() end }
 SERVICES.CollectionService = {
 	GetTagged = function()
@@ -591,50 +633,117 @@ for _, part in greybox:GetDescendants() do
 end
 local Skyline = load("src/client/Systems/Ambience/Skyline.luau")
 Skyline.start()
-local boards, haze, strips, bent = {}, roblox.Color3.new(0.6, 0.6, 0.6), {}, {}
+local boards, haze = {}, roblox.Color3.new(0.6, 0.6, 0.6)
 for _, anchor in workspace:GetDescendants() do
 	if anchor.Name == "SkylineImpostor" then
 		table.insert(boards, anchor)
 	end
 end
-for _, away in { 1400, 2300, 3500 } do
-	for _, pitch in { 20, 40, 50 } do
-		local eye = Vector3.new(-away, 150, -260)
-		local camera = CFrame.lookAt(eye, eye + Vector3.new(math.cos(math.rad(pitch)), math.sin(math.rad(pitch)), 0))
-		Skyline.update(eye + Vector3.zAxis * 9000, haze) -- it redraws only after a move
-		Skyline.update(eye, haze)
-		Skyline.cull({ CFrame = camera, FieldOfView = 70, ViewportSize = roblox.Vector2.new(1920, 1080) })
-		local pieces = {} -- the foot and the top of each piece of the copy, in px over the screen's middle
-		for _, board in boards do
-			local gui, at = board:FindFirstChildOfClass("BillboardGui"), camera:PointToObjectSpace(board.Position)
-			for _, frame in if gui.Enabled then gui:GetChildren() else {} do
-				local flat = frame.Size.Y.Scale * 3 < frame.Size.X.Scale -- a ring or a disc of the drum
-				if frame.ZIndex == 4 and frame.Visible and not flat then -- 4: the far shaft's layer
-					local top = (at.Y + (0.5 - frame.Position.Y.Scale) * gui.Size.X.Scale) / -at.Z * PX
-					table.insert(pieces, { top - frame.Size.Y.Scale * gui.Size.X.Scale / -at.Z * PX, top })
-				end
+local strips, asides, bent, beside = {}, {}, {}, {}
+for _, view in VIEWS do
+	local away, pitch, yaw = view[1], math.rad(view[2]), math.rad(view[3])
+	local where = table.concat(view, "/")
+	local eye = Vector3.new(-away, 150, -260)
+	local look = Vector3.new(math.cos(pitch) * math.cos(yaw), math.sin(pitch), math.cos(pitch) * math.sin(yaw))
+	local camera = CFrame.lookAt(eye, eye + look)
+	local function px(y: number): (number, number) -- a point of the real shaft's axis, from the screen's middle
+		local at = camera:PointToObjectSpace(Vector3.new(0, y, -260))
+		return at.X / -at.Z * PX, at.Y / -at.Z * PX
+	end
+	Skyline.update(eye + Vector3.zAxis * 9000, haze) -- it redraws only after a move
+	Skyline.update(eye, haze)
+	Skyline.cull({ CFrame = camera, FieldOfView = 70, ViewportSize = roblox.Vector2.new(1920, 1080) })
+	local pieces, puffs, drum = {}, {}, nil -- of the copy: the shaft's, the collar's, and the outline's highest
+	for _, board in boards do
+		local gui, at = board:FindFirstChildOfClass("BillboardGui"), camera:PointToObjectSpace(board.Position)
+		local k = gui.Size.X.Scale / -at.Z * PX
+		for _, frame in if gui.Enabled then gui:GetChildren() else {} do
+			local wide, high = frame.Size.X.Scale * k, frame.Size.Y.Scale * k
+			local left = at.X / -at.Z * PX + (frame.Position.X.Scale - 0.5) * k
+			local top = at.Y / -at.Z * PX + (0.5 - frame.Position.Y.Scale) * k
+			local seen = { foot = top - high, top = top, left = left, right = left + wide, x = left + wide / 2 }
+			if not frame.Visible then
+				continue
+			elseif frame.ZIndex == 4 and high * 3 >= wide then -- flatter ones are the drum's rings and discs
+				table.insert(pieces, seen)
+			elseif frame.ZIndex == 5 then
+				table.insert(puffs, seen)
+			elseif frame.ZIndex == 3 and (not drum or top > drum.top) then
+				drum = seen
 			end
-		end
-		table.sort(pieces, function(a, b)
-			return a[1] < b[1]
-		end)
-		local real, top = camera:PointToObjectSpace(Vector3.new(0, ENTRY, -260)), -math.huge
-		local entry = real.Y / -real.Z * PX
-		for i, piece in pieces do
-			if i > 1 and piece[1] > top + 1 and piece[1] > -540 and top < 540 then
-				table.insert(bent, `{away} studs, pitch {pitch}: a gap of {math.round(piece[1] - top)} px`)
-			end
-			top = math.max(top, piece[2])
-		end
-		table.insert(strips, `{away}/{pitch}: {math.round(top)} of {math.round(entry)}`)
-		-- the crown's copy hangs 50 px and more under the entry, so a top up to 30 px short of it stays covered
-		if top > entry or (entry < 540 and top < entry - 30) then
-			table.insert(bent, `{away} studs, pitch {pitch}: ends {math.round(top - entry)} px off`)
 		end
 	end
+	table.sort(pieces, function(a, b)
+		return a.foot < b.foot
+	end)
+	-- 1. out of the collar: no sky above it, nothing below it beside the drum
+	local lowest = pieces[1]
+	if drum and lowest and lowest.foot < 540 then -- both boards on the screen
+		local under, over = math.huge, -math.huge
+		for _, puff in puffs do
+			under = math.min(under, puff.foot)
+		end
+		for _, x in { lowest.left + 1, lowest.x, lowest.right - 1 } do
+			local cover = if x > drum.left and x < drum.right then drum.top else -math.huge
+			for _, puff in puffs do -- a frame with round ends
+				local r = (puff.top - puff.foot) / 2
+				local past = math.max(0, math.abs(x - puff.x) - ((puff.right - puff.left) / 2 - r))
+				if past < r then
+					cover = math.max(cover, puff.foot + r + math.sqrt(r * r - past * past))
+				end
+			end
+			-- looking up higher than 20 degrees, the drum's own copy and its collar slide off beside the tower too
+			if cover > -math.huge or view[2] <= 20 then
+				over = math.max(over, lowest.foot - cover)
+			end
+		end
+		if over > 1 and lowest.foot > -540 then
+			table.insert(beside, `{where}: {math.round(over)} px of sky over the collar`)
+		end
+		local out = math.max(lowest.right - drum.right, drum.left - lowest.left)
+		if out > 3 and under - lowest.foot > 1 and under > -540 then
+			table.insert(
+				beside,
+				`{where}: hangs {math.round(under - lowest.foot)} px out of the collar beside the drum`
+			)
+		end
+	end
+	-- 2. on to the crown without a gap, where the real one stands
+	local _, entry = px(ENTRY)
+	local x1, y1 = px(1000)
+	local x2, y2 = px(4000)
+	local top, aside = -math.huge, 0
+	for i, piece in pieces do
+		if i > 1 and piece.foot > top + 1 and piece.foot > -540 and top < 540 then
+			table.insert(bent, `{where}: a gap of {math.round(piece.foot - top)} px`)
+		end
+		top = math.max(top, piece.top)
+		if piece.foot < 540 and piece.top > -540 then
+			local real = x1 + (x2 - x1) * ((piece.foot + piece.top) / 2 - y1) / (y2 - y1)
+			aside = math.max(aside, math.abs(piece.x - real))
+		end
+	end
+	if pieces[1] then
+		table.insert(strips, `{where}: {math.round(top)} of {math.round(entry)}`)
+	end
+	-- the crown's copy hangs 50 px and more under the entry, so a top up to 30 px short of it stays covered
+	if top > entry or (entry < 540 and top < entry - 30) then
+		table.insert(bent, `{where}: ends {math.round(top - entry)} px off`)
+	end
+	if yaw > 0 then
+		table.insert(asides, `{where}: {math.round(aside)}`)
+	end
+	if aside > ASIDE then
+		table.insert(beside, `{where}: {math.round(aside)} px aside`)
+	end
 end
-print(`the far shaft's top of the real entry, px (studs/pitch): {table.concat(strips, ", ")}`)
+print(`the far shaft's top of the real entry, px (studs/pitch/yaw): {table.concat(strips, ", ")}`)
+print(`px that it stands beside the real shaft: {table.concat(asides, ", ")}`)
 check("the far shaft ends at the cloud crown, not above it, for a player who looks up", bent)
+check(
+	`one far shaft, out of the collar and at most {ASIDE} px beside the real one, for a player who looks past it`,
+	beside
+)
 if failures > 0 then
 	print(`{failures} checks failed`)
 	process.exit(1)

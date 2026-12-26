@@ -91,15 +91,16 @@ local CLOUD_TONE = C(236, 236, 244)
 -- The far copy's own parts: invisible, drawn only by Skyline.luau. Its hidden greybox ends with the drum at 1750, but
 -- the real shaft goes on (tower_rise's six copies, 186 wide) until the cloud crown swallows it, whose own copy starts
 -- at 4336. A far copy is a flat board at its model's middle, so what is high above that middle drifts up and sideways on
--- the screen when a player looks up: all of the shaft on the drum's board stood above the cloud. So the drum's board
--- carries only the first 600 studs, and two Skyline models of their own the rest. The three overlap, because the boards
--- drift apart, and they are 6 studs slimmer than the shaft, so nothing shows beside it. Several pieces each, because
--- one is drawn as wide as it looks at its middle, and the shaft narrows upward.
+-- the screen when a player looks up past the tower: a piece of the shaft on the drum's board stood as a second shaft
+-- beside the real one. So the shaft has three Skyline models of its own, each short enough to stay on the real shaft
+-- (within 20 px up to 20 degrees to the side). They overlap, because the boards drift apart. The lowest starts inside
+-- the drum: higher, sky shows over the collar; lower, it hangs out of the collar beside the drum. Two pieces each,
+-- because one is drawn as wide as it looks at its middle, and the shaft narrows upward.
 local FAR_SHAFT_R = 87
-local FAR_SHAFT: { { name: string?, foot: number, top: number, pieces: number } } = {
-	{ foot = 1740, top = 2340, pieces = 2 },
-	{ name = "FarShaftLow", foot = 1900, top = 3200, pieces = 3 },
-	{ name = "FarShaftHigh", foot = 2900, top = 4250, pieces = 3 },
+local FAR_SHAFT: { { name: string, foot: number, top: number } } = {
+	{ name = "FarShaftLow", foot = 1590, top = 2500 },
+	{ name = "FarShaftMiddle", foot = 2300, top = 3400 },
+	{ name = "FarShaftHigh", foot = 3200, top = 4250 },
 }
 -- The collar as it stands: 548 across, 1635 to 1764 high. Bearing, distance from the axis, height, width, thickness.
 local FAR_CLOUD: { { number } } = {
@@ -120,11 +121,12 @@ return function(Kit: any): string
 	local greybox = hub:FindFirstChild("LandmarkGreybox")
 	local tower = greybox and greybox:FindFirstChild("TowerGreybox")
 	local impostor: any = tower and tower:FindFirstChild("Impostor")
-	if not (impostor and tower:FindFirstChild("Kit")) then
+	local kit: any = tower and tower:FindFirstChild("Kit")
+	if not (impostor and kit and kit:FindFirstChildWhichIsA("MeshPart", true)) then
 		return "no tower kit, nothing painted: run landmark_dress first" -- a new map: HubAll goes on without it
 	end
 	for _, home in { tower, impostor } do
-		for _, name in { "TowerRead", "FarShaftLow", "FarShaftHigh" } do
+		for _, name in { "TowerRead", "FarShaftLow", "FarShaftMiddle", "FarShaftHigh" } do
 			local old = home:FindFirstChild(name)
 			if old then
 				old:Destroy()
@@ -146,7 +148,7 @@ return function(Kit: any): string
 	end
 	-- 1. the kit's own meshes, by role
 	local painted = 0
-	for _, part in (tower:FindFirstChild("Kit") :: Instance):GetDescendants() do
+	for _, part in kit:GetDescendants() do
 		if part:IsA("MeshPart") and (part.Name == "Stone" or part.Name == "DarkStone") then
 			local finish = RECESS
 			if part.Name == "Stone" then
@@ -246,17 +248,14 @@ return function(Kit: any): string
 		own(Kit.column(far, "FarBand", at, 10, band.r * 2, BAND.look, false), 4, BAND.tone)
 	end
 	for _, plan in FAR_SHAFT do
-		local board: any = plan.name and Kit.model(tower, plan.name)
-		local drawn = if board then Kit.folder(board, "Impostor") else far
-		local piece = (plan.top - plan.foot) / plan.pieces
-		for i = 0, plan.pieces - 1 do
+		local board = Kit.model(tower, plan.name)
+		local drawn, piece = Kit.folder(board, "Impostor"), (plan.top - plan.foot) / 2
+		for i = 0, 1 do
 			local at = V3(axis.X, plan.foot + i * piece, axis.Z)
 			own(Kit.column(drawn, "FarShaft", at, piece, FAR_SHAFT_R * 2, HIGH.look, false), 4, stone)
 		end
-		if board then
-			board.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-			board:AddTag("Skyline") -- last, so its copy is made from all the pieces
-		end
+		board.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		board:AddTag("Skyline") -- last, so its copy is made from all the pieces
 	end
 	for _, plan in FAR_CLOUD do
 		local puff: Part = Kit.part(

@@ -31,7 +31,7 @@ local TIMBER: Finish = { look = "DarkTimber", tone = C(255, 255, 255) }
 -- `chimney`: its place along the ridge (-0.5 to 0.5). `spire`: the height of a stair turret at one corner. `hidden`:
 -- the wall and nearer roofs hide its hill side up to the gable (6 studs of mass 2's wall show), so that side gets no
 -- window row. `avenue`: windows on the side that looks at the gate street, where a player sees that side: the
--- places of two along the wall, and of a third in the gable or lower down.
+-- places of two along the wall, and of any more in the gable or lower down.
 type Mass = {
 	x: number,
 	z: number,
@@ -76,7 +76,7 @@ local M: { Mass } = {
 		timber = true,
 		chimney = 0.3,
 		hidden = true,
-		avenue = { -0.3, 0.29, 0 },
+		avenue = { -0.3, 0.29 },
 	},
 	{
 		x = -450,
@@ -113,7 +113,7 @@ local M: { Mass } = {
 		roof = "slate",
 		wall = "stone",
 		spire = 178,
-		avenue = { -0.3, 0.29 },
+		avenue = { -0.22, 0.29 },
 	},
 	{
 		x = -335,
@@ -140,7 +140,7 @@ local M: { Mass } = {
 		wall = "ochre",
 		timber = true,
 		chimney = -0.3,
-		avenue = { -0.3, 0.29, 0 },
+		avenue = { -0.3, 0.29 },
 	},
 	-- south of it: a loose pair right of the clock tower, then a tight group joined by a bridge
 	{
@@ -155,7 +155,7 @@ local M: { Mass } = {
 		wall = "ivory",
 		timber = true,
 		chimney = 0.25,
-		avenue = { -0.3, 0.29, -0.22 },
+		avenue = { -0.3, 0.29, -0.22, 0.2 }, -- one end of the street sees its left half, the other its right half
 	},
 	{
 		x = -512,
@@ -169,6 +169,7 @@ local M: { Mass } = {
 		wall = "stone",
 		chimney = -0.3,
 		hidden = true,
+		avenue = { -0.16, 0.29, -0.16 }, -- the street's west end sees only the left part of this wall
 	},
 	{
 		x = -486,
@@ -232,6 +233,7 @@ local M: { Mass } = {
 		roof = "slate",
 		wall = "ivory",
 		chimney = 0.3,
+		avenue = { -0.3, 0.29 },
 	},
 }
 -- An arched bridge between two masses: their places in the table and the deck's height.
@@ -342,13 +344,13 @@ return function(Kit: any): string
 			if gable then
 				row -= 3 -- a player below sees less of a wall under the overhanging roof
 			end
-			for i = 1, 2 do
-				pane(V3(3.4, 6.4, 0.8), face * CFrame.new(plan.avenue[i] * span, row, -out / 2))
-			end
-			local third = plan.avenue[3]
-			if third then
-				local y, z = if gable then row - 17 else eave + rise * 0.34, if gable then 0 else -out / 2
-				pane(V3(3.2, 6.4, 0.8), face * CFrame.new(third * span, y, z))
+			for i, along in plan.avenue do
+				if i <= 2 then
+					pane(V3(3.4, 6.4, 0.8), face * CFrame.new(along * span, row, -out / 2))
+				else
+					local y, z = if gable then row - 17 else eave + rise * 0.34, if gable then 0 else -out / 2
+					pane(V3(3.2, 6.4, 0.8), face * CFrame.new(along * span, y, z))
+				end
 			end
 		end
 		if plan.spire then

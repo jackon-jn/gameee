@@ -37,7 +37,7 @@ Tags and attributes (all anchored; the tag sits on the part named, or the Model 
 | SealedDoor (extra, no reader) | gold door | Sealed true |
 | Leaderboard (x2) | Models, PrimaryPart `Face` | Board "Depth" (west), "Gold" (east) |
 | DungeonQueuePad (x2) | discs | Slot 1, 2; MaxPlayers 4 |
-| Skyline | Map.SpawnHub.LandmarkGreybox.TowerGreybox Model, Persistent (kit meshes in Kit, hidden greybox in Impostor), and its FarShaftLow and FarShaftHigh Models, Persistent (hidden pieces for the far copy only) | none |
+| Skyline | Map.SpawnHub.LandmarkGreybox.TowerGreybox Model, Persistent (kit meshes in Kit, hidden greybox in Impostor), and its FarShaftLow, FarShaftMiddle and FarShaftHigh Models, Persistent (hidden pieces for the far copy only) | none |
 | BigBell | Bell Model, PrimaryPart BellDome | none |
 | Bouncy (x6) | stall awnings | Power 90 to 110 |
 | Zipline (x2) | start handles | EndAt Vector3 |
