@@ -43,6 +43,14 @@ return function()
 	assert(dusk.ambient.B > dusk.ambient.R and dusk.outdoor.B > dusk.outdoor.R, "the rainy dusk shade is blue")
 	assert(share(17) == 0 and share(17.8) == 1 and share(19) == 1 and share(20) == 0, "dusk rises and falls")
 	assert(share(6) == 0 and share(12) == 0 and share(23) == 0, "no dawn or noon twin")
+	local floorShare = LightingPresetConfig.nightFloorShare
+	assert(floorShare(12) == 0 and floorShare(17.2) == 0 and floorShare(6.2) == 0, "no night floor by day")
+	assert(
+		floorShare(18) == 1 and floorShare(18.4) == 1 and floorShare(0) == 1 and floorShare(5.5) == 1,
+		"full at night"
+	)
+	local blue = LightingPresetConfig.NIGHT_FLOOR
+	assert(blue.B > blue.G and blue.G > blue.R and blue.G > 0.4, "the night floor is blue and readable")
 	local zones = {}
 	for _, zone in WorldLayout.ZONES do
 		zones[zone.id] = true

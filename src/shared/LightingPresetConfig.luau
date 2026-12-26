@@ -131,6 +131,19 @@ function LightingPresetConfig.duskShare(clock: number): number
 	return s * s * (3 - 2 * s)
 end
 
+-- A clear dusk and night never fall under this blue: the sun is down by 18:00 while the night look only arrives at 19.5,
+-- so the hours between had the least light of the day and the ground went black under a bright sky.
+LightingPresetConfig.NIGHT_FLOOR = Color3.fromRGB(100, 114, 150) -- Ambient / OutdoorAmbient; the lantern towns' own night
+LightingPresetConfig.NIGHT_EXPOSURE = 0.3 -- Lighting.ExposureCompensation is never under this
+
+-- 0 by day, 1 from 18.0 to 5.5: how much of the night floor holds.
+function LightingPresetConfig.nightFloorShare(clock: number): number
+	if clock >= 12 then
+		return math.clamp((clock - 17.2) / 0.8, 0, 1)
+	end
+	return math.clamp((6.2 - clock) / 0.7, 0, 1)
+end
+
 -- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
 LightingPresetConfig.LANTERN_TOWNS =
 	{ Hub = true, Millbrook = true, Riverbend = true, Pinehollow = true, Ashford = true }
