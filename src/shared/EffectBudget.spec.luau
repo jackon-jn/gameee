@@ -2,8 +2,9 @@
 -- Adds up the weather, place and movement effects that run round one player at each kind of place, on a phone and on
 -- the best PC, and holds them under EffectBudget.CAPS, riding straight and at a full turn. Each row is one emitter:
 -- { particles per second, longest life, is it a puff over 10 studs }.
--- Not counted, because they stand or happen in the world and not round the player: torches and fires, waterfalls,
--- combat and weapon effects, creatures, and mounts with their wake at sea (Seascape/Wake: about 5 per stud of speed).
+-- On a phone the fires, the forge and the realm lifts are held under the same caps, in what those rows leave.
+-- Not counted, because they stand or happen in the world and not round the player: a PC's fires, waterfalls, combat
+-- and weapon effects, creatures, and mounts with their wake at sea (Seascape/Wake: about 5 per stud of speed).
 local EffectBudget = require(script.Parent.EffectBudget)
 local GoldenValeConfig = require(script.Parent.GoldenValeConfig)
 local Kingdoms = require(script.Parent.Kingdoms)
@@ -155,10 +156,13 @@ return function()
 		return { { LightingPresetConfig.GOLDEN.sky.motes * share, MOTE_LIFE } }
 	end
 
-	-- Every kind of place with its ride at top speed. `other`: another rider close by as well.
-	local function places(scale: number, turn: number, other: boolean): { [string]: Sum }
-		local sword, page = ride("Sword", scale, turn), ride("Page", scale, turn)
-		if other then
+	-- Every kind of place with its ride at top speed, or on foot without a `turn`. `other`: another rider close by as well.
+	local function places(scale: number, turn: number?, other: boolean): { [string]: Sum }
+		local sword: { Row }, page: { Row } = {}, {}
+		if turn then
+			sword, page = ride("Sword", scale, turn), ride("Page", scale, turn)
+		end
+		if turn and other then
 			local share = EffectBudget.surf("others", scale)
 			table.move(kicked("Sword", scale, turn, share), 1, 3, #sword + 1, sword)
 			table.move(kicked("Page", scale, turn, share), 1, 4, #page + 1, page)
@@ -183,6 +187,7 @@ return function()
 		return {
 			storm = sum(wet, sword, realm(scale), mist, stone),
 			blizzard = sum(weather(0, 1, 1, scale), sword, realm(scale), mist, stone),
+			rain = sum(weather(1, 0, 0, scale), sword, realm(scale), mist, stone),
 			meadow = sum(sword, realm(scale), leaves, dust, mist, stone),
 			volcano = sum(volcano(0), sword, leaves, stone),
 			volcanoStorm = sum(volcano(1), wet, sword, stone),
@@ -265,4 +270,93 @@ return function()
 	})
 	near(pc, false, { storm = 370, volcanoStorm = 368.5, seaStorm = 571.8, seaClear = 612.8 })
 	near(pc, true, { storm = 399.8, seaStorm = 705.2, seaClear = 746.2 })
+
+	-- A phone's fires, the way they stand in the world: four layers, the flame and its core first.
+	local F = VisualDirection.FIRE
+	local function fire(away: number): EffectBudget.Fire
+		return {
+			away = away,
+			emitters = {
+				{ rate = 8, size = 0.3, share = 0 }, -- embers
+				{ rate = F.smoke.rate, size = 4.3, share = 0 },
+				{ rate = F.core.rate, size = 2.6, share = 0 },
+				{ rate = F.flame.rate, size = 4.5, share = 0 },
+			},
+		}
+	end
+	local function share(one: EffectBudget.Fire, rate: number): number
+		for _, emitter in one.emitters do
+			if emitter.rate == rate then
+				return emitter.share
+			end
+		end
+		error(`no emitter of {rate} a second`)
+	end
+	local function drawn(fires: { EffectBudget.Fire }, storm: boolean, riding: boolean): (number, number)
+		EffectBudget.fires(fires, storm, riding)
+		local perSecond, on = 0, 0
+		for _, one in fires do
+			for _, emitter in one.emitters do
+				perSecond += emitter.rate * emitter.share
+				on += if emitter.share > 0 then 1 else 0
+			end
+		end
+		return perSecond, on
+	end
+	-- wherever a phone's player stands or rides, in the middle of twenty fires, both caps hold
+	local stormy = { storm = true, blizzard = true, volcanoStorm = true, seaStorm = true }
+	for _, riding in { false, true } do
+		for place, total in places(phone, if riding then 1 else nil, false) do
+			local crowd = {}
+			for i = 1, 20 do
+				crowd[i] = fire(i * 10)
+			end
+			local perSecond, on = drawn(crowd, stormy[place] == true, riding)
+			local where = `{place} with fires, {if riding then "riding" else "on foot"}`
+			assert(total.perSecond + perSecond <= caps.perSecond.phone, `{where}: {total.perSecond} + {perSecond}`)
+			assert(total.emitters + on <= caps.emitters.phone, `{where}: {total.emitters} + {on} emitters`)
+		end
+	end
+	local function draws(storm: boolean, riding: boolean, expected: number, emitters: number)
+		local perSecond, on = drawn({ fire(20), fire(30), fire(40), fire(50), fire(60), fire(70) }, storm, riding)
+		assert(math.abs(perSecond - expected) < 0.1 and on == emitters, `{perSecond} a second in {on} emitters`)
+	end
+	draws(true, false, 38, 4)
+	draws(false, false, 58, 5)
+	draws(false, true, 16, 1) -- the nearest flame, all of it
+	draws(true, true, 0, 0) -- a ride in a storm fills a phone by itself; the fires keep their light
+
+	-- the capital's square in a storm: from its middle all four braziers burn, and beside one it keeps its core too
+	local flame, core = F.flame.rate, F.core.rate
+	local square = { fire(52), fire(52), fire(52), fire(52), fire(120), fire(140) }
+	drawn(square, true, false)
+	for i = 1, 4 do
+		assert(share(square[i], flame) >= 0.5, "all four flames show from the middle")
+	end
+	square = { fire(5), fire(74), fire(74), fire(104), fire(120), fire(170) }
+	drawn(square, true, false)
+	assert(
+		share(square[1], flame) >= 0.5 and share(square[1], core) >= 0.5,
+		"a fire beside the player keeps its flame and its core"
+	)
+	assert(share(square[2], flame) >= 0.5 and share(square[3], flame) >= 0.5, "and the two next to it still burn")
+	local alone = { fire(5), fire(VisualDirection.CULL_DISTANCE + 1) }
+	drawn(alone, false, false)
+	assert(share(alone[1], flame) == 1 and share(alone[1], 8) == 1, "with room for it, a fire is as it was built")
+	assert(share(alone[2], flame) == 0, "too far to see: off")
+
+	-- the margin: a flame gives its place up only to one that is clearly nearer
+	local ahead, behind = fire(50), fire(60)
+	local both = { ahead, behind }
+	drawn(both, false, true)
+	assert(share(ahead, flame) == 1 and share(behind, flame) == 0, "one flame for a rider, the nearest")
+	ahead.away, behind.away = 60, 50
+	drawn(both, false, true)
+	assert(share(ahead, flame) == 1 and share(behind, flame) == 0, "a few studs do not swap them")
+	ahead.away, behind.away = 80, 50
+	drawn(both, false, true)
+	assert(share(ahead, flame) == 0 and share(behind, flame) == 1, "a real move does")
+	ahead.away, behind.away = 50, 60
+	drawn(both, false, true)
+	assert(share(behind, flame) == 1, "and they do not swap back at once")
 end
