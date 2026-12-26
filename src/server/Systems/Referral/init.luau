@@ -66,20 +66,23 @@ local function startBeside(player: Player, inviter: Player)
 	if not root or not theirs or not theirs:IsA("BasePart") or player.Character ~= character then
 		return
 	end
-	-- The friend must stand on the open map: an island sits outside Map, and mid-jump or gliding finds nothing below.
+	-- The friend must stand on the open map: an island sits outside Map, and mid-jump, gliding or in deep water finds nothing below.
 	local map = workspace:FindFirstChild("Map")
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = if map then { workspace.Terrain, map } else { workspace.Terrain }
+	params.RespectCanCollide = true -- ground is what holds a body: not a bush over a bridge's edge, not the river below it
+	params.IgnoreWater = true
 	local down = Vector3.new(0, -GROUND_PROBE, 0)
 	if not workspace:Raycast(theirs.Position, down, params) then
 		return
 	end
 	local spot = theirs.CFrame * CFrame.new(Config.NEAR, 0, 0)
-	-- a wall in between, or no ground there (a bridge's edge): stand where the friend stands
+	-- a wall in between, no ground there (a bridge's edge) or a sealed region: stand where the friend stands
 	if
 		workspace:Raycast(theirs.Position, spot.Position - theirs.Position, params)
 		or not workspace:Raycast(spot.Position, down, params)
+		or not Frontier.allows(player, spot.Position)
 	then
 		spot = theirs.CFrame
 	end
