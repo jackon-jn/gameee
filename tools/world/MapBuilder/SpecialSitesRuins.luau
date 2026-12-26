@@ -61,10 +61,10 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	-- Standing stones on both sides of the road, no two alike and no pair in mirror.
 	for i, p in
 		{
-			{ -38, 24, 22, 0 },
+			{ -40, 24, 22, 0 },
 			{ 47, 31, 14, 1 },
 			{ -54, 48, 31, 0 },
-			{ 46, 52, 8, 1 },
+			{ 43, 53, 8, 1 },
 			{ -31, -24, 17, 0 },
 			{ 38, -32, 27, 0 },
 			{ 60, -23, 11, 1 },
@@ -81,7 +81,8 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.drum("FallenDrum", "Wall", "cap", -33, 2, 44, 9, 5, { turn = 28, lean = 90 })
 	S.drum("FallenDrum", "Wall", "body", 52, 2, -40, 7, 5, { turn = 71, lean = 90 })
 
-	-- The lookout, 8 above the road and clear of the Waystone on it: down the road to the hub on one hand, the castle on the other.
+	-- The lookout, 8 above the road and clear of the Waystone on it: the way to the hub on one hand, the castle on the
+	-- other.
 	S.wedge("LookoutRamp", "Walk", "cap", 0, 0, -22.2, 14, 8, 16, { turn = 180 })
 	S.box("Lookout", "Walk", "body", 0, -1, -40.7, 30, 9, 21)
 	S.box("LookoutKerb", "Wall", "cap", -9.5, 8, -49.7, 11, 3, 2.5, { turn = 4 })
@@ -260,7 +261,7 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.box("TombRoof", "Wall", "body", 52, 17.5, -8, 17, 3, 17, { turn = -5 })
 	S.spot("TombChest", "SeaChest", 51, 2, -8, 4, 3, 3)
 	S.spot("MissingName", "Readable", 61.3, 4, -8, 1.4, 6, 7)
-	S.box("Lamp", "Wall", "lamp", 36.5, 13, -8, 2, 2.4, 2, { loose = true, lamp = 24 })
+	S.box("Lamp", "Wall", "lamp", 51, 12, 2, 2, 2.4, 2, { loose = true, lamp = 24 })
 
 	Sheet.trail(rows, ground, { road, V2(-1006, -293), centre + V2(44, -56) }, {})
 	return { name = "Catacombs", centre = centre, radius = 120, tones = CRYPT, rows = rows }
@@ -381,7 +382,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	-- the bend: the stop lies before it, and only flat flags lie on the walk.
 	local W = Sheet.new(CFrame.identity, rows)
 	W.box("OreCart", "Wall", "iron", 1106, ground(1106, -322) - 0.5, -322, 6, 5, 9, { turn = 63, lean = 74 })
-	W.spot("WayOre", "Iron ore", 1095, ground(1095, -306) - 0.5, -306, 6, 5, 6)
+	W.spot("WayOre", "Iron ore", 1095, ground(1095, -306) - 1.2, -306, 6, 5.7, 6)
 	Sheet.trail(rows, ground, { road, V2(1141, -351), centre + out * 104 }, {
 		{ at = V2(1155, -365), r = 60, flat = true },
 	})

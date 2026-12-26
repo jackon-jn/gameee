@@ -210,7 +210,7 @@ function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: {
 				if laid % 2 == 0 and free(p + off, true) then
 					local tall = Sheet.pick(laid, 1, 6, 10)
 					local x, z = p.X + off.X, p.Y + off.Y
-					S.box("TrailPost", "Wall", "base", x, ground(x, z) - 1, z, 2.4, tall + 1, 2.4, {
+					S.box("TrailPost", "Wall", "base", x, ground(x, z) - 2, z, 2.4, tall + 2, 2.4, {
 						turn = Sheet.pick(laid, 2, 0, 90),
 						lean = Sheet.pick(laid, 3, -6, 6),
 					})

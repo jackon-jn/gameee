@@ -1,8 +1,8 @@
 --!strict
 -- Layout of the volcano (SpecialSites builds it): basalt columns and ash slopes in the open ring round Cinderhold, a
--- lava fall and channel with a bridge, a marked walk round the ring, an outpost, a broken crown on the keep, and the landing on the west
--- coast with its marked way to the keep. The keep itself stays as WorldLandmarks builds it, and nothing digs into the
--- ground: the channel lies on it between kerbs.
+-- lava fall and channel with a bridge, a marked walk round the ring, an outpost, a broken crown on the keep, and the
+-- landing on the west coast with its marked way to the keep. The keep itself stays as WorldLandmarks builds it, and
+-- nothing digs into the ground: the channel lies on it between kerbs.
 -- Bearings are world angles from the middle of the keep: 0 is east (+X), 90 is south (+Z).
 local Sheet = require(script.Parent.SpecialSitesSheet)
 
@@ -223,7 +223,8 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 end
 
 -- Measured on the terrain: every leg stays under 25 degrees, 140 studs or more from the middle of the Cinder Scar (its
--- fight reaches 110) and clear of the lava river's spring, of the rocks and burnt trees, and of the basalt columns.
+-- fight reaches 110), outside the caldera's rim until the gate, and clear of the lava river's spring, of the rocks and
+-- burnt trees, and of the basalt columns.
 local WAY = {
 	V2(-3796, -1450),
 	V2(-3500, -1262),
@@ -234,10 +235,21 @@ local WAY = {
 	V2(-3050, -1330),
 	V2(-2976, -1368),
 	V2(-2864, -1440),
-	V2(-2608, -1864),
-	V2(-2592, -1872),
-	V2(-2104, -1864),
-	V2(-1994, -1828),
+	V2(-2818, -1498),
+	V2(-2808, -1546),
+	V2(-2768, -1580),
+	V2(-2640, -1578),
+	V2(-2604, -1550),
+	V2(-2520, -1520),
+	V2(-2472, -1520),
+	V2(-2352, -1604),
+	V2(-2322, -1627),
+	V2(-2292, -1613),
+	V2(-2268, -1614),
+	V2(-2172, -1664),
+	V2(-2004, -1640),
+	V2(-1978, -1668),
+	V2(-1932, -1808),
 	V2(-1936, -1903),
 }
 
@@ -310,7 +322,7 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	local W = Sheet.new(CFrame.identity, rows)
 	W.box("WreckedCart", "Wall", "base", -3350, ground(-3350, -1222) - 0.5, -1222, 6, 5, 9, { turn = 63, lean = 74 })
 	W.spot("CartNote", "Readable", -3338, ground(-3338, -1219) - 1, -1219, 3, 5, 1.6)
-	W.spot("RidgeView", "PhotoSpot", -3158, ground(-3158, -1322) - 0.6, -1322, 6, 1.6, 6)
+	W.spot("RidgeView", "PhotoSpot", -3158, ground(-3158, -1322) - 2.4, -1322, 6, 3.4, 6)
 
 	local keep = { { at = V2(-2971, -1349), r = 14 } } -- a burnt tree at a turn of the way
 	for _, stone in stones do
