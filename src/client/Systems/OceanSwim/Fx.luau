@@ -217,11 +217,7 @@ local function build(): Breath
 	heart.PlaybackSpeed = 0.45
 	heart.Volume = 0
 	heart.Parent = screen
-	local out = Instance.new("AudioDeviceOutput")
-	out.Parent = screen
-	local wire = Instance.new("Wire")
-	wire.SourceInstance, wire.TargetInstance = heart, out
-	wire.Parent = screen
+	Sounds.wire(heart)
 
 	bar.Parent = screen.Parent
 	return { bar = bar, fill = fill, edges = edges, heart = heart }
