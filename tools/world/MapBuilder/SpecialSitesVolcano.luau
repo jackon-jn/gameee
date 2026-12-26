@@ -192,17 +192,24 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		)
 	end
 
-	-- The outpost inside the rim, on the way back: two walls, a stump of a tower and the last page of its log. Its open
-	-- side faces the walk.
+	-- The outpost inside the rim, on the way back: a watchtower split open. One corner still stands to its full height
+	-- with a piece of the parapet on it, the walls step down from there to both sides, and the rest of the parapet lies
+	-- in front. The open side faces the walk, the last page of the log is on the floor inside.
 	local post = V2(340, 34)
 	local postAt = V3(centre.X + post.X, floor(post), centre.Y + post.Y)
 	local O = Sheet.new(CFrame.lookAt(postAt, postAt - V3(1, 0, 0)), rows)
-	O.box("OutpostWall", "Wall", "body", 1, -3, 9, 18, 12, 3)
-	O.box("OutpostWall", "Wall", "base", 8.5, -3, 2.5, 3, 8, 11)
-	O.box("OutpostTower", "Wall", "base", -11, -3, 8, 9, 18, 9, { turn = 8, lean = 4 })
-	O.beam("OutpostBeam", "Wall", "cap", V3(-7, 9, 8), V3(-3, 0.4, -8), 1.6, 1.6)
-	O.box("OutpostCrate", "Wall", "cap", 4.2, -0.5, 5.4, 4, 4, 4, { turn = 14 })
-	O.spot("OutpostLog", "Readable", 0, 0, 6.8, 4, 5, 1.6)
+	O.box("OutpostTower", "Wall", "base", -10, -3, 18, 9, 45, 9)
+	O.box("OutpostTower", "Wall", "cap", -9.5, 42, 17.5, 13, 5, 13)
+	O.box("OutpostTower", "Wall", "cap", -13.5, 47, 17.5, 5, 6, 13)
+	O.box("OutpostWall", "Wall", "body", -1, -3, 19.5, 10, 34, 5)
+	O.box("OutpostWall", "Wall", "body", 8.5, -3, 19.5, 9.4, 22, 5)
+	O.box("OutpostWall", "Wall", "body", -11.5, -3, 9, 5, 28, 10)
+	O.box("OutpostWall", "Wall", "base", -11.5, -3, 0, 5, 15, 8.4)
+	O.box("OutpostWall", "Wall", "base", 10.5, -3, 12, 5, 13, 11)
+	O.box("OutpostTower", "Wall", "cap", 16, -1.5, -6, 12, 7, 8, { turn = 24, lean = 17 })
+	O.beam("OutpostBeam", "Wall", "cap", V3(-9, 20, 12), V3(11, 10.6, 11), 1.8, 1.8)
+	O.box("OutpostCrate", "Wall", "cap", 5.6, -0.5, 14.6, 4, 4, 4, { turn = 8 })
+	O.spot("OutpostLog", "Readable", -3, 0, 16.2, 5, 5, 1.6)
 
 	-- The broken crown: seven spikes on the keep's second ledge, one of them a stump.
 	local ledge = floor(V2(0, 0)) + 79

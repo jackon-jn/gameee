@@ -34,29 +34,30 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.box("AltarTerrace", "Walk", "body", 0, -1, 52.5, 48, 5, 47)
 	S.wedge("UpperRamp", "Walk", "cap", -3, 4, 44, 11, 3, 6)
 	S.box("UpperTerrace", "Walk", "cap", 0, 4, 56, 30, 3, 18)
-	S.spot("RuneTable", "Readable", -6, 7, 51, 8, 4, 4)
+	S.spot("RuneTable", "Readable", -4, 7, 51, 8, 4, 4)
 	S.spot("ShrineChest", "SeaChest", 10, 4, 70, 4, 3, 3)
 	S.box("StarAltar", "Use", "accent", 10, 7, 60, 8, 1.2, 8, { use = "StarLanding" })
 
-	-- The ring: 14 pieces with the upper right gone, so the outline is a broken sun and not a hoop. It stands half turned
-	-- to the road: square to the terrace, everybody who comes along the road would see it edge-on.
-	local middle, radius = 34, 28
-	local ringTurn = 48
+	-- The ring: 14 pieces with the upper right gone, so the outline is a broken sun and not a hoop. It turns its face to
+	-- the road from the town, where most people first see it, and still shows more than half of it from the other end
+	-- and from the lookout: square to the terrace, everybody who comes along the road would see it edge-on.
+	local hub, radius, ringTurn = V3(-12, 34, 59), 28, 120
 	local across = V3(math.cos(math.rad(ringTurn)), 0, -math.sin(math.rad(ringTurn)))
 	for i = 0, 13 do
 		if i ~= 2 and i ~= 3 then
 			local a = math.rad(i * 360 / 14 + 6)
-			local x, y = math.sin(a) * radius, middle + math.cos(a) * radius
-			local at = V3(0, y, 59) + across * x
+			local at = hub + across * (math.sin(a) * radius) + V3(0, math.cos(a) * radius, 0)
 			local along = (across * math.cos(a) - V3(0, math.sin(a), 0)) * 6.9
-			local thick = if i % 3 == 0 then 5 else 4
+			local thick = if i % 3 == 0 then 6 else 5
 			local tone = if i % 4 == 1 then "accent" elseif i % 2 == 0 then "body" else "cap"
 			S.beam("SunRing", "Mass", tone, at - along, at + along, 5, thick)
 		end
 	end
-	S.box("RingFoot", "Wall", "base", across.X * -14, 4, 59 + across.Z * -14, 11, 10, 8, { turn = ringTurn })
-	S.box("RingFoot", "Wall", "base", across.X * 16, 4, 59 + across.Z * 16, 7, 8, 6, { turn = ringTurn })
-	S.box("RingPiece", "Wall", "cap", 20, 4, 36, 5, 4, 13, { turn = 34, lean = 8 })
+	for _, f in { { -12, 11, 10, 8 }, { 14, 7, 8, 6 } } do
+		local at = hub + across * f[1]
+		S.box("RingFoot", "Wall", "base", at.X, 4, at.Z, f[2], f[3], f[4], { turn = ringTurn })
+	end
+	S.box("RingPiece", "Wall", "cap", -17, 4, 33, 5, 4, 13, { turn = 80, lean = 8 })
 
 	-- Standing stones on both sides of the road, no two alike and no pair in mirror.
 	for i, p in
@@ -90,8 +91,8 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.spot("LookoutBench", "PhotoSpot", 0, 8, -47.2, 7, 1.6, 2.4)
 	S.box("LampPost", "Wall", "base", 13, 8, -34.7, 1.6, 9, 1.6)
 	S.box("Lamp", "Wall", "lamp", 13, 17, -34.7, 2.2, 2.6, 2.2, { loose = true, lamp = 26 })
-	S.box("LampPost", "Wall", "base", -21, 4, 33, 1.6, 9, 1.6)
-	S.box("Lamp", "Wall", "lamp", -21, 13, 33, 2.2, 2.6, 2.2, { loose = true, lamp = 26 })
+	S.box("LampPost", "Wall", "base", 21, 4, 33, 1.6, 9, 1.6)
+	S.box("Lamp", "Wall", "lamp", 21, 13, 33, 2.2, 2.6, 2.2, { loose = true, lamp = 26 })
 	return { name = "HilltopShrine", centre = centre, radius = 90, tones = OLD_STONE, rows = rows }
 end
 
@@ -378,13 +379,13 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.box("Lamp", "Wall", "lamp", -24, 28, 24, 2.4, 3, 2.4, { loose = true, lamp = 30 })
 	S.box("Lamp", "Wall", "lamp", 58, 11.5, 24, 2, 2.4, 2, { loose = true, lamp = 22 })
 
-	-- The way from the road bends half way, at a tipped cart and the first iron. The golem's walk crosses it just after
-	-- the bend: the stop lies before it, and only flat flags lie on the walk.
+	-- The way from the road: past a tipped cart and the first iron, across the golem's walk (only flat flags lie on it)
+	-- and to a last bend on the brow of the hill, where the whole portal and all crystals come into the open.
 	local W = Sheet.new(CFrame.identity, rows)
 	W.box("OreCart", "Wall", "iron", 1106, ground(1106, -322) - 0.5, -322, 6, 5, 9, { turn = 63, lean = 74 })
 	W.spot("WayOre", "Iron ore", 1095, ground(1095, -306) - 1.2, -306, 6, 5.7, 6)
-	Sheet.trail(rows, ground, { road, V2(1141, -351), centre + out * 104 }, {
-		{ at = V2(1155, -365), r = 60, flat = true },
+	Sheet.trail(rows, ground, { road, V2(1127, -338), V2(1160, -440), centre + out * 104 }, {
+		{ at = V2(1145, -395), r = 60, flat = true },
 	})
 	return { name = "CrystalMineGate", centre = centre, radius = 120, tones = MINE, rows = rows }
 end
