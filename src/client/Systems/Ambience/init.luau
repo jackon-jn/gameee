@@ -702,15 +702,18 @@ function Ambience.start()
 			local terrain: any = workspace.Terrain
 			local color = VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
 			terrain:SetMaterialColor(Enum.Material.Grass, color)
-			-- Quality may hold these two slots on LeafyGrass (no blades): each keeps the material it has now.
-			-- Grass's colour reaches neither the default slot then, nor the arrival view's lime slot at all.
-			local lime = VisualDirection.ARRIVAL_GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
-			for slot, tint in
-				{ [VisualDirection.DEFAULT_GRASS_SLOT] = color, [VisualDirection.ARRIVAL_GRASS_SLOT] = lime }
+			-- Quality may hold these slots on LeafyGrass (no blades): each keeps the material it has now.
+			-- Grass's colour reaches neither the default slot then, nor the slots with a grass of their own at all.
+			for slot, own in
+				{
+					[VisualDirection.DEFAULT_GRASS_SLOT] = VisualDirection.GRASS,
+					[VisualDirection.ARRIVAL_GRASS_SLOT] = VisualDirection.ARRIVAL_GRASS,
+					[VisualDirection.BANK_GRASS_SLOT] = VisualDirection.BANK_GRASS,
+				}
 			do
 				local material = terrain:GetMaterialSlot(slot)
 				if material then -- a map built before the slot has none, and writing nil throws
-					terrain:SetMaterialSlot(slot, material, "", tint)
+					terrain:SetMaterialSlot(slot, material, "", own:Lerp(VisualDirection.ECLIPSE_GRASS, paint))
 				end
 			end
 		end
@@ -741,13 +744,15 @@ function Ambience.start()
 		local floor = FLOOR:Lerp(VisualDirection.WET_NIGHT_FLOOR, Moods.nightAt(clockTime) * wet * ground)
 		-- a wet night keeps its own floor above, and the eclipse its own red
 		local nightFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * (1 - wet) * (1 - eclipseWeight)
-		floor = floor:Lerp(LightingPresetConfig.NIGHT_FLOOR, nightFill)
+		local dusk = LightingPresetConfig.duskFloorShare(clockTime)
+		floor = floor:Lerp(LightingPresetConfig.NIGHT_FLOOR:Lerp(LightingPresetConfig.DUSK_FLOOR, dusk), nightFill)
+		local minExposure = LightingPresetConfig.NIGHT_EXPOSURE
+			+ (LightingPresetConfig.DUSK_EXPOSURE - LightingPresetConfig.NIGHT_EXPOSURE) * dusk
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient, floor), skyFill)
 		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor, floor), skyFill)
 		Lighting.Brightness = look.brightness
 		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet * ground * (1 - eclipseWeight)))
-		Lighting.ExposureCompensation = look.exposure
-			+ math.max(0, LightingPresetConfig.NIGHT_EXPOSURE - look.exposure) * nightFill * skyFill
+		Lighting.ExposureCompensation = look.exposure + math.max(0, minExposure - look.exposure) * nightFill * skyFill
 		atmosphere.Density = look.density
 		atmosphere.Haze = look.haze
 		-- the clear foreground belongs to thin daytime haze; thick fog (lairs, fog weather) starts at the camera

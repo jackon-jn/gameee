@@ -281,11 +281,17 @@ local function cameraCore(Kit: any, box: BasePart)
 	core.CastShadow = false
 end
 
+-- `which` 1 is the district's paving, which also turns reflective in rain (tag WetPaving); 2 puts the hub's own back.
 local function pave(Kit: any, hub: Instance, which: number)
 	for _, d in (hub:FindFirstChild("Streets") :: Instance):GetDescendants() do
 		local looks = PAVING[d.Name]
 		if looks and d:IsA("BasePart") then
 			Kit.apply(d, looks[which])
+			if which == 1 then
+				d:AddTag("WetPaving")
+			else
+				d:RemoveTag("WetPaving")
+			end
 		end
 	end
 end
@@ -378,6 +384,24 @@ function BUILD.Signpost(Kit, parent, b, y)
 	for i, arm in { { -1, "\u{2190} Forge & Market" }, { 1, "Shrine & Inn \u{2192}" } } do
 		local at = base * CFrame.new(arm[1] * 2.5, b.height + 1.5 - i * 2.7, 0.6)
 		board(Kit, parent, at, V3(10, 2.4, 0.4), arm[2], Enum.NormalId.Back)
+	end
+end
+
+-- The city's own sounds (tag AmbientLoop): unseen points at the forge and the tavern door (the bell is the clock tower's).
+local SOUNDS = {
+	{ loop = "ForgeLoop", spot = "FORGE", height = 6, range = 40 },
+	{ loop = "TavernLoop", spot = "Tavern", height = 8, range = 50 },
+}
+
+local function sounds(Kit: any, parent: Instance, HL: any)
+	for _, s in SOUNDS do
+		local house = HL.BUILDINGS[s.spot]
+		-- the tavern's door is on its south side
+		local at: Vector2 = HL[s.spot] or house.c + Vector2.new(0, house.size.Y / 2 + 2)
+		local part =
+			Kit.part(parent, s.loop, Vector3.one, P.cf(at.X, HL.groundY(at.X, at.Y) + s.height, at.Y), "Iron", false)
+		part.Transparency = 1
+		Kit.tag(part, "AmbientLoop", { Loop = s.loop, Range = s.range })
 	end
 end
 
@@ -548,6 +572,10 @@ return function(Kit: any, mode: string?): string
 		asset("Bunting", strings, cf, V3((z - a).Magnitude / BUNTING_LENGTH, 1, 1))
 	end
 	arrival(Kit, Kit.model(gate, "Arrival"), HL, CL)
+	sounds(Kit, Kit.model(own, "Sounds"), HL)
+	for _, name in { "Floor", "Ramp" } do
+		(gate:FindFirstChild(name, true) :: Instance):AddTag("WetPaving")
+	end
 	for _, d in own:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CanTouch = d:IsA("SpawnLocation")
@@ -556,6 +584,7 @@ return function(Kit: any, mode: string?): string
 				cameraCore(Kit, d)
 			elseif d.Name == "Glass" then
 				d.Color = DAY_PANE
+				d:SetAttribute("GlowVariant", "Cap_LitWindow") -- leaded panes at night instead of a flat slab
 				P.night(d, Glow.NIGHT_WINDOW:Lerp(Color3.new(), 0.3)) -- softer: these fronts are mostly window
 			elseif d.Name == "Glow" then
 				d.Material, d.Color = Enum.Material.SmoothPlastic, DAY_LANTERN

@@ -49,6 +49,14 @@ return function()
 		floorShare(18) == 1 and floorShare(18.4) == 1 and floorShare(0) == 1 and floorShare(5.5) == 1,
 		"full at night"
 	)
+	local duskFloor = LightingPresetConfig.duskFloorShare
+	assert(duskFloor(17.6) == 0 and duskFloor(20) == 0 and duskFloor(0) == 0, "golden hour and night keep their light")
+	assert(duskFloor(18.1) == 1 and duskFloor(18.4) == 1 and duskFloor(19.5) == 1, "full at dusk")
+	assert(
+		LightingPresetConfig.DUSK_FLOOR.G > LightingPresetConfig.NIGHT_FLOOR.G
+			and LightingPresetConfig.DUSK_EXPOSURE > LightingPresetConfig.NIGHT_EXPOSURE,
+		"dusk is lifted over the night floor"
+	)
 	local blue = LightingPresetConfig.NIGHT_FLOOR
 	assert(blue.B > blue.G and blue.G > blue.R and blue.G > 0.4, "the night floor is blue and readable")
 	local zones = {}

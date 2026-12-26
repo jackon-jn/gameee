@@ -33,6 +33,15 @@ return function()
 
 	assert(Frontier.lockedEdge(0, 0, 1) == math.huge, "nothing is sealed in week 1")
 
+	-- a region sealed again: its edge from the spawn is halfway to its seed at x 4,200
+	local cyber = region("cyber")
+	local opensWeek = cyber.opensWeek
+	cyber.opensWeek = nil
+	local distance, sealed = Frontier.lockedEdge(0, 0, 1)
+	cyber.opensWeek = opensWeek
+	assert(distance == 2100, `the sealed east begins 2,100 studs out, not {distance}`)
+	assert(sealed == cyber, "the sealed region is the cyber one")
+
 	local seen: { [string]: boolean } = {}
 	for _, candidate in Frontier.REGIONS do
 		assert(not seen[candidate.id], `duplicate id {candidate.id}`)

@@ -40,6 +40,7 @@ export type NightMood = {
 	cover: number,
 	cloudDensity: number,
 	cloudColor: Color3,
+	exposureAdd: number, -- the day's offset does not carry into the night, so the night names its own
 }
 export type Fx = { texture: string, color: Color3, rate: number, speed: number, size: number, drift: number }
 export type Bed = { sound: string, volume: number, dayOnly: boolean } -- sound is a key of client Sounds.IDS
@@ -150,8 +151,8 @@ Kingdoms.BY_ID = {
 				tint = c(196, 204, 255),
 				atmoColor = c(49, 47, 81),
 				decay = c(76, 71, 116),
-				ambient = c(74, 78, 132),
-				outdoor = c(84, 88, 146),
+				ambient = c(175, 162, 241),
+				outdoor = c(176, 164, 242),
 				saturation = 0,
 				haze = 1.4,
 				density = 0.3,
@@ -159,6 +160,7 @@ Kingdoms.BY_ID = {
 				cover = 0.2,
 				cloudDensity = 0.35,
 				cloudColor = c(52, 50, 90),
+				exposureAdd = 0.72,
 			},
 		},
 		fx = { texture = SPARK, color = c(160, 150, 240), rate = 14, speed = 0.7, size = 0.3, drift = 0.3 },
