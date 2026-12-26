@@ -123,8 +123,11 @@ local toastCount = 0
 
 -- `big` makes a taller, gold-edged toast for rare events.
 function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
-	if Players.LocalPlayer:GetAttribute("Cinematic") then -- shown when the camera shot is over, not lost under it
-		Players.LocalPlayer:GetAttributeChangedSignal("Cinematic"):Once(function()
+	local player = Players.LocalPlayer
+	-- shown when the camera shot is over, not lost under it, and on the first arrival after the narrator's opening line
+	local first = player:GetAttribute("FirstArrival") and player:GetAttribute("ProseUp")
+	if player:GetAttribute("Cinematic") or first then
+		player:GetAttributeChangedSignal(if first then "ProseUp" else "Cinematic"):Once(function()
 			Banners.toast(title, body, color, big)
 		end)
 		return
@@ -509,7 +512,12 @@ function Banners.start()
 		else
 			nextLabel.Text = ""
 		end
-		nextLabel.Visible = nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
+		-- the sky is held at the arrival hour on a first arrival (Ambience), so no other hour is shown beside it
+		local told = player:GetAttribute("FirstArrival") ~= true
+		if chip then
+			chip.Visible = told
+		end
+		nextLabel.Visible = told and nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
 	end)
 end
 
