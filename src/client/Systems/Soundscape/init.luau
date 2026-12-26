@@ -41,6 +41,8 @@ local LOOPS: { [string]: { range: number, dayOnly: boolean?, halves: boolean? } 
 	CoastLoop = { range = 120, halves = true },
 	WaterfallLoop = { range = 110 },
 	WaystoneHum = { range = 20 },
+	NoctisWindLoop = { range = 90 },
+	MineLoop = { range = 50 },
 }
 local FULL_SHARE = 0.3 -- full volume within this share of the range, then a straight fade to silence
 local TICK_SECONDS = 0.1 -- quick enough that stepping under a roof has no audible steps
@@ -83,6 +85,7 @@ type Bed = { player: AudioPlayer, half: AudioPlayer?, layer: AudioMix.Layer }
 local beds: { [string]: { Bed } } = {} -- region key -> its players
 local regionWeights: { [string]: number } = {}
 local draconic = 0 -- share of the Draconic realm, which melts the snow wind
+local outdoors = 0 -- share of the wind and the crickets, eased: none in the caves or the title book's study
 local shore: { coast: BasePart?, fall: BasePart? } = {}
 local globalBeds: { [string]: AudioPlayer? } = {} -- WindLoop / NightLoop / REALM_BEDS; no entry while the sound has no asset id
 local globalBedTried: { [string]: boolean } = {}
@@ -330,9 +333,10 @@ local function oneShots()
 		local position = camera.CFrame.Position
 		local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, position)
 		local realm = Kingdoms.realmAt(WorldLayout.ZONES, position)
-		local shots = AudioMix.REGIONS[AudioMix.regionKey(if zone then zone.id else nil, realm, position)].shots
+		local key = AudioMix.regionKey(if zone then zone.id else nil, realm, position)
+		local shots = AudioMix.REGIONS[key].shots
 		own = shots ~= nil
-		local low = CloudAtmosphereConfig.groundShare(position.Y) > 0.5
+		local low = AudioMix.heightShare(key, position.Y) > 0.5
 		if not low or (not shots and zone ~= nil and zone.layer ~= "Overworld") then
 			continue
 		end
@@ -363,6 +367,7 @@ function Soundscape.start()
 	task.spawn(Sounds.preload)
 	task.spawn(Space.start)
 	local nextNear = 0
+	local blend = TICK_SECONDS / BED_BLEND
 	while true do
 		local light = daylight(Lighting.ClockTime)
 		local mix = Sounds.ambienceGain() -- Master x duck
@@ -382,13 +387,13 @@ function Soundscape.start()
 		local realm = if position then Kingdoms.realmAt(WorldLayout.ZONES, position) else nil
 		local zone = if position then ZoneDiscovery.zoneAt(WorldLayout.ZONES, position) else nil
 		local study = inTome()
-		-- no wind or crickets in the caves
-		local outdoors = if study or (zone and zone.layer ~= "Overworld") then 0 else 1
+		local under = study or (zone ~= nil and zone.layer ~= "Overworld")
+		outdoors += math.clamp((if under then 0 else 1) - outdoors, -blend, blend)
 		local ground = if position then CloudAtmosphereConfig.groundShare(position.Y) else 1
 		for name, realmBed in REALM_BEDS do
 			local target = if position then realmBed.shareAt(position) else 0
 			local w = bedWeights[name] or 0
-			w += math.clamp(target - w, -TICK_SECONDS / BED_BLEND, TICK_SECONDS / BED_BLEND)
+			w += math.clamp(target - w, -blend, blend)
 			bedWeights[name] = w
 			local bed = if w > 0.001 then globalBed(name) else globalBeds[name]
 			if bed then
@@ -426,11 +431,13 @@ function Soundscape.start()
 			drive(night, AudioMix.CUES.NightLoop.volume * bedGain * outdoors * ground * (1 - light))
 		end
 		local open = if position then 1 - CaveLayout.gloomAt(position) else 1 -- the land above is not heard in a cave
-		local blend = TICK_SECONDS / BED_BLEND
 		draconic += math.clamp((if realm == "RealmDraconic" then 1 else 0) - draconic, -blend, blend)
 		local here = if position then AudioMix.regionKey(if zone then zone.id else nil, realm, position) else nil
-		-- a zone holds its own heights; outside them all, the land and the sea fade on the way into the clouds
-		local present = if study then 0 elseif zone then 1 else ground
+		-- a zone holds its own heights; outside them all, the land fades at the clouds and the sea far below them
+		local present = if study
+			then 0
+			elseif zone or not (here and position) then 1
+			else AudioMix.heightShare(here, position.Y)
 		for key in AudioMix.REGIONS do
 			local w = regionWeights[key] or 0
 			w += math.clamp((if key == here then present else 0) - w, -blend, blend)

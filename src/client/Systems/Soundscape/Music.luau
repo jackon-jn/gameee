@@ -21,13 +21,16 @@ type Track = { player: AudioPlayer, weight: number, nextAt: number, leftAt: numb
 local Music = {}
 
 local tracks: { [string]: Track } = {}
-local bossNear, bossAt = false, 0
+local fought: Model? = nil -- the boss whose theme plays; only this one keeps hold over the leave margin
+local bossAt = 0
 local inCapital = false
 local stepBack = 1 -- eased toward AudioMix.musicStepBack of the playing track
 local director = AudioMix.newDirector()
 local hush = 1 -- the ambience's share: down in the silence before a boss theme
 
-local function livingBossNear(at: Vector3): boolean
+-- The boss already fought while it holds, else any living one within range.
+local function livingBossNear(at: Vector3): Model?
+	local found: Model? = nil
 	for _, inst in CollectionService:GetTagged("Enemy") do
 		-- a lurking mini-boss has Awake = false; the other bosses never set it
 		if
@@ -43,14 +46,17 @@ local function livingBossNear(at: Vector3): boolean
 					(inst:GetPivot().Position - at).Magnitude,
 					AudioMix.BOSS_RANGE,
 					AudioMix.LEAVE_MARGIN.boss,
-					bossNear
+					inst == fought
 				)
 			then
-				return true
+				if inst == fought then
+					return inst
+				end
+				found = inst
 			end
 		end
 	end
-	return false
+	return found
 end
 
 local function track(name: string, folder: Instance): Track
@@ -88,7 +94,7 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 	local at = camera.CFrame.Position
 	if os.clock() >= bossAt then
 		bossAt = os.clock() + BOSS_SECONDS
-		bossNear = livingBossNear(at)
+		fought = livingBossNear(at)
 	end
 	local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, at)
 	local realm = Kingdoms.realmAt(WorldLayout.ZONES, at)
@@ -114,7 +120,7 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 	end
 	local now = os.clock()
 	local shot = Players.LocalPlayer:GetAttribute("BossShot") == true -- set by BossPresentation while its entrance runs
-	local wanted = AudioMix.direct(director, now, key, explore, bossNear, shot)
+	local wanted = AudioMix.direct(director, now, key, explore, fought ~= nil, shot)
 	if wanted then
 		track(wanted, folder)
 	end

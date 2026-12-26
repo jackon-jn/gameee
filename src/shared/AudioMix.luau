@@ -1,5 +1,6 @@
 --!strict
 -- Audio mix data (pure): bus gains, per-sound cues (bus, volume, pitch jitter), the ambience duck and the distant one-shot pools.
+local CloudAtmosphereConfig = require(script.Parent.CloudAtmosphereConfig)
 local WorldLayout = require(script.Parent.WorldLayout)
 
 local AudioMix = {}
@@ -204,8 +205,9 @@ function AudioMix.musicStepBack(track: string, weather: any, eclipse: boolean): 
 	return if heavy and track ~= "MusicBoss" then AudioMix.MUSIC_STEP_BACK else 1
 end
 AudioMix.BOSS_RANGE = 150 -- studs from the camera within which a living boss brings its theme
--- extra studs the capital or a boss keeps hold once inside, so walking along an edge does not restart tracks. A boss
--- entrance puts the camera beside the boss and then gives it back to a player up to BossPhases.PRESENT_RANGE away.
+-- extra studs the capital or a boss keeps hold once inside, so walking along an edge does not restart tracks. A boss's
+-- is this wide for a zoomed-out camera: its entrance starts with the player up to 130 studs away, and the camera then
+-- goes back to as far as 128 studs (Roblox's zoom limit) behind them.
 AudioMix.LEAVE_MARGIN = { capital = 60, boss = 120 }
 function AudioMix.within(distance: number, range: number, margin: number, was: boolean): boolean
 	return distance <= range + (if was then margin else 0)
@@ -286,6 +288,7 @@ AudioMix.REVISIT = 20 -- seconds: a place left and entered again within these ha
 export type Director = {
 	phase: "explore" | "hush" | "fight" | "after",
 	since: number,
+	shot: boolean, -- an entrance shot was running at the last call
 	region: string?, -- REGIONS key last stood in
 	track: string?, -- the exploring track last asked for
 	holdUntil: number,
@@ -296,7 +299,16 @@ export type Director = {
 
 function AudioMix.newDirector(): Director
 	local fade = AudioMix.MUSIC_FADE
-	return { phase = "explore", since = 0, track = nil, holdUntil = 0, left = {}, fadeIn = fade, fadeOut = fade }
+	return {
+		phase = "explore",
+		since = 0,
+		shot = false,
+		track = nil,
+		holdUntil = 0,
+		left = {},
+		fadeIn = fade,
+		fadeOut = fade,
+	}
 end
 
 -- The track to sound at `now` (nil is none); `d.fadeIn` / `d.fadeOut` say how fast. `region` is the REGIONS key of the
@@ -310,7 +322,11 @@ function AudioMix.direct(
 	shot: boolean
 ): string?
 	local b = AudioMix.BOSS
-	if boss and (d.phase == "explore" or d.phase == "after") then
+	-- a shot that starts after its boss came near gets the whole silence too; only its start counts, so a BossShot that is
+	-- never cleared cannot hush the fight again
+	local shotStarts = shot and not d.shot
+	d.shot = shot
+	if boss and (shotStarts or d.phase == "explore" or d.phase == "after") then
 		d.phase, d.since, d.fadeOut = "hush", now, b.fadeOut
 	end
 	if d.phase == "hush" then
@@ -493,6 +509,12 @@ function AudioMix.regionKey(zoneId: string?, realm: string?, position: Vector3):
 	end
 	local out = math.max(math.abs(position.X), math.abs(position.Z)) > WorldLayout.PLAY_HALF
 	return if zoneId == nil and out then "Sea" else "Wilds"
+end
+
+-- How much of a region is heard at height `y` outside every zone: the land up to the clouds, the surf and the gulls fully
+-- to 200 studs and not at all from 600, where the zones of the islands end.
+function AudioMix.heightShare(key: string, y: number): number
+	return if key == "Sea" then math.clamp((600 - y) / 400, 0, 1) else CloudAtmosphereConfig.groundShare(y)
 end
 
 -- The region's own one-shots sound more often and nearer than the world's (ONESHOTS).

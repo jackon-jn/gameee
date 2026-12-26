@@ -1,7 +1,6 @@
 --!strict
 -- Headless spec for AudioMix (`lune run test`).
 local AudioMix = require(script.Parent.AudioMix)
-local BossPhases = require(script.Parent.BossPhases)
 local Kingdoms = require(script.Parent.Kingdoms)
 local WorldLayout = require(script.Parent.WorldLayout)
 
@@ -111,9 +110,9 @@ return function()
 	assert(not AudioMix.within(580, 550, 60, false), "outside stays outside")
 	assert(AudioMix.within(580, 550, 60, true), "a step over the edge does not leave")
 	assert(not AudioMix.within(620, 550, 60, true), "past the margin leaves")
-	-- the camera stands up to 12.5 studs behind the player whom the boss's entrance found
+	-- an entrance starts with the player at most 130 studs off, and the camera zooms out up to 128 behind them
 	assert(
-		AudioMix.within(BossPhases.PRESENT_RANGE + 12.5, AudioMix.BOSS_RANGE, AudioMix.LEAVE_MARGIN.boss, true),
+		AudioMix.within(130 + 128, AudioMix.BOSS_RANGE, AudioMix.LEAVE_MARGIN.boss, true),
 		"the theme started by an entrance shot plays on when the camera comes back"
 	)
 	assert(AudioMix.clockPassed(11.99, 12.02, { 12, 0 }), "noon")
@@ -222,6 +221,25 @@ return function()
 	step(0, true, false)
 	assert(step(0.3, false, false) == "MusicForest", "left before the theme began")
 
+	-- an entrance shot that starts later brings the silence back, once: a stuck attribute never does it again
+	dir = AudioMix.newDirector()
+	step(0, true, false)
+	assert(step(1.5, true, false) == "MusicBoss", "the theme began before the shot")
+	assert(step(20, true, true) == nil and dir.phase == "hush" and dir.fadeOut == 0.5, "the shot starts in the fight")
+	assert(dir.since == 20, "its silence counts from there")
+	assert(step(22.1, true, true) == nil, "quiet while it runs")
+	assert(step(22.3, true, true) == "MusicBoss" and dir.fadeIn == 0.5, "then the theme again")
+	for now = 23, 60 do
+		assert(step(now, true, true) == "MusicBoss", "a stuck attribute changes nothing")
+	end
+	assert(step(61, true, false) == "MusicBoss", "nor does its end")
+	assert(step(70, true, true) == nil, "a second shot (a mini-boss rises)")
+	dir = AudioMix.newDirector()
+	step(0, true, false)
+	assert(step(1.2, true, true) == nil, "the shot starts in the first silence")
+	assert(step(3.3, true, true) == nil, "which begins again, so the theme does not cut into the shot")
+	assert(step(3.5, true, true) == "MusicBoss", "then the theme")
+
 	-- places: a special one waits for its card, a village does not, a border stepped back over waits for nothing
 	dir = AudioMix.newDirector()
 	local function go(now: number, region: string, track: string?): string?
@@ -242,6 +260,13 @@ return function()
 	-- a new track where one already stands is no arrival
 	assert(go(300, "Castle", "MusicEclipse") == "MusicEclipse" and dir.fadeOut == 4, "an eclipse begins")
 	assert(go(400, "Castle", "MusicDay") == "MusicDay" and dir.fadeOut == 4, "and ends")
+
+	-- outside every zone the land is heard up to the clouds, the sea only from low over it
+	assert(AudioMix.heightShare("Sea", 0) == 1, "surf on the water")
+	assert(AudioMix.heightShare("Sea", 400) == 0.5, "fainter on the way up")
+	assert(AudioMix.heightShare("Sea", 1000) == 0 and AudioMix.heightShare("Sea", 4500) == 0, "none high above")
+	assert(AudioMix.heightShare("Wilds", 1000) == 1, "the land")
+	assert(AudioMix.heightShare("Wilds", 5500) == 0, "nothing over the clouds")
 
 	-- the coast is the nearest edge, from inside or outside
 	local x, z = AudioMix.coastPoint(3000, 100, 3760)
