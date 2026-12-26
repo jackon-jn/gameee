@@ -125,6 +125,11 @@ LightingPresetConfig.ECLIPSE = {
 LightingPresetConfig.ECLIPSE_SUN_SHIFT = Color3.fromRGB(48, 14, 4) -- Lighting.ColorShift_Top: a small warm red
 LightingPresetConfig.ECLIPSE_SECONDS = 4 -- the ease in and out
 
+-- With the sun down the eclipse's own numbers go black-red, and wardens are fought in it: a red floor of its own,
+-- only while nightFloorShare holds, so a daytime eclipse keeps the measured look.
+LightingPresetConfig.ECLIPSE_NIGHT_FLOOR = Color3.fromRGB(225, 140, 125)
+LightingPresetConfig.ECLIPSE_NIGHT_EXPOSURE = 1
+
 -- 0 before 17.0, 1 from 17.8 to 19.0, 0 again by 20.0 (smooth): how much of the rainy dusk look shows. No dawn twin.
 function LightingPresetConfig.duskShare(clock: number): number
 	local s = math.clamp(math.min((clock - 17) / 0.8, 20 - clock), 0, 1)
@@ -148,9 +153,28 @@ end
 LightingPresetConfig.DUSK_FLOOR = Color3.fromRGB(150, 160, 188)
 LightingPresetConfig.DUSK_EXPOSURE = 0.6
 
+-- Rain, storm and fog darken the look itself, so their night needs a higher, greyer floor than a clear one, from
+-- 18.0 through the night (90,100,118 with no exposure left the hill nearly black).
+LightingPresetConfig.WET_NIGHT_FLOOR = Color3.fromRGB(145, 155, 180)
+LightingPresetConfig.WET_NIGHT_EXPOSURE = 0.6
+
 -- 0 by day, 1 from 18.1 to 19.5, 0 again from 20.0: how much the night floor is raised to the dusk one.
 function LightingPresetConfig.duskFloorShare(clock: number): number
 	return math.clamp(math.min((clock - 17.6) / 0.5, (20 - clock) / 0.5), 0, 1)
+end
+
+-- The floor under Ambient / OutdoorAmbient and the least exposure for a night or dusk in the open. `wet` is how much
+-- rain, storm or fog shows, `town` how much of the lantern town's own look is mixed in: its night, rain and dusk looks
+-- are tuned on their own, so the dusk and wet lifts fade out there and only the plain night floor stays under them.
+function LightingPresetConfig.nightFloor(clock: number, wet: number, town: number): (Color3, number)
+	local dusk = LightingPresetConfig.duskFloorShare(clock) * (1 - town)
+	local rain = wet * (1 - town)
+	local colour = LightingPresetConfig.NIGHT_FLOOR
+		:Lerp(LightingPresetConfig.DUSK_FLOOR, dusk)
+		:Lerp(LightingPresetConfig.WET_NIGHT_FLOOR, rain)
+	local exposure = LightingPresetConfig.NIGHT_EXPOSURE
+		+ (LightingPresetConfig.DUSK_EXPOSURE - LightingPresetConfig.NIGHT_EXPOSURE) * dusk
+	return colour, exposure + (LightingPresetConfig.WET_NIGHT_EXPOSURE - exposure) * rain
 end
 
 -- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
