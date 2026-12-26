@@ -12,40 +12,38 @@ local Mana = require(script.Parent.Parent.Mana)
 local ManaRules = require(ReplicatedStorage.Shared.Mana)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local P = require(ReplicatedStorage.Shared.SkillTree).POWER
+local Pvp = require(ReplicatedStorage.Shared.Pvp)
+local SkillEffects = require(ReplicatedStorage.Shared.SkillEffects)
 local Status = require(script.Parent.Parent.Abilities.Status)
 local World = require(script.Parent.Parent.Abilities.World)
 
 local DASH_SPEED = MovementConfig.DASH_SPEED * 0.9 -- studs/s along the ground, 65; the fastest boosted sprint is 58
-local DASH_GRACE = 0.1 -- s a dash still counts after its last fast frame: the server sees it a little late
 
 type State = {
 	readyAt: { [string]: number }, -- rune id to the os.clock() at which it works again
 	opening: { foe: Model, ends: number }?, -- the parried foe the next weapon hit is stronger on
 	hits: number, -- weapon hits since the last mana from them
 	dashed: number, -- os.clock() of the last frame seen dashing
+	fast: boolean, -- as fast as a dash in the last frame, whatever moved the body
+	blow: { at: number, lost: number }?, -- the last blow that landed, for a dash seen just after it
 }
 
 return function(has: (player: Player, id: string) -> boolean)
 	local states: { [Player]: State } = {}
 	local returning = false -- while a parry throws a blow back: Slow Poison must not lift it over its cap
+	local staggered: { [Model]: boolean } = {} -- foes that Stagger leaves alone for now
 
 	local function stateOf(player: Player): State
 		local state = states[player]
 		if not state then
-			state = { readyAt = {}, hits = 0, dashed = -math.huge }
+			state = { readyAt = {}, hits = 0, dashed = -math.huge, fast = false }
 			states[player] = state
 		end
 		return state
 	end
 
-	-- True at most once in the rune's `every` seconds.
 	local function ready(player: Player, id: string): boolean
-		local readyAt, now = stateOf(player).readyAt, os.clock()
-		if now < (readyAt[id] or 0) then
-			return false
-		end
-		readyAt[id] = now + P[id].every
-		return true
+		return SkillEffects.ready(stateOf(player).readyAt, id, os.clock())
 	end
 
 	local function heal(body: Model, share: number)
@@ -64,6 +62,24 @@ return function(has: (player: Player, id: string) -> boolean)
 	-- A running total, so two gifts in one frame both arrive.
 	local function giveStamina(player: Player, amount: number)
 		player:SetAttribute("StaminaGiven", ((player:GetAttribute("StaminaGiven") :: number?) or 0) + amount)
+	end
+
+	-- What follows a dodged blow, on time or late.
+	local function dodged(player: Player, body: Model)
+		-- A count for the client's cue, the same one a blow stepped out of adds to. Nothing on the server reads it.
+		body:SetAttribute("Dodge", (tonumber(body:GetAttribute("Dodge")) or 0) + 1)
+		if has(player, "dodge_3") then
+			giveStamina(player, P.dodge_3.stamina)
+		end
+		if has(player, "dodge_4") and ready(player, "dodge_4") then
+			Status.cleanse(body)
+		end
+		if has(player, "dodge_5") then
+			Status.speed(body, "tailwind", 1 + P.dodge_5.share, P.dodge_5.lasts)
+		end
+		if has(player, "dodge_6") and ready(player, "dodge_6") then
+			task.defer(Status.hide, body, P.dodge_6.lasts) -- a blow reveals, so only after this one is over
+		end
 	end
 
 	Harm.parryWindow = function(target)
@@ -88,14 +104,25 @@ return function(has: (player: Player, id: string) -> boolean)
 		if has(player, "parry_2") then
 			stateOf(player).opening = { foe = attacker, ends = os.clock() + P.parry_2.lasts }
 		end
-		if has(player, "parry_4") then
+		if has(player, "parry_4") and not staggered[attacker] then
+			staggered[attacker] = true
+			task.delay(P.parry_4.every, function()
+				staggered[attacker] = nil
+			end)
 			Status.speed(attacker, "stagger", 1 - P.parry_4.share, P.parry_4.lasts, target)
 		end
 		if has(player, "parry_6") then
+			local back = math.min(damage * P.parry_6.share, P.parry_6.most)
+			if Players:GetPlayerFromCharacter(attacker) then
+				back /= Pvp.SHARE -- `damage` is already cut to it, and Harm.deal cuts again
+			end
 			-- A tick: it is no strike, so it cannot be parried back and sets off nothing that a hit would.
 			returning = true
-			Harm.deal(target, attacker, math.min(damage * P.parry_6.share, P.parry_6.most), "tick")
-			returning = false
+			local ok, problem = pcall(Harm.deal, target, attacker, back, "tick" :: "tick")
+			returning = false -- whatever happened, or Slow Poison would stay off for everybody
+			if not ok then
+				error(problem, 0)
+			end
 		end
 	end)
 
@@ -134,26 +161,14 @@ return function(has: (player: Player, id: string) -> boolean)
 		if not player or not humanoid or damage <= 0 or attacker == target then
 			return damage
 		end
-		local window = DASH_GRACE + (if has(player, "dodge_2") then P.dodge_2.window else 0)
 		if
 			kind ~= "tick"
 			and has(player, "dodge_1")
-			and os.clock() - stateOf(player).dashed <= window
+			and SkillEffects.onTime(os.clock(), stateOf(player).dashed, has(player, "dodge_2"))
 			and ready(player, "dodge_1")
 		then
 			damage *= 1 - P.dodge_1.share
-			if has(player, "dodge_3") then
-				giveStamina(player, P.dodge_3.stamina)
-			end
-			if has(player, "dodge_4") and ready(player, "dodge_4") then
-				Status.cleanse(target)
-			end
-			if has(player, "dodge_5") then
-				Status.speed(target, "tailwind", 1 + P.dodge_5.share, P.dodge_5.lasts)
-			end
-			if has(player, "dodge_6") and ready(player, "dodge_6") then
-				task.defer(Status.hide, target, P.dodge_6.lasts) -- a blow reveals, so only after this one is over
-			end
+			dodged(player, target)
 		end
 		if
 			has(player, "mana_5")
@@ -163,6 +178,13 @@ return function(has: (player: Player, id: string) -> boolean)
 			damage *= 1 - P.mana_5.share
 		end
 		return damage
+	end)
+
+	Harm.onDealt(function(attacker, target, damage, kind)
+		local player = Players:GetPlayerFromCharacter(target)
+		if player and kind ~= "tick" and attacker ~= target and has(player, "dodge_1") then
+			stateOf(player).blow = { at = os.clock(), lost = damage }
+		end
 	end)
 
 	Harm.onDealt(function(attacker, target, _, kind)
@@ -198,9 +220,17 @@ return function(has: (player: Player, id: string) -> boolean)
 					ailment, most = name, layers
 				end
 			end
-			local near = if ailment then World.around(body, root.Position, P.ailment_4.range)[1] else nil
-			if ailment and near then
-				Status.add(near, ailment, body, P.ailment_4.layers)
+			if ailment then
+				local at, felledPlayer = root.Position, Players:GetPlayerFromCharacter(target) ~= nil
+				-- Later: a burn that fells the foe does so while Status goes through its lists.
+				task.defer(function()
+					local near = SkillEffects.spreadTo(World.around(body, at, P.ailment_4.range), function(model: Model)
+						return Players:GetPlayerFromCharacter(model) ~= nil
+					end, felledPlayer)
+					if near then
+						Status.add(near, ailment, body, P.ailment_4.layers)
+					end
+				end)
 			end
 		end
 	end)
@@ -222,25 +252,41 @@ return function(has: (player: Player, id: string) -> boolean)
 		end
 	end
 
+	-- With lag the dash is seen only after the blow it was pressed against: the part it would have kept comes back now.
+	local function dodgeLate(player: Player, body: Model, humanoid: Humanoid)
+		local state, now = stateOf(player), os.clock()
+		local blow = state.blow
+		if blow and SkillEffects.late(now, blow.at, player:GetNetworkPing()) and ready(player, "dodge_1") then
+			humanoid.Health += SkillEffects.giveBack(blow.lost, humanoid.Health, humanoid.MaxHealth)
+			dodged(player, body)
+		end
+	end
+
 	-- A dash is the client's own move, so the server knows one by its speed. Being carried or thrown is no dash.
 	RunService.Heartbeat:Connect(function()
 		for _, player in Players:GetPlayers() do
 			local character = player.Character
 			local root = World.root(character)
 			local humanoid = World.living(character)
+			if not character or not root or not humanoid or not has(player, "dodge_1") then
+				continue
+			end
+			local state = stateOf(player)
+			local was = state.fast
+			state.fast = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude >= DASH_SPEED
 			if
-				character
-				and root
-				and humanoid
-				and has(player, "dodge_1")
-				and (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude >= DASH_SPEED
+				state.fast
 				and not humanoid.PlatformStand
-				and not root:FindFirstChild("Shove") -- Combat.Shove pushes as fast as a dash
+				and not root:FindFirstChild("Shove") -- Combat.Shove and Cast.push move a body as fast as a dash
+				and not root:FindFirstChild("AbilityPush")
 				and not character:GetAttribute("Stunned")
 				and not player:GetAttribute("Riding")
 				and player:GetAttribute("Surfing") == nil
 			then
-				stateOf(player).dashed = os.clock()
+				if not was then -- a push that just ended leaves the body fast, and starts no dash
+					dodgeLate(player, character, humanoid)
+				end
+				state.dashed = os.clock()
 			end
 		end
 	end)
