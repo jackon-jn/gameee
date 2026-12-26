@@ -140,15 +140,15 @@ Not checked: walled-in guard, reset or rejoin while kneeling, the four peoples s
 
 ### Triangles, FPS, memory
 
-Before (`main`, full map copy, PC 1128x548, 16.5 h, clear). The three quality tiers differed by under 5 %.
+Before (`main`, full map copy, PC 1128x548, render quality Level04, 16.5 h, clear; source: PR #201). Each cell is the range over the three quality tiers, which differed by about 5 % at most in triangles. FPS and memory are Studio's.
 
 | Point | Triangles | Draws | FPS | Memory |
 |---|---|---|---|---|
-| hill | about 1,257.6k | 932 | 54-55 | 3,657 MB |
-| plaza | about 767k | PENDING: draws | PENDING: FPS | PENDING: memory |
-| street | 454-478k | PENDING: draws | PENDING: FPS | PENDING: memory |
-| west meadow | about 585k | PENDING: draws | PENDING: FPS | PENDING: memory |
-| Noctis road | 497-508k | PENDING: draws | PENDING: FPS | PENDING: memory |
+| hill | 1,257.6-1,257.8k | 932-936 | 36-55 (36 on Performance) | 3,657-3,658 MB |
+| plaza | 766.0-775.1k | 680-684 | 54-60 | 3,680-3,682 MB |
+| street | 453.8-477.5k | 452-477 | 47-58 | 3,688-3,690 MB |
+| west meadow | 583.1-584.8k | 442-450 | 48 | 3,688 MB |
+| Noctis road | 497.5-508.6k | 405-406 | 49-60 | 3,707-3,708 MB |
 
 After the full map rebuild and #327 (fresh Play, 16.5 to 17.7 h, Clear, PC window). Studio's render quality level changes every triangle number, so each one names its level. Triangles / draw calls:
 
