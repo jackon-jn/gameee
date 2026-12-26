@@ -1,10 +1,13 @@
 --!strict
 -- Audio mix data (pure): bus gains, per-sound cues (bus, volume, pitch jitter), the ambience duck and the distant one-shot pools.
+local WorldLayout = require(script.Parent.WorldLayout)
+
 local AudioMix = {}
 
 export type Cue = { bus: string, volume: number, jitter: number }
 
--- Asset ids ("rbxassetid://..."), each proven in Studio (IsReady, TimeLength). A name with an empty id plays nothing.
+-- Asset ids ("rbxassetid://..."), each proven in Studio (IsReady, TimeLength) unless its length is "listed". A name with an
+-- empty id plays nothing.
 AudioMix.IDS = {
 	Anvil = "rbxassetid://9113133597", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Blacksmith 6", 0.75 s
 	AnvilMiss = "rbxassetid://9125362690", -- ProSoundEffects "Anvil Hits Ringing Metal Clinks Some Muted 3", 1.09 s
@@ -75,6 +78,9 @@ AudioMix.IDS = {
 	MusicAshford = "rbxassetid://9038843249", -- dwarf smiths
 	MusicRiverbend = "rbxassetid://1837155359", -- river beastfolk
 	MusicMillbrook = "rbxassetid://1837524028", -- farmers
+	MusicDraconic = "rbxassetid://1835286723", -- APM "Foreboding Volcano", listed 244 s
+	MusicSolarian = "rbxassetid://9039655402", -- APM "Temple of the Sun (a)", listed 185 s
+	FarHammer = "rbxassetid://9113445644", -- ProSoundEffects "Blacksmith Anvil Hammer Hits 9 (SFX)", listed 2 s
 	Gulls = "rbxassetid://9118858259",
 	LeafRustle = "rbxassetid://9114518577",
 	DripLoop = "rbxassetid://9120607665", -- water dripping in a tunnel
@@ -157,6 +163,9 @@ AudioMix.CUES = {
 	MusicAshford = { bus = "Music", volume = 0.14, jitter = 0 },
 	MusicRiverbend = { bus = "Music", volume = 0.12, jitter = 0 },
 	MusicMillbrook = { bus = "Music", volume = 0.12, jitter = 0 },
+	MusicDraconic = { bus = "Music", volume = 0.12, jitter = 0 }, -- this one and the next: recording not measured
+	MusicSolarian = { bus = "Music", volume = 0.12, jitter = 0 },
+	FarHammer = { bus = "Ambience", volume = 0.3, jitter = 0.06 }, -- as quiet as the gulls; the forge's own is Anvil
 	Gulls = { bus = "Ambience", volume = 0.3, jitter = 0.08 },
 	LeafRustle = { bus = "Ambience", volume = 0.5, jitter = 0.1 },
 	MusicEclipse = { bus = "Music", volume = 0.45, jitter = 0 },
@@ -180,6 +189,8 @@ AudioMix.MUSIC = {
 	MusicAshford = 60,
 	MusicRiverbend = 60,
 	MusicMillbrook = 60,
+	MusicDraconic = 60,
+	MusicSolarian = 60,
 	MusicEclipse = 5,
 	MusicBoss = 0,
 } :: { [string]: number }
@@ -192,8 +203,9 @@ function AudioMix.musicStepBack(track: string, weather: any, eclipse: boolean): 
 	return if heavy and track ~= "MusicBoss" then AudioMix.MUSIC_STEP_BACK else 1
 end
 AudioMix.BOSS_RANGE = 150 -- studs from the camera within which a living boss brings its theme
--- extra studs a music region or a boss keeps hold once inside, so walking along an edge does not restart tracks
-AudioMix.LEAVE_MARGIN = { capital = 60, boss = 40 }
+-- extra studs the capital or a boss keeps hold once inside, so walking along an edge does not restart tracks. A boss
+-- entrance puts the camera beside the boss and then gives it back to a player up to BossPhases.PRESENT_RANGE away.
+AudioMix.LEAVE_MARGIN = { capital = 60, boss = 120 }
 function AudioMix.within(distance: number, range: number, margin: number, was: boolean): boolean
 	return distance <= range + (if was then margin else 0)
 end
@@ -255,7 +267,7 @@ end
 -- heard before its own music. Times are seconds.
 AudioMix.BOSS = {
 	fadeOut = 0.5, -- the music playing goes
-	quiet = 0.6, -- silence before the boss theme with no entrance shot
+	quiet = 0.9, -- silence before the boss theme with no entrance shot
 	shotQuiet = 1.7, -- ...and at most this while the shot runs (the player's BossShot attribute)
 	fadeIn = 0.5,
 	endFade = 1, -- the boss theme goes after the fight
@@ -268,14 +280,15 @@ AudioMix.CHANGE = {
 	special = { out = 1, into = 4, delay = 10 }, -- the card plays over the bed alone
 	other = { out = 4, into = 4, delay = 0 },
 }
-AudioMix.REVISIT = 20 -- seconds: a track left and wanted again within these carries on, with no delay
+AudioMix.REVISIT = 20 -- seconds: a place left and entered again within these has no delay, a track carries on
 
 export type Director = {
 	phase: "explore" | "hush" | "fight" | "after",
 	since: number,
+	region: string?, -- REGIONS key last stood in
 	track: string?, -- the exploring track last asked for
 	holdUntil: number,
-	left: { [string]: number }, -- track -> when it was last left
+	left: { [string]: number }, -- region -> when it was last left
 	fadeIn: number,
 	fadeOut: number,
 }
@@ -285,13 +298,13 @@ function AudioMix.newDirector(): Director
 	return { phase = "explore", since = 0, track = nil, holdUntil = 0, left = {}, fadeIn = fade, fadeOut = fade }
 end
 
--- The track to sound at `now` (nil is none); `d.fadeIn` / `d.fadeOut` say how fast. `wanted` and `kind` are the region's
--- own, `boss` is an awake boss nearby, `shot` its entrance shot.
+-- The track to sound at `now` (nil is none); `d.fadeIn` / `d.fadeOut` say how fast. `region` is the REGIONS key of the
+-- place, `wanted` its track, `boss` an awake boss nearby, `shot` its entrance shot.
 function AudioMix.direct(
 	d: Director,
 	now: number,
+	region: string,
 	wanted: string?,
-	kind: string?,
 	boss: boolean,
 	shot: boolean
 ): string?
@@ -318,24 +331,29 @@ function AudioMix.direct(
 		if now - d.since < b.endFade + b.after then
 			return nil
 		end
-		d.phase, d.track, d.holdUntil = "explore", wanted, 0
+		d.phase, d.region, d.track, d.holdUntil = "explore", region, wanted, 0
 		d.fadeIn, d.fadeOut = b.returnFade, AudioMix.MUSIC_FADE
 	end
-	if wanted ~= d.track then
-		local change = AudioMix.CHANGE[kind or "other"]
-		if d.track then
-			d.left[d.track] = now
+	if region ~= d.region or wanted ~= d.track then
+		-- only arriving somewhere holds the music back: a new track where one already stands (an eclipse, nightfall) fades
+		local arrived = region ~= d.region
+		local change = AudioMix.CHANGE[arrived and AudioMix.REGIONS[region].kind or "other"]
+		if arrived then
+			if d.region then
+				d.left[d.region] = now
+			end
+			local leftAt = d.left[region]
+			d.holdUntil = if leftAt and now - leftAt < AudioMix.REVISIT then 0 else now + change.delay
 		end
-		local leftAt = if wanted then d.left[wanted] else nil
-		d.holdUntil = if leftAt and now - leftAt < AudioMix.REVISIT then 0 else now + change.delay
-		d.track, d.fadeIn, d.fadeOut = wanted, change.into, change.out
+		d.region, d.track, d.fadeIn, d.fadeOut = region, wanted, change.into, change.out
 	end
 	return if now >= d.holdUntil then wanted else nil
 end
 
 -- Beds and music by place (client Soundscape). Keys are WorldLayout zone ids, plus SkyIsle; a zone with no row of its
--- own takes its kingdom's, else Wilds'. `beds`: 2D loops (keys of IDS) with `high` a muffle in dB and `echo` a cave's
--- reverb. `music` nil takes the capital / wild rules, `silent` is none. `shots`: its own distant one-shots.
+-- own takes its kingdom's, else Wilds' (Sea past the play square). `beds`: 2D loops (keys of IDS) with `high` a muffle in
+-- dB and `echo` a cave's reverb. `music` nil takes the capital / wild rules, `silent` is none. `shots`: its own distant
+-- one-shots.
 export type Layer = {
 	sound: string,
 	volume: number,
@@ -364,11 +382,12 @@ local STRAND: Region = { beds = { layer("WindLoop", 0.18) }, shots = { "Gulls" }
 AudioMix.REGIONS = {
 	Wilds = { beds = { day("BirdsLoop", 0.2) } },
 	Hub = { beds = { day("BirdsLoop", 0.2) } },
+	Sea = ISLAND, -- open water past the play square
 	DawnMeadow = { beds = { day("BirdsLoop", 0.6) }, music = "MusicForest" },
-	RealmSolarian = { beds = { layer("FountainLoop", 0.2) }, music = "MusicDay" },
+	RealmSolarian = { beds = { layer("FountainLoop", 0.2) }, music = "MusicSolarian" },
 	RealmSylvana = { beds = { day("BirdsLoop", 0.65) }, music = "MusicForest" },
 	RealmNoctis = { beds = { layer("NoctisWindLoop", 0.3) }, music = "MusicNoctis" },
-	RealmDraconic = { beds = VOLCANO, music = "MusicNight" },
+	RealmDraconic = { beds = VOLCANO, music = "MusicDraconic" },
 
 	Millbrook = { -- farmers: wind in the wheat, the windmill
 		beds = { layer("WindLoop", 0.3, 1.25, -10), layer("WindmillLoop", 0.08), day("BirdsLoop", 0.25) },
@@ -391,13 +410,19 @@ AudioMix.REGIONS = {
 		beds = { layer("ForgeLoop", 0.1, 1, -6), layer("WindLoop", 0.15, 0.8) },
 		music = "MusicAshford",
 		kind = "village",
-		shots = { "Anvil" },
+		shots = { "FarHammer" },
 	},
 
+	-- wild sites that are no open meadow; the others take Wilds' bed on purpose (the spec lists them)
+	SunkenNave = { beds = { layer("WindLoop", 0.25, 0.8), echo("DripLoop", 0.06) } },
+	AshenOssuary = { beds = { layer("WindLoop", 0.3, 0.7, -8) } },
+	HollowrootGate = { beds = { day("BirdsLoop", 0.1), echo("CaveLoop", 0.1, 0.8, -8) } },
+	MosswaterBridge = { beds = { layer("StreamLoop", 0.15), day("BirdsLoop", 0.2) } },
+
 	Castle = { beds = { day("BirdsLoop", 0.2), layer("WindLoop", 0.15, 1.1) }, music = "MusicDay", kind = "special" },
-	Solarian = { beds = { layer("FountainLoop", 0.2) }, music = "MusicDay", kind = "special" },
+	Solarian = { beds = { layer("FountainLoop", 0.2) }, music = "MusicSolarian", kind = "special" },
 	Noctis = { beds = { layer("NoctisWindLoop", 0.35) }, music = "MusicNoctis", kind = "special" },
-	Cinderhold = { beds = VOLCANO, music = "MusicNight", kind = "special" },
+	Cinderhold = { beds = VOLCANO, music = "MusicDraconic", kind = "special" },
 	WorldTree = {
 		beds = { day("BirdsLoop", 0.5), layer("WindLoop", 0.2, 0.8) },
 		music = "MusicForest",
@@ -450,10 +475,11 @@ AudioMix.REGIONS = {
 	SkyIsle = { beds = { layer("SnowWindLoop", 0.15, 1.3), day("BirdsLoop", 0.2) }, silent = true },
 } :: { [string]: Region }
 
--- The sky isle over the World Tree has no zone of its own.
+-- The floating islands off the east coast have no zone of their own.
 local SKY_ISLE, SKY_ISLE_RADIUS = Vector3.new(3800, 980, -801), 300
 
--- The REGIONS key for a camera position: the sky isle, the zone's own row, its kingdom's, else Wilds.
+-- The REGIONS key for a camera position: the sky isle, the zone's own row, its kingdom's, the open
+-- sea, else Wilds.
 function AudioMix.regionKey(zoneId: string?, realm: string?, position: Vector3): string
 	if (position - SKY_ISLE).Magnitude < SKY_ISLE_RADIUS then
 		return "SkyIsle"
@@ -461,7 +487,11 @@ function AudioMix.regionKey(zoneId: string?, realm: string?, position: Vector3):
 	if zoneId and AudioMix.REGIONS[zoneId] then
 		return zoneId
 	end
-	return if realm and AudioMix.REGIONS[realm] then realm else "Wilds"
+	if realm and AudioMix.REGIONS[realm] then
+		return realm
+	end
+	local out = math.max(math.abs(position.X), math.abs(position.Z)) > WorldLayout.PLAY_HALF
+	return if zoneId == nil and out then "Sea" else "Wilds"
 end
 
 -- The region's own one-shots sound more often and nearer than the world's (ONESHOTS).
@@ -516,6 +546,23 @@ AudioMix.ONESHOTS = {
 	volume: number,
 	range: number,
 }
+
+-- A name from `pool`, never one of the last `noRepeat` picks. `recent` is the caller's history, newest first.
+function AudioMix.pick(pool: { string }, recent: { string }): string
+	local choices = {}
+	for _, name in pool do
+		if not table.find(recent, name) then
+			table.insert(choices, name)
+		end
+	end
+	if #choices == 0 then
+		choices = pool -- a pool this small repeats; math.random(0) is an error
+	end
+	local name = choices[math.random(#choices)]
+	table.insert(recent, 1, name)
+	recent[AudioMix.ONESHOTS.noRepeat + 1] = nil
+	return name
+end
 
 -- One-shots playing at once: `max`, or `touch` on a phone or tablet. `fallback` seconds is when Debris destroys a one-shot
 -- that never fired Ended; it is longer than the longest tail (a bell rings 12 s).

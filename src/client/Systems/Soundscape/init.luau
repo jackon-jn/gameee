@@ -6,6 +6,7 @@
 -- and one source each for the nearest sea edge and waterfall, moved with the camera.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
@@ -78,7 +79,7 @@ local halfPlayers: { [string]: AudioPlayer } = {}
 local inTavern = false
 local warned: { [string]: boolean } = {}
 local folder: Folder? = nil
-type Bed = { player: AudioPlayer, layer: AudioMix.Layer }
+type Bed = { player: AudioPlayer, half: AudioPlayer?, layer: AudioMix.Layer }
 local beds: { [string]: { Bed } } = {} -- region key -> its players
 local regionWeights: { [string]: number } = {}
 local draconic = 0 -- share of the Draconic realm, which melts the snow wind
@@ -97,8 +98,14 @@ local function getFolder(): Folder
 	return folder :: Folder
 end
 
--- Sets a looping player's volume and plays it only while that is above 0, so a silent loop costs no voice.
-local function drive(player: AudioPlayer, volume: number)
+-- In the title book's study: a room that stands far out over the sea, so the sounds of that place are not for it.
+local function inTome(): boolean
+	return Players.LocalPlayer:GetAttribute("InTome") == true
+end
+
+-- Sets a looping player's volume and plays it only while that is above 0, so a silent loop costs no voice. `half` is its
+-- second player, half a length behind (LOOPS.halves).
+local function drive(player: AudioPlayer, volume: number, half: AudioPlayer?)
 	player.Volume = volume
 	if volume > 0 then
 		if not player.IsPlaying then
@@ -106,6 +113,12 @@ local function drive(player: AudioPlayer, volume: number)
 		end
 	elseif player.IsPlaying then
 		player:Stop()
+	end
+	if half and player.TimeLength > 0 then
+		if volume > 0 and not half.IsPlaying then
+			half.TimePosition = (player.TimePosition + player.TimeLength / 2) % player.TimeLength
+		end
+		drive(half, volume)
 	end
 end
 
@@ -159,7 +172,14 @@ local function regionBeds(key: string): { Bed }
 			reverb.WetLevel = AudioMix.SPACES.Cave.wet
 			insert(reverb)
 		end
-		table.insert(list, { player = player, layer = layer })
+		local loop = LOOPS[layer.sound]
+		local half: AudioPlayer? = nil
+		if loop and loop.halves then
+			local copy: AudioPlayer = (player :: Instance):Clone() :: any -- its wires and effects come along
+			copy.Parent = getFolder()
+			half = copy
+		end
+		table.insert(list, { player = player, half = half, layer = layer })
 	end
 	return list
 end
@@ -294,20 +314,7 @@ local function updateNear()
 	inTavern = tavern
 end
 
--- Pick from a pool, never one of the last `noRepeat` picks (history is shared across pools, newest first).
-local recent: { string } = {}
-local function pick(pool: { string }): string
-	local choices = {}
-	for _, name in pool do
-		if not table.find(recent, name) then
-			table.insert(choices, name)
-		end
-	end
-	local name = choices[math.random(#choices)] or pool[math.random(#pool)]
-	table.insert(recent, 1, name)
-	recent[AudioMix.ONESHOTS.noRepeat + 1] = nil
-	return name
-end
+local recent: { string } = {} -- the latest one-shots, shared across the pools (AudioMix.pick)
 
 -- One task: now and then a distant one-shot at a random point round the camera, from the region's own pool, else the
 -- world's day or night one (none of those in the caves or over the clouds).
@@ -317,7 +324,7 @@ local function oneShots()
 		local o = if own then AudioMix.REGION_SHOTS else AudioMix.ONESHOTS
 		task.wait(o.minGap + math.random() * (o.maxGap - o.minGap))
 		local camera = workspace.CurrentCamera
-		if not camera then
+		if not camera or inTome() then
 			continue
 		end
 		local position = camera.CFrame.Position
@@ -326,7 +333,7 @@ local function oneShots()
 		local shots = AudioMix.REGIONS[AudioMix.regionKey(if zone then zone.id else nil, realm, position)].shots
 		own = shots ~= nil
 		local low = CloudAtmosphereConfig.groundShare(position.Y) > 0.5
-		if not shots and (not low or (zone ~= nil and zone.layer ~= "Overworld")) then
+		if not low or (not shots and zone ~= nil and zone.layer ~= "Overworld") then
 			continue
 		end
 		local world = AudioMix.ONESHOTS
@@ -334,7 +341,7 @@ local function oneShots()
 		local pool = shots or (if daylight(Lighting.ClockTime) >= 0.5 then world.day else world.night)
 		local angle = math.random() * math.pi * 2
 		local dist = spot.minDist + math.random() * (spot.maxDist - spot.minDist)
-		local name = pick(pool)
+		local name = AudioMix.pick(pool, recent)
 		Sounds.play(
 			name,
 			position + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist),
@@ -368,21 +375,15 @@ function Soundscape.start()
 		for name, player in loopPlayers do
 			local cue = AudioMix.CUES[name]
 			local volume = cue.volume * gain * AudioMix.BUSES[cue.bus] * (if LOOPS[name].dayOnly then light else 1)
-			local heard = if loopNear[name] then volume else 0
-			drive(player, heard)
-			local half = halfPlayers[name]
-			if half and player.TimeLength > 0 then
-				if heard > 0 and not half.IsPlaying then
-					half.TimePosition = (player.TimePosition + player.TimeLength / 2) % player.TimeLength
-				end
-				drive(half, heard)
-			end
+			drive(player, if loopNear[name] then volume else 0, halfPlayers[name])
 		end
 		local camera = workspace.CurrentCamera
 		local position = if camera then camera.CFrame.Position else nil
 		local realm = if position then Kingdoms.realmAt(WorldLayout.ZONES, position) else nil
 		local zone = if position then ZoneDiscovery.zoneAt(WorldLayout.ZONES, position) else nil
-		local outdoors = if zone and zone.layer ~= "Overworld" then 0 else 1 -- no wind or crickets in the caves
+		local study = inTome()
+		-- no wind or crickets in the caves
+		local outdoors = if study or (zone and zone.layer ~= "Overworld") then 0 else 1
 		local ground = if position then CloudAtmosphereConfig.groundShare(position.Y) else 1
 		for name, realmBed in REALM_BEDS do
 			local target = if position then realmBed.shareAt(position) else 0
@@ -428,16 +429,18 @@ function Soundscape.start()
 		local blend = TICK_SECONDS / BED_BLEND
 		draconic += math.clamp((if realm == "RealmDraconic" then 1 else 0) - draconic, -blend, blend)
 		local here = if position then AudioMix.regionKey(if zone then zone.id else nil, realm, position) else nil
+		-- a zone holds its own heights; outside them all, the land and the sea fade on the way into the clouds
+		local present = if study then 0 elseif zone then 1 else ground
 		for key in AudioMix.REGIONS do
 			local w = regionWeights[key] or 0
-			w += math.clamp((if key == here then 1 else 0) - w, -blend, blend)
+			w += math.clamp((if key == here then present else 0) - w, -blend, blend)
 			regionWeights[key] = w
 			local list: { Bed }? = if w > 0.001 then regionBeds(key) else beds[key]
 			if list then
 				for _, bed in list do
 					local layer = bed.layer
 					local share = w * (if layer.echo then 1 else open) * (if layer.dayOnly then light else 1)
-					drive(bed.player, layer.volume * share * bedGain)
+					drive(bed.player, layer.volume * share * bedGain, bed.half)
 				end
 			end
 		end

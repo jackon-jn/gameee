@@ -92,7 +92,7 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 	end
 	local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, at)
 	local realm = Kingdoms.realmAt(WorldLayout.ZONES, at)
-	local region = AudioMix.REGIONS[AudioMix.regionKey(if zone then zone.id else nil, realm, at)]
+	local key = AudioMix.regionKey(if zone then zone.id else nil, realm, at)
 	local eclipse = workspace:GetAttribute("Eclipse")
 	local eclipsed = type(eclipse) == "number" and eclipse >= 0.5
 	local ground = CloudAtmosphereConfig.groundShare(at.Y) -- 0 on the sky isles and islands above
@@ -104,7 +104,7 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 		underground = zone ~= nil and zone.layer ~= "Overworld",
 		eclipse = eclipsed,
 		arriving = Players.LocalPlayer:GetAttribute("FirstArrival") == true,
-		region = region,
+		region = AudioMix.REGIONS[key],
 		capital = inCapital and ground > 0.5,
 		night = night,
 	})
@@ -113,8 +113,8 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 		explore = nil
 	end
 	local now = os.clock()
-	local shot = Players.LocalPlayer:GetAttribute("BossShot") == true
-	local wanted = AudioMix.direct(director, now, explore, region.kind, bossNear, shot)
+	local shot = Players.LocalPlayer:GetAttribute("BossShot") == true -- set by BossPresentation while its entrance runs
+	local wanted = AudioMix.direct(director, now, key, explore, bossNear, shot)
 	if wanted then
 		track(wanted, folder)
 	end
