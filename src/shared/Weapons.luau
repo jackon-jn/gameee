@@ -89,7 +89,7 @@ Weapons.DATA = {
 		push = 40,
 		nudge = 15,
 		lunge = 8,
-		hitstop = { 0.04, 0.04, 0.08 },
+		hitstop = { 0.04, 0.04, 0.07 },
 		shake = { 0, 0, 0.3 },
 	},
 } :: { [string]: Weapon }

@@ -1790,7 +1790,7 @@ function Fx.freeze(fx: Fx, seconds: number)
 		if fx.target then
 			table.insert(models, fx.target)
 		end
-		Feel.hitstop(math.min(seconds, 0.09), models)
+		Feel.hitstop(math.min(seconds, 0.07), models)
 	end
 end
 

@@ -21,7 +21,11 @@ return function()
 		end
 		assert(w.hitAt[w.hits] < w.endLag, `{name}: finisher lands before the end lag ends`)
 		for i, s in w.hitstop do
-			assert(s >= 0 and s <= 0.15, `{name}: hitstop {i} stays small`)
+			if i == w.hits then
+				assert(s == 0.07, `{name}: the last hit stops for 0.07 s`)
+			else
+				assert(s >= 0.04 and s <= 0.06, `{name}: hitstop {i} in 0.04..0.06`)
+			end
 		end
 		local size, z = Weapons.box(w, 1)
 		assert(size.Magnitude > 0 and z >= 0, `{name}: hit box in front`)
