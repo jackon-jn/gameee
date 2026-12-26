@@ -5,6 +5,7 @@ local ImpactConfig = {}
 
 export type Look = {
 	size: number, -- share of the full picture
+	freeze: number, -- seconds the pose of who did it stands still (client Combat.freeze)
 	ring: { number },
 	second: { number }?, -- a second ring in this colour, a little beside the first
 	sparks: { full: number, touch: number }, -- fewer on phones
@@ -13,6 +14,7 @@ export type Look = {
 
 local PARRY: Look = {
 	size = 1,
+	freeze = 0.06,
 	ring = { 255, 236, 180 },
 	second = { 150, 220, 255 },
 	sparks = { full = 10, touch = 6 },
@@ -20,13 +22,15 @@ local PARRY: Look = {
 }
 local DODGE: Look = {
 	size = 0.7,
+	freeze = 0.04,
 	ring = { 170, 210, 255 },
 	sparks = { full = 6, touch = 4 },
 	afterimages = 2,
 }
 ImpactConfig.LOOKS = { Parry = PARRY, Dodge = DODGE }
 
-ImpactConfig.GAP = 0.4 -- seconds before the same character shows another picture
+ImpactConfig.GAP = 0.4 -- seconds before the same character shows another picture or stands still again
+ImpactConfig.ATTACKER_WINDOW = 0.2 -- seconds after a parry in which Combat.Hit names who was parried
 ImpactConfig.CANVAS = 12 -- studs: the side of the billboard everything is drawn on
 ImpactConfig.STREAKS = 10 -- in the pool of one picture: sparks and afterimages together
 ImpactConfig.RING = { from = 2, to = 9, seconds = 0.18, split = 0.15 } -- diameters; split = the second ring's offset

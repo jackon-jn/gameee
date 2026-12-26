@@ -407,6 +407,13 @@ end
 
 function Movement.start()
 	player:SetAttribute("StaminaMax", Config.STAMINA_MAX)
+	-- Stamina that runes give back: the server counts up a total, and what is new of it is added here.
+	local given = player:GetAttribute("StaminaGiven") or 0
+	player:GetAttributeChangedSignal("StaminaGiven"):Connect(function()
+		local total = player:GetAttribute("StaminaGiven") or 0
+		stamina = math.min(Config.STAMINA_MAX, stamina + math.max(total - given, 0))
+		given = total
+	end)
 	makeInput()
 	makeButton()
 	TaggedSet.watch("Windstream", addWind, removeWind)
