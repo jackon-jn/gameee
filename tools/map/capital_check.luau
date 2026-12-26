@@ -600,7 +600,9 @@ check("the tower's far copy has the real rings, and a shaft without gaps", odd)
 -- when its pieces stand far above the middle of their model. It has to come out of the collar, stand where the real
 -- shaft stands and end where that goes into the cloud crown, also when a player looks up past the tower.
 local ENTRY = 4360 -- where the crown's cloud closes round the real shaft
-local ASIDE = 20 -- px that a piece may stand beside the real shaft, which is 62 wide at 2,300 studs
+-- px that the middle of a piece may stand beside the real shaft, which is 62 wide at 2,300 studs. Only the middle is
+-- measured: a piece is drawn upright, so its ends stand further off the leaning real shaft (28 px at pitch 50).
+local ASIDE = 20
 local VIEWS = { { 2300, 20, 10 }, { 1500, 20, 20 }, { 1400, 30, 20 }, { 3500, 10, 30 } } -- studs, pitch, yaw
 for _, away in { 1400, 2300, 3500 } do
 	for _, pitch in { 0, 20, 40, 50 } do
@@ -639,21 +641,12 @@ for _, anchor in workspace:GetDescendants() do
 		table.insert(boards, anchor)
 	end
 end
-local strips, asides, bent, beside = {}, {}, {}, {}
-for _, view in VIEWS do
-	local away, pitch, yaw = view[1], math.rad(view[2]), math.rad(view[3])
-	local where = table.concat(view, "/")
-	local eye = Vector3.new(-away, 150, -260)
-	local look = Vector3.new(math.cos(pitch) * math.cos(yaw), math.sin(pitch), math.cos(pitch) * math.sin(yaw))
-	local camera = CFrame.lookAt(eye, eye + look)
-	local function px(y: number): (number, number) -- a point of the real shaft's axis, from the screen's middle
-		local at = camera:PointToObjectSpace(Vector3.new(0, y, -260))
-		return at.X / -at.Z * PX, at.Y / -at.Z * PX
-	end
+-- what the copy shows: the shaft's pieces from the lowest up, the collar's, and the outline's highest
+local function drawn(eye: Vector3, camera: CFrame): ({ any }, { any }, any)
 	Skyline.update(eye + Vector3.zAxis * 9000, haze) -- it redraws only after a move
 	Skyline.update(eye, haze)
 	Skyline.cull({ CFrame = camera, FieldOfView = 70, ViewportSize = roblox.Vector2.new(1920, 1080) })
-	local pieces, puffs, drum = {}, {}, nil -- of the copy: the shaft's, the collar's, and the outline's highest
+	local pieces, puffs, drum = {}, {}, nil
 	for _, board in boards do
 		local gui, at = board:FindFirstChildOfClass("BillboardGui"), camera:PointToObjectSpace(board.Position)
 		local k = gui.Size.X.Scale / -at.Z * PX
@@ -676,6 +669,20 @@ for _, view in VIEWS do
 	table.sort(pieces, function(a, b)
 		return a.foot < b.foot
 	end)
+	return pieces, puffs, drum
+end
+local strips, asides, bent, beside = {}, {}, {}, {}
+for _, view in VIEWS do
+	local away, pitch, yaw = view[1], math.rad(view[2]), math.rad(view[3])
+	local where = table.concat(view, "/")
+	local eye = Vector3.new(-away, 150, -260)
+	local look = Vector3.new(math.cos(pitch) * math.cos(yaw), math.sin(pitch), math.cos(pitch) * math.sin(yaw))
+	local camera = CFrame.lookAt(eye, eye + look)
+	local function px(y: number): (number, number) -- a point of the real shaft's axis, from the screen's middle
+		local at = camera:PointToObjectSpace(Vector3.new(0, y, -260))
+		return at.X / -at.Z * PX, at.Y / -at.Z * PX
+	end
+	local pieces, puffs, drum = drawn(eye, camera)
 	-- 1. out of the collar: no sky above it, nothing below it beside the drum
 	local lowest = pieces[1]
 	if drum and lowest and lowest.foot < 540 then -- both boards on the screen
@@ -744,6 +751,31 @@ check(
 	`one far shaft, out of the collar and at most {ASIDE} px beside the real one, for a player who looks past it`,
 	beside
 )
+-- On the main road the copies go off one after another as the player comes nearer. One that goes off before the one above
+-- it leaves a hole, with sky in it if the engine does not draw the real shaft that far up (the lowest quality). Only
+-- holes between copies count: once the upper two are off, the shaft over FarShaftLow is the real one alone.
+local holes, offAt = {}, {}
+for x = -1500, -500, 5 do
+	local eye = Vector3.new(x, 100, 0)
+	local toTower = Vector3.new(-x, 0, -260).Unit
+	for _, pitch in { 40, 50, 60 } do
+		local look = toTower * math.cos(math.rad(pitch)) + Vector3.yAxis * math.sin(math.rad(pitch))
+		local top
+		for _, piece in drawn(eye, CFrame.lookAt(eye, eye + look)) do
+			if top and piece.foot > top + 1 and piece.foot > -540 and top < 540 then
+				table.insert(holes, `x {x}, pitch {pitch}: {math.round(math.min(piece.foot, 540) - top)} px of sky`)
+			end
+			top = math.max(top or piece.top, piece.top)
+		end
+	end
+	for i, board in boards do
+		if i > 1 and not offAt[i] and not board:FindFirstChildOfClass("BillboardGui").Enabled then
+			offAt[i] = `{skylines[i].Name} {x}`
+		end
+	end
+end
+print(`on the main road the far shaft's copies go off at x: {table.concat(offAt, ", ", 2)}`)
+check("no hole in the far shaft anywhere on the main road from x -1500 to -500", holes)
 if failures > 0 then
 	print(`{failures} checks failed`)
 	process.exit(1)
