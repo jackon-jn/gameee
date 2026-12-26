@@ -146,7 +146,7 @@ Music (7462718749), Pro Sound Effects (7462895450), DistroKid (7135127272), or o
 The server decides in `PlayerData.onLoaded`, never earlier: `PlayerData.isFirstSession` is false until the save has loaded.
 On a first session it places the player on the west hill (-985, 0) and sets the player attribute `FirstArrival = true`. It
 clears it when they reach the capital, or 60 seconds after the server's own `IntroDone`, whichever comes first (the title
-screen does not count). Two limits hold without `IntroDone`: 600 seconds after the save loaded the arrival ends anyway, and
+screen does not count), or when a friend's invite moves them to that friend. Two limits hold without `IntroDone`: 600 seconds after the save loaded the arrival ends anyway, and
 the body is held on the hill for at most 60 seconds while its ground streams in. While it is set, Ambience shows this client a golden hour and Soundscape plays the capital day
 theme. The world clock itself does not change.
 

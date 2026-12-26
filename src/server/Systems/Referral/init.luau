@@ -71,10 +71,18 @@ local function startBeside(player: Player, inviter: Player)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = if map then { workspace.Terrain, map } else { workspace.Terrain }
-	if not workspace:Raycast(theirs.Position, Vector3.new(0, -GROUND_PROBE, 0), params) then
+	local down = Vector3.new(0, -GROUND_PROBE, 0)
+	if not workspace:Raycast(theirs.Position, down, params) then
 		return
 	end
 	local spot = theirs.CFrame * CFrame.new(Config.NEAR, 0, 0)
+	-- a wall in between, or no ground there (a bridge's edge): stand where the friend stands
+	if
+		workspace:Raycast(theirs.Position, spot.Position - theirs.Position, params)
+		or not workspace:Raycast(spot.Position, down, params)
+	then
+		spot = theirs.CFrame
+	end
 	if Frontier.allows(player, spot.Position) then
 		pcall(player.RequestStreamAroundAsync, player, spot.Position, 5)
 		if player.Character == character then
