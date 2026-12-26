@@ -2,8 +2,8 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head 2b52d7f3. Draft PR #306 (integration to `main`) is open for the owner.
-- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys; rerun for this report); CI green. PENDING: final run of all five checks on the final head.
+- Integration branch: `feat/aevrathos-full-complete`, head 713754ac. Draft PR #306 (integration to `main`) is open for the owner.
+- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys; rerun for this report); CI green. PENDING: final head, and the run of all five checks on it.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
 Proof classes: **PLAYED** (normal play in Studio), **HARNESS** (staged or simulated), **READ** (code read only), **NOT CHECKED**. Most Studio results come from builder sessions; the lead did not rerun them.
@@ -31,8 +31,8 @@ Not checked: the two real admin ids on a live server.
 | 286 unclear sounds (229 are footsteps) | The other 57 (286 minus 229) replaced and merged; credits updated. The 229 footstep replacements exist only in the unmerged #220 | #209, #217; #220 (open, omivie) | HARNESS (ids load) |
 | Buses, cross-fade, underwater filter | `AudioMix.BUSES`; capital bell; music 60 % in storm and eclipse | #209, #299 | HARNESS (window before #299; #299 itself NOT CHECKED) |
 | Drizzle, windmill, blizzard | New ids; drizzle replaced again | #299, #303, #314 | HARNESS (ids load) |
-| Second candidates (footsteps, sword, hit) | In the listening script | #217 | NOT CHECKED |
-| One-click listening script | In the body of #217 | #217 | NOT CHECKED |
+| Second candidates (footsteps, sword, hit) | In the listening script `tools/audio/listen.luau` | #217 | NOT CHECKED |
+| One-click listening script | The file `tools/audio/listen.luau`, 43 categories | #217 | NOT CHECKED |
 | Footsteps; weapon-pack sounds (159 ids, every id loads) | Separate PRs | #220, #307 (open, omivie) | NOT CHECKED |
 | Bell and windmill loops | One bell, one windmill | #247 | NOT CHECKED |
 
@@ -53,7 +53,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Surf sword over long grass | Rides 1.2 studs higher | #318 | NOT CHECKED |
 | Far players skip pose math | 0.108 to 0.069 ms per player (Ultra) | #260 | HARNESS (2 clients, Performance range only) |
 | Sleeping bosses | Golem 4 steps/s; others poll every 0.5 s | #266 | HARNESS (saving at normal server speed not measured) |
-| Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes. By day it reads as a tree with rounded, flat crowns; at 18.2 h the crowns are flat gold-yellow with a pink trunk (failed the art gate, see section 2) | #324 | HARNESS (seen in a test copy, PC only: `p1-capital\polish\f_worldtree_hill_13h.jpg`, `f_worldtree_close_13h.jpg`, `f_worldtree_close_18h2.jpg`, `f_hill_10h_after_hillplants.jpg`, `f_hill_16h5_pc.jpg`; no phone picture) |
+| Far World Tree copy | Tapered trunk and three-lobe crowns in place of stacked boxes; the real tree's crowns no longer burn white at noon; three-frame crowns change with the light again. Left: the real tree's front crowns merge into one bright mass at 13 h, the copy turns mauve-brown at 16 h. It failed the first art gate as #324 left it | #324, #332, #333 | #332 HARNESS (builders' test copy, PC; no phone); #333 NOT CHECKED (not run in Studio). Pictures from before #332: `p1-capital\polish\f_worldtree_*.jpg` |
 | Far Book Tower outline | One tapered outline in the sky's haze. At dusk its top is still a flat gold block | #305 | HARNESS (PC, pictures) |
 | Eclipse repaint skips a grass slot an older map lacks | No error on each eclipse step | #326 | NOT CHECKED (the five checks only) |
 
@@ -76,11 +76,14 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 |---|---|---|---|
 | First arrival on the west hill | Camera from the title book into play | #203, #247 | PLAYED (with the older tilt); final tilt HARNESS |
 | Fifth independent review of the late merges (2 important, 5 minor, 4 notes) | Ten points fixed: the first arrival always ends, its camera follows a moved player, a held key ends the shot, no plateau sound on sky islands, eclipse track and oasis bank over the plateau, spec and text. The eleventh, a ground step at the plateau's edge, belongs to #327 | #329 | READ (not run in Studio) |
+| Sixth independent review (0 important, 7 minor, 3 nits; code read only) | All ten fixed | #333, #331 | READ (lead read both diffs; not run in Studio) |
+| Wet dusk and night, eclipse after dark, light shafts | Rain and storm at 18 h and 0 h: own floor light 145,155,180, exposure 0.60 (was nearly black). Eclipse after dark: floor 225,140,125, exposure 1. Soft light shafts, no hard-edged wedge | #332 | HARNESS (test copy, PC; one phone-size picture of the rainy hill, dim but readable) |
 | Three-layer view | Grass, bridge, wall and gate; tower top not in frame | #247 | HARNESS (art review of pictures: pass) |
 | Surf line moved north of the lake | 615 samples, no water or solid | #247 | HARNESS |
 | Arrival walk production | 321 to 1,019 parts | #312 (through #247) | NOT CHECKED (Blender pictures only) |
 | Capital district | Forge and tavern-door sounds (one bell only, on the clock tower: the second one was removed), wet paving, leaded windows | #249 | READ |
-| Capital and plateau polish | Lanterns, gate ivy, stalls, hill plants, plateau rocks, East Lookout, the ground step at the plateau's edge (at x 3496/3504, z -676: 57.5 and 49.7 before, 57.5 and 53.6 after) | #327 | HARNESS (builder's window in a test copy; lead read the diff) |
+| Capital polish | Lanterns, gate ivy, stalls, hill plants | #327 | HARNESS (builder's window in a test copy; lead read the diff) |
+| Plateau east end | Plateau rocks, East Lookout, the ground step at its edge (at x 3496/3504, z -676: 57.5 and 49.7 before, 57.5 and 53.6 after); then three sea stacks, dry tufts and stones at the oasis, one sandstone kerb. The stacks always stream (18 cheap meshes). The saved test map does not have the last version yet (the Plateau and HillPlants steps must run again) | #243, #327, #331 | #243 HARNESS (art review), #327 HARNESS; #331 NOT CHECKED (no picture: captures came out white) |
 | Surf hint | No "Ride your sword" hint while on the stag | #330 | NOT CHECKED (not run in Studio) |
 | MeshPart placeholder table | Table and villages table | #214, #213, #247 | NOT CHECKED |
 
@@ -173,7 +176,7 @@ After the full map rebuild and #327 (fresh Play, 16.5 to 17.7 h, Clear, PC windo
 
 ### Art gate (finished world)
 
-First verdict: 7 passed, 2 failed. Passed: arrival hill, gate street and square, Ashford (narrowly), Pinehollow, Millbrook, Riverbend, Noctis at 0 h. Failed: the plateau's east end (the East Lookout looks at nothing, the oasis bank ends in a hard jagged line, dark slabs in a flat sea) and the World Tree's far copy (flat disc crowns on a stepped trunk). Fixes are being written. PENDING: second verdict.
+First verdict: 7 passed, 2 failed. Passed: arrival hill, gate street and square, Ashford (narrowly), Pinehollow, Millbrook, Riverbend, Noctis at 0 h. Failed: the plateau's east end (the East Lookout looks at nothing, the oasis bank ends in a hard jagged line, dark slabs in a flat sea) and the World Tree's far copy (flat disc crowns on a stepped trunk). Fixes are merged (#331, #332, #333). PENDING: second verdict.
 
 Not judged by the gate: rainy dusk on the hill, the eclipse (only an old picture), Ashford at eye level, phone performance, motion, sound.
 
@@ -211,7 +214,7 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 1. **Save live work before any sync.** 36 live scripts are in no GitHub commit (18 only in never-pushed local commits, 18 nowhere). A sync would roll them back. List: `C:\dev\references\phase1-prompts\LIVE-SYNC.md`, part 1.
 2. **The live place is behind on server checks**; the open remotes are listed for the owner privately. Sync soon after item 1.
-3. **Listen to the sounds:** open #217, "Listening script". Include drizzle (quiet), blizzard, windmill, storm and eclipse music.
+3. **Listen to the sounds** with `tools/audio/listen.luau` (43 categories): open any place in Studio and stay in Edit mode; View > Command Bar; paste the whole file and press Enter; click a row to play it, click another to stop it; X removes everything. Include drizzle (quiet), blizzard, windmill, storm and eclipse music.
 4. **omivie's PRs** (agree together; all open, separate):
 
 | PR | Files | Note |
@@ -288,11 +291,14 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 - Look: grey village paving, plain capital wall with no lit windows, Riverbend water, orange patches at Ashford, flat Pinehollow crowns, two flat crags at sea. Some have later fixes not seen.
 - Art review asks: two wall variants, bridge end posts, three tree styles, stalls, lit windows, sea wedges at EastLookout.
 - Night: the lake at 3.9 h is a black hole (cause not explained).
-- An eclipse at dusk or night is nearly black-red.
+- An eclipse after dark was nearly black-red; #332 gave it a red floor (seen once at 19:18). The warden fight during an eclipse was not checked.
 - Dusk and Noctis values (#328) not checked on a phone, on Balanced, in the cathedral interiors (they get the brighter ambient too) or in an eclipse inside Noctis.
 - First arrival (#329): a device with no ground 60 s after the save load can still fall (`docs/spec/PHASE1.md` names the 60 s and 600 s limits). To check in play: first join without a fall, walking at once after the title, a failing menu step, an invited first-timer (2 clients), W held through the title, the eclipse on the oasis bank, the plateau at night and an island above it.
 - Float check: one flower clump (Flowers_A) floats 6.7 studs at (3513, -547).
-- Seen after #327: flat brown land and a flat cyan sea band at the East Lookout, blocky plateau arches and rock stacks, lumpy mesa edges, round disc edges on the gate wall ivy.
+- Seen after #327: flat brown land and a flat cyan sea band at the East Lookout (#331 is for this; not seen since), blocky plateau arches and rock stacks, lumpy mesa edges, round disc edges on the gate wall ivy.
+- Not checked after #331 and #333: how the review fixes look on screen, the phone cost of the always-streamed sea stacks, a plateau picture and its triangle count.
+- Console: three asset delivery hashes answer "Place universe not found" in the test copy, source unknown.
+- The Surf button by touch was not checked.
 - Studio 0.751 crashed twice during the map build (access violation). Both times the map was rebuilt from auto-recovery and the lost terrain step was run again.
 - The builder's last window did not check 2 or more clients, a real phone, FPS, or the walk from a cold join past the spawn hill.
 - Two pale spikes in the sky at the East Lookout; cause unknown.
