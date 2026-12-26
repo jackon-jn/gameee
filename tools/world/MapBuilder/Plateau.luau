@@ -82,6 +82,10 @@ return function(Kit: any): string
 	end
 	local rockModel = assert(kit:FindFirstChild("Boulder_C"), "Plateau: no kit model Boulder_C")
 	local boulder = assert(rockModel:FindFirstChildWhichIsA("MeshPart", true), "Plateau: Boulder_C has no mesh")
+	-- the small stone at a signpost's foot: 80 triangles where the boulder has 200
+	local pebble = kit.WarningPost_A:FindFirstChild("Rock", true)
+	local fern = game:GetService("ServerStorage").FoliageKit.FernBush:FindFirstChild("Fern", true)
+	assert(pebble and fern, "Plateau: no WarningPost_A rock or FernBush leaves in the kits")
 	area:ClearAllChildren()
 
 	local params = RaycastParams.new()
@@ -134,9 +138,9 @@ return function(Kit: any): string
 		count += 1
 		return p
 	end
-	-- a rock of any size: Boulder_C's mesh stretched to it, so a stack of them has no square face
-	local function crag(name: string, size: Vector3, cf: CFrame, color: Color3)
-		local p = boulder:Clone()
+	-- a rock of any size: a kit stone's mesh stretched to it, so a stack of them has no square face
+	local function crag(name: string, size: Vector3, cf: CFrame, color: Color3, mesh: BasePart?)
+		local p = (mesh or pebble):Clone()
 		p.Name, p.Size, p.CFrame, p.Anchored = name, size, cf, true
 		p.Color, p.Material, p.MaterialVariant, p.Parent = color, Enum.Material.SmoothPlastic, "", holder
 		count += 1
@@ -529,7 +533,7 @@ return function(Kit: any): string
 			local wide = 2.6 - k * 0.27
 			local ring = joint * CFrame.new(0, long / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
 			local color = if k % 2 == 0 then bark else Color3.fromRGB(150, 108, 68)
-			box("PalmTrunk", Vector3.new(long + 0.5, wide, wide), ring, color).Shape = Enum.PartType.Cylinder
+			box("PalmTrunk", Vector3.new(long + 0.5, wide, wide), ring * CFrame.Angles(k * 0.8, 0, 0), color)
 			joint *= CFrame.new(0, long, 0)
 		end
 		for j = 1, 7 do
@@ -626,7 +630,7 @@ return function(Kit: any): string
 			for j = 0, 1 do
 				local size = Vector3.new((5.5 - j) * s, (4 - j) * s, 4.6 * s)
 				local cf = CFrame.new(x + j * 2.5, ground(x + j, z - j) + size.Y * 0.3, z - j * 2)
-				crag("Shrub", size, cf * CFrame.Angles(0, i + j * 1.7, 0), if j == 0 then olive else dry)
+				crag("Shrub", size, cf * CFrame.Angles(0, i + j * 1.7, 0), if j == 0 then olive else dry, fern)
 			end
 			holder = area
 		elseif kind == "boulder" then
@@ -692,8 +696,20 @@ return function(Kit: any): string
 	-- aside, so the view east over the sea stays open
 	local beside = Vector2.new(east.X + 6, east.Y + 22)
 	local side = CFrame.new(beside.X, ground(beside.X, beside.Y), beside.Y)
-	crag("LookoutStone", Vector3.new(9, 15, 8), side * CFrame.new(0, 5, 0) * CFrame.Angles(0, 0.7, 0.08), BANDS[3])
-	crag("LookoutStone", Vector3.new(6, 9, 7), side * CFrame.new(3, 2, -3) * CFrame.Angles(0.1, 2.4, -0.1), BANDS[4])
+	crag(
+		"LookoutStone",
+		Vector3.new(9, 15, 8),
+		side * CFrame.new(0, 5, 0) * CFrame.Angles(0, 0.7, 0.08),
+		BANDS[3],
+		boulder
+	)
+	crag(
+		"LookoutStone",
+		Vector3.new(6, 9, 7),
+		side * CFrame.new(3, 2, -3) * CFrame.Angles(0.1, 2.4, -0.1),
+		BANDS[4],
+		boulder
+	)
 	-- "stand here": a low stone drum out of the sloping sand, level with the ground just behind it, kerb to the sea
 	local top = ground(east.X - 5, east.Y)
 	local disc = CFrame.new(east.X, top - 3, east.Y) * CFrame.Angles(0, 0, math.pi / 2)
@@ -731,7 +747,7 @@ return function(Kit: any): string
 				Vector3.new(spot.at.X + width * r[4], base + high * (r[1] + r[2] / 2), spot.at.Y + width * r[5])
 			local lean =
 				CFrame.Angles(turns:NextNumber(-0.08, 0.08), turns:NextNumber(0, 6.28), turns:NextNumber(-0.08, 0.08))
-			crag("SeaStack", size, CFrame.new(rockAt) * lean, BANDS[r[6]])
+			crag("SeaStack", size, CFrame.new(rockAt) * lean, BANDS[r[6]], boulder)
 		end
 		holder = area
 	end
