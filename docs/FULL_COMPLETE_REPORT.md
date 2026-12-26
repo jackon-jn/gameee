@@ -2,7 +2,7 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head 3763636e. Draft PR #306 (integration to `main`) is open for the owner.
+- Integration branch: `feat/aevrathos-full-complete`, head b0f3f399. Draft PR #306 (integration to `main`) is open for the owner.
 - Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys; rerun for this report); CI green. PENDING: final run of all five checks on the final head.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
@@ -44,7 +44,8 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 |---|---|---|---|
 | Same weather on all servers | Unix time, about 38 %, never twice in a row; eclipse every 90 to 120 min; one time of day for all | #216, #259 | NOT CHECKED |
 | Cloud sets (golden, night, storm) | Structure only, empty | #297 | NOT CHECKED |
-| Night and rain readability | Night floor, eclipse ground colour, a blue floor from dusk to dawn, a blue rainy dusk in the lantern towns. Noctis at 0 h is still nearly black | #269, #271, #290, #319, #322 | #322 HARNESS (hill at 0 h); #319 NOT CHECKED; others READ |
+| Night and rain readability | Night floor, eclipse ground colour, a blue floor from dusk to dawn, a blue rainy dusk in the lantern towns | #269, #271, #290, #319, #322 | #322 HARNESS (hill at 0 h); #319 NOT CHECKED; others READ |
+| Dusk and Noctis nights | Dusk floor from 18.1 to 19.5 h (ambient 150,160,188, exposure 0.60; before 100,114,150 and 0.30). Noctis at 0 h 170,160,235 and 1.10 (before 100,114,150 and about 0.45, computed) | #328 | HARNESS (PC, cold join on a branch build, weather Clear) |
 | Surf, dash, zipline, fall damage | Dash landing safe | #246, #252 | HARNESS (dash landing) |
 | Zipline or ragdoll blocks dash | Refused | #297 | READ |
 | Low / Balanced / High, PC and phone | Saved per device kind. A game script cannot switch `Terrain.Decoration` (the write is refused in Play, so #264 had no effect); #320 moves the grass terrain slots to LeafyGrass on Low and on touch Balanced: arrival hill 928k to 603k triangles (PC, Performance, dusk, without #317; no phone) | #223, #226, #210, #264, #320 | #320 HARNESS; others NOT CHECKED |
@@ -52,7 +53,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Surf sword over long grass | Rides 1.2 studs higher | #318 | NOT CHECKED |
 | Far players skip pose math | 0.108 to 0.069 ms per player (Ultra) | #260 | HARNESS (2 clients, Performance range only) |
 | Sleeping bosses | Golem 4 steps/s; others poll every 0.5 s | #266 | HARNESS (saving at normal server speed not measured) |
-| Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes | #324 (open) | NOT CHECKED (computed drawing only) |
+| Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes. At 18.2 h the crowns are flat gold (small leftover) | #324 | NOT CHECKED (computed drawing; no before and after game picture) |
 | Far Book Tower outline | One tapered outline in the sky's haze. At dusk its top is still a flat gold block | #305 | HARNESS (PC, pictures) |
 | Eclipse repaint skips a grass slot an older map lacks | No error on each eclipse step | #326 | NOT CHECKED (the five checks only) |
 
@@ -74,11 +75,12 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Item | Built | PR | Proof |
 |---|---|---|---|
 | First arrival on the west hill | Camera from the title book into play | #203, #247 | PLAYED (with the older tilt); final tilt HARNESS |
+| Fifth independent review of the late merges (2 important, 5 minor, 4 notes) | Ten points fixed: the first arrival always ends, its camera follows a moved player, a held key ends the shot, no plateau sound on sky islands, eclipse track and oasis bank over the plateau, spec and text. The eleventh, a ground step at the plateau's edge, belongs to #327 | #329 | READ (not run in Studio) |
 | Three-layer view | Grass, bridge, wall and gate; tower top not in frame | #247 | HARNESS (art review of pictures: pass) |
 | Surf line moved north of the lake | 615 samples, no water or solid | #247 | HARNESS |
 | Arrival walk production | 321 to 1,019 parts | #312 (through #247) | NOT CHECKED (Blender pictures only) |
-| Capital district | Forge and tavern-door sounds (one bell only, on the clock tower: the second one was removed), wet paving, leaded windows | #249 (open until the map window) | READ |
-| Capital and plateau polish | Lanterns, gate ivy, stalls, hill plants, plateau rocks, East Lookout | #327 (open until the map window) | NOT CHECKED (StyLua and Selene on the builders) |
+| Capital district | Forge and tavern-door sounds (one bell only, on the clock tower: the second one was removed), wet paving, leaded windows | #249 | READ |
+| Capital and plateau polish | Lanterns, gate ivy, stalls, hill plants, plateau rocks, East Lookout, the ground step at the plateau's edge | PENDING: #327 (open) | PENDING |
 | MeshPart placeholder table | Table and villages table | #214, #213, #247 | NOT CHECKED |
 
 ### W6: Four villages
@@ -160,6 +162,7 @@ After the full map rebuild, on the new map (16.5 h, PC, after the cut step). PEN
 - PENDING: Low, Balanced and High on a phone, after.
 - Single changes, measured before the rebuild on other camera points: hiding far trees 899k to 742k (#317); grass blades off 928k to 603k (#320).
 - #323 (hide more small parts) was closed: it saved nothing (Low 552k with it, 553k without).
+- The "Noctis road" point (-2100, 392) lies outside the Noctis region (centre (-3000, 300), radius 700), so its numbers and pictures do not show the Noctis mood.
 - The pines that became one oak model (`tools/world/swap_pines.luau`) stay: fewer tree styles on the hill, not the cause of the Low number.
 - Taken on the OLD map, so not evidence for the new one: the Studio check of #290, the first capital table (withdrawn), and the night readings at 18.4 h and 20 h.
 - The rebuild's step 18 ends with a strict FAIL (188 marked props gone between marking and applying). By design: steps 16 and 17 clear the frontier watch and the old plateau folder.
@@ -184,6 +187,7 @@ All under `C:\dev\gameee-testplace\shots\`. All folders in this table are **from
 | Folder or file | Shows |
 |---|---|
 | `p1-sky\v4` | golden hill, eclipse hill |
+| `final\sky\w4` | dusk and Noctis night (#328) |
 | `p1-ui\sheet-1` to `sheet-4` | UI screens |
 | `p1-surf\sword-ride-west-hill.jpg` | sword surf |
 | `p1-capital` (`window3`, `window4`, `window5\table.md`) | capital and villages |
@@ -212,16 +216,11 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **PRs:** #243, #247, #261, #290 and #305 are merged. The [omivie] drafts #208, #220, #224, #225, #248, #251 and #307 stay unmerged on purpose. The newest ones are in the table below. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
+5. **PRs:** #243, #247, #249, #261, #290, #305, #324, #325, #326, #328 and #329 are merged. Still open: #327, and the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
 
 | PR | State | Note |
 |---|---|---|
-| #325 | merged | Riverbend polish |
-| #326 | merged | eclipse on an older map |
-| #327 | open until the map window | capital and plateau polish |
-| #249 | open until the map window | district sounds, wet paving, leaded windows |
-| #324 | open, needs a game picture | World Tree far copy |
-| PENDING: number | PENDING | dusk and Noctis light (p1-sky) |
+| #327 | PENDING: open | capital and plateau polish |
 
 6. **Release steps:** run the world scripts in order (`LIVE-SYNC.md`, part 2; the full order has not been run in one go). Delete old live scripts by hand (part 1a). Then **restart all servers**: the save step 5 to 6 (#272) makes old servers reject new saves.
 7. **Uploads:** cloud sets in `C:\dev\references\uploads\clouds\<golden|night|storm>\dome_1..8.png`, ids in order into `CloudAtmosphereConfig.TEXTURES.sets.<name>[1..8]`.
@@ -264,6 +263,9 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 | After a respawn the crosshair comes back only while the mouse is locked to the screen centre (shift lock or first person) | The HUD hider uses the same rule as the crosshair's own code, which is omivie's file |
 | Dialogue text one step bigger on tall screens | 16 px is small on 1080p |
 | Arrival camera in two beats, tilt fixed at 26 degrees | One angle cannot show both; computed tilt showed only sky |
+| A first-timer is held on the hill for at most 60 s after the save load | A failed menu step left the player stuck for good |
+| Without `IntroDone` the arrival ends 600 s after the save load; reaching the capital ends it at once | Character creation can take minutes |
+| Dusk is lifted above the 20 h floor | With the 20 h values the slope still looked dimmer than at 20 h |
 | Global grass colour stays; arrival ground has its own slot | Other areas use the global colour |
 | Cathedral ruins behind Riverbend stay | A named discovery |
 | Hunter may swap a hunt; cap counts paid hand-ins | A failed rally should not cost a turn |
@@ -276,7 +278,10 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 - Checklist audit (15 gaps): 2 to 12 and 15 fixed (part of 11 only in #247). Report only: 1 (lab buttons), 13 (raw remotes), 14 (`PlayerIsland.Shop` has no caller).
 - Look: grey village paving, plain capital wall with no lit windows, Riverbend water, orange patches at Ashford, flat Pinehollow crowns, two flat crags at sea. Some have later fixes not seen.
 - Art review asks: two wall variants, bridge end posts, three tree styles, stalls, lit windows, sea wedges at EastLookout.
-- Night: the lake at 3.9 h is a black hole (cause not explained); Noctis at 0 h is nearly black, before and after #322.
+- Night: the lake at 3.9 h is a black hole (cause not explained).
+- An eclipse at dusk or night is nearly black-red.
+- Dusk and Noctis values (#328) not checked on a phone, on Balanced, in the cathedral interiors (they get the brighter ambient too) or in an eclipse inside Noctis.
+- First arrival (#329): a device with no ground 60 s after the save load can still fall; `docs/spec/PHASE1.md` does not name the 60 s and 600 s limits. To check in play: first join without a fall, walking at once after the title, a failing menu step, an invited first-timer (2 clients), W held through the title, the eclipse on the oasis bank, the plateau at night and an island above it.
 - Two pale spikes in the sky at the East Lookout; cause unknown.
 - CinderScar's two spikes are a safe spot for players; the boss stays home and heals.
 - A warden can be drawn by a player out of reach above it. A boss keeps group health until the next hit.
