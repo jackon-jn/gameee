@@ -107,6 +107,10 @@ local function dismiss(slot: Frame)
 		slot:Destroy()
 		return
 	end
+	local edge = card:FindFirstChildOfClass("UIStroke")
+	if edge then
+		TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = 1 }):Play()
+	end
 	local out =
 		TweenService:Create(card, TweenInfo.new(FADE), { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
 	out.Completed:Once(function()
@@ -151,12 +155,8 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	card.Position = UDim2.fromOffset(0, -14)
 	card.GroupTransparency = 1
 	Theme.corner(card)
-	Theme.stroke(
-		card,
-		if big then Theme.GOLD else Theme.EDGE,
-		if big then 2 else 1,
-		if big then 0 else Theme.EDGE_ALPHA
-	)
+	-- A CanvasGroup's own stroke is drawn outside it and ignores GroupTransparency, so it fades by itself.
+	local edge = Theme.stroke(card, if big then Theme.GOLD else Theme.EDGE, if big then 2 else 1, 1)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)
@@ -182,6 +182,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	card.Parent = slot
 	slot.Parent = list
 	table.insert(active, slot)
+	TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = if big then 0 else Theme.EDGE_ALPHA }):Play()
 	TweenService:Create(card, TweenInfo.new(FADE, Enum.EasingStyle.Quad), {
 		GroupTransparency = 0,
 		Position = UDim2.fromOffset(0, 0),
