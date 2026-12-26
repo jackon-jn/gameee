@@ -98,7 +98,8 @@ end
 -- How much of the plateau is at (x, z): 1 inside, 0 where the old ground stays. The north and south edges follow the
 -- borders of the eastern Frontier region (nearest seed), the west starts just before it, the east falls to the shore.
 function P.weight(x: number, z: number): number
-	if x <= 1950 or x >= 3500 then
+	-- 80 studs wider than the ramps: the noise below shifts x by up to 70
+	if x <= 1870 or x >= 3580 then
 		return 0
 	end
 	local north = (3060000 - 3000 * x) / 5400

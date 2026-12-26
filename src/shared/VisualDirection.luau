@@ -18,6 +18,9 @@ VisualDirection.ECLIPSE_GRASS = Color3.fromRGB(164, 112, 42) -- terrain grass wh
 -- client that repaints Grass has to repaint this slot too.
 VisualDirection.ARRIVAL_GRASS = Color3.fromRGB(135, 184, 56)
 VisualDirection.ARRIVAL_GRASS_SLOT = 25
+-- the oasis bank on the sandstone plateau (tools/world/MapBuilder/Plateau), a Grass slot of its own in the same way
+VisualDirection.BANK_GRASS = Color3.fromRGB(96, 138, 58)
+VisualDirection.BANK_GRASS_SLOT = 27
 VisualDirection.HAZE_START = 180 -- Atmosphere.StartDistance: the haze begins past this many studs, so near grass stays vivid
 VisualDirection.BLOOM = { intensity = 0.35, size = 32, threshold = 1.6 } -- soft dreamy glow on sun-lit clouds and flames
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)

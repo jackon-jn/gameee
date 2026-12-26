@@ -52,6 +52,12 @@ local MARKS: { { any } } = {
 	{ "shrub", 2746, 496, 1 },
 	{ "boulder", 2820, 504, 1.2 },
 	{ "shrub", 2822, 574, 0.8 },
+	-- the last stretch in from the south: a find every 50 to 70 studs up to the cistern
+	{ "cairn", 2812, 708, 0.5 },
+	{ "shrub", 2826, 700, 1 },
+	{ "rib", 2830, 662, 1.1 },
+	{ "boulder", 2846, 604, 1.3 },
+	{ "shrub", 2834, 596, 0.7 },
 }
 
 -- sandstone courses, golden sand to rust red; the thin lines cut between them
@@ -125,23 +131,37 @@ return function(Kit: any): string
 		p.Material = Enum.Material.Sandstone
 		return p
 	end
-	-- a rock as stacked courses with uneven edges, carved lines and a worn cap
+	-- a rock as stacked courses that narrow and turn as they rise, with carved lines and a worn cap; its place seeds
+	-- the shape, so no two look alike and a second run builds the same one
 	local function layered(name: string, size: Vector3, cf: CFrame, seed: number)
 		local n = math.max(2, math.round(size.Y / 9))
-		local tall = size.Y / n
+		local rng = Random.new(math.floor(cf.X * 31 + cf.Z) + seed)
+		local heights, sum = {}, 0
+		for i = 1, n do
+			heights[i] = rng:NextNumber(0.6, 1.4)
+			sum += heights[i]
+		end
+		local taper = rng:NextNumber(0.25, 0.45)
 		local w, d, color = size.X, size.Z, BANDS[1]
+		local base, turn = -size.Y / 2, 0
+		local last = cf
 		for i = 0, n - 1 do
-			w = size.X * WORN[(i + seed) % #WORN + 1]
-			d = size.Z * WORN[(i + seed + 2) % #WORN + 1]
+			local tall = heights[i + 1] / sum * size.Y
+			local narrow = 1 - taper * i / (n - 1)
+			w = size.X * narrow * rng:NextNumber(0.86, 1.1)
+			d = size.Z * narrow * rng:NextNumber(0.86, 1.1)
 			color = BANDS[(i + seed) % #BANDS + 1]
-			local at = cf * CFrame.new(0, tall * (i + 0.5) - size.Y / 2, 0)
-			stone(name, Vector3.new(w, tall + 0.2, d), at * CFrame.Angles(0, (i % 3 - 1) * 0.06, 0), color)
+			turn += rng:NextNumber(-0.22, 0.22)
+			local off = CFrame.new(rng:NextNumber(-0.05, 0.05) * w, base + tall / 2, rng:NextNumber(-0.05, 0.05) * d)
+			last = cf * off * CFrame.Angles(0, turn, 0)
+			stone(name, Vector3.new(w, tall + 0.2, d), last, color)
 			if i % 2 == 1 then
-				stone("CarvedLine", Vector3.new(w * 0.6, 0.5, d + 0.3), at * CFrame.new(0, -tall / 2, 0), CARVED)
+				stone("CarvedLine", Vector3.new(w * 0.6, 0.5, d + 0.3), last * CFrame.new(0, -tall / 2, 0), CARVED)
 			end
+			base += tall
 		end
 		local cap = math.min(4, size.X * 0.25)
-		local top = cf * CFrame.new(0, size.Y / 2 + cap / 2, 0)
+		local top = last * CFrame.new(0, heights[n] / sum * size.Y / 2 + cap / 2, 0)
 		wedge(
 			name,
 			Vector3.new(d, cap, w / 2),
@@ -166,10 +186,13 @@ return function(Kit: any): string
 	local function beam(name: string, size: Vector3, cf: CFrame)
 		local n = math.max(2, math.round(size.Z / 13))
 		local long = size.Z / n
+		local rng = Random.new(math.floor(cf.X * 31 + cf.Z))
 		for i = 0, n - 1 do
 			local worn = WORN[i % #WORN + 1]
-			local part = Vector3.new(size.X * worn, size.Y * WORN[(i + 2) % #WORN + 1], long + 0.3)
-			stone(name, part, cf * CFrame.new(0, 0, long * (i + 0.5) - size.Z / 2), BANDS[i % #BANDS + 1])
+			local part = Vector3.new(size.X * worn, size.Y * WORN[(i + 2) % #WORN + 1], long + 1.5)
+			local at = cf * CFrame.new(0, rng:NextNumber(-0.8, 0.8), long * (i + 0.5) - size.Z / 2)
+			local roll = CFrame.Angles(0, rng:NextNumber(-0.08, 0.08), rng:NextNumber(-0.2, 0.2))
+			stone(name, part, at * roll, BANDS[i % #BANDS + 1])
 		end
 		stone("CarvedLine", Vector3.new(size.X + 0.2, 0.6, size.Z * 0.7), cf, CARVED)
 	end
@@ -285,8 +308,8 @@ return function(Kit: any): string
 	terrain:SetMaterialSlot(CLIFF_SLOT, Enum.Material.Sandstone, "", Color3.fromRGB(180, 132, 78))
 	-- the oasis: a green bank round the pool and a pale bed under its shallow edge
 	-- 23, 24, 26, 27 are the plateau's; 25 is the arrival hill's (VisualDirection.ARRIVAL_GRASS_SLOT).
-	local BANK_SLOT, SHALLOW_SLOT = 27, 26
-	terrain:SetMaterialSlot(BANK_SLOT, Enum.Material.Grass, "", Color3.fromRGB(96, 138, 58))
+	local BANK_SLOT: number, SHALLOW_SLOT = Kit.shared("VisualDirection").BANK_GRASS_SLOT, 26
+	terrain:SetMaterialSlot(BANK_SLOT, Enum.Material.Grass, "", Kit.shared("VisualDirection").BANK_GRASS)
 	terrain:SetMaterialSlot(SHALLOW_SLOT, Enum.Material.Sand, "", Color3.fromRGB(236, 224, 184))
 	local H = (require :: any)(script.Parent.WorldHeight)(Kit)
 	local cache: { [number]: number } = {}
@@ -608,6 +631,28 @@ return function(Kit: any): string
 	local east = at.EastLookout
 	-- aside, so the view east over the sea stays open
 	pillar("LookoutStone", east.X + 6, east.Y + 22, Vector3.new(5, 24, 5), 0.3, 0.12)
+	-- "stand here": a worn round paving with its lip toward the sea
+	local top = ground(east.X, east.Y)
+	local disc = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, 0, math.pi / 2)
+	box("LookoutPaving", Vector3.new(1, 18, 18), disc, CARVED).Shape = Enum.PartType.Cylinder
+	for i = -2, 2 do
+		local turn = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, i * 0.34, 0)
+		box("LookoutLip", Vector3.new(2, 1.6 + (i % 2) * 0.5, 2.8), turn * CFrame.new(9, 1, 0), BANDS[i % #BANDS + 1])
+	end
+	-- the crowns east of it stood above the eye: take out the tall ones in the view so the sea and crags show
+	local foliage = workspace.Map:FindFirstChild("OpenWorld")
+	foliage = foliage and foliage:FindFirstChild("FoliageClusters")
+	for _, cluster in if foliage then foliage:GetChildren() else {} do
+		for _, plant in cluster:GetChildren() do
+			if plant:IsA("Model") then
+				local cf, size = plant:GetBoundingBox()
+				local ahead, aside = cf.X - east.X, math.abs(cf.Z - east.Y)
+				if ahead > 0 and ahead < 160 and aside < 20 + ahead * 0.5 and cf.Y + size.Y / 2 > top - 24 then
+					plant:Destroy()
+				end
+			end
+		end
+	end
 	-- the plateau's shore is sand all the way down into the shallows: whatever else was painted read as a brown gap
 	local sea = Kit.shared("WorldLayout").SEA_Y
 	for z0 = -1536, 1344, 64 do
