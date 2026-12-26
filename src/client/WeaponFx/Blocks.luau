@@ -205,13 +205,9 @@ local WAIST = 3.132 -- height of its narrowest point on the staff
 local RUN = 4 -- seconds until its sand is through
 local FLIP = 0.4 -- seconds to turn over
 local SHARDS = 12
-local STREAM: Kit.Spec = table.clone(SandBolt.GRAIN) -- the sand that winds round it
-STREAM.size, STREAM.life, STREAM.speed = { 0.17, 0.13, 0.04 }, { 0.25, 0.42 }, { 0.2, 1.5 }
-STREAM.accel = Vector3.new(0, -4, 0)
 
 local function hourglass(rig: Rig)
-	local pieces =
-		loose("SunSpear", { Glass = true, Heap = true, Pool = true, Ring = true, SwirlLow = true, SwirlHigh = true })
+	local pieces = loose("SunSpear", { Glass = true, Heap = true, Pool = true, Ring = true })
 	local glass, heap, pool, ring = pieces.Glass, pieces.Heap, pieces.Pool, pieces.Ring
 	for _, piece in pieces do
 		table.insert(rig.pieces, piece)
@@ -219,17 +215,10 @@ local function hourglass(rig: Rig)
 	if glass then
 		glass.veil = 0.5 -- so large it needs a clearer edge than on the staff
 	end
-	local streams: { Kit.Unit } = {}
-	for i = 1, 2 do
-		streams[i] = Kit.stream(STREAM, rig.frame, SAND, if rig.mine and ViewAngle.first() then 0.6 else 1, 28)
-	end
 	local shards: { { part: BasePart, from: CFrame, fly: Vector3, spin: Vector3 } } = {}
 	local spent, turned = 0, 1 -- share of the sand that is through; of the running turn
 	local parried = 0
 	function rig.free()
-		for _, stream in streams do
-			Kit.finish(stream)
-		end
 		for _, shard in shards do
 			shard.part:Destroy()
 		end
@@ -287,24 +276,6 @@ local function hourglass(rig: Rig)
 			if broken then clear + (now - broken) * 3 else clear
 		)
 		ring.part.Size *= Vector3.new(wide, 1, wide)
-		for i, name in { "SwirlLow", "SwirlHigh" } do
-			local swirl = pieces[name]
-			if swirl then
-				local turn = middle * CFrame.Angles(0, -now * (3 + i), 0) * grip
-				put(swirl, turn, scale * up, if broken then 1 else clear + 0.15)
-			end
-		end
-		for i, stream in streams do
-			local k = (now * 0.7 + i * 0.5) % 1
-			local round = now * 7 + i * math.pi
-			local radius = (1.8 + 0.7 * math.abs(k * 2 - 1)) * whole
-			stream.attachment.WorldPosition = (middle * CFrame.new(
-				math.cos(round) * radius,
-				(k - 0.5) * TALL * whole,
-				math.sin(round) * radius
-			)).Position
-			stream.rate = if broken then 0 else 28 * rig.level
-		end
 
 		if broken and #shards == 0 then
 			for i = 1, SHARDS do
