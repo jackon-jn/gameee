@@ -162,6 +162,7 @@ After the full map rebuild and #327 (fresh Play, 16.5 to 17.7 h, Clear, PC windo
 | west meadow | PENDING | PENDING | PENDING | PENDING | PENDING |
 | Noctis road | PENDING | PENDING | PENDING | PENDING | PENDING |
 
+- The finished plateau at Level04 (builder's measurement, triangles / draws): phone size 844x390 simulated on this PC, Low: East Lookout 196k / 473, eye height 172k / 444, oasis 145k / 311. PC, High, 1530x548: 363k / 513, 306k / 488, 274k / 394.
 - Phone target: 500,000 triangles, judged on Low at Level08. **The hill (519k), the gate street (569k) and the square (797k) are over it**; Ashford east (202k) is under.
 - Why: on the hill the largest parts are the houses (92k), the west district (70k) and the kit dressing (67k), measured before the last cuts at a level that was not written down. Houses were kept on purpose: lighter house meshes need an upload, and fewer houses would leave the capital bare. No split was measured for the square or the gate street.
 - Lone oaks now fade out far away: hill Low 536k to 494k, 20 draws fewer (level not written down).
@@ -179,9 +180,13 @@ After the full map rebuild and #327 (fresh Play, 16.5 to 17.7 h, Clear, PC windo
 
 ### Art gate (finished world)
 
-First verdict: 7 passed, 2 failed. Passed: arrival hill, gate street and square, Ashford (narrowly), Pinehollow, Millbrook, Riverbend, Noctis at 0 h. Failed: the plateau's east end (the East Lookout looks at nothing, the oasis bank ends in a hard jagged line, dark slabs in a flat sea) and the World Tree's far copy (flat disc crowns on a stepped trunk). Fixes are merged (#331, #332, #333). PENDING: second verdict.
+First verdict: 7 passed, 2 failed. Passed: arrival hill, gate street and square, Ashford (narrowly), Pinehollow, Millbrook, Riverbend, Noctis at 0 h. Failed: the plateau's east end (the East Lookout looks at nothing, the oasis bank ends in a hard jagged line, dark slabs in a flat sea) and the World Tree's far copy (flat disc crowns on a stepped trunk). Fixes are merged (#331, #332, #333).
 
-Not judged by the gate: rainy dusk on the hill, the eclipse (only an old picture), Ashford at eye level, phone performance, motion, sound.
+Second verdict (22 pictures): the plateau (narrowly), the World Tree's far copy, rain at dusk and at night, the eclipse after dark and Ashford at eye level (narrowly) passed. A thunderstorm at midnight failed on mood: its sky was a pale grey, lighter than plain rain and than a clear night. #339 gives a night storm the rain's dark blue sky and less exposure. PENDING: picture of it.
+
+The tree, rain, storm and eclipse pictures of that round were taken before #333 and #336. PENDING: the same pictures on the final code.
+
+Not judged by the gate: golden light on the plateau (its sky is held at late afternoon by design), the dark slabs in the sea, phone performance, motion, sound.
 
 ### UI recount (same tool, `main` 53c2e35 and 2677d4d6; unchanged at 9b82ae7c; #338 after it changes no client file)
 
