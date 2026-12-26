@@ -1,8 +1,9 @@
 --!strict
 -- Riverbend, the beastfolk fishing village (docs/spec/PHASE1.md): stilt houses of three kinds (long and low with a side
 -- roof, two floors under a steep roof, a hut under an upturned boat), plank walks, jetties, painted boats, drying nets
--- and fish, one tall mast and a boat lookout, so the outline alone reads at 300 studs. At night lamps line the walks,
--- every deck has its own and the windows are lit. Parts only: each *Slot model waits for its mesh. Run
+-- and fish, one tall mast and a boat lookout, so the outline alone reads at 300 studs. Each kind has its trade on the
+-- deck: net menders under the long roofs, fish curers in the tall houses, paddle makers under the boats. At night lamps
+-- line the walks, every deck has its own and the windows are lit. Parts only: each *Slot model waits for its mesh. Run
 -- MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and digs the terrain pond south of the village: a
 -- spring in the rocks feeds the west arm, the water goes round under the houses, deepens to a dark middle and leaves by
 -- the east arm under a rock shelf. It touches nothing else. Run it again after a terrain rebuild, which removes the water.
@@ -134,6 +135,7 @@ return function(Kit: any): string
 	local HIDE: Finish = { look = "CreamCanvas", tones = { rgb(184, 134, 92), rgb(168, 120, 82), rgb(198, 150, 106) } }
 	local ROPE: Finish = { look = "CreamCanvas", tones = { rgb(196, 176, 136) } }
 	local TEAL: Finish = { look = "Cloth", tones = { rgb(52, 140, 132), rgb(46, 126, 120), rgb(62, 150, 141) } }
+	local CREAM: Finish = { look = "CreamCanvas", tones = { rgb(234, 224, 198) } }
 	local FISH: Finish = { look = "Cloth", tones = { rgb(158, 172, 178), rgb(186, 160, 134), rgb(138, 154, 164) } }
 	local STEM: Finish = { look = "Cloth", tones = { rgb(128, 150, 74), rgb(160, 164, 88), rgb(104, 132, 66) } }
 	local STONE: Finish = { look = "HRock", tones = { rgb(176, 164, 140) } }
@@ -156,36 +158,49 @@ return function(Kit: any): string
 		count += 1
 		return part
 	end
-	local function box(size: Vector3, cf: CFrame, finish: Finish, collide: boolean?): BasePart
-		return paint(Kit.part(into, "Piece", size, cf, finish.look, collide), finish)
+	local function box(size: Vector3, cf: CFrame, finish: Finish, collide: boolean?, name: string?): BasePart
+		return paint(Kit.part(into, name or "Board", size, cf, finish.look, collide), finish)
 	end
-	local function wedge(size: Vector3, cf: CFrame, finish: Finish, collide: boolean?): BasePart
-		return paint(Kit.wedge(into, "Piece", size, cf, finish.look, collide), finish)
+	local function wedge(size: Vector3, cf: CFrame, finish: Finish, collide: boolean?, name: string?): BasePart
+		return paint(Kit.wedge(into, name or "Gable", size, cf, finish.look, collide), finish)
 	end
 	local function small(part: BasePart)
 		Kit.small(folder, part)
 	end
 	local function beam(a: Vector3, b: Vector3, thick: number, finish: Finish, collide: boolean?): BasePart
-		return box(Vector3.new(thick, thick, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), finish, collide)
+		return box(Vector3.new(thick, thick, (b - a).Magnitude), CFrame.lookAt((a + b) / 2, b), finish, collide, "Pole")
 	end
 	-- An upright square post standing on `at`.
 	local function post(at: Vector3, height: number, thick: number, finish: Finish, collide: boolean?): BasePart
-		return box(Vector3.new(thick, height, thick), CFrame.new(at + Vector3.yAxis * height / 2), finish, collide)
+		return box(
+			Vector3.new(thick, height, thick),
+			CFrame.new(at + Vector3.yAxis * height / 2),
+			finish,
+			collide,
+			"Post"
+		)
 	end
 	-- A walkable plank from a to b, both on its top face, between two dark edge boards unless `plain`.
 	local function plank(a: Vector3, b: Vector3, width: number, plain: boolean?)
 		local cf, long = CFrame.lookAt((a + b) / 2, b), (b - a).Magnitude
-		box(Vector3.new(width, 0.6, long), cf * CFrame.new(0, -0.3, 0), DRIFT)
+		box(Vector3.new(width, 0.6, long), cf * CFrame.new(0, -0.3, 0), DRIFT, nil, "Plank")
 		if plain then
 			return
 		end
 		for _, s in { -1, 1 } do
-			small(box(Vector3.new(0.5, 0.9, long - 0.2), cf * CFrame.new(s * (width / 2 + 0.2), -0.35, 0), TAR, false))
+			local edge = cf * CFrame.new(s * (width / 2 + 0.2), -0.35, 0)
+			small(box(Vector3.new(0.5, 0.9, long - 0.2), edge, TAR, false, "PlankEdge"))
+		end
+		-- cross boards, no two as long or as straight as the next: the walk looks crooked and stays level underfoot
+		for n = 0, (long - 4) // 8 do
+			local k = n * 3 % 5 - 2
+			local slat = CFrame.new(k * 0.25, 0.04, n * 8 + 3 - long / 2) * CFrame.Angles(0, k * 0.07, 0)
+			small(box(Vector3.new(width + 1.7 + k % 2, 0.3, 2.3 + k * 0.3), cf * slat, DRIFT, false, "PlankSlat"))
 		end
 	end
 	-- Glass that NightGlow lights: dark by day.
 	local function pane(size: Vector3, cf: CFrame, color: Color3): BasePart
-		local part = box(size, cf, PANE, false)
+		local part = box(size, cf, PANE, false, "Glass")
 		P.night(part, color)
 		return part
 	end
@@ -196,7 +211,7 @@ return function(Kit: any): string
 		if range then
 			Kit.light(glass, Glow.NIGHT_LAMP, range, 1.4)
 		end
-		small(box(Vector3.new(1.6, 0.4, 1.6) * k, CFrame.new(at + Vector3.yAxis * 0.9 * k), TAR, false))
+		small(box(Vector3.new(1.6, 0.4, 1.6) * k, CFrame.new(at + Vector3.yAxis * 0.9 * k), TAR, false, "LampCap"))
 	end
 	local function lampPost(at: Vector3, range: number?)
 		post(at - Vector3.yAxis * 4, 11.5, 0.7, POLE)
@@ -218,11 +233,17 @@ return function(Kit: any): string
 			local finish = if i == 1 then strake else TAR
 			local w, mid, tip = width * scale, length * (0.54 - i * 0.04), length * (0.28 - i * 0.03)
 			local y = (i - 0.5) * t
-			box(Vector3.new(w, t, mid), cf * CFrame.new(0, y, 0), finish, collide)
+			box(Vector3.new(w, t, mid), cf * CFrame.new(0, y, 0), finish, collide, "Hull")
 			for _, yaw in { 0, math.pi } do
 				for _, s in { -1, 1 } do
 					local half = cf * CFrame.Angles(0, yaw, 0) * CFrame.new(s * w / 4, y, -(mid + tip) / 2)
-					wedge(Vector3.new(t, w / 2, tip), half * CFrame.Angles(0, 0, -s * math.pi / 2), finish, collide)
+					wedge(
+						Vector3.new(t, w / 2, tip),
+						half * CFrame.Angles(0, 0, -s * math.pi / 2),
+						finish,
+						collide,
+						"Hull"
+					)
 				end
 			end
 		end
@@ -236,6 +257,12 @@ return function(Kit: any): string
 				local stem = cf * CFrame.new(0, -0.1 * height, e * length * 0.485) * CFrame.Angles(e * 0.3, 0, 0)
 				box(Vector3.new(0.7, height * 1.5, 0.9), stem, strake, false)
 			end
+		end
+	end
+	-- A round tub, coil or bundle standing on `cf`: two crossed boxes, a quarter of a cylinder's triangles.
+	local function drum(name: string, cf: CFrame, height: number, across: number, finish: Finish)
+		for _, size in { Vector3.new(across, height, across * 0.72), Vector3.new(across * 0.72, height - 0.1, across) } do
+			small(box(size, cf * CFrame.new(0, height / 2, 0), finish, false, name))
 		end
 	end
 	-- Two poles crossed over a ridge: `cf` is the ridge there, X across it.
@@ -258,10 +285,12 @@ return function(Kit: any): string
 				box(
 					Vector3.new(across, 1, length),
 					at * CFrame.Angles(0, 0, -s * r.pitch) * CFrame.new(s * across / 2, 0.5, 0),
-					r.finish
+					r.finish,
+					nil,
+					"Roof"
 				)
 			end
-			box(Vector3.new(1.9, 1, length + 0.3), at * CFrame.new(0, 1, 0), TAR, false)
+			box(Vector3.new(1.9, 1, length + 0.3), at * CFrame.new(0, 1, 0), TAR, false, "RoofRidge")
 		end
 		local from, to = -long / 2 - 1.5, long / 2 + 1.5
 		for _, e in r.swept do
@@ -334,9 +363,10 @@ return function(Kit: any): string
 		table.insert(pools, { mid = under, side = frame.RightVector * (width / 2 + 3), surface = surface })
 
 		local house = Kit.slot(folder, "RiverbendHouse" .. h.kind, CFrame.lookAt(foot, foot + out))
+		house:SetAttribute("Roof", h.kind)
 		into = house
 		plank(foot, frame * Vector3.new(h.ramp, 0, -run), 5, true)
-		box(Vector3.new(width, 1, depth), deck * CFrame.new(0, -0.5, -depth / 2), DRIFT)
+		box(Vector3.new(width, 1, depth), deck * CFrame.new(0, -0.5, -depth / 2), DRIFT, nil, "Deck")
 		-- `top` is over the deck; the stilts stand in the water
 		local function stilt(x: number, z: number, top: number)
 			local head = deck * Vector3.new(x, top, z)
@@ -357,21 +387,29 @@ return function(Kit: any): string
 			end
 			beam(deck * Vector3.new(x, 2.9, -1), deck * Vector3.new(x, 2.9, 1 - depth), 0.5, POLE)
 		end
+		-- a painted prow with an animal's head looks out from one front corner of every deck
+		local neck = deck * CFrame.new(-side * (width / 2 - 1), 4, -0.6) * CFrame.Angles(0.26, 0, 0)
+		local coat = PAINTS[1 + i % #PAINTS]
+		box(Vector3.new(1, 5.4, 1.3), neck * CFrame.new(0, 2.4, 0), coat, false, "ProwNeck")
+		local head = neck * CFrame.new(0, 5.2, 0.7) * CFrame.Angles(-0.1, math.pi, 0)
+		small(wedge(Vector3.new(1.5, 1.5, 3 + i % 3 * 0.5), head, coat, false, "ProwHead"))
+		small(box(Vector3.new(1.7, 0.4, 0.4), head * CFrame.new(0, 0.1, 0.5), CREAM, false, "ProwEyes"))
+		small(wedge(Vector3.new(0.4, 2.2, 1.6), head * CFrame.new(0, 1.1, 1.1), TEAL, false, "ProwCrest"))
 
 		-- a lit window in the wall that faces `turn` (0 is the front)
 		local function window(x: number, y: number, z: number, turn: number, wide: number)
 			pane(Vector3.new(wide, 3, 0.3), deck * CFrame.new(x, y, z) * CFrame.Angles(0, turn, 0), Glow.NIGHT_WINDOW)
 		end
 		local function doorway(x: number, z: number)
-			box(Vector3.new(3.6, 6, 0.4), deck * CFrame.new(x, 3, z + 0.2), TEAL, false)
-			box(Vector3.new(5, 0.7, 0.8), deck * CFrame.new(x, 6.4, z + 0.3), POLE, false)
+			box(Vector3.new(3.6, 6, 0.4), deck * CFrame.new(x, 3, z + 0.2), TEAL, false, "Door")
+			box(Vector3.new(5, 0.7, 0.8), deck * CFrame.new(x, 6.4, z + 0.3), POLE, false, "DoorLintel")
 		end
 		local front = -5 -- a porch 5 deep in front of the door
 		if h.kind == "Long" then
 			local wall, deep, whole = 7.5, depth - 9, width - 3
 			local long = whole - 8 -- the last 8 studs are the open bay under the side roof
 			local x, mid, back = -side * 4, front - deep / 2, front - deep
-			box(Vector3.new(long, wall, deep), deck * CFrame.new(x, wall / 2, mid), WALL)
+			box(Vector3.new(long, wall, deep), deck * CFrame.new(x, wall / 2, mid), WALL, nil, "Walls")
 			for _, s in { -1, 1 } do
 				for _, z in { front, back } do
 					box(Vector3.new(1, wall, 1), deck * CFrame.new(x + s * long / 2, wall / 2, z), POLE, false)
@@ -390,7 +428,13 @@ return function(Kit: any): string
 			local near, far =
 				Vector3.new(side * (whole / 2 - 8), wall + 0.6, mid), Vector3.new(side * (whole / 2 + 2.5), 5.2, mid)
 			local slab = CFrame.lookAt(deck * near:Lerp(far, 0.5), deck * far)
-			box(Vector3.new(deep + 3, 0.8, (far - near).Magnitude), slab, if h.finish == REED then HIDE else REED)
+			box(
+				Vector3.new(deep + 3, 0.8, (far - near).Magnitude),
+				slab,
+				if h.finish == REED then HIDE else REED,
+				nil,
+				"Roof"
+			)
 			into = house
 			for _, z in { front - 0.5, back + 0.5 } do
 				box(Vector3.new(0.9, 5.6, 0.9), deck * CFrame.new(side * whole / 2, 2.8, z), POLE)
@@ -402,15 +446,37 @@ return function(Kit: any): string
 				POLE,
 				false
 			)
+			-- the net menders' bay: a net with its floats between the posts, crab pots and a coil of rope
+			local outer = side * whole / 2
+			for k = 0, 4 do
+				local z = front - 1.5 - k * (deep - 3) / 4
+				local hem = Vector3.new(outer + side * 0.7, 0.8 + k % 2 * 0.8, z - 0.8)
+				small(beam(deck * Vector3.new(outer, 5, z), deck * hem, 0.2, ROPE, false))
+			end
+			for y = 2, 3.6, 1.6 do
+				local x0 = outer + side * (5 - y) * 0.16
+				small(beam(deck * Vector3.new(x0, y, front - 1), deck * Vector3.new(x0, y, back + 1), 0.2, ROPE, false))
+			end
+			for k = 0, 2 do
+				local float = CFrame.new(outer + side * 0.5, 4.9 - k % 2 * 0.4, front - 2.6 - k * 3.9)
+				small(box(Vector3.new(1, 1, 1.4), deck * float * CFrame.Angles(k, k, 0), PAINTS[1 + k], false, "Float"))
+			end
+			for k, p in { { 0, 0 }, { 2.5, 0.3 }, { 1.1, 1.6 } } do
+				local pot = CFrame.new(outer - side * 5.4, 0.75 + p[2], back + 1.6 + p[1])
+					* CFrame.Angles(0, k * 0.3, 0)
+				small(box(Vector3.new(2.3, 1.5, 2), deck * pot, REED, false, "CrabPot"))
+				small(box(Vector3.new(2.5, 0.35, 2.2), deck * pot, TAR, false, "CrabPotHoop"))
+			end
+			drum("RopeCoil", deck * CFrame.new(outer - side * 3.4, 0, front - 1.4), 0.9, 2.4, ROPE)
 			-- the lamp hangs under the swept end, out over the water
 			lantern(deck * Vector3.new(-side * (whole / 2 + 4), wall + deep * 0.275 - 0.8, mid), nil, 1.7)
 		elseif h.kind == "Tall" then
 			local wide, deep, low, high = width - 7, depth - 9, 8.5, 8
 			local mid, floor = front - deep / 2, low + 0.8
 			local x, z = wide / 2 + 1.75, deep / 2 + 1.75 -- the upper floor's half width and half depth
-			box(Vector3.new(wide, low, deep), deck * CFrame.new(0, low / 2, mid), WALL)
+			box(Vector3.new(wide, low, deep), deck * CFrame.new(0, low / 2, mid), WALL, nil, "Walls")
 			box(Vector3.new(2 * x + 0.8, 0.8, 2 * z + 0.8), deck * CFrame.new(0, low + 0.4, mid), TAR)
-			box(Vector3.new(2 * x, high, 2 * z), deck * CFrame.new(0, floor + high / 2, mid), DRIFT)
+			box(Vector3.new(2 * x, high, 2 * z), deck * CFrame.new(0, floor + high / 2, mid), DRIFT, nil, "Walls")
 			for _, s in { -1, 1 } do
 				for _, e in { -1, 1 } do
 					box(
@@ -427,6 +493,27 @@ return function(Kit: any): string
 			window(0, 4.4, front - deep, 0, 4)
 			box(Vector3.new(4.4, 3.4, 0.3), deck * CFrame.new(0, floor + 0.7, mid + z + 0.2), TEAL, false)
 
+			-- the fish curers' side: the catch hangs in the shade of the upper floor over a salt tub, reeds dry opposite
+			local line = -side * (x - 0.4)
+			beam(
+				deck * Vector3.new(line, low - 0.9, mid - z),
+				deck * Vector3.new(line, low - 0.9, mid + z),
+				0.4,
+				POLE,
+				false
+			)
+			for k = 0, 4 do
+				local fish = CFrame.new(line, low - 2.5 - k % 2 * 0.3, mid + (k - 2) * 2.3)
+					* CFrame.Angles(0, k * 0.5, 0.06)
+				small(box(Vector3.new(0.4, 2.8, 1.1), deck * fish, FISH, false, "Fish"))
+			end
+			drum("SaltTub", deck * CFrame.new(-side * (x - 0.6), 0, mid + 1), 2, 2.4, WALL)
+			for k = 0, 1 do
+				local lean = CFrame.new(side * (x - 0.3), 0, mid - 1.6 + k * 2.6)
+					* CFrame.Angles(k * 0.1, 0, side * 0.12)
+				drum("ReedBundle", deck * lean, 6 - k * 1.2, 1.4, REED)
+			end
+
 			local onWall = deck * CFrame.new(0, floor + high, mid)
 			into = Kit.slot(house, "RiverbendRoofTall", onWall)
 			roof(
@@ -439,13 +526,32 @@ return function(Kit: any): string
 			local wall, wide, deep = 7, width - 7, 10
 			local back = 2.5 - depth
 			local hut = back + deep -- the hut's front; the porch in front of it is open
-			box(Vector3.new(wide, wall, deep), deck * CFrame.new(0, wall / 2, back + deep / 2), WALL)
+			box(Vector3.new(wide, wall, deep), deck * CFrame.new(0, wall / 2, back + deep / 2), WALL, nil, "Walls")
 			doorway(side * 1.6, hut)
 			window(-side * 2.8, 4.2, hut, 0, 2.4)
 			window(0, 4.2, back, 0, 4)
 			for _, s in { -1, 1 } do
 				window(s * wide / 2, 4.2, back + deep / 2, math.pi / 2, 4)
 				box(Vector3.new(0.9, wall, 0.9), deck * CFrame.new(s * 4.2, wall / 2, -2.6), POLE)
+			end
+			-- the paddle makers' porch: finished paddles on the wall, one on the bench with its paint, floats on a post
+			local function paddle(cf: CFrame, blade: Finish)
+				small(box(Vector3.new(0.35, 5.4, 0.35), cf, POLE, false, "PaddleShaft"))
+				small(box(Vector3.new(0.25, 2.2, 1.2), cf * CFrame.new(0, 3.2, 0), blade, false, "PaddleBlade"))
+			end
+			for k = 0, 2 do
+				local lean = CFrame.new(side * (wide / 2 + 0.7), 3, hut - 0.9 - k * 1.1)
+					* CFrame.Angles(0, 0, side * 0.15)
+				paddle(deck * lean, PAINTS[1 + (i + k) % #PAINTS])
+			end
+			local bench = deck * CFrame.new(-side * (width / 2 - 3), 0, hut + 3.4)
+			small(box(Vector3.new(1.6, 0.4, 5), bench * CFrame.new(0, 2, 0), DRIFT, false, "PaddleBench"))
+			small(box(Vector3.new(1, 1.9, 3.4), bench * CFrame.new(0, 0.95, 0), POLE, false, "PaddleBench"))
+			paddle(bench * CFrame.new(0.2, 2.4, 0.4) * CFrame.Angles(math.pi / 2, 0, math.pi / 2), PAINTS[4])
+			small(box(Vector3.new(0.7, 0.8, 0.7), bench * CFrame.new(-0.3, 2.6, -1.8), PAINTS[1], false, "PaintPot"))
+			for k = 0, 2 do
+				local float = CFrame.new(-side * 4.2, 5.8 - k * 1.3, -1.7) * CFrame.Angles(k, k * 0.8, 0)
+				small(box(Vector3.new(1.1, 1.1, 1.1), deck * float, PAINTS[1 + (i + k) % 3], false, "Float"))
 			end
 			local keel = deck * CFrame.new(0, wall, (back - 2.6) / 2 - 1)
 			into = Kit.slot(house, "RiverbendRoofBoat", keel)
@@ -610,7 +716,7 @@ return function(Kit: any): string
 		rock(p.X, p.Y, 4 + i % 3, -1.5)
 	end
 
-	-- Stalls: the keeper stands on the spot under a hide awning with a teal hem.
+	-- Stalls: the keeper stands on the spot under a striped awning with a ragged hem.
 	for i, spot in V.stalls do
 		local at = ground(spot.X - centre.X, spot.Y - centre.Y)
 		local cf = CFrame.lookAt(at, Vector3.new(V.meeting.X, at.Y, V.meeting.Y))
@@ -619,8 +725,20 @@ return function(Kit: any): string
 			box(Vector3.new(0.8, tall, 0.8), cf * CFrame.new(x, tall / 2, 3), POLE)
 			beam(cf * Vector3.new(x, tall - 4, 3), cf * Vector3.new(x, tall - 1.4, -2.4), 0.5, POLE, false)
 		end
-		box(Vector3.new(long, 0.4, 7.4), cf * CFrame.new(0, tall - 0.4, 0.6) * CFrame.Angles(0.2, 0, 0), HIDE, false)
-		box(Vector3.new(long, 1.5, 0.3), cf * CFrame.new(0, tall - 1.9, -3), TEAL, false)
+		for k = 0, 3 do
+			local stripe, x = if (k + i) % 2 == 0 then TEAL else CREAM, (k - 1.5) * long / 4
+			local cover = cf * CFrame.new(x, tall - 0.4, 0.6) * CFrame.Angles(0.2, 0, 0)
+			box(Vector3.new(long / 4, 0.4, 7.4), cover, stripe, false, "Awning")
+			small(
+				box(
+					Vector3.new(long / 4 - 0.3, 1.2 + k % 2 * 0.6, 0.3),
+					cf * CFrame.new(x, tall - 1.9, -3),
+					stripe,
+					false,
+					"AwningHem"
+				)
+			)
+		end
 	end
 
 	-- Plank crossings over the arms where people walk: x, z, width, along (deg from east). The first is the road's.
@@ -662,11 +780,20 @@ return function(Kit: any): string
 				small(post(Vector3.new(start.X + x, from.Y - 10, start.Z + d), 14 + d % 3, 1.1, POLE))
 			end
 		end
-		lampPost(start + Vector3.new(-3.4, 0, j[3] - 0.6), 34)
+		lampPost(start + Vector3.new(-3.4, 0, j[3] - 0.6), if j[1] == 8 then 34 else nil)
 	end
-	-- the other lamps: two where the road crosses, one on the landing, one on the walk, one at the east crossing
+	-- somebody's boots stand at the end of the east jetty beside a lantern that is lit every night
+	local last = ground(42, 90) + Vector3.new(1.2, 2.8, 28.6)
+	for _, x in { 0, 1.1 } do
+		local boot = CFrame.new(last + Vector3.new(x, 0, x * 0.2)) * CFrame.Angles(0, x * 0.2, 0)
+		small(box(Vector3.new(0.8, 1.7, 0.9), boot * CFrame.new(0, 0.85, 0), TAR, false, "Boot"))
+		small(box(Vector3.new(0.8, 0.6, 0.8), boot * CFrame.new(0, 0.3, 0.8), TAR, false, "BootToe"))
+	end
+	lantern(last + Vector3.new(-1.7, 0.75, 0.2))
+	-- the other lamps: two where the road crosses, one on the landing, one on the walk, one at the east crossing. Four
+	-- lamps throw real light, each more than 60 studs from the next; the others only glow.
 	lampPost(ground(-62, -34), 30)
-	lampPost(ground(-98, -11.5))
+	lampPost(ground(-98, -4.5))
 	lampPost(ground(-25, 78), 30)
 	lampPost(ground(33, 86.8))
 	lampPost(ground(68, 18), 30)
@@ -695,7 +822,13 @@ return function(Kit: any): string
 	beam(moored * Vector3.new(0, 40, -3), moored * Vector3.new(0, 24, 13), 0.8, POLE, false)
 	for k = 0, 3 do -- a slanted sail in four cloths, wider toward the foot
 		local drop = 7 + k * 6
-		box(Vector3.new(0.4, drop, 3.8), moored * CFrame.new(0, 40 - k * 4 - drop / 2, -0.9 + k * 3.9), TEAL, false)
+		box(
+			Vector3.new(0.4, drop, 3.8),
+			moored * CFrame.new(0, 40 - k * 4 - drop / 2, -0.9 + k * 3.9),
+			TEAL,
+			false,
+			"Sail"
+		)
 	end
 
 	-- The waterwheel, standing in the pond.
@@ -728,7 +861,13 @@ return function(Kit: any): string
 		if i % 2 == 0 then
 			for x = -half + 1.2, half - 1.2, 2.1 do
 				small(
-					box(Vector3.new(0.35, 2.8, 1), cf * CFrame.new(x, 8.2, 0) * CFrame.Angles(0, x, 0.06), FISH, false)
+					box(
+						Vector3.new(0.35, 2.8, 1),
+						cf * CFrame.new(x, 8.2, 0) * CFrame.Angles(0, x, 0.06),
+						FISH,
+						false,
+						"Fish"
+					)
 				)
 			end
 			continue
@@ -742,15 +881,19 @@ return function(Kit: any): string
 		end
 	end
 
-	-- Hide tents, two sides leaning on a ridge pole with crossed poles at both ends: x, z, width
+	-- Striped tents, two sides leaning on a ridge pole with crossed poles at both ends: x, z, width
 	for i, tent in { { -102, -66, 15 }, { 2, -80, 12 }, { 113, -50, 17 } } do
 		local cf = CFrame.new(ground(tent[1], tent[2])) * CFrame.Angles(0, math.rad(i * 65), 0)
 		local width, tall = tent[3], tent[3] * 0.62
 		for _, s in { -1, 1 } do
 			local lean = CFrame.new(s * width / 4, tall / 2, 0) * CFrame.Angles(0, 0, s * math.atan2(width / 2, tall))
-			box(Vector3.new(0.5, math.sqrt(tall ^ 2 + (width / 2) ^ 2) + 0.6, width), cf * lean, HIDE)
+			local long = math.sqrt(tall ^ 2 + (width / 2) ^ 2) + 0.6
+			for k = -1, 1 do
+				local stripe = if (k + i) % 2 == 0 then CREAM else TEAL
+				box(Vector3.new(0.5, long, width / 3), cf * lean * CFrame.new(0, 0, k * width / 3), stripe, nil, "Tent")
+			end
 			local gable = CFrame.new(s * width / 4, tall / 2, 0) * CFrame.Angles(0, -s * math.pi / 2, 0)
-			wedge(Vector3.new(width - 2.4, tall, width / 2), cf * gable, HIDE)
+			wedge(Vector3.new(width - 2.4, tall, width / 2), cf * gable, HIDE, nil, "TentEnd")
 			crossed(cf * CFrame.new(0, tall, s * (width / 2 - 0.5)), 2.6)
 		end
 		box(Vector3.new(2.8, 4.6, 0.3), cf * CFrame.new(0, 2.3, width / 2 - 1.1), TEAL, false)
@@ -762,7 +905,7 @@ return function(Kit: any): string
 		return base + Vector3.new(x, y, z or 0)
 	end
 	into = Kit.slot(folder, "RiverbendMast", CFrame.new(base))
-	paint(Kit.column(into, "Piece", high(0, -2), 98, 3.5, POLE.look, true), POLE)
+	paint(Kit.column(into, "Mast", high(0, -2), 98, 3.5, POLE.look, true), POLE)
 	for _, sail in { { 88, 52, 32 }, { 52, 40, 20 } } do -- yard height, yard length, drop
 		local yard, across, drop = sail[1], sail[2], sail[3]
 		beam(high(-across / 2, yard), high(across / 2, yard), 1.4, POLE, false)
@@ -771,7 +914,7 @@ return function(Kit: any): string
 		for k = 0, 3 do -- four cloths, the inner two pushed out by the wind
 			local x = (k - 1.5) * cloth
 			local belly = CFrame.new(high(x, yard - drop / 2, 3 - math.abs(x) * 0.07))
-			box(Vector3.new(cloth + 0.2, drop, 0.5), belly * CFrame.Angles(0, x * 0.011, 0), TEAL, false)
+			box(Vector3.new(cloth + 0.2, drop, 0.5), belly * CFrame.Angles(0, x * 0.011, 0), TEAL, false, "Sail")
 		end
 	end
 	for _, y in { 9, 33, 54, 90 } do -- rope lashings
@@ -780,7 +923,7 @@ return function(Kit: any): string
 	for _, s in { -1, 1 } do
 		beam(high(s * 6, -1), high(s * 0.6, 11), 1.3, POLE)
 		beam(high(0, -1, s * 6), high(0, 11, s * 0.6), 1.3, POLE)
-		small(beam(high(0, 92), high(s * 14, 0, -16), 0.3, ROPE, false))
+		small(beam(high(0, 92), high(s * 18, 0, -7), 0.3, ROPE, false))
 		small(beam(high(0, 92), high(s * 16, 0, 12), 0.3, ROPE, false))
 		lantern(high(s * 25, 85.6))
 	end
@@ -810,7 +953,7 @@ return function(Kit: any): string
 		)
 	end
 	post(watch + Vector3.new(0, 68, 0), 16, 0.8, POLE, false)
-	box(Vector3.new(12, 6, 0.4), CFrame.new(watch + Vector3.new(6.4, 81, 0)), TEAL, false)
+	box(Vector3.new(12, 6, 0.4), CFrame.new(watch + Vector3.new(6.4, 81, 0)), TEAL, false, "Pennant")
 
 	-- Two banner poles where the road from the southern seal circle comes in from the west; the road itself stays open.
 	for _, z in { -36, -2 } do
@@ -818,7 +961,7 @@ return function(Kit: any): string
 		local side = if z < -20 then -1 else 1
 		post(at, 20, 1.2, POLE)
 		beam(at + Vector3.new(0, 18.8, -side), at + Vector3.new(0, 18.8, side * 5.4), 0.6, POLE, false)
-		box(Vector3.new(0.4, 9, 4), CFrame.new(at + Vector3.new(0, 14, side * 2.9)), TEAL, false)
+		box(Vector3.new(0.4, 9, 4), CFrame.new(at + Vector3.new(0, 14, side * 2.9)), TEAL, false, "Banner")
 	end
 
 	-- Reeds where the water ends: offsets x, z and the heading that leads to the shore.
@@ -845,7 +988,15 @@ return function(Kit: any): string
 		for k = 0, 2 do
 			local size = Vector3.new(0.5, 6 + (i + k * 2) % 4, 2.4)
 			local around = CFrame.new(p.X, water, p.Y) * CFrame.Angles(0, i * 2.4 + k * 2.1, 0)
-			small(wedge(size, around * CFrame.new(0, size.Y / 2 - 1, -1.3) * CFrame.Angles(-0.2, 0, 0), STEM, false))
+			small(
+				wedge(
+					size,
+					around * CFrame.new(0, size.Y / 2 - 1, -1.3) * CFrame.Angles(-0.2, 0, 0),
+					STEM,
+					false,
+					"Reed"
+				)
+			)
 		end
 	end
 
@@ -856,11 +1007,23 @@ return function(Kit: any): string
 		if grey == 128 and collide then
 			for _, x in { -2.2, 0, 2.2 } do -- the catch laid out on the counter
 				small(
-					box(Vector3.new(0.9, 0.5, 1.9), cf * CFrame.new(x, 1.75, 0) * CFrame.Angles(0, x, 0), FISH, false)
+					box(
+						Vector3.new(0.9, 0.5, 1.9),
+						cf * CFrame.new(x, 1.75, 0) * CFrame.Angles(0, x, 0),
+						FISH,
+						false,
+						"Fish"
+					)
 				)
 			end
 		end
-		return box(size, cf, if grey == 150 then STONE elseif grey == 90 then POLE else DRIFT, collide)
+		local name = if grey == 150
+			then "Paving"
+			elseif grey == 90 then "BoardPost"
+			elseif grey == 205 then "Board"
+			elseif collide then "StallCounter"
+			else "Bench"
+		return box(size, cf, if grey == 150 then STONE elseif grey == 90 then POLE else DRIFT, collide, name)
 	end, rgb(176, 164, 140)) -- river gravel
 
 	-- read the water back: under each deck's middle, and beside it where it shows
@@ -885,6 +1048,6 @@ return function(Kit: any): string
 		flowing += if isWater(Vector3.new(r.at.X, 0, r.at.Y), r.surface) then 1 else 0
 	end
 
-	return `{count} parts, mast to y {math.round(base.Y + 99)}, water under {under}/{#pools} decks, beside {beside}, `
+	return `{Kit.tally(folder)}, mast to y {math.round(base.Y + 99)}, water under {under}/{#pools} decks, beside {beside}, `
 		.. `pond {ponded}/{#open}, arms {flowing}/{#reaches}`
 end
