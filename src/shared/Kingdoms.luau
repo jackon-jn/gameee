@@ -1,8 +1,8 @@
 --!strict
--- Kingdom data for the zone banner, the world map labels and the per-realm mood, particles and sound bed. Keyed by the
--- WorldLayout zone id of each realm; a missing zone id simply never matches. Mood numbers are blend targets for client
--- Ambience (colours, haze, multipliers); `clock` holds the hour a client shows inside a realm, while WorldClock still
--- owns the day cycle (night events, spawns).
+-- Kingdom data for the world map (names, crests and mottos; the card on entering a realm shows neither crest nor motto)
+-- and the per-realm mood, particles and sound bed. Keyed by the WorldLayout zone id of each realm; a missing zone id
+-- simply never matches. Mood numbers are blend targets for client Ambience (colours, haze, multipliers); `clock` holds
+-- the hour a client shows inside a realm, while WorldClock still owns the day cycle (night events, spawns).
 local ZoneRules = require(script.Parent.ZoneDiscovery)
 
 export type Crest = { image: string, color: Color3, trim: Color3 }

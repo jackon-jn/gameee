@@ -268,6 +268,7 @@ end
 -- Places with a name card and a narrator line of their own but no zone: only client ZoneDiscovery reads them
 -- (ShotRules.placeAt), so the map, the moods, the saves, the tiers and the shards for a new place never see them. Smaller
 -- places come first. The spec checks the tower against HubLayout and the halls against OpenWorld.DELVES.
+-- shortcut: each is new once per session, card and line, because only zones are saved; save the ids if that gets old.
 local DELVE_LOW, DELVE_HIGH = -1000, -700 -- the halls stand at Y -900 under their doors (WorldPortals)
 W.PLACES = {
 	zone("RootHollow", "The Root Hollow", "Underground", V2(2344, 2015), 40, DELVE_LOW, DELVE_HIGH, false),
