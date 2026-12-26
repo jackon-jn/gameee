@@ -77,7 +77,7 @@ local function build(): { [string]: ParticleEmitter }
 	mist.Lifetime = NumberRange.new(EffectBudget.LIFE.RedMist)
 	mist.Speed = NumberRange.new(0.5, 1.5)
 	mist.SpreadAngle = Vector2.new(80, 80)
-	mist.Rotation, mist.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-4, 4)
+	mist.Rotation = NumberRange.new(0, 360)
 	mist.LightInfluence = 0.5
 	mist.ZOffset = -8 -- behind whoever stands in it
 	return { Embers = embers, SkyDust = dust, RedMist = mist }

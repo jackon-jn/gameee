@@ -4,11 +4,10 @@
 -- comes), when the boss comes, when its fire first goes out and when the fight ends. It marks the site on the minimap
 -- unless the player tracks a spot of their own.
 -- It draws a flame-toned shaft of light over the site with a ring at its foot, built here so it shows from anywhere
--- without streaming. Over the boss it
--- shows a small plate with its health and the time left. Under the minimap's texts and the menu row a beacon line
--- counts down to the boss while the beacon burns, then the time left in the fight. While the boss has put the site's
--- fire out, a flag hangs over that fire and, near it, the beacon line asks to relight it. During the server-wide eclipse
--- (EclipseEndsAt) that line counts down to its end, unless an event needs it.
+-- without streaming. Over the boss it shows a small plate with its health and the time left. Under the minimap's texts
+-- and the menu row a beacon line counts down to the boss while the beacon burns, then the time left in the fight. While
+-- the boss has put the site's fire out, a flag hangs over that fire and, near it, the beacon line asks to relight it.
+-- During the server-wide eclipse (EclipseEndsAt) that line counts down to its end, unless an event needs it.
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")

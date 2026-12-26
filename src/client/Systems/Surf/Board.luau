@@ -312,7 +312,6 @@ local function build(char: Model, root: BasePart, mode: string): Entry
 	board.CFrame = root.CFrame * CFrame.new(0, -down, 0)
 	rim.CFrame = board.CFrame * CFrame.new(0, -0.1, 0)
 	weldAll(root, folder, { board, rim })
-
 	local entry: Entry = {
 		mode = "Page",
 		root = root,

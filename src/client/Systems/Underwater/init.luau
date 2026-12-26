@@ -1,8 +1,8 @@
 --!strict
 -- The sea by depth, client only: teal shallows, navy, then almost no light, plus the depth gauge, and (Fx) bubble
--- vents and shafts of daylight. Ambience stays the
--- only writer of Lighting: it passes its finished look through `step`. Whether the eye is in water is read from the
--- terrain, so lakes work too and an air pocket under the sea stays dry. Numbers: shared/DepthConfig.
+-- vents and shafts of daylight. Ambience stays the only writer of Lighting: it passes its finished look through `step`.
+-- Whether the eye is in water is read from the terrain, so lakes work too and an air pocket under the sea stays dry.
+-- Numbers: shared/DepthConfig.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

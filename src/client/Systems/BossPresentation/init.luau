@@ -23,7 +23,6 @@ local TINT_IN, TINT_OUT, TINT_CHECK = 1, 1, 0.5
 local TINT_RECHECK = 2 -- seconds between looks for a boss in a later phase while no tint shows
 local FRAME_IN, FRAME_OUT = 0.25, 0.5
 local FRAME_GAP = 3 -- studs the push stops short of the camera focus (first person: no push)
-
 local RING_COLOR = Color3.fromRGB(255, 96, 40)
 local FLASH_COLOR = Color3.fromRGB(255, 200, 150)
 local DANGER_COLOR = Color3.fromRGB(220, 60, 60)
