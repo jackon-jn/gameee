@@ -327,6 +327,10 @@ function WorldEvent.start()
 		if not (humanoid and humanoid:IsA("Humanoid") and root) then
 			return
 		end
+		local old = model:FindFirstChild("EventPlate") -- the same boss streamed in again
+		if old then
+			old:Destroy()
+		end
 		local _, fill, left = plate(model, root, if boss then boss.name else "Beacon foe")
 		local function refresh()
 			fill.Size = UDim2.fromScale(math.clamp(humanoid.Health / humanoid.MaxHealth, 0, 1), 1)

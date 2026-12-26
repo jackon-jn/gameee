@@ -103,7 +103,9 @@ function Held.start()
 	end
 	-- deferred, as in R6Pose: after the Animator and the other systems that pose players in this event
 	RunService.PreSimulation:Connect(function()
-		task.defer(raise)
+		if next(held) then
+			task.defer(raise)
+		end
 	end)
 end
 
