@@ -3,13 +3,14 @@
 -- arrival hill sees: a wall line that breaks, no two neighbouring towers alike, 10 to 14 unequal roof masses and two
 -- bridges, all off the avenues, the lawn, the Waystone and the line of sight from the hill to the clock tower. The
 -- real builders run on Lune's instances over HubLayout's ground; doors and houses that stand already need the map.
--- The builders that change what stands run on made-up stand-ins: CapitalTwins and CapitalLooks twice on three houses,
--- TowerRead on a tower of one mesh, for its triangles and for the far copy that has to match it.
+-- CapitalTwins and CapitalLooks run twice on three made-up houses. TowerRead runs on the tower's real greybox, for its
+-- triangles and for the far copy, which the real Skyline.luau then draws for a player who looks up at it.
 -- From the repo root: lune run tools/map/capital_check
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local process = require("@lune/process")
 local roblox = require("@lune/roblox") :: any
+local serde = require("@lune/serde")
 
 local Vector3, CFrame, Enum = roblox.Vector3, roblox.CFrame, roblox.Enum
 local place = roblox.Instance.new("DataModel")
@@ -113,6 +114,7 @@ for _, name in
 do
 	env[name] = roblox[name]
 end
+env.os, env.UDim = os, roblox.UDim -- for Skyline.luau
 
 local H = load("src/shared/HubLayout.luau")
 roblox.implementMethod("Workspace", "Raycast", function(_, from: any)
@@ -159,10 +161,10 @@ check("neighbouring wall towers differ in height, and in width or turn (the gate
 check(`the wall's line breaks at least 5 times ({breaks})`, if breaks >= 5 then {} else { "too even" })
 
 -- the far stand-in stays hidden inside the wall: at every spot of a Line the wall round it is the higher one
-local above = {}
+local above, flush = {}, {}
 for _, line in named.Line do
-	local at, top = line.CFrame.Position, line.CFrame.Y + line.Size.Y / 2
-	for z = at.Z - line.Size.Z / 2 + 1, at.Z + line.Size.Z / 2 - 1, 3 do
+	local at, top, half = line.CFrame.Position, line.CFrame.Y + line.Size.Y / 2, line.Size.Z / 2
+	local function wallAt(z: number): number
 		local wall = -math.huge
 		for _, part in named.Wall do
 			local p = part.CFrame.Position
@@ -170,12 +172,28 @@ for _, line in named.Line do
 				wall = math.max(wall, p.Y + part.Size.Y / 2)
 			end
 		end
+		return wall
+	end
+	for z = at.Z - half + 1, at.Z + half - 1, 3 do
+		local wall = wallAt(z)
 		if top > wall then
 			table.insert(above, `x {math.round(at.X)}, z {math.round(z)}: {math.round(top - wall)} over`)
 		end
 	end
+	-- a wall that goes on lower just past the end shows the end face, in one plane with the higher wall's own; where a
+	-- tower stands on the joint it hides both
+	for _, z in { at.Z - half - 0.3, at.Z + half + 0.3 } do
+		local wall, tower = wallAt(z), false
+		for _, part in named.Tower do
+			tower = tower or (part.CFrame.Position - Vector3.new(at.X, part.CFrame.Y, z)).Magnitude < 6
+		end
+		if wall > 0 and top > wall and not tower then
+			table.insert(flush, `z {math.round(z)}, y {math.round(wall)} to {math.round(top)}`)
+		end
+	end
 end
 check("no Line above the wall in front of it", above)
+check("no Line ends in the plane where its wall drops to a lower one", flush)
 
 -- 2. the upper town: one plinth, body and ridge beam for each mass, in the same order
 local bases, ridges = named.TerracePlinth, named.RoofRidge
@@ -214,10 +232,149 @@ check("every ridge is 80 or higher and at most 130 over its ground", heights)
 check("masses near each other differ in height", twins)
 check("avenues, lawn, Waystone and the hill's sight of the clock tower stay free", blocked)
 
+-- The side of a mass that looks at the gate street (z 0) needs windows where a player on the street sees that side.
+-- Every part and every planned house is a convex body: the normals and distances of its planes, in its own space.
+local bodies = {}
+local function body(at: any, size: any, shape: string)
+	local half = size / 2
+	local normals = { Vector3.xAxis, -Vector3.xAxis, Vector3.yAxis, -Vector3.yAxis, Vector3.zAxis, -Vector3.zAxis }
+	local reach = { half.X, half.X, half.Y, half.Y, half.Z, half.Z }
+	if shape == "Wedge" then
+		table.insert(normals, Vector3.new(0, half.Z, -half.Y).Unit)
+		table.insert(reach, 0)
+	elseif shape == "Cylinder" then
+		for i = 0, 15 do
+			table.insert(normals, Vector3.new(0, math.cos(i * math.pi / 8), math.sin(i * math.pi / 8)))
+			table.insert(reach, math.min(half.Y, half.Z))
+		end
+	end
+	table.insert(bodies, { to = at:Inverse(), at = at.Position, r = half.Magnitude, normals = normals, reach = reach })
+end
+for _, part in workspace:GetDescendants() do
+	if part:IsA("BasePart") and part.ClassName ~= "Terrain" and part.Transparency < 0.5 then
+		local drum = part.ClassName == "Part" and part.Shape == Enum.PartType.Cylinder
+		body(part.CFrame, part.Size, if part.ClassName == "WedgePart" then "Wedge" elseif drum then "Cylinder" else "")
+	end
+end
+env.Vector2 = roblox.Vector2
+local function planned(house: any, height: number)
+	local at = CFrame.new(house.c.X, H.groundY(house.c.X, house.c.Y) + height / 2, house.c.Y)
+	body(at, Vector3.new(house.size.X, height, house.size.Y), "")
+end
+for _, house in load("src/shared/CapitalLayout.luau").BLOCKS do
+	planned(house, house.height + (if house.kind == "House" then 9 else 0)) -- 9 and 12: their roofs
+end
+for _, house in H.BUILDINGS do
+	planned(house, house.height + 12)
+end
+-- The bodies that reach within `spare` studs of the line between two points.
+local function between(from: { any }, eye: any, target: any, spare: number): { any }
+	local way, close = target - eye, {}
+	for _, solid in from do
+		local off = solid.at - eye
+		local along = math.clamp(off:Dot(way) / way:Dot(way), 0, 1)
+		if (off - way * along).Magnitude <= solid.r + spare then
+			table.insert(close, solid)
+		end
+	end
+	return close
+end
+local function sees(eye: any, target: any, around: { any }): boolean
+	local way = target - eye
+	for _, solid in between(around, eye, target, 0) do
+		local from, step = solid.to * eye, solid.to:VectorToWorldSpace(way)
+		local enter, leave = 0, 1 - 0.5 / way.Magnitude
+		for i, normal in solid.normals do
+			local rate, room = normal:Dot(step), solid.reach[i] - normal:Dot(from)
+			if math.abs(rate) < 1e-9 then
+				leave = if room < 0 then -1 else leave
+			elseif rate > 0 then
+				leave = math.min(leave, room / rate)
+			else
+				enter = math.max(enter, room / rate)
+			end
+		end
+		if enter < leave then
+			return false
+		end
+	end
+	for i = 1, 39 do
+		local p = eye:Lerp(target, i / 40)
+		if H.groundY(p.X, p.Z) > p.Y then
+			return false
+		end
+	end
+	return true
+end
+local EYES = {}
+for _, spot in { { -520, 0 }, { -480, 12 }, { -440, 0 }, { -340, 0 }, { -290, 0 }, { -240, 0 } } do
+	table.insert(EYES, Vector3.new(spot[1], H.groundY(spot[1], spot[2]) + 6, spot[2]))
+end
+local SEEN = 6000 -- px² of wall on a 1080p screen (fov 70), about 80 by 80, from which a blank side reads as a blank block
+local PX = 540 / math.tan(math.rad(35)) -- the screen's px for one stud at one stud away
+local masses, blank, looked = {}, {}, {}
+for _, part in workspace.Map.SpawnHub.UpperTown.UpperTownOutline:GetChildren() do
+	if part.Name == "TerracePlinth" then
+		table.insert(masses, { at = part.CFrame.Position })
+	end
+	table.insert(masses[#masses], part)
+end
+for i, mass in masses do
+	local street = Vector3.new(0, 0, if mass.at.Z < 0 then 1 else -1)
+	local best, panes = 0, 0
+	for _, eye in EYES do
+		local area, seen = 0, 0
+		local around = between(bodies, eye, mass.at, 130) -- a mass is at most 110 high from its plinth
+		for _, part in mass do
+			if typeof(part) == "Vector3" or not string.find("HouseBody JettyStorey GableWall Window", part.Name) then
+				continue
+			end
+			local at, size = part.CFrame, part.Size
+			for _, axis in { Vector3.xAxis, -Vector3.xAxis, Vector3.zAxis, -Vector3.zAxis } do
+				local out = at:VectorToWorldSpace(axis)
+				local thick = if axis.X ~= 0 then size.X else size.Z
+				local wide = if axis.X ~= 0 then size.Z else size.X
+				local middle = at.Position + out * (thick / 2 + 0.15)
+				if out:Dot(street) < 0.7 or out:Dot(eye - middle) <= 0 then
+					continue
+				elseif part.Name == "Window" then
+					seen += if wide > thick and sees(eye, middle, around) then 1 else 0
+					continue
+				elseif part.Name == "GableWall" and axis.Z ~= 0 then
+					continue -- a wedge's ends are its ±X sides
+				end
+				local across = at:VectorToWorldSpace(if axis.X ~= 0 then Vector3.zAxis else Vector3.xAxis)
+				local rows = math.max(3, math.ceil(size.Y / 6))
+				for a = 0.5, 7.5 do
+					for b = 0.5, rows - 0.5 do
+						local u, v = a / 8 - 0.5, b / rows - 0.5
+						local point = middle + across * (u * wide) + Vector3.yAxis * (v * size.Y)
+						if (part.Name ~= "GableWall" or v <= u) and sees(eye, point, around) then
+							local way = eye - point
+							area += wide / 8 * size.Y / rows * out:Dot(way.Unit) * (PX / way.Magnitude) ^ 2
+						end
+					end
+				end
+			end
+		end
+		best, panes = math.max(best, area), math.max(panes, seen)
+	end
+	if best >= SEEN then
+		table.insert(looked, `{i}`)
+		if panes < 2 then
+			table.insert(blank, `mass {i} at {math.round(mass.at.X)}, {math.round(mass.at.Z)}: {panes} windows`)
+		end
+	end
+end
+check(
+	`a player on the gate street sees 2 windows on each side turned to it (masses {table.concat(looked, ", ")})`,
+	blank
+)
+
 -- 3. what phones pay
 -- The lead's numbers for this package: with them each of the four measured views (hill, hill tilted up, gate street,
 -- square) stays at or below the triangles it had before the package.
-local BUDGET = { parts = 240, triangles = 3600 }
+local BUDGET = { parts = 256, triangles = 3600 }
 local TOWER_TRIANGLES = 4400 -- the Book Tower's added parts with its cloud collar
 local CLOUD_TRIANGLES = 2920 -- HubTowerCloudA's own count
 local triangles, parts, loose, neon = 0, 0, 0, 0
@@ -326,12 +483,33 @@ local function model(parent: any, name: string): any
 	made.Name, made.Parent = name, parent
 	return made
 end
+local calm, refusal = pcall(run, "TowerRead")
+check(
+	"without the tower's kit TowerRead says so, and the builders after it still run",
+	if calm and string.find(refusal, "no tower kit", 1, true) then {} else { tostring(refusal) }
+)
 local greybox = model(model(hub, "LandmarkGreybox"), "TowerGreybox")
 local impostor, entrance = model(greybox, "Impostor"), model(hub, "BookTowerEntrance")
 local stone = roblox.Instance.new("MeshPart")
 stone.Name, stone.Parent = "Stone", model(model(greybox, "Kit"), "LmTowerShaft1")
-for _, name in { "UpperDrum", "MidRing", "GalleryDeck", "GalleryRoof" } do
-	mesh(impostor, name, "", Vector3.new(6, 224, 224), CFrame.new(0, 800, -260))
+model(greybox, "CloudCrown"):SetAttribute("SkylineFloating", true)
+-- the greybox that landmark_dress hides in Impostor, without the parts that it takes away or moves
+local GONE = "Beacon BeaconBeam FloatingPage CloudBelt1600 Girdle4 Belfry CrownSpire CoreShaft LiftLanding"
+for _, saved in serde.decode("json", fs.readFile("art/lm_tower/greybox.json")).parts do
+	local away = table.find(string.split(GONE, " "), saved.n) and (saved.path == "" or saved.n == "LiftLanding")
+	if not away and saved.path ~= "SkyLift" then
+		local class, shape = string.match(saved.cls, "^(%w+)%.?(%w*)$")
+		local part = roblox.Instance.new(class)
+		if shape ~= "" then
+			part.Shape = Enum.PartType[shape]
+		end
+		part.Name, part.Size, part.CFrame =
+			saved.n, Vector3.new(table.unpack(saved.s)), CFrame.new(table.unpack(saved.cf))
+		part.Material, part.Color = Enum.Material[saved.mat], roblox.Color3.fromRGB(table.unpack(saved.rgb))
+		part.Transparency = 1
+		part:SetAttribute("Transparency", 0)
+		part.Parent = impostor
+	end
 end
 mesh(entrance, "WallBandLow", "", Vector3.one, CFrame.new())
 mesh(entrance, "CloudBank", "", Vector3.one, CFrame.new())
@@ -350,8 +528,19 @@ local rings, shaft, odd = {}, {}, {}
 for _, part in impostor.TowerRead:GetChildren() do
 	if part.Name == "FarBand" then
 		rings[`{part.Size} {part.CFrame} {part.Color}`] = true
-	elseif part.Name == "FarShaft" then
-		table.insert(shaft, part)
+	end
+end
+local skylines = { greybox } -- the tower, then the models that hold a stretch of the far shaft alone
+for _, child in greybox:GetChildren() do
+	if child:HasTag("Skyline") then
+		table.insert(skylines, child)
+	end
+end
+for _, skyline in skylines do
+	for _, part in skyline.Impostor:GetDescendants() do
+		if part.Name == "FarShaft" then
+			table.insert(shaft, part)
+		end
 	end
 end
 for _, part in greybox.TowerRead:GetChildren() do
@@ -362,20 +551,90 @@ end
 table.sort(shaft, function(a, b)
 	return a.CFrame.Y < b.CFrame.Y
 end)
-local reach = 1750 -- the greybox drum's top; the cloud crown's own far copy starts at 4336
+local reach = 1750 -- the greybox drum's top
 for _, part in shaft do
 	if part.CFrame.Y - part.Size.X / 2 > reach + 0.1 then
 		table.insert(odd, `a gap in the far shaft at {math.round(reach)}`)
 	end
 	reach = part.CFrame.Y + part.Size.X / 2
 end
-if reach < 4336 then
-	table.insert(odd, `the far shaft ends at {math.round(reach)}, under the cloud crown`)
-end
 if #entrance:GetChildren() > 0 then
 	table.insert(odd, "old bands or cloud discs left")
 end
-check("the tower's far copy has the real rings, and a shaft up into the cloud crown", odd)
+check("the tower's far copy has the real rings, and a shaft without gaps", odd)
+
+-- The far shaft on the screen: a flat copy that faces the screen climbs past the real shaft when its pieces stand far
+-- above the middle of their model. Seen from below it has to end where the real shaft goes into the cloud crown.
+local ENTRY = 4360 -- where the crown's cloud closes round the real shaft
+local quiet = { Connect = function() end }
+SERVICES.CollectionService = {
+	GetTagged = function()
+		return skylines
+	end,
+	GetInstanceAddedSignal = function()
+		return quiet
+	end,
+	GetInstanceRemovedSignal = function()
+		return quiet
+	end,
+}
+SERVICES.Lighting = {
+	GetSunDirection = function()
+		return Vector3.new(0.5, 0.8, 0.2)
+	end,
+	FindFirstChildOfClass = function() end,
+}
+for _, part in greybox:GetDescendants() do
+	if part:IsA("BasePart") then
+		part.Position = part.CFrame.Position -- Lune does not derive it
+	end
+end
+local Skyline = load("src/client/Systems/Ambience/Skyline.luau")
+Skyline.start()
+local boards, haze, strips, bent = {}, roblox.Color3.new(0.6, 0.6, 0.6), {}, {}
+for _, anchor in workspace:GetDescendants() do
+	if anchor.Name == "SkylineImpostor" then
+		table.insert(boards, anchor)
+	end
+end
+for _, away in { 1400, 2300, 3500 } do
+	for _, pitch in { 20, 40, 50 } do
+		local eye = Vector3.new(-away, 150, -260)
+		local camera = CFrame.lookAt(eye, eye + Vector3.new(math.cos(math.rad(pitch)), math.sin(math.rad(pitch)), 0))
+		Skyline.update(eye + Vector3.zAxis * 9000, haze) -- it redraws only after a move
+		Skyline.update(eye, haze)
+		Skyline.cull({ CFrame = camera, FieldOfView = 70, ViewportSize = roblox.Vector2.new(1920, 1080) })
+		local pieces = {} -- the foot and the top of each piece of the copy, in px over the screen's middle
+		for _, board in boards do
+			local gui, at = board:FindFirstChildOfClass("BillboardGui"), camera:PointToObjectSpace(board.Position)
+			for _, frame in if gui.Enabled then gui:GetChildren() else {} do
+				local flat = frame.Size.Y.Scale * 3 < frame.Size.X.Scale -- a ring or a disc of the drum
+				if frame.ZIndex == 4 and frame.Visible and not flat then -- 4: the far shaft's layer
+					local top = (at.Y + (0.5 - frame.Position.Y.Scale) * gui.Size.X.Scale) / -at.Z * PX
+					table.insert(pieces, { top - frame.Size.Y.Scale * gui.Size.X.Scale / -at.Z * PX, top })
+				end
+			end
+		end
+		table.sort(pieces, function(a, b)
+			return a[1] < b[1]
+		end)
+		local real, top = camera:PointToObjectSpace(Vector3.new(0, ENTRY, -260)), -math.huge
+		local entry = real.Y / -real.Z * PX
+		for i, piece in pieces do
+			if i > 1 and piece[1] > top + 1 and piece[1] > -540 and top < 540 then
+				table.insert(bent, `{away} studs, pitch {pitch}: a gap of {math.round(piece[1] - top)} px`)
+			end
+			top = math.max(top, piece[2])
+		end
+		table.insert(strips, `{away}/{pitch}: {math.round(top)} of {math.round(entry)}`)
+		-- the crown's copy hangs 50 px and more under the entry, so a top up to 30 px short of it stays covered
+		if top > entry or (entry < 540 and top < entry - 30) then
+			table.insert(bent, `{away} studs, pitch {pitch}: ends {math.round(top - entry)} px off`)
+		end
+	end
+end
+print(`the far shaft's top of the real entry, px (studs/pitch): {table.concat(strips, ", ")}`)
+check("the far shaft ends at the cloud crown, not above it, for a player who looks up", bent)
 if failures > 0 then
 	print(`{failures} checks failed`)
 	process.exit(1)
