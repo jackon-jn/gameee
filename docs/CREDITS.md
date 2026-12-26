@@ -191,6 +191,7 @@ Used by asset id inside Roblox; no audio file is copied into this repo. Every id
 | 9113166561 | Arrow Out Whooshing Pass By 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
 | 9113223222 | Avalanche Rumble 15 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
 | 9113286969 | Barstow Wind Light Blustery Low Howl 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
+| 9113287001 | Barstow Wind Light Blustery Low Howl 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
 | 9113454821 | Blade Swish 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
 | 9113454836 | Blade Swish 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
 | 9113484620 | Body Hit 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | AudioMix |
@@ -390,5 +391,5 @@ Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Sto
 | 9114625552 | Gods Wind Spooky Eerie 3 (SFX) | ProSoundEffects | the wind bed of Noctis |
 | 9113203961 | Attic Wind Whistley Cold Hollow 2 (SFX) | ProSoundEffects | wind over the snow ground and in Snow weather |
 | 9112852671 | Rain Continuous Drizzle 2 (SFX) | ProSoundEffects | light rain |
-| 9113286969 | Barstow Wind Light Blustery Low Howl 2 (SFX) | ProSoundEffects | blizzard (a storm over snow) |
+| 9113287001 | Barstow Wind Light Blustery Low Howl 3 (SFX) | ProSoundEffects | blizzard (a storm over snow) |
 | 9120930651 | Wood Movement Slow 1 (SFX) | ProSoundEffects | windmills |
