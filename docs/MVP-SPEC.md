@@ -878,6 +878,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 - `CombatUIConfig.stackTop(touch)` is where the tool bar opens, above the vitals; `lineTop(touch)` is above that row. The Chronicler's prose line and the Intro forge hint both sit at `lineTop`, so the hint hides while the prose shows. A rider's key bar stands there too: the prose goes above it. The prose stays `CombatHud.reach()` plus 12 px clear of the skills (at most 640 px wide, text 14 to 26 px, on a paper sheet); on touch it is 40% of the screen wide. The hint rises one slot when the skills are lifted on a narrow window.
 - Touch: the skill arc stands round the jump button (small screens: jump 70 px at (1, -95, 1, -90); large: 120 px at (1, -170, 1, -210)).
 - Short phones: the time badge is one line everywhere, and the next weather under the map is hidden while the map stands at the top left; the Objective chapter line hides under 378 px. MemoryBook toasts go through `Banners.toast`.
+- Toasts wait (`ToastRule`) under the title screen, until the save is known, during a camera shot, and on a first arrival until the narrator's first line has gone up and come down or `FirstArrival` ends, whichever is first; then they show in order, at least 1 s apart, and none pushes out another.
 
 ### Moments and the onboarding funnel (client `Moments`, `MomentsConfig`; server `Funnel`, steps in `FunnelConfig`)
 

@@ -305,12 +305,21 @@ local function block(object: GuiObject, across: number?)
 	box.x, box.y, box.w, box.h = middle.X - w / 2, middle.Y - h / 2, w, h
 end
 
--- On a phone the marks crowd each other: each shop's name goes where it covers least of them. Every frame, since the
--- player's marker and the boss move by themselves. A PC has room, and the names stay under their marks.
+local namesKey, namesFrames = "", 0 -- where the marks that move by themselves stood, and frames still to place names in
+
+-- On a phone the marks crowd each other: each shop's name goes where it covers least of them. Again after a layout() and
+-- when the player's marker, the boss or the hunted one has moved. A PC has room, and the names stay under their marks.
 local function placeShopNames()
 	if not phone or not shops[1].button.Visible then -- the shops show and hide together
 		return
 	end
+	local key = `{you.AbsolutePosition // 8} {golem.AbsolutePosition // 8} {huntMark.AbsolutePosition // 8}`
+	if key ~= namesKey then
+		namesKey, namesFrames = key, 2 -- a label's size can be a frame late
+	elseif namesFrames == 0 then
+		return
+	end
+	namesFrames -= 1
 	blocking = 0
 	for _, list in MARKS do
 		for _, item in list do
@@ -345,6 +354,7 @@ local function placeShopNames()
 end
 
 local function layout()
+	namesFrames = 2
 	minScale = math.min(view.AbsoluteSize.X, view.AbsoluteSize.Y) / (2 * REACH) * 0.95
 	scale = math.clamp(scale, minScale, MAX_SCALE)
 	for _, item in items do
