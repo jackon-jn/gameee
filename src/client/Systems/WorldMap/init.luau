@@ -59,7 +59,8 @@ local MARGIN, MARGIN_SMALL = 40, 28 -- px of paper around the painted map, for i
 local FOOT, FOOT_SMALL = 56, 42 -- the margin under it, with the controls printed in it
 local BEAD = 7 -- px of one bead of the line round the map
 local WAVE_WIDE, WAVE_EVERY = 260, 740 -- studs: a wave mark's width, and the way along the shore between two
-local YOU = 64 -- px across the player's marker
+local YOU = PhoneLayout.ART.you -- px across the player's marker
+local CROSS = 44 -- px across a pin's ink cross with the room round it
 local MAX_PINS = 40 -- same as the server's MapPins
 local OVER, UNDER = "Overworld", "Underground"
 local BACK = Theme.PAPER_SHADE -- the sheet's paper, seen on the underground map
@@ -122,6 +123,8 @@ type Item = {
 	zoomMin: number?,
 	zoomMax: number?,
 	show: (() -> boolean)?,
+	art: number?, -- px across what is drawn of a mark, in the middle of its frame
+	named: TextLabel?, -- a name written on the map with it
 }
 
 type Card = {
@@ -154,8 +157,13 @@ local hints: Frame -- the row of control badges in the foot of the sheet
 local items: { Item } = {}
 local pinItems: { Item } = {}
 local taps: { [GuiObject]: () -> () } = {} -- what each mark on the map does
+local MARKS = { items, pinItems }
 local pressAt: Vector2? = nil -- canvas point of the press in hand
-local shopNames: { { button: GuiObject, name: TextLabel } } = {}
+local phone = false -- built for a finger: larger targets, and shop names that make way for them
+local shops: { { button: GuiObject, label: TextLabel } } = {}
+local shopNames: { PhoneLayout.Name } = {} -- where the names of `shops` stand, in the same order
+local blockers: { PhoneLayout.Rect } = {} -- what those names must not cover: the first `blocking`, the rest is spare
+local blocking = 0
 local zoneRects: { { frame: Frame, label: TextLabel, zone: any } } = {}
 local stoneMarks: { { id: string, art: ImageLabel } } = {}
 local realmTexts: { { zone: any, text: TextLabel, crest: Frame? } } = {}
@@ -172,6 +180,7 @@ local scaleText: TextLabel
 local legend: ScrollingFrame
 local refitLegend: (boolean) -> () -- true folds a phone's legend away again
 local fitCard: () -> ()
+local cardBody: ScrollingFrame -- the card's rows between its title and its buttons
 local underButton: TextButton
 local quill: ImageLabel
 local filters: { [string]: boolean } = { way = true, site = true, pin = true, boss = true, you = true }
@@ -282,39 +291,56 @@ local function limits(): Vector2
 	return Vector2.new(math.max(0, REACH - reach.X), math.max(0, REACH - reach.Y))
 end
 
--- A shop's name hangs under its mark, moves over it where another mark is in the way, else waits for a closer zoom.
-local function placeShopNames()
-	-- the middle of a mark's art: a pin's button is anchored at its tip
-	local function middle(mark: GuiObject): Vector2
-		local at, size = mark.Position, mark.Size
-		return Vector2.new(
-			at.X.Offset + (0.5 - mark.AnchorPoint.X) * size.X.Offset,
-			at.Y.Offset + (0.5 - mark.AnchorPoint.Y) * size.Y.Offset
-		)
+-- Notes what is drawn here, `across` px round the middle of the object or else all of it, as in the way of a shop's name.
+local function block(object: GuiObject, across: number?)
+	local size = object.AbsoluteSize
+	local w, h = across or size.X, across or size.Y
+	local middle = object.AbsolutePosition + size / 2
+	blocking += 1
+	local box = blockers[blocking]
+	if not box then
+		box = { x = 0, y = 0, w = 0, h = 0 }
+		blockers[blocking] = box
 	end
-	local blockers: { PhoneLayout.Rect } = {}
-	for _, list in { items, pinItems } do
+	box.x, box.y, box.w, box.h = middle.X - w / 2, middle.Y - h / 2, w, h
+end
+
+-- On a phone the marks crowd each other: each shop's name goes where it covers least of them. Every frame, since the
+-- player's marker and the boss move by themselves. A PC has room, and the names stay under their marks.
+local function placeShopNames()
+	if not phone or not shops[1].button.Visible then -- the shops show and hide together
+		return
+	end
+	blocking = 0
+	for _, list in MARKS do
 		for _, item in list do
-			if taps[item.frame] and item.frame.Visible then
-				local at = middle(item.frame)
-				table.insert(blockers, { x = at.X - 17, y = at.Y - 17, w = 34, h = 34 })
+			if item.frame.Visible then
+				if item.art then
+					block(item.frame, item.art)
+				end
+				if item.named then
+					block(item.named)
+				end
 			end
 		end
 	end
-	local shown, names = {}, {}
-	for _, shop in shopNames do
-		if shop.button.Visible then
-			local at = middle(shop.button)
-			local width = math.max(shop.name.AbsoluteSize.X, shop.name.TextBounds.X)
-			table.insert(shown, shop.name)
-			table.insert(names, { x = at.X, y = at.Y, icon = 34, width = width, height = shop.name.Size.Y.Offset })
-		end
+	if you.Visible then
+		block(you)
 	end
-	for i, side in PhoneLayout.placeNames(names, blockers) do
-		local label = shown[i]
-		label.Visible = side ~= "hidden"
-		label.AnchorPoint = Vector2.new(0.5, if side == "above" then 1 else 0)
-		label.Position = UDim2.new(0.5, 0, 0.5, if side == "above" then -13 else 13)
+	if golem.Visible then
+		block(golem)
+	end
+	if huntMark.Visible then
+		block(huntMark)
+	end
+	for i, shop in shops do
+		local name = shopNames[i]
+		local at = shop.button.AbsolutePosition + shop.button.AbsoluteSize / 2
+		name.x, name.y, name.w = at.X, at.Y, shop.label.TextBounds.X
+	end
+	PhoneLayout.placeNames(shopNames, blockers, blocking)
+	for i, shop in shops do
+		shop.label.Position = UDim2.new(0.5, shopNames[i].dx, 0.5, shopNames[i].dy)
 	end
 end
 
@@ -327,7 +353,6 @@ local function layout()
 	for _, item in pinItems do
 		place(item)
 	end
-	placeShopNames()
 	local origin = toScreen(0, 0)
 	world.Position = UDim2.fromOffset(origin.X, origin.Y)
 	world.Size = UDim2.fromOffset(HALF * 2 * scale, HALF * 2 * scale)
@@ -393,6 +418,8 @@ end
 local function openCard(spec: Card?)
 	cardSpec = spec
 	refreshCard()
+	cardBody.CanvasPosition = Vector2.zero -- where the last card was scrolled to means nothing on this one
+	fitCard()
 	if spec and UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		GuiService.SelectedObject = if goButton.Visible and not spec.goLocked then goButton else trackButton
 	end
@@ -615,15 +642,15 @@ local function addItem(item: Item)
 	table.insert(items, item)
 end
 
--- A press on a mark. Where marks crowd each other their targets overlap, and the one nearest the finger is meant.
+-- A press on a mark. On a phone the targets of crowded marks overlap, and the one nearest the finger is meant.
 local function onTap(button: GuiButton, act: () -> ())
 	taps[button] = act
 	button.Activated:Connect(function()
 		local at, chosen = pressAt, act
 		pressAt = nil
-		if at then
+		if phone and at then
 			local marks: { GuiObject }, centres: { Vector2 } = {}, {}
-			for _, list in { items, pinItems } do
+			for _, list in MARKS do
 				for _, item in list do
 					local mark = item.frame
 					if taps[mark] and mark.Visible then
@@ -641,12 +668,16 @@ local function onTap(button: GuiButton, act: () -> ())
 	end)
 end
 
+-- px across the target of a mark or button drawn this size: no less than a finger needs on a phone.
+local function target(size: number): number
+	return if phone then math.max(size, PhoneLayout.HIT) else size
+end
+
 -- A clickable coloured icon in the middle of the spot it marks.
 local function iconButton(icon: string, size: number, z: number): (TextButton, ImageLabel)
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	local hit = math.max(size, PhoneLayout.HIT) -- the art keeps its size, the target grows round it
-	button.Size = UDim2.fromOffset(hit, hit)
+	button.Size = UDim2.fromOffset(target(size), target(size)) -- the art keeps its size, the target grows round it
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
@@ -659,7 +690,7 @@ end
 -- A clickable pin, anchored at its tip, in a touch target of its own size or more.
 local function pinButton(glyph: string, size: number, z: number): (TextButton, ImageLabel)
 	local button = Instance.new("TextButton")
-	local hit = math.max(size, PhoneLayout.HIT)
+	local hit = target(size)
 	button.AnchorPoint = Vector2.new(0.5, 0.5 + 0.48 * size / hit)
 	button.Size = UDim2.fromOffset(hit, hit)
 	button.Text = ""
@@ -845,6 +876,7 @@ local function buildWorld()
 				show = function()
 					return seen[zone.id] == true
 				end,
+				named = label,
 			})
 		end
 	end
@@ -865,7 +897,7 @@ local function buildWorld()
 					zone = box
 				end
 			end
-			local button, art = iconButton(MapArt.poiGlyph(key), 44, 30)
+			local button, art = iconButton(MapArt.poiGlyph(key), PhoneLayout.ART.site, 30)
 			local query = plate("?", 28)
 			query.AnchorPoint = Vector2.new(0.5, 0.5)
 			query.Position = UDim2.fromScale(0.5, 0.5)
@@ -899,6 +931,7 @@ local function buildWorld()
 					art.Visible, query.Visible = found, not found
 					return found or Fog.near(shownFog, at.X, at.Y)
 				end,
+				art = PhoneLayout.ART.site,
 			})
 		end
 	end
@@ -906,7 +939,7 @@ local function buildWorld()
 	-- A hidden hall is on the map only once its chest is opened (server Delves), so the map never gives one away. It is
 	-- drawn above the landmark the hall lies under.
 	for id, hall in OpenWorld.DELVES do
-		local button = iconButton("mine", 34, 31)
+		local button = iconButton("mine", PhoneLayout.ART.hall, 31)
 		local at = Vector2.new(hall.x, hall.z)
 		button.Name = "Hall" .. id
 		onTap(button, function()
@@ -929,11 +962,12 @@ local function buildWorld()
 			show = function()
 				return MemoryBookRules.has(MemoryBook.entries(), "delve:" .. id)
 			end,
+			art = PhoneLayout.ART.hall,
 		})
 	end
 
 	for _, shop in SHOPS do
-		local button, art = iconButton("blank", 34, 30)
+		local button, art = iconButton("blank", PhoneLayout.ART.shop, 30)
 		button.Name = shop.name
 		if shop.icon then
 			Icons.setBag(art, shop.icon)
@@ -941,11 +975,15 @@ local function buildWorld()
 			Icons.setHud(art, shop.hud)
 		end
 		art.ImageColor3 = Theme.INK_TEXT
-		local name = plate(shop.name, 14)
-		name.AnchorPoint = Vector2.new(0.5, 0)
-		name.Position = UDim2.new(0.5, 0, 0.5, 13)
-		name.Parent = button
-		table.insert(shopNames, { button = button :: GuiObject, name = name })
+		local label = plate(shop.name, 14)
+		label.AutomaticSize = Enum.AutomaticSize.None
+		label.Size = UDim2.fromOffset(120, 24) -- wider and taller than the letters, so that none can be cut
+		label.TextXAlignment = Enum.TextXAlignment.Center
+		label.AnchorPoint = Vector2.new(0.5, 0.5)
+		label.Position = UDim2.new(0.5, 0, 0.5, 23) -- just under the mark; a phone moves it (placeShopNames)
+		label.Parent = button
+		table.insert(shops, { button = button :: GuiObject, label = label })
+		table.insert(shopNames, PhoneLayout.name(PhoneLayout.ART.shop, 20)) -- the height the letters take
 		onTap(button, function()
 			openCard({
 				title = shop.name,
@@ -965,7 +1003,7 @@ local function buildWorld()
 	end
 
 	for _, stone in WorldLayout.WAYSTONES do
-		local button, art = iconButton(if stone.id == "Hub" then "hub" else "way", 46, 31)
+		local button, art = iconButton(if stone.id == "Hub" then "hub" else "way", PhoneLayout.ART.way, 31)
 		onTap(button, function()
 			local on = open[stone.id] == true
 			openCard({
@@ -987,7 +1025,14 @@ local function buildWorld()
 			})
 		end)
 		table.insert(stoneMarks, { id = stone.id, art = art })
-		addItem({ frame = button, wx = stone.at.X, wz = stone.at.Y, layer = stone.layer, cat = "way" })
+		addItem({
+			frame = button,
+			wx = stone.at.X,
+			wz = stone.at.Y,
+			layer = stone.layer,
+			cat = "way",
+			art = PhoneLayout.ART.way,
+		})
 	end
 
 	local beaconMark = MapArt.image(nil, "ring", 40) -- the tracked spot / sky beacon (Minimap)
@@ -1051,7 +1096,7 @@ end
 local function crossPin(colour: Color3, drawn: boolean): TextButton
 	local button = Instance.new("TextButton")
 	button.AnchorPoint = Vector2.new(0.5, 0.5)
-	button.Size = UDim2.fromOffset(PhoneLayout.HIT, PhoneLayout.HIT)
+	button.Size = UDim2.fromOffset(target(CROSS), target(CROSS))
 	button.Text = ""
 	button.BackgroundTransparency = 1
 	button.AutoButtonColor = false
@@ -1060,7 +1105,7 @@ local function crossPin(colour: Color3, drawn: boolean): TextButton
 		local line = Instance.new("Frame")
 		line.AnchorPoint = Vector2.new(0.5, 0.5)
 		line.Position = UDim2.fromScale(0.5, 0.5)
-		line.Size = UDim2.fromOffset(30, 6)
+		line.Size = UDim2.fromOffset(PhoneLayout.ART.cross, 6)
 		line.Rotation = angle
 		line.BackgroundTransparency = 1
 		line.Parent = button
@@ -1095,18 +1140,21 @@ local function rebuildPins()
 		local colour = MapArt.PIN_COLORS[pin.c] or Theme.PARCHMENT
 		local at = Vector2.new(pin.x, pin.z)
 		local button: TextButton
-		if (pin.i or 1) > 1 then
+		local written: TextLabel?
+		local isCross = (pin.i or 1) <= 1
+		if not isCross then
 			local art: ImageLabel
-			button, art = pinButton(MapArt.pinGlyph(pin.i), 40, 32)
+			button, art = pinButton(MapArt.pinGlyph(pin.i), PhoneLayout.ART.pin, 32)
 			art.ImageColor3 = colour
 		else
 			button = crossPin(colour, isOpen and i == #pins and #pins > before) -- the server adds a new pin last
 		end
 		if pin.n and pin.n ~= "" then
-			local note = plate(pin.n, 16)
-			note.AnchorPoint = Vector2.new(0.5, 0)
-			note.Position = UDim2.new(0.5, 0, 0.5, 22)
-			note.Parent = button
+			local label = plate(pin.n, 16)
+			label.AnchorPoint = Vector2.new(0.5, 0)
+			label.Position = UDim2.new(0.5, 0, 0.5, (if isCross then CROSS else PhoneLayout.ART.pin) / 2 + 2)
+			label.Parent = button
+			written = label
 		end
 		if tracking(at) then
 			Minimap.setBeacon(at.X, at.Y, lookOf(nil, pin, ""))
@@ -1139,7 +1187,8 @@ local function rebuildPins()
 			openCard(spec)
 		end)
 		button.Parent = view
-		local item: Item = { frame = button, wx = pin.x, wz = pin.z, layer = OVER, cat = "pin" }
+		local item: Item = { frame = button, wx = pin.x, wz = pin.z, layer = OVER, cat = "pin", named = written }
+		item.art = if isCross then PhoneLayout.ART.cross else PhoneLayout.ART.pin
 		table.insert(pinItems, item)
 	end
 	if isOpen then
@@ -1167,6 +1216,7 @@ end
 local function buildCard(small: boolean)
 	card = Theme.panel(gui, "Card")
 	card.AnchorPoint = Vector2.new(1, 0.5)
+	local rows = if small then PhoneLayout.CARD.phone else PhoneLayout.CARD.wide
 	local right, middle = if small then -72 else -136, if small then 0.5 else 0.45 -- clear of the hand and the map's seal
 	card.Size = UDim2.fromOffset(332, 0)
 	card.Active = true
@@ -1175,38 +1225,48 @@ local function buildCard(small: boolean)
 	local pad = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
 		local any: any = pad
-		any[side] = UDim.new(0, if small then 9 else 14)
+		any[side] = UDim.new(0, rows.pad)
 	end
 	pad.Parent = card
-	local body = Instance.new("ScrollingFrame") -- a short sheet scrolls the rows instead of losing them off its edge
+	-- The title and the buttons keep their places; on a sheet too low for the card, the rows between them scroll.
+	local body = Instance.new("ScrollingFrame")
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
-	body.Size = UDim2.fromScale(1, 1)
+	body.Position = UDim2.fromOffset(-2, rows.head + rows.gap - 2) -- 2 px over all round: the rows' outlines stay uncut
 	body.CanvasSize = UDim2.new()
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.ScrollingDirection = Enum.ScrollingDirection.Y
+	body.ScrollBarImageColor3 = Theme.GOLD
 	body.ScrollBarThickness = 4
 	body.Parent = card
+	cardBody = body
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, if small then 5 else 8)
+	list.Padding = UDim.new(0, rows.gap)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = body
-	local room = Instance.new("UIPadding") -- the rows' outlines are drawn outside them: keep them uncut
+	local room = Instance.new("UIPadding")
 	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
 		(room :: any)[side] = UDim.new(0, 2)
 	end
 	room.Parent = body
+	local foot = Instance.new("Frame")
+	foot.AnchorPoint = Vector2.new(0, 1)
+	foot.BackgroundTransparency = 1
+	foot.Position = UDim2.fromScale(0, 1)
+	foot.Parent = card
+	local footList = list:Clone()
+	footList.Parent = foot
 	function fitCard()
-		local content = list.AbsoluteContentSize.Y + 2 * pad.PaddingTop.Offset + 4
-		local height, at = PhoneLayout.card(gui.CanvasSize.Y, content, middle)
+		local buttons = footList.AbsoluteContentSize.Y
+		local height, at, left = PhoneLayout.card(gui.CanvasSize.Y, list.AbsoluteContentSize.Y, buttons, rows, middle)
 		card.Size = UDim2.fromOffset(332, height)
 		card.Position = UDim2.new(1, right, at, 0)
+		body.Size = UDim2.new(1, 4, 0, left + 4)
+		foot.Size = UDim2.new(1, 0, 0, buttons)
 	end
-	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitCard)
-	card:GetPropertyChangedSignal("Visible"):Connect(function()
-		body.CanvasPosition = Vector2.zero
-		fitCard()
-	end)
+	for _, layoutOf in { list, footList } do
+		layoutOf:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(fitCard)
+	end
 
 	local function row(object: GuiObject, order: number)
 		object.LayoutOrder = order
@@ -1214,11 +1274,11 @@ local function buildCard(small: boolean)
 	end
 	local head = Instance.new("Frame")
 	head.BackgroundTransparency = 1
-	head.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT) -- as tall as its close seal
-	row(head, 1)
+	head.Size = UDim2.new(1, 0, 0, rows.head)
+	head.Parent = card
 	cardTitle = Theme.label(head, "", { size = 22, title = true, color = Theme.PARCHMENT })
-	cardTitle.Size = UDim2.new(1, -PhoneLayout.HIT, 1, 0)
-	local shut = Theme.sealButton(head, PhoneLayout.HIT)
+	cardTitle.Size = UDim2.new(1, -rows.seal, 1, 0)
+	local shut = Theme.sealButton(head, rows.seal)
 	shut.AnchorPoint = Vector2.new(1, 0.5)
 	shut.Position = UDim2.fromScale(1, 0.5)
 	shut.Activated:Connect(function()
@@ -1226,14 +1286,14 @@ local function buildCard(small: boolean)
 	end)
 	cardSub = Theme.label(nil :: any, "", { size = 13, color = Theme.MUTED })
 	cardSub.TextStrokeTransparency = 1
-	cardSub.Size = UDim2.new(1, 0, 0, 18)
+	cardSub.Size = UDim2.new(1, 0, 0, rows.sub)
 	cardSub.TextScaled = true -- a long region name with its distance still fits the line
 	row(cardSub, 2)
 	cardChip =
 		Theme.label(nil :: any, "", { size = 13, bold = true, color = Theme.INK, alignX = Enum.TextXAlignment.Center })
 	cardChip.TextStrokeTransparency = 1
 	cardChip.AutomaticSize = Enum.AutomaticSize.X
-	cardChip.Size = UDim2.fromOffset(0, 22)
+	cardChip.Size = UDim2.fromOffset(0, rows.chip)
 	cardChip.BackgroundTransparency = 0
 	cardChip.TextWrapped = false
 	Theme.corner(cardChip, 11)
@@ -1244,14 +1304,14 @@ local function buildCard(small: boolean)
 	row(cardChip, 3)
 	cardAbout = Theme.label(nil :: any, "", { size = 14, color = Theme.TEXT })
 	cardAbout.TextStrokeTransparency = 1
-	cardAbout.Size = UDim2.new(1, 0, 0, 36)
+	cardAbout.Size = UDim2.new(1, 0, 0, rows.about)
 	row(cardAbout, 4)
 
 	-- A row of square buttons that each set one field of the pin to their number.
 	local function choiceRow(key: string, order: number): (Frame, (value: number, face: Color3) -> TextButton)
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT)
+		frame.Size = UDim2.new(1, 0, 0, rows.choice)
 		local flow = Instance.new("UIListLayout")
 		flow.FillDirection = Enum.FillDirection.Horizontal
 		flow.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
@@ -1262,7 +1322,7 @@ local function buildCard(small: boolean)
 		return frame,
 			function(value: number, face: Color3): TextButton
 				local button = Instance.new("TextButton")
-				button.Size = UDim2.fromOffset(PhoneLayout.HIT, PhoneLayout.HIT)
+				button.Size = UDim2.fromOffset(rows.choice, rows.choice)
 				button.Text = ""
 				button.BackgroundColor3 = face
 				button.LayoutOrder = value
@@ -1300,7 +1360,7 @@ local function buildCard(small: boolean)
 
 	noteBox = Instance.new("TextBox")
 	noteBox.Name = "Note"
-	noteBox.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT)
+	noteBox.Size = UDim2.new(1, 0, 0, rows.note)
 	noteBox.BackgroundColor3 = Theme.PAPER
 	noteBox.FontFace = Theme.BODY_FONT
 	noteBox.PlaceholderText = "Write a note"
@@ -1331,21 +1391,23 @@ local function buildCard(small: boolean)
 	end)
 
 	goButton = Theme.button(nil :: any, "Fast Travel", 16)
-	goButton.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT)
+	goButton.Size = UDim2.new(1, 0, 0, rows.button)
 	goButton.TextColor3 = Theme.INK
 	goButton.TextStrokeTransparency = 1 -- a dark outline smears dark text on gold
-	row(goButton, 8)
+	goButton.LayoutOrder = 1
+	goButton.Parent = foot
 	goButton.Activated:Connect(function()
 		local spec = cardSpec
 		if spec and spec.onGo and not spec.goLocked then
 			spec.onGo()
 		end
 	end)
-	local foot = Instance.new("Frame")
-	foot.BackgroundTransparency = 1
-	foot.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT)
-	row(foot, 9)
-	trackButton = Theme.button(foot, "Track", 16)
+	local pair = Instance.new("Frame") -- Track and Remove, side by side
+	pair.BackgroundTransparency = 1
+	pair.LayoutOrder = 2
+	pair.Size = UDim2.new(1, 0, 0, rows.button)
+	pair.Parent = foot
+	trackButton = Theme.button(pair, "Track", 16)
 	trackButton.Activated:Connect(function()
 		local spec = cardSpec
 		if not spec then
@@ -1359,7 +1421,7 @@ local function buildCard(small: boolean)
 		refreshCard()
 		layout()
 	end)
-	removeButton = Theme.button(foot, "Remove", 16)
+	removeButton = Theme.button(pair, "Remove", 16)
 	removeButton.AnchorPoint = Vector2.new(1, 0)
 	removeButton.Position = UDim2.fromScale(1, 0)
 	removeButton.Size = UDim2.new(0.5, -4, 1, 0)
@@ -1578,11 +1640,12 @@ local function buildLegend(margin: number, foot: number)
 		explored.Visible = not folded
 		size()
 	end
-	-- A phone's paper is too small to keep the legend open: it starts folded, each time the map is opened.
+	-- A phone's paper is too small to keep the legend open: it is folded each time the map is opened. A PC keeps the fold
+	-- the player left it in.
 	function refitLegend(fold: boolean)
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local small = PhoneLayout.small(touch, gui.CanvasSize.Y)
-		if fold or small ~= wasSmall then
+		if (fold and small) or small ~= wasSmall then
 			folded, wasSmall = small, small
 			legend.CanvasPosition = Vector2.zero
 		end
@@ -1721,8 +1784,8 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 		local button = Instance.new("TextButton")
 		button.Name = if i == 1 then "ZoomOut" else "ZoomIn"
 		button.AnchorPoint = Vector2.new(0, 1)
-		button.Position = UDim2.new(1, 8 + (i - 1) * (PhoneLayout.HIT + 6), 1, 0)
-		button.Size = UDim2.fromOffset(PhoneLayout.HIT, PhoneLayout.HIT)
+		button.Position = UDim2.new(1, 8 + (i - 1) * (target(44) + 6), 1, 0)
+		button.Size = UDim2.fromOffset(target(44), target(44))
 		button.BackgroundColor3 = Theme.PAPER
 		button.BorderSizePixel = 0
 		button.FontFace = Theme.TITLE_FONT
@@ -1759,7 +1822,7 @@ local function buildPrint(small: boolean, margin: number, foot: number)
 	quill.BackgroundTransparency = 1
 	quill.Image = QUILL
 	quill.Visible = false
-	quill.ZIndex = 400
+	quill.ZIndex = 290 -- over the legend, under the marker card
 	quill.Parent = gui
 end
 
@@ -1769,6 +1832,7 @@ local function build()
 	end, SHEET)
 	gui = paper.surface
 	local small = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	phone = small
 	local margin = if small then MARGIN_SMALL else MARGIN
 	local foot = if small then FOOT_SMALL else FOOT
 	local sheet = Instance.new("Frame") -- the paper the map is painted on: a cream margin round it
@@ -1826,14 +1890,21 @@ local function updateHint()
 	end
 end
 
--- The quill follows the mouse over the paper, in place of the arrow.
+-- Whether this canvas point is on the open marker card.
+local function onCard(at: Vector2): boolean
+	local from = at - card.AbsolutePosition
+	local size = card.AbsoluteSize
+	return card.Visible and from.X >= 0 and from.Y >= 0 and from.X <= size.X and from.Y <= size.Y
+end
+
+-- The quill follows the mouse over the paper, in place of the arrow. The card is no paper: there the arrow is back.
 local function moveQuill()
 	local at: Vector2? = nil
 	if UserInputService.PreferredInput == Enum.PreferredInput.KeyboardAndMouse then
 		at = paper.toCanvas(UserInputService:GetMouseLocation() - GuiService:GetGuiInset())
 	end
 	local size = gui.CanvasSize
-	local over = at ~= nil and at.X >= 0 and at.Y >= 0 and at.X <= size.X and at.Y <= size.Y
+	local over = at ~= nil and at.X >= 0 and at.Y >= 0 and at.X <= size.X and at.Y <= size.Y and not onCard(at)
 	if quill.Visible ~= over then
 		quill.Visible = over
 		UserInputService.MouseIconEnabled = not over
@@ -2123,6 +2194,7 @@ function WorldMap.start()
 			slide(dt)
 			moveQuill()
 			live()
+			placeShopNames()
 			if scale == 0 or scale ~= scale then
 				layout()
 			end
