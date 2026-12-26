@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local ForgeRules = require(ReplicatedStorage.Shared.Forge)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local MenuKeys = require(script.Parent.Parent.Parent.MenuKeys)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local AltarPanel = {}
@@ -95,7 +96,7 @@ function AltarPanel.open(altar: BasePart)
 	local title = Theme.label(frame, "Altar of Offerings", { size = 22, title = true, color = Theme.PARCHMENT })
 	title.Position = UDim2.fromOffset(Theme.PADDING, 0)
 	title.Size = UDim2.new(1, -(Theme.PADDING + 56), 0, 44)
-	Theme.sealButton(frame).Activated:Connect(AltarPanel.close)
+	MenuKeys.window(Theme.sealButton(frame), AltarPanel.close)
 	Theme.ornaments(frame)
 
 	local message =

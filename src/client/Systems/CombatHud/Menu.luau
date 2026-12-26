@@ -102,7 +102,11 @@ local function makeInput()
 			binding.KeyCode = entry.code
 			binding.Parent = action
 			action.Pressed:Connect(function()
-				if player:GetAttribute("IntroDone") ~= true or UserInputService:GetFocusedTextBox() then
+				if
+					player:GetAttribute("IntroDone") ~= true
+					or player:GetAttribute("Cinematic") -- HudFade would show the menu when the shot ends
+					or UserInputService:GetFocusedTextBox()
+				then
 					return
 				end
 				if entry.code == Enum.KeyCode.B and onIsland() then
