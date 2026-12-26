@@ -1,13 +1,18 @@
 --!strict
 -- Visual-only sea round the continent, open to the horizon on every side (#53): ocean tiles with scrolling waves and
 -- the abyssal rift with its whirlpool and sunken ruins; near any coast the terrain water turns turquoise, the sun
--- glints on it by day, and surfers leave a foam wake. All client-local, built once in start().
+-- glints on it by day in dry weather, and surfers leave a foam wake. All client-local, built once in start().
 local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
 local Islands = require(ReplicatedStorage.Shared.Islands)
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Underwater = require(script.Parent.Underwater)
 local Wake = require(script.Wake)
@@ -30,7 +35,6 @@ local WATER_FROM, WATER_FULL = 1100, 100 -- studs inland of the waterline (Islan
 local WATER_BLEND_SECONDS = 3 -- a waystone arrival eases in instead of popping
 -- Sun glints: a sheet of sparkles on the water between the camera and the sun, by day near the coast.
 local GLINT_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
-local GLINT_RATE = 260
 local GLINT_AHEAD = 220 -- studs from the camera toward the sun: the 260-stud sheet starts 90 out, so no glint is huge
 local WAVE_RINGS = 2 -- only the near rings carry waves; farther tiles are hazed anyway
 local WAVE_TILE = 80 -- studs per wave texture repeat
@@ -225,7 +229,13 @@ function Seascape.start()
 		local toSun = Vector3.new(sun.X, 0, sun.Z)
 		toSun = if toSun.Magnitude > 0.01 then toSun.Unit else Vector3.zAxis
 		glintPart.CFrame = CFrame.new(camPos.X, SEA_Y + 0.3, camPos.Z) + toSun * GLINT_AHEAD
-		glints.Rate = GLINT_RATE * seaBlend * day
+		local weather = workspace:GetAttribute("Weather")
+		local sunny = if weather == nil or weather == "Clear" or weather == "Starfall" then 1 else 0
+		local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
+			or VisualDirection.TIERS.Ultra
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		local scale = WeatherConfig.particleScale(tier.weather, touch)
+		glints.Rate = EffectBudget.rate("SeaGlints", scale) * seaBlend * day * sunny
 		Wake.update(camPos)
 		local u, v = (clock * 3) % WAVE_TILE, (clock * 1.7) % WAVE_TILE
 		for _, wave in waves do

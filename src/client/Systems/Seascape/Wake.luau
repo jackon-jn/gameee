@@ -1,16 +1,21 @@
 --!strict
 -- Foam wake for Seascape: a flat trail of round white foam behind every surfer and sea mount on terrain water near the
--- camera. Swimmers get none (the round discs read as white circles coming off the body). Client-only visuals; nothing is sent to the server.
+-- camera; on a phone behind sea mounts only (a surfer's board draws its own trails). Swimmers get none (the round discs
+-- read as white circles coming off the body). Client-only visuals; nothing is sent to the server.
 local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
 
-local MountConfig = require(game:GetService("ReplicatedStorage").Shared.MountConfig)
-local VisualDirection = require(game:GetService("ReplicatedStorage").Shared.VisualDirection)
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
+local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 
 local Wake = {}
 
 local RANGE = 300 -- studs from the camera; farther swimmers get no wake
 local MIN_SPEED = 3 -- studs/s across the water before foam shows
-local FOAM_PER_SPEED = 3.2 -- foam particles per second per stud/s of speed
+local FOAM_PER_SPEED = 3.2 -- sea mounts: foam particles per second per stud/s of speed (a surfer's: EffectBudget.SURF)
 local SPRAY_PER_SPEED = 1.6
 local MOUNT_WIDTH = 2.5 -- studs of water a sea mount churns up; a surfer's board cuts a thin line
 local SURF_WIDTH = 0.4
@@ -87,6 +92,9 @@ function Wake.update(cameraPosition: Vector3)
 	local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
 		or VisualDirection.TIERS.Ultra
 	local scale = 0.4 + 0.6 * tier.motes -- Performance keeps a thinner wake
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local particleScale = WeatherConfig.particleScale(tier.weather, touch)
+	local surfFoam = EffectBudget.surf("foam", particleScale)
 	for _, player in Players:GetPlayers() do
 		local character = player.Character
 		local root = character and character:FindFirstChild("HumanoidRootPart")
@@ -97,7 +105,7 @@ function Wake.update(cameraPosition: Vector3)
 		local speed = 0
 		local surface: Vector3? = nil
 		local mounted = MountConfig.ridden(player) == "Water"
-		local afloat = mounted or player:GetAttribute("Surfing") ~= nil
+		local afloat = mounted or (surfFoam > 0 and player:GetAttribute("Surfing") ~= nil)
 		if afloat and (root.Position - cameraPosition).Magnitude < RANGE then
 			local hit = workspace:Raycast(
 				root.Position + Vector3.new(0, SURFACE_PROBE, 0),
@@ -122,7 +130,8 @@ function Wake.update(cameraPosition: Vector3)
 				wake.strip.CFrame = CFrame.new(surface)
 			end
 			wake.last = surface
-			wake.foam.Rate = speed * FOAM_PER_SPEED * scale
+			local share = if player == Players.LocalPlayer then 1 else EffectBudget.surf("others", particleScale)
+			wake.foam.Rate = speed * (if mounted then FOAM_PER_SPEED * scale else surfFoam * share)
 			-- a surfer's board throws its own bow spray (Surf/Board)
 			wake.spray.Rate = if player:GetAttribute("Surfing") == "Page" then 0 else speed * SPRAY_PER_SPEED * scale
 		elseif wake then

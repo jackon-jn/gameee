@@ -1,0 +1,254 @@
+--!strict
+-- Adds up the weather, place and movement effects that run round one player at each kind of place, on a phone and on
+-- the best PC, and holds them under EffectBudget.CAPS, riding straight and at a full turn. Each row is one emitter:
+-- { particles per second, longest life, is it a puff over 10 studs }.
+-- Not counted, because they stand or happen in the world and not round the player: torches and fires, waterfalls,
+-- combat and weapon effects, creatures, and mounts with their wake at sea (Seascape/Wake: about 5 per stud of speed).
+local EffectBudget = require(script.Parent.EffectBudget)
+local GoldenValeConfig = require(script.Parent.GoldenValeConfig)
+local Kingdoms = require(script.Parent.Kingdoms)
+local LightingPresetConfig = require(script.Parent.LightingPresetConfig)
+local SurfConfig = require(script.Parent.SurfConfig)
+local VisualDirection = require(script.Parent.VisualDirection)
+local VolumetricConfig = require(script.Parent.VolumetricConfig)
+local WeatherConfig = require(script.Parent.WeatherConfig)
+
+type Row = { any }
+type Sum = { perSecond: number, alive: number, large: number, emitters: number }
+
+local REALM_LIFE, LEAF_LIFE, MOTE_LIFE = 9, 6, 9
+local SWIMMERS = 3 -- other swimmers in sight under water
+
+return function()
+	local phone = WeatherConfig.particleScale(VisualDirection.TIERS.Ultra.weather, true)
+	local least = WeatherConfig.particleScale(VisualDirection.TIERS.Performance.weather, false)
+	local pc = WeatherConfig.particleScale(VisualDirection.TIERS.Ultra.weather, false)
+	local caps = EffectBudget.CAPS
+
+	for name, pair in EffectBudget.RATES do
+		assert(EffectBudget.rate(name, phone) == pair.phone, `{name}: a touch device gets the phone's rate`)
+		assert(EffectBudget.rate(name, least) == pair.phone, `{name}: so does the lowest tier`)
+		assert(EffectBudget.rate(name, pc) == pair.pc, `{name}: the best PC gets all of it`)
+		assert(EffectBudget.LIFE[name], `{name} has a life`)
+	end
+	for name, pair in EffectBudget.BEAMS do
+		assert(EffectBudget.beams(name, phone) == pair.phone and EffectBudget.beams(name, pc) == pair.pc, name)
+	end
+
+	-- The worst moment for beams: the black sun's rays or daylight in the sea (an eclipse takes the daylight away; a PC
+	-- has room for both), the event's beacon (a shaft and a ring: 3), the three landmarks a fresh waystone reveals (3
+	-- each), a boss's warning (2) and, on a PC, the layered fog. The world's god rays get only what is left.
+	local eclipse, water = EffectBudget.BEAMS.Eclipse, EffectBudget.BEAMS.Water
+	local marks = 3 + 3 * 3 + 2
+	local busyPhone, busyPc = 2 * math.max(eclipse.phone, water.phone) + marks, 2 * (eclipse.pc + water.pc) + marks
+	assert(busyPhone <= caps.beams.phone, `{busyPhone} beams on a phone`)
+	assert(busyPc <= caps.beams.pc, `{busyPc} beams on a PC`)
+	assert(VolumetricConfig.TOUCH_RINGS == 0, "a phone draws no layered fog: its beams are not counted")
+	local fog = VolumetricConfig.SIDES * VisualDirection.TIERS.Ultra.fogRings
+	assert(EffectBudget.godRays(0, phone) == caps.beams.phone, "god rays alone may use all of a phone's beams")
+	assert(EffectBudget.godRays(0, pc) == caps.beams.pc - fog, "and on a PC all but the fog's")
+	assert(EffectBudget.godRays(6, phone) == caps.beams.phone - 6, "god rays share the rest")
+	assert(EffectBudget.godRays(busyPhone, phone) == 0 and EffectBudget.godRays(busyPc, pc) == 0, "never below none")
+
+	assert(
+		EffectBudget.under(10, 4, phone) == 6 and EffectBudget.under(10, 4, pc) == 10,
+		"a phone pays for the new layer"
+	)
+	assert(EffectBudget.under(1, 4, phone) == 0, "never below nothing")
+	assert(EffectBudget.daylight(0) == 1 and EffectBudget.daylight(EffectBudget.WATER_GONE) == 0, "daylight by depth")
+
+	local function own(name: string, scale: number): Row
+		return { EffectBudget.rate(name, scale), EffectBudget.LIFE[name], name == "RedMist" or name == "ValleyMist" }
+	end
+	local function weather(rain: number, storm: number, snow: number, scale: number): { Row }
+		local r = WeatherConfig.rates(rain, storm, snow, scale)
+		local gale = if storm * snow > 0 then own("Gale", scale) else { 0, 0 }
+		local rows: { Row } = {
+			{ r.drops, 0.65 },
+			{ EffectBudget.under(r.flakes, gale[1], scale), 4 },
+			{ r.mist, 4, true },
+			gale,
+		}
+		local pool = math.round(EffectBudget.pick(EffectBudget.SPLASHES, scale))
+		for _ = 1, pool do
+			table.insert(rows, { r.splashes / pool, 0.4 })
+		end
+		return rows
+	end
+
+	-- What a rider kicks up; `share` is 1 for the player, `others` for the other riders in view together.
+	local function kicked(mode: string, scale: number, turn: number, share: number): { Row }
+		local function each(name: string, life: number, speed: number): Row
+			return { speed * EffectBudget.surf(name, scale) * share, life }
+		end
+		if mode == "Page" then
+			local speed = SurfConfig.SPEED
+			local spray = each("spray", 0.7, speed)
+			return { spray, spray, each("sparkle", 0.6, speed), each("foam", 2.6, speed) }
+		end
+		local speed = SurfConfig.SWORD.MAX_SPEED
+		local blades = each("blades", 1.4, speed * (1 + EffectBudget.TURN_BOOST * turn))
+		return { blades, blades, each("dust", 1, speed) }
+	end
+	-- The player's own ride at top speed, with the wind lines only its rider sees.
+	local function ride(mode: string, scale: number, turn: number): { Row }
+		local rows = kicked(mode, scale, turn, 1)
+		for _ = 1, 2 do
+			table.insert(rows, { EffectBudget.surf("wind", scale) / 2, 0.5 })
+		end
+		return rows
+	end
+	-- The same rides as they were until 2026-12-27; no place may pass its old total.
+	local function rideBefore(mode: string, scale: number, turn: number): { Row }
+		local wind = { 70 * scale, 0.5 }
+		if mode == "Page" then
+			local speed = SurfConfig.SPEED
+			return { wind, { speed * 2 * 2.2, 0.7 }, { speed * 0.8, 0.6 }, { speed * 3.2, 2.6 } }
+		end
+		local speed = SurfConfig.SWORD.MAX_SPEED
+		return { wind, { speed * 2 * 0.3 * (1 + 0.5 * turn) * scale, 1.4 }, { speed * 0.5 * scale, 1 } }
+	end
+
+	local function sum(...: { Row }): Sum
+		local total: Sum = { perSecond = 0, alive = 0, large = 0, emitters = 0 }
+		for _, rows in { ... } do
+			for _, row in rows do
+				if row[1] > 0 then
+					total.perSecond += row[1]
+					total.alive += row[1] * row[2]
+					total.large += if row[3] then row[1] * row[2] else 0
+					total.emitters += 1
+				end
+			end
+		end
+		return total
+	end
+
+	local ash = Kingdoms.BY_ID.RealmDraconic.fx.rate
+	local realmMost = 0 -- of the other realms: the volcano has its own rows
+	for id, kingdom in Kingdoms.BY_ID do
+		if id ~= "RealmDraconic" then
+			realmMost = math.max(realmMost, kingdom.fx.rate)
+		end
+	end
+	local leaves: { Row } = { { GoldenValeConfig.LEAVES.runRate, LEAF_LIFE } } -- dry weather only
+	local function realm(scale: number): { Row }
+		return { { realmMost * scale, REALM_LIFE } }
+	end
+	local function motes(share: number): { Row } -- dry weather only
+		return { { LightingPresetConfig.GOLDEN.sky.motes * share, MOTE_LIFE } }
+	end
+
+	-- Every kind of place with its ride at top speed. `other`: another rider close by as well.
+	local function places(scale: number, turn: number, other: boolean): { [string]: Sum }
+		local sword, page = ride("Sword", scale, turn), ride("Page", scale, turn)
+		if other then
+			local share = EffectBudget.surf("others", scale)
+			table.move(kicked("Sword", scale, turn, share), 1, 3, #sword + 1, sword)
+			table.move(kicked("Page", scale, turn, share), 1, 4, #page + 1, page)
+		end
+		local embers = own("Embers", scale)
+		local function volcano(wet: number): { Row }
+			local ashRate, emberRate = EffectBudget.volcano(ash * scale, 1, wet, scale)
+			return { { ashRate, REALM_LIFE }, { emberRate, embers[2] } }
+		end
+		local vents: { Row } = {}
+		for _ = 1, EffectBudget.VENTS do
+			table.insert(vents, own("Vent", scale))
+		end
+		local swimmers: { Row } = {}
+		for _ = 1, 1 + SWIMMERS do
+			table.insert(swimmers, own("Swimmer", scale))
+		end
+		local mist = { own("ValleyMist", scale) } -- one box: all a phone runs
+		local dust = motes(EffectBudget.pick(EffectBudget.MOTES, scale))
+		local wet = weather(0, 1, 0, scale)
+		return {
+			storm = sum(wet, sword, realm(scale), mist),
+			blizzard = sum(weather(0, 1, 1, scale), sword, realm(scale), mist),
+			meadow = sum(sword, realm(scale), leaves, dust, mist),
+			volcano = sum(volcano(0), sword, leaves),
+			volcanoStorm = sum(volcano(1), wet, sword),
+			underworld = sum({ embers, own("RedMist", scale) }, sword),
+			isles = sum({ own("SkyDust", scale) }, sword, leaves, dust),
+			seaStorm = sum(wet, page, realm(scale)),
+			seaClear = sum({ own("SeaGlints", scale) }, page, realm(scale), dust),
+			dive = sum(vents, swimmers), -- nobody surfs under water
+		}
+	end
+	local function placesBefore(scale: number, turn: number): { [string]: Sum }
+		local sword, page = rideBefore("Sword", scale, turn), rideBefore("Page", scale, turn)
+		local cold, wet = WeatherConfig.rates(0, 1, 1, scale), weather(0, 1, 0, scale)
+		local mist: { Row } = { { 1.5, 16, true } } -- one box
+		return {
+			storm = sum(wet, sword, realm(scale), mist),
+			blizzard = sum({ { cold.flakes + cold.mist, 4 } }, sword, realm(scale), mist),
+			meadow = sum(sword, realm(scale), leaves, motes(1), mist),
+			volcano = sum({ { ash * scale, REALM_LIFE } }, sword, leaves),
+			volcanoStorm = sum({ { ash * scale, REALM_LIFE } }, wet, sword),
+			seaStorm = sum(wet, page, realm(scale), { { 260, 0.6 } }),
+			seaClear = sum({ { 260, 0.6 } }, page, realm(scale), motes(1)),
+		}
+	end
+
+	-- A PC at sea stays over the particle caps: the board's foam and the sun on the water were there before, and fewer,
+	-- larger foam discs read as coins (seen in Studio). So those two only may not grow.
+	-- Its large puffs are counted beside one box of the ravine's mist, which is as it was built: 24 puffs, so a ravine
+	-- in a blizzard passes the 40, and so do two boxes in view.
+	local box = EffectBudget.RATES.ValleyMist.pc * EffectBudget.LIFE.ValleyMist
+	local SEA_PC = { seaStorm = 575, seaClear = 615 } :: { [string]: number }
+	for turn = 0, 1 do
+		for _, other in { false, true } do
+			for place, total in places(phone, turn, other) do
+				local where = `{place}, turn {turn}, on a phone`
+				assert(total.perSecond <= caps.perSecond.phone, `{where}: {total.perSecond} particles a second`)
+				assert(total.alive <= caps.alive.phone, `{where}: {total.alive} particles alive`)
+				assert(total.large <= caps.large.phone, `{where}: {total.large} large puffs`)
+				assert(total.emitters <= caps.emitters.phone, `{where}: {total.emitters} emitters`)
+			end
+			for place, total in places(pc, turn, other) do
+				local where = `{place}, turn {turn}, on a PC{if other then " beside another rider" else ""}`
+				local most = SEA_PC[place] or caps.perSecond.pc
+				if not (SEA_PC[place] and other) then
+					assert(total.perSecond <= most, `{where}: {total.perSecond} particles a second`)
+				end
+				assert(total.alive <= caps.alive.pc, `{where}: {total.alive} particles alive`)
+				assert(total.large <= caps.large.pc + box, `{where}: {total.large} large puffs`)
+				assert(total.emitters <= caps.emitters.pc, `{where}: {total.emitters} emitters`)
+			end
+		end
+		for _, scale in { phone, pc } do
+			local now = places(scale, turn, false)
+			for place, before in placesBefore(scale, turn) do
+				assert(now[place].perSecond <= before.perSecond, `{place} draws more than it did at scale {scale}`)
+			end
+		end
+	end
+	for name, pair in EffectBudget.SURF do
+		assert(pair.phone <= pair.pc, name)
+	end
+	assert(EffectBudget.surf("others", phone) == 0, "on a phone the other riders show only their trails")
+
+	-- The totals the report quotes, at a full turn: a change of any number above has to come here on purpose.
+	local function near(scale: number, other: boolean, expected: { [string]: number })
+		local totals = places(scale, 1, other)
+		for place, number in expected do
+			local found = totals[place].perSecond
+			assert(math.abs(found - number) < 0.1, `{place}: {found}, not {number}`)
+		end
+	end
+	near(phone, false, {
+		storm = 116.2,
+		blizzard = 80.1,
+		meadow = 77.2,
+		volcano = 66.9,
+		volcanoStorm = 115.9,
+		underworld = 46,
+		isles = 74.3,
+		seaStorm = 116.2,
+		seaClear = 103.2,
+		dive = 32.5,
+	})
+	near(pc, false, { storm = 366, volcanoStorm = 364.5, seaStorm = 571.8, seaClear = 612.8 })
+	near(pc, true, { storm = 395.8 })
+end

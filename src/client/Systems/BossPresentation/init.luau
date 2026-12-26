@@ -12,6 +12,7 @@ local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Data = require(ReplicatedStorage.Shared.BossPhases)
 local Net = require(ReplicatedStorage.Shared.Net)
 local PartBreaks = require(ReplicatedStorage.Shared.PartBreaks)
+local LightShaft = require(script.Parent.Parent.LightShaft)
 local MapArt = require(script.Parent.Parent.MapArt)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -22,8 +23,8 @@ local TINT_IN, TINT_OUT, TINT_CHECK = 1, 1, 0.5
 local TINT_RECHECK = 2 -- seconds between looks for a boss in a later phase while no tint shows
 local FRAME_IN, FRAME_OUT = 0.25, 0.5
 local FRAME_GAP = 3 -- studs the push stops short of the camera focus (first person: no push)
-local RING_SEGMENTS = 24
 local RING_COLOR = Color3.fromRGB(255, 96, 40)
+local FILL_CLEAR = 0.85 -- the transparency of a telegraph's inside
 local FLASH_COLOR = Color3.fromRGB(255, 200, 150)
 local DANGER_COLOR = Color3.fromRGB(220, 60, 60)
 
@@ -287,58 +288,41 @@ local function drawTelegraph(position: Vector3, radius: number, delay: number)
 	if camera == nil then
 		return
 	end
-	local group = Instance.new("Folder")
-	group.Name = "BossTelegraph"
-	local ground = position + Vector3.new(0, 0.3, 0)
-
-	local function part(): Part
-		local p = Instance.new("Part")
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = Enum.Material.Neon
-		p.Color = RING_COLOR
-		p.Parent = group
-		return p
-	end
-
-	local parts: { Part } = {}
-	local chord = 2 * radius * math.sin(math.pi / RING_SEGMENTS) * 1.05
-	for i = 1, RING_SEGMENTS do
-		local a = (i / RING_SEGMENTS) * math.pi * 2
-		local center = ground + Vector3.new(math.cos(a), 0, math.sin(a)) * radius
-		local bar = part()
-		bar.Size = Vector3.new(0.6, 0.2, chord)
-		bar.CFrame = CFrame.lookAt(center, center + Vector3.new(-math.sin(a), 0, math.cos(a)))
-		table.insert(parts, bar)
-	end
-
-	local disc = part()
-	disc.Shape = Enum.PartType.Cylinder
-	disc.Transparency = 0.45
-	disc.Size = Vector3.new(0.15, 0.1, 0.1)
-	disc.CFrame = CFrame.new(ground) * CFrame.Angles(0, 0, math.pi / 2)
-	table.insert(parts, disc)
-	group.Parent = camera
-
-	TweenService
-		:Create(
-			disc,
-			TweenInfo.new(delay, Enum.EasingStyle.Linear),
-			{ Size = Vector3.new(0.15, radius * 2, radius * 2) }
-		)
-		:Play()
-	task.delay(delay, function()
-		for _, p in parts do
-			p.Color = FLASH_COLOR
-			p.Transparency = 0
-			TweenService:Create(p, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+	-- a ring where the blow reaches, faintly filled so that inside reads as inside, and a second one that grows to meet
+	-- it the moment it lands; all of it lies along the ground (or the bridge, or the floor) under the middle
+	local host = LightShaft.host("BossTelegraph", camera)
+	local params = RaycastParams.new()
+	params.FilterType, params.RespectCanCollide = Enum.RaycastFilterType.Include, true
+	params.FilterDescendantsInstances = { workspace.Terrain, workspace:FindFirstChild("Map") or workspace.Terrain }
+	local hit = workspace:Raycast(position + Vector3.new(0, 4, 0), Vector3.new(0, -12, 0), params)
+	local up = if hit and hit.Normal.Y > 0.7 then hit.Normal else Vector3.yAxis -- steeper is a boulder, not the ground
+	local ground = (if hit then hit.Position else position) + up * 0.3
+	local edge = LightShaft.ring(host, RING_COLOR, 0.5)
+	local clock = LightShaft.ring(host, RING_COLOR, 0.5)
+	local fill = LightShaft.host("Fill", host)
+	fill.Shape = Enum.PartType.Cylinder
+	fill.Material, fill.Color, fill.Transparency = Enum.Material.SmoothPlastic, RING_COLOR, FILL_CLEAR
+	fill.Size = Vector3.new(0.1, 2 * radius, 2 * radius)
+	fill.CFrame = CFrame.fromMatrix(ground, up, up:Cross(Vector3.zAxis).Unit)
+	LightShaft.placeRing(edge, ground, radius, up)
+	LightShaft.show(edge, 1)
+	LightShaft.show(clock, 0.7)
+	local began = os.clock()
+	local growing: RBXScriptConnection
+	growing = RunService.RenderStepped:Connect(function()
+		local done = if delay > 0 then math.min(1, (os.clock() - began) / delay) else 1
+		LightShaft.placeRing(clock, ground, math.max(0.1, radius * done), up)
+		if done < 1 then
+			return
 		end
-		task.delay(0.3, function()
-			group:Destroy()
-		end)
+		growing:Disconnect()
+		for _, ring in { edge, clock } do
+			ring.beams[1].Color = ColorSequence.new(FLASH_COLOR)
+			LightShaft.show(ring, 1)
+			LightShaft.fade(ring, 0, 0.3)
+		end
+		TweenService:Create(fill, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+		task.delay(0.4, host.Destroy, host)
 	end)
 end
 

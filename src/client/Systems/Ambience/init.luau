@@ -12,6 +12,7 @@ local UserInputService = game:GetService("UserInputService")
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
 local CloudAtmosphereController = require(script.Parent.CloudAtmosphereController)
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
 local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
@@ -26,6 +27,7 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local EclipseRays = require(script.EclipseRays)
 local Skyline = require(script.Skyline)
 local Weather = require(script.Weather)
 local WetPaving = require(script.WetPaving)
@@ -306,14 +308,16 @@ local function disc(gui: BillboardGui, scale: number, color: Color3): Frame
 	return f
 end
 
--- The eclipse's black sun: a black disc, a thin bright red ring just outside it and a soft dark red halo.
-local function buildEclipseSun(degrees: number): (Part, (number) -> ())
+-- The eclipse's black sun: a black disc, a thin bright red ring just outside it, a soft dark red halo and a fan of rays.
+local function buildEclipseSun(degrees: number): (Part, (number, number) -> ())
 	local part, gui = buildSkyDisc("EclipseSun", degrees, ECLIPSE_SUN_DISTANCE)
 	local halo = disc(gui, 1, Color3.fromRGB(110, 10, 14))
 	local ring = disc(gui, 1.07 / 1.6, Color3.fromRGB(255, 56, 36))
 	local sun = disc(gui, 1 / 1.6, Color3.new(0, 0, 0))
+	local showRays = EclipseRays.build(part, ECLIPSE_SUN_DISTANCE * math.tan(math.rad(degrees / 2)))
 	return part,
-		function(visible: number)
+		function(visible: number, particleScale: number)
+			showRays(visible, particleScale)
 			gui.Enabled = visible > 0.01
 			halo.BackgroundTransparency = 1 - visible * 0.35
 			ring.BackgroundTransparency = 1 - visible
@@ -483,7 +487,8 @@ function Ambience.start()
 			local sunDir = Lighting:GetSunDirection()
 			-- once the sun is down the black one still hangs in the south-west; it slides there, never jumps
 			sunDir = ECLIPSE_NIGHT_DIRECTION:Lerp(sunDir, math.clamp(sunDir.Y / 0.2, 0, 1)).Unit
-			eclipsePart.CFrame = CFrame.new(camera.CFrame.Position + sunDir * ECLIPSE_SUN_DISTANCE)
+			local eye = camera.CFrame.Position
+			eclipsePart.CFrame = CFrame.lookAt(eye + sunDir * ECLIPSE_SUN_DISTANCE, eye) -- its rays fan out facing the eye
 		end
 		Weather.follow(camera, frameDt)
 		motePart.CFrame = CFrame.new(camera.CFrame.Position)
@@ -643,10 +648,13 @@ function Ambience.start()
 		local inTown = if zone and LightingPresetConfig.LANTERN_TOWNS[zone.id] and not onStage then 1 else 0
 		capitalWeight += math.clamp(inCapital - capitalWeight, -zoneStep, zoneStep)
 		townWeight += math.clamp(inTown - townWeight, -zoneStep, zoneStep)
-		-- a storm, fog and starfall look the same in town as outside
-		local calm = math.max(0, 1 - weights.Storm - weights.Fog - weights.Snow - weights.Starfall)
+		local calm = LightingPresetConfig.townCalm(
+			Moods.nightAt(clockTime),
+			weights.Storm,
+			weights.Fog + weights.Snow + weights.Starfall
+		)
 		if townWeight > 0.001 then -- the capital is a lantern town too
-			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, rain * (1 - snow))
+			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, rain * (1 - snow), weights.Storm)
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]
@@ -654,11 +662,22 @@ function Ambience.start()
 		local sunShift = LightingPresetConfig.sunShift(clockTime)
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		local particleScale = WeatherConfig.particleScale(tier.weather, touch)
+		local embers = 0 -- a second, over the volcano
 		local starlit = 0 -- a realm with its own night look (Noctis starlight) clears the night fog as you walk in
 		for id, kingdom in Kingdoms.BY_ID do
 			local w = moodWeights[id] or 0
 			local fxEmitter = realmFx[id]
-			fxEmitter.Rate = kingdom.fx.rate * w * CloudAtmosphereConfig.groundShare(camPos.Y) * particleScale
+			local here = w * CloudAtmosphereConfig.groundShare(camPos.Y)
+			if id == "RealmDraconic" then
+				fxEmitter.Rate, embers = EffectBudget.volcano(
+					kingdom.fx.rate * particleScale,
+					here,
+					math.min(1, rain + weights.Storm),
+					particleScale
+				)
+			else
+				fxEmitter.Rate = kingdom.fx.rate * here * particleScale
+			end
 			fxEmitter.Enabled = w > 0.05
 			if kingdom.mood.sunShift then
 				sunShift = sunShift:Lerp(kingdom.mood.sunShift, w)
@@ -730,7 +749,7 @@ function Ambience.start()
 			if sky then
 				sky.SunAngularSize = baseSun * (1 - eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y)) -- gives way to the black one, where that one shows
 			end
-			showEclipse(eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y))
+			showEclipse(eclipseWeight * CloudAtmosphereConfig.groundShare(camPos.Y), particleScale)
 			sunHidden = eclipsed
 		end
 		-- above the clouds the height decides (below them only the cloud cover changes); the ground's weather stays on the ground
@@ -738,9 +757,9 @@ function Ambience.start()
 		local ground = CloudAtmosphereConfig.groundShare(camPos.Y)
 		-- then the underworld and the water: both go darker than the ambient floor and the sky's fill light allow
 		local caveFill, waterFill = 1, 1
-		look, caveFill = Realms.step(look, camPos)
+		look, caveFill = Realms.step(look, camPos, embers, particleScale)
 		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
-		look, waterFill = Underwater.step(look, camPos)
+		look, waterFill = Underwater.step(look, camera, particleScale, (1 - weights.Storm) * (1 - eclipseWeight))
 		local skyFill = caveFill * waterFill
 		local open = openAir(camPos)
 
@@ -781,7 +800,10 @@ function Ambience.start()
 		if bloom then
 			bloom.Intensity = look.bloom
 		end
-		local moteRate = look.motes * tier.motes * ground * (1 - math.min(1, rain + weights.Storm))
+		local moteRate = look.motes
+			* math.min(tier.motes, EffectBudget.pick(EffectBudget.MOTES, particleScale))
+			* ground
+			* (1 - math.min(1, rain + weights.Storm))
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
 
