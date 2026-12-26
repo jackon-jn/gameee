@@ -99,6 +99,25 @@ return function()
 		assert(colour == blue, "a lantern town keeps its own dusk and rain")
 		assert(exposure == LightingPresetConfig.NIGHT_EXPOSURE, "and its own exposure")
 	end
+	-- the same storm in a lantern town: it used to drop the town's night for the lighter open land
+	local calm, lamps = LightingPresetConfig.townCalm, LightingPresetConfig.CAPITAL.night :: { [string]: any }
+	assert(calm(0, 1, 0) == 0 and calm(1, 0, 1) == 0 and calm(1, 0, 0) == 1, "a day storm and fog look as outside")
+	local rainColour, rainExposure = floorFor(0, 1, calm(1, 0, 0), 0)
+	stormColour, stormExposure = floorFor(0, 1, calm(1, 1, 0), 1)
+	assert(
+		stormColour.G <= rainColour.G and stormExposure <= rainExposure,
+		"a town's stormy night gets no more light than its rainy one"
+	)
+	for key, value in LightingPresetConfig.STORM_TOWN_NIGHT :: { [string]: any } do
+		local storm, rain = value, lamps[key]
+		if type(value) ~= "number" then
+			storm, rain = value.R + value.G + value.B, rain.R + rain.G + rain.B
+		end
+		assert(
+			storm < rain and storm > 0.8 * rain,
+			key .. ": a stormy town night is a step darker than rain, never black"
+		)
+	end
 	local zones = {}
 	for _, zone in WorldLayout.ZONES do
 		zones[zone.id] = true

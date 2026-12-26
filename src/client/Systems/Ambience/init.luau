@@ -648,10 +648,13 @@ function Ambience.start()
 		local inTown = if zone and LightingPresetConfig.LANTERN_TOWNS[zone.id] and not onStage then 1 else 0
 		capitalWeight += math.clamp(inCapital - capitalWeight, -zoneStep, zoneStep)
 		townWeight += math.clamp(inTown - townWeight, -zoneStep, zoneStep)
-		-- a storm, fog and starfall look the same in town as outside
-		local calm = math.max(0, 1 - weights.Storm - weights.Fog - weights.Snow - weights.Starfall)
+		local calm = LightingPresetConfig.townCalm(
+			Moods.nightAt(clockTime),
+			weights.Storm,
+			weights.Fog + weights.Snow + weights.Starfall
+		)
 		if townWeight > 0.001 then -- the capital is a lantern town too
-			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, rain * (1 - snow))
+			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, rain * (1 - snow), weights.Storm)
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]

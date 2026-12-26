@@ -100,6 +100,23 @@ LightingPresetConfig.CAPITAL = {
 	},
 }
 
+-- A thunderstorm over a lantern town at night, on top of CAPITAL.night: a step darker sky, haze and light. The lamps, the
+-- ambient floor and the exposure stay the rainy night's, so the street stays readable between the bolts.
+LightingPresetConfig.STORM_TOWN_NIGHT = {
+	brightness = 0.75,
+	cloudColor = Color3.fromRGB(48, 57, 82),
+	atmoColor = Color3.fromRGB(49, 59, 88),
+	decay = Color3.fromRGB(35, 44, 71),
+	tint = Color3.fromRGB(205, 213, 234),
+}
+
+-- How much of a town's own look the weather leaves. Fog, snow and starfall (`other`) and a storm by day look the same in
+-- town as outside. At night (`night`, 0..1) a storm keeps the town's look: the open land's lifted wet night is lighter
+-- than the lantern night, so a storm that dropped the town's look came out lighter than its rain.
+function LightingPresetConfig.townCalm(night: number, storm: number, other: number): number
+	return math.max(0, 1 - storm * (1 - night) - other)
+end
+
 -- Eclipse (client look only; Ambience eases to it while workspace attribute `Eclipse` is up): a deep red sky, a black sun
 -- ringed in thin red, orange-red light on the ground. Measured from the reference clip: sky about (82, 0, 3), grass in the
 -- light about (120, 44, 9). Values are final (the base grade is not added on top), and weather cannot grey it out.
