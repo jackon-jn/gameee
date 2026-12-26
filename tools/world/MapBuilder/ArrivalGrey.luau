@@ -22,7 +22,7 @@ local IRON: Finish = { look = "Iron", tones = { C(84, 82, 84) } }
 local BRONZE: Finish = { look = "Iron", tones = { C(255, 190, 112) } }
 local DIAL: Finish = { look = "CreamPlaster", tones = { C(255, 252, 242) } }
 local DARK: Finish = { look = "NightStone", tones = { C(46, 40, 44) } }
-local IVY: Finish = { look = "Moss", tones = { C(88, 114, 58), C(74, 100, 52), C(100, 124, 62) } }
+local IVY: Finish = { look = "Moss", tones = { C(98, 130, 56), C(88, 118, 52), C(110, 142, 62) } }
 local CRIMSON: Finish = { look = "Cloth", tones = { C(150, 40, 46) } }
 local IVORY: Finish = { look = "Cloth", tones = { C(234, 224, 198) } }
 
@@ -246,8 +246,12 @@ return function(Kit: any): string
 		local rng = Random.new(math.floor(at.Z))
 		for i = 0, 17 do
 			local up = i / 17
-			local spot = V3(-4.7 - rng:NextNumber(0, 0.6), 3 + 42 * up, -13.5 + rng:NextNumber(-4, 4) * (1 - up * 0.7))
-			round("Ivy", 0.8, rng:NextNumber(4, 6.5) * (1 - up * 0.45), CFrame.new(at + spot), IVY)
+			-- left and right in turn: one column of discs reads as a chain of beads
+			local side = (if i % 2 == 0 then 2 else -2) * (1 - up * 0.5)
+			local z = -13.5 + rng:NextNumber(-4, 4) * (1 - up * 0.7) + side
+			local spot = V3(-4.7 - rng:NextNumber(0, 0.6), 3 + 42 * up, z)
+			local leaf = round("Ivy", 0.8, rng:NextNumber(5.4, 8.8) * (1 - up * 0.45), CFrame.new(at + spot), IVY)
+			leaf.Material = Enum.Material.Grass -- LeafyGrass reads black on a shaded wall
 		end
 	end
 	function FACES.B(at: Vector3)
