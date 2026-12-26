@@ -8,11 +8,17 @@ VisualDirection.ENV_SPECULAR = 1 -- Lighting.EnvironmentSpecularScale: wet stone
 VisualDirection.AMBIENT_SCALE = 1 -- palette Ambient / OutdoorAmbient scale (0.7 left golden-hour shade near black)
 VisualDirection.SHADOW_SOFTNESS = 0.4 -- Lighting.ShadowSoftness: soft low-sun shadows on the meadow
 VisualDirection.GRASS = Color3.fromRGB(128, 158, 70) -- terrain grass; the place's own paint glows neon
+-- The eclipse: far towers sink toward (30, 10, 16) and grass in the red light reads toward (120, 44, 9) on screen. These
+-- are the haze and paint that aim there, not the screen colours themselves.
+VisualDirection.ECLIPSE_HAZE = Color3.fromRGB(48, 8, 12) -- Atmosphere.Color
+VisualDirection.ECLIPSE_DECAY = Color3.fromRGB(40, 4, 8) -- Atmosphere.Decay
+VisualDirection.ECLIPSE_GRASS = Color3.fromRGB(164, 112, 42) -- terrain grass while the eclipse is up
 VisualDirection.HAZE_START = 180 -- Atmosphere.StartDistance: the haze begins past this many studs, so near grass stays vivid
 VisualDirection.BLOOM = { intensity = 0.35, size = 32, threshold = 1.6 } -- soft dreamy glow on sun-lit clouds and flames
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
 VisualDirection.GRADE_CONTRAST = 0.05 -- added to the palette contrast (0.18 crushed low-sun shadows to black)
 VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(52, 60, 66) -- Ambient / OutdoorAmbient never go below this: teal-slate, readable shade
+VisualDirection.WET_NIGHT_FLOOR = Color3.fromRGB(90, 100, 118) -- the floor on a night of rain, storm or fog (phones went black)
 VisualDirection.WIND = Vector3.new(9, 0, 5) -- workspace.GlobalWind: terrain grass, clouds and wind-drag particles sway with it
 VisualDirection.CULL_DISTANCE = 350 -- studs from the camera: god-rays and valley mist beyond this are switched off
 
