@@ -90,7 +90,7 @@ What the work showed, for the next cut:
 
 ## Culling
 
-God-rays and valley mist are switched on only within 350 studs (`CULL_DISTANCE`) of the camera, checked twice a second by client `Rays`. Beyond that they cost nothing. The nearest god-rays come first while the beam budget lasts (`EffectBudget.godRays`), and a phone runs only the nearest box of mist and the nearest few emitters of the world's fires (`EffectBudget.fires`).
+God-rays and valley mist are switched on only within 350 studs (`CULL_DISTANCE`) of the camera, checked twice a second by client `Rays`. Beyond that they cost nothing. The nearest god-rays come first while the beam budget lasts (`EffectBudget.godRays`), and a phone runs only the nearest box of mist. Of the fires, sparks, lifts and updrafts it runs only the nearest few emitters (`EffectBudget.fires`), but only of those it finds by a tag: `StandingFx`, which the builders set, or one of the older fire tags. In a place whose fires were built before the builders set it, the untagged ones (the Ashford forge, the arrival gate, the pocket halls) run in full on a phone until one tagging pass has run there. Waterfalls, the lighthouses' wind rings and the World Tree's motes carry no such tag and always run in full.
 
 ## Quality tiers
 

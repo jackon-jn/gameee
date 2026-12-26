@@ -286,6 +286,7 @@ local function decorateUpdraft(part: Instance)
 	wisps.LightEmission = 0.6
 	wisps.Squash = NumberSequence.new(2) -- stretched along the motion, so they read as streaks
 	wisps.Parent = part
+	part:AddTag("StandingFx") -- Rays thins it out on a phone
 end
 
 local updrafts: { [Instance]: true } = {} -- kept from the tag signals, so no GetTagged call per frame
