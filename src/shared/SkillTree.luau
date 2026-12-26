@@ -91,7 +91,7 @@ add(
 	"dodge",
 	1,
 	"Slipstream",
-	`A blow that lands in your dash hurts {percent(P.dodge_1.share)} less, once in {P.dodge_1.every} s.`
+	`A blow that lands in your dash is dodged: it hurts {percent(P.dodge_1.share)} less, once in {P.dodge_1.every} s.`
 )
 add("dodge", 2, "Long Step", `A dash counts as a dodge for {P.dodge_2.window} s longer.`, true)
 add("dodge", 3, "Light Feet", `A dodged blow gives back {P.dodge_3.stamina} stamina.`)
@@ -111,7 +111,7 @@ add(
 	"ailment",
 	4,
 	"Spread",
-	`A foe that dies with your ailment passes a layer on, to a foe within {P.ailment_4.range} studs.`
+	`A foe you fell passes {P.ailment_4.layers} layer of its ailment on, to a foe within {P.ailment_4.range} studs.`
 )
 add(
 	"ailment",
@@ -127,7 +127,12 @@ add(
 )
 
 add("mana", 1, "Echo", `A skill that hits gives back {P.mana_1.mana} mana, once in {P.mana_1.every} s.`)
-add("mana", 2, "Blade and Book", `Every {P.mana_2.hits}rd weapon hit gives back {P.mana_2.mana} mana.`)
+add(
+	"mana",
+	2,
+	"Blade and Book",
+	`Every {P.mana_2.hits}rd weapon hit gives back {P.mana_2.mana} mana, once in {P.mana_2.every} s.`
+)
 add("mana", 3, "Bright Ink", `Your skills deal {percent(P.mana_3.share)} more.`, true)
 add("mana", 4, "Last Page", `Below {P.mana_4.below} mana, Echo gives {P.mana_4.times} times as much.`)
 add(
