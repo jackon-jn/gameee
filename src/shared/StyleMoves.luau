@@ -151,7 +151,7 @@ for id, style in WeaponStyles.DATA do
 		end
 		-- the last hit stops the time once, on its last blow
 		local stop = if last or clip.slam then 0.08 + 0.015 * band else (0.03 + 0.01 * band) / blows
-		hitstop[step] = math.min(stop, 0.15)
+		hitstop[step] = math.min(stop, 0.07)
 		shake[step] = if last then 0.2 + 0.05 * style.tier elseif clip.slam then 0.2 else 0
 	end
 	local final = combo[count]

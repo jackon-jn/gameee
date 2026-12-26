@@ -181,6 +181,16 @@ local function flourish(fx: Paint.Fx, look: string)
 		local gap = if camera then (camera.CFrame.Position - fx.at).Magnitude else 0
 		local size = math.clamp(3 + damage * 0.12, 3.5, 9) * math.clamp(gap / 28, 1, 1.8)
 		local common = { at = fx.at, face = true, from = 0.35, fadeIn = 0.03, turn = math.random(0, 359) }
+		-- a dark rim behind and a white core in front for the first frames, so the star reads on any ground
+		local eye = if camera then (camera.CFrame.Position - fx.at).Unit else Vector3.zAxis
+		local rim: any = table.clone(common)
+		rim.size, rim.time, rim.fadeOut, rim.color = size * 1.15, 0.24, 0.14, Color3.fromRGB(40, 28, 60)
+		rim.glow, rim.offset = 1, eye * -0.1
+		fx:flat("impactBurst", rim)
+		local core: any = table.clone(common)
+		core.size, core.time, core.fadeIn, core.fadeOut = size, 0.05, 0.01, 0.01
+		core.color, core.glow, core.offset = Color3.fromRGB(255, 250, 235), 1, eye * 0.1
+		fx:flat("impactBurst", core)
 		local burst: any = table.clone(common)
 		burst.size, burst.time, burst.fadeOut, burst.color = size, 0.24, 0.14, fx.c.main
 		fx:flat("impactBurst", burst)
@@ -188,7 +198,9 @@ local function flourish(fx: Paint.Fx, look: string)
 			local ring: any = table.clone(common)
 			ring.size, ring.time, ring.fadeOut, ring.color = size * 1.35, 0.32, 0.22, fx.c.accent
 			fx:flat("ringBroken", ring)
-			fx:puff("streak", { at = fx.at, amount = 6, dir = fx.dir, color = fx.c.accent })
+			-- a touch screen draws half of what is asked (fx.scale): 8 gives its 4
+			local streaks = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then 8 else 6
+			fx:puff("streak", { at = fx.at, amount = streaks, dir = fx.dir, color = fx.c.accent })
 		end
 	end
 end
