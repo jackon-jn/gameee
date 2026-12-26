@@ -15,6 +15,7 @@ local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local Harm = require(script.Parent.Parent.Combat.Harm)
+local JustDodge = require(script.Parent.Parent.JustDodge)
 local Limbs = require(script.Parent.Parent.Limbs)
 local PartBreaks = require(script.Parent.Parent.PartBreaks)
 local BossModel = require(script.Parent.Parent.RoamingMiniBoss.BossModel)
@@ -141,6 +142,10 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 	ring.Transparency = 0.55
 	ring.Parent = model
 	BossModel.setTransparency(model, 0.35)
+	local function inside(p: Vector3): boolean
+		return Bosses.inRing(origin, p, spec.swipeRadius, spec.height)
+	end
+	local judgeDodges = JustDodge.watch(spec.swipeWindup, inside)
 	task.wait(spec.swipeWindup)
 	ring:Destroy()
 	if model.Parent then
@@ -152,13 +157,14 @@ local function swipe(spec: Bosses.Mini, model: Model, humanoid: Humanoid, origin
 		for _, player in Players:GetPlayers() do
 			local theirs = Boss.target(player)
 			local victim = player.Character
-			if theirs and victim and Bosses.inRing(origin, theirs.Position, spec.swipeRadius, spec.height) then
+			if theirs and victim and inside(theirs.Position) then
 				local dealt = Harm.deal(model, victim, damage, "weapon")
 				if dealt > 0 then
 					Limbs.hit(player, dealt, "Swipe", origin)
 				end
 			end
 		end
+		judgeDodges()
 	end
 	done()
 end

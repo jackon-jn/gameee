@@ -101,6 +101,7 @@ function load(file: string): any
 			Vector2 = roblox.Vector2,
 			Color3 = roblox.Color3,
 			CFrame = roblox.CFrame,
+			readFile = fs.readFile, -- for specs that check a doc against the data (nil in Studio)
 		}
 		cache[file] = luau.load(assert(sources[file], `no source: {file}`), { debugName = file, environment = env })()
 	end

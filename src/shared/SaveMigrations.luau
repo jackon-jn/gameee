@@ -6,6 +6,7 @@
 -- N + 1) and add its case to SaveMigrations.spec. A step must tolerate missing or malformed keys.
 local Bloodlines = require(script.Parent.Bloodlines)
 local Looks = require(script.Parent.Looks)
+local SkillTree = require(script.Parent.SkillTree)
 
 local SaveMigrations = {}
 
@@ -134,6 +135,11 @@ local STEPS: { Step } = {
 	-- QualityPhone, Reputation score, bounty and debt, the Journal's hunt, the narrator's told lines). An older server
 	-- would drop a locked item and let a Wanted player trade without paying the debt: it must refuse the save instead.
 	function() end,
+
+	-- 6 -> 7: the skill tree arrives. Every older save starts with an empty one; a key that is there already is made whole.
+	function(data)
+		data.SkillTree = SkillTree.clean(data.SkillTree)
+	end,
 }
 
 SaveMigrations.VERSION = #STEPS + 1
