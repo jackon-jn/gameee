@@ -32,8 +32,13 @@ P.WADI = {
 -- The oasis: a basin sunk one step into the top terrace, with a pool.
 P.OASIS = V2(2900, 0)
 P.BASIN_R, P.BASIN_Y = 150, 104
-P.POOL_R, P.POOL_DEPTH = 52, 7
+P.POOL_DEPTH = 7
 P.POOL_Y = P.BASIN_Y - 1
+-- The pool is longer than wide: half sizes along POOL_AXIS and across it, before the noise on its edge.
+P.POOL_LONG, P.POOL_SHORT = 60, 40
+P.POOL_AXIS = V2(-0.26, 0.97)
+-- The palms round it: x and z from the pool's middle, and height.
+P.PALMS = { { -58, 24, 34 }, { -66, 6, 26 }, { -48, 44, 21 }, { 30, 62, 30 }, { 46, 56, 18 }, { 18, -74, 27 } }
 
 -- A flat-topped rock north of the oasis that carries the needle, seen from Ashford.
 P.MESA = V2(2720, -320)
@@ -55,6 +60,9 @@ P.ROCKS = {
 	{ at = V2(2430, 560), r = 70, y = 138, top = "herb" },
 	{ at = V2(2950, 700), r = 26, y = 158, top = "herb" },
 	{ at = V2(3300, 900), r = 110, y = 120, top = "chest" },
+	-- two unlike buttes at the mouth of the river bed, beside the line of sight from Ashford to the needle
+	{ at = V2(2190, 290), r = 26, y = 170, top = "herb" },
+	{ at = V2(2210, 505), r = 46, y = 140, top = "ore" }, -- the plateau has faded at z 540
 }
 -- The way down: a ramp WAY_HALF studs to each side, cut from the middle of the rock toward WAY_TO, falling WAY_SLOPE.
 P.WAY_TO = V2(2700, 0)
@@ -139,6 +147,14 @@ function P.onShore(x: number, z: number): boolean
 	return x >= 3450 and x < 3900 and P.weight(3250, z) > 0.5
 end
 
+-- How far out in the pool (x, z) is: under 1 is water, 0 its middle.
+function P.pool(x: number, z: number): number
+	local dx, dz = x - P.OASIS.X, z - P.OASIS.Y
+	local u = dx * P.POOL_AXIS.X + dz * P.POOL_AXIS.Y
+	local v = dx * P.POOL_AXIS.Y - dz * P.POOL_AXIS.X
+	return math.sqrt((u / P.POOL_LONG) ^ 2 + (v / P.POOL_SHORT) ^ 2) * (1 + 0.3 * math.noise(x / 34, z / 34, 1.9))
+end
+
 -- The ground at (x, z) given the old ground `base`: the new height, the pool's water level (nil when dry) and whether
 -- the plateau's own materials apply.
 function P.apply(x: number, z: number, base: number): (number, number?, boolean)
@@ -178,17 +194,19 @@ function P.apply(x: number, z: number, base: number): (number, number?, boolean)
 
 	local water: number? = nil
 	local d = math.sqrt((x - P.OASIS.X) ^ 2 + (z - P.OASIS.Y) ^ 2)
-	if d < P.BASIN_R + 40 then
-		h = lerp(h, P.BASIN_Y, 1 - smooth(P.BASIN_R, P.BASIN_R + 40, d))
-		if d < P.POOL_R then
-			h = P.BASIN_Y - P.POOL_DEPTH * (1 - (d / P.POOL_R) ^ 2)
+	local basin = P.BASIN_R * (1 + 0.3 * math.noise(x / 85, z / 85, 3.3))
+	local pool = P.pool(x, z)
+	if d < basin + 40 then
+		h = lerp(h, P.BASIN_Y, 1 - smooth(basin, basin + 40, d))
+		if pool < 1 then
+			h = P.BASIN_Y - P.POOL_DEPTH * (1 - pool ^ 2)
 			water = P.POOL_Y
 		end
 	end
 
 	local far, floorY = wadi(x, z)
 	local bank = math.max(8, math.abs(h - floorY) * 0.6)
-	if far < P.WADI_HALF + bank and d > P.POOL_R then
+	if far < P.WADI_HALF + bank and pool >= 1 then
 		h = lerp(floorY, h, smooth(P.WADI_HALF, P.WADI_HALF + bank, far))
 	end
 
@@ -206,8 +224,9 @@ P.CHESTS = {
 P.HERBS = {
 	{ at = V2(1950, 525), radius = 8, count = 2 }, -- road
 	{ at = V2(2561, 194), radius = 8, count = 2 }, -- road
+	{ at = V2(2500, 330), radius = 8, count = 2 }, -- between the arch and the oasis
 	{ at = V2(2500, -640), radius = 60, count = 4 }, -- the salt pan
-	{ at = V2(2930, 75), radius = 40, count = 3 }, -- the oasis bank
+	{ at = V2(2945, 85), radius = 32, count = 3 }, -- the oasis bank
 	{ at = V2(3170, 900), radius = 50, count = 4 }, -- the far south-east
 }
 P.ORE = {

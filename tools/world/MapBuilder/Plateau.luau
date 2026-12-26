@@ -164,7 +164,7 @@ return function(Kit: any): string
 	end
 	-- studs of drift: 4 right under a wall, 2 a step further out, none on the river bed or by the pool
 	local function drift(x: number, z: number, h: number): number
-		if P.onBed(x, z) or (Vector2.new(x, z) - P.OASIS).Magnitude < P.POOL_R + 20 then
+		if P.onBed(x, z) or P.pool(x, z) < 1.4 then
 			return 0
 		end
 		for _, band in { { 8, 4 }, { 16, 2 } } do
@@ -291,6 +291,7 @@ return function(Kit: any): string
 	fin(2256, 214, 76)
 	fin(2783, 343, 84)
 	fin(2668, 280, 52)
+	fin(2748, 466, 46) -- stands up out of the bare sand above the south pass
 	-- one leg still stands, the span lies from its top to the ground
 	local foot = Vector2.new(2338, 300)
 	slot("SandstoneFallenArch", foot.X, foot.Y, toOasis(foot.X, foot.Y))
@@ -298,6 +299,22 @@ return function(Kit: any): string
 	local upper = leg.Position + Vector3.new(0, 22, 0)
 	local lower = Vector3.new(foot.X + 46, ground(foot.X + 46, foot.Y + 30) + 2, foot.Y + 30)
 	box("FallenSpan", Vector3.new(11, 10, (upper - lower).Magnitude), CFrame.lookAt((upper + lower) / 2, upper))
+
+	-- between the arch and the oasis: a cairn on the way to the south pass and boulders beside the river bed
+	local cairn = Instance.new("Model")
+	cairn.Name, cairn.Parent = "Cairn", small
+	holder = cairn
+	local top = ground(2630, 420) - 0.5
+	for i, size in
+		{ Vector3.new(6, 2.6, 5), Vector3.new(4.4, 2.2, 4), Vector3.new(3, 2, 3.2), Vector3.new(1.8, 2.4, 1.6) }
+	do
+		box("CairnStone", size, CFrame.new(2630, top + size.Y / 2, 420) * CFrame.Angles(0, i * 0.8, 0.05 * (i % 2)))
+		top += size.Y
+	end
+	holder = area
+	stand("Boulder", 2590, 224, Vector3.new(15, 13, 12), 0.5, 0.2)
+	stand("Boulder", 2603, 232, Vector3.new(9, 8, 10), -0.4, -0.15)
+	stand("Boulder", 2578, 236, Vector3.new(6, 5, 6), 1.1)
 
 	-- a bare tree on the bank, seen from the arch and from the oasis
 	local t = at.DeadTree
@@ -318,7 +335,7 @@ return function(Kit: any): string
 		Color3.fromRGB(90, 90, 100)
 	)
 	-- palms (trunk and crown) in two clumps and a single one, unlike heights
-	for i, spot in { { -58, 24, 34 }, { -66, 6, 26 }, { -48, 44, 21 }, { 30, 62, 30 }, { 46, 56, 18 }, { 18, -68, 27 } } do
+	for i, spot in P.PALMS do
 		local x, z = o.X + spot[1], o.Y + spot[2]
 		slot("DatePalm", x, z, i, plants)
 		local trunk = stand("PalmTrunk", x, z, Vector3.new(2.2, spot[3], 2.2), i, 0.08 * (i % 3 - 1))
@@ -354,7 +371,8 @@ return function(Kit: any): string
 	local salt = at.SaltPan
 	stand("SaltPan", salt.X, salt.Y, Vector3.new(64, 3, 46), 0.5).Color = Color3.fromRGB(235, 232, 225)
 	local east = at.EastLookout
-	stand("LookoutStone", east.X, east.Y, Vector3.new(5, 24, 5), 0.3, 0.12)
+	-- aside, so the view east over the sea stays open
+	stand("LookoutStone", east.X + 6, east.Y + 22, Vector3.new(5, 24, 5), 0.3, 0.12)
 	-- working chests (SeaTreasure) and the page on the cistern (Readables)
 	for _, chest in P.CHESTS do
 		local model = Instance.new("Model")

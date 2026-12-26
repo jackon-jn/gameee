@@ -38,6 +38,46 @@ return function()
 	local height0, water = Plateau.apply(Plateau.OASIS.X, Plateau.OASIS.Y, 300)
 	assert(water and water > height0, "the oasis holds water")
 
+	-- the pool: water lies over its floor, it is longer than wide and no circle, and nothing that grows stands in it
+	local function reach(angle: number): number
+		local d = 0
+		while
+			d < 120
+			and Plateau.pool(Plateau.OASIS.X + math.cos(angle) * d, Plateau.OASIS.Y + math.sin(angle) * d) < 1
+		do
+			d += 1
+		end
+		return d
+	end
+	local long = math.atan2(Plateau.POOL_AXIS.Y, Plateau.POOL_AXIS.X)
+	assert(
+		reach(long) + reach(long + math.pi) > 1.2 * (reach(long + math.pi / 2) + reach(long - math.pi / 2)),
+		"long pool"
+	)
+	for x = -90, 90, 6 do
+		for z = -90, 90, 6 do
+			local h, level = Plateau.apply(Plateau.OASIS.X + x, Plateau.OASIS.Y + z, 300)
+			assert(not level or level >= h - 1.01, `water over ground at {x}, {z}`)
+		end
+	end
+	for i, palm in Plateau.PALMS do
+		assert(Plateau.pool(Plateau.OASIS.X + palm[1], Plateau.OASIS.Y + palm[2]) > 1.05, `palm {i} is dry`)
+		assert(palm[3] <= 34, `palm {i} height`)
+	end
+	for i, herb in Plateau.HERBS do
+		for k = 0, 15 do
+			local at = herb.at + Vector2.new(math.cos(k * math.pi / 8), math.sin(k * math.pi / 8)) * herb.radius
+			assert(Plateau.pool(at.X, at.Y) > 1, `herb spot {i} is dry`)
+		end
+	end
+
+	-- the needle's top is seen from Ashford past the rocks at the mouth
+	local ashford, needle = Plateau.ROAD_FROM, Plateau.MESA
+	for s = 0.05, 0.8, 0.005 do
+		local at = ashford:Lerp(needle, s)
+		assert(height(at.X, at.Y) < 77 + (Plateau.MESA_Y - 77) * s, `the needle is hidden at {at.X}, {at.Y}`)
+	end
+
 	-- outside its box the old ground comes back untouched
 	for x = -4000, 4000, 250 do
 		for z = -4000, 4000, 250 do
