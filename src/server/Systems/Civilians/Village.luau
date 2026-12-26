@@ -207,7 +207,18 @@ local function inTalk(v: Villager, walkers: { [Player]: Body.Walker }, now: numb
 	return w ~= nil and now < v.talkEnds and (Body.at(v.body, now) - w.feet).Magnitude <= Config.SERVER_RANGE
 end
 
-local function bossNear(centre: Vector2): boolean
+-- The clock hour (nil before the world clock starts), whether it rains or snows, and whether everyone belongs indoors.
+function Village.sky(): (number?, boolean, boolean)
+	local start = workspace:GetAttribute("CycleStart")
+	local weather = tostring(workspace:GetAttribute("Weather"))
+	local hour: number? = nil
+	if type(start) == "number" then
+		hour = (WorldClock.phaseAt(workspace:GetServerTimeNow() - start))
+	end
+	return hour, Config.WET[weather] == true, Config.FOUL[weather] == true or workspace:GetAttribute("Eclipse") == 1
+end
+
+function Village.bossNear(centre: Vector2): boolean
 	for _, model in CollectionService:GetTagged("Enemy") do
 		if model:IsA("Model") and (model:GetAttribute("BossId") ~= nil or model:HasTag("MiniBoss")) then
 			local at = model:GetPivot().Position
@@ -220,14 +231,10 @@ local function bossNear(centre: Vector2): boolean
 end
 
 function Village.step(walkers: { [Player]: Body.Walker }, now: number)
-	local start = workspace:GetAttribute("CycleStart")
-	if type(start) ~= "number" then
+	local hour, wet, foul = Village.sky()
+	if hour == nil then
 		return
 	end
-	local hour = WorldClock.phaseAt(now - start)
-	local weather = workspace:GetAttribute("Weather")
-	local wet = Config.WET[tostring(weather)] == true
-	local foul = Config.FOUL[tostring(weather)] == true or workspace:GetAttribute("Eclipse") == 1
 	searched = false
 	for _, home in villages do
 		local live = false
@@ -242,7 +249,7 @@ function Village.step(walkers: { [Player]: Body.Walker }, now: number)
 		if not live then
 			continue
 		end
-		local danger = foul or bossNear(home.village.centre)
+		local danger = foul or Village.bossNear(home.village.centre)
 		for _, v in home.people do
 			if now >= v.holdUntil and (danger or not inTalk(v, walkers, now)) then
 				v.talker = nil
