@@ -1,6 +1,8 @@
 --!strict
 -- Headless spec for AudioMix (`lune run test`).
 local AudioMix = require(script.Parent.AudioMix)
+local Kingdoms = require(script.Parent.Kingdoms)
+local WorldLayout = require(script.Parent.WorldLayout)
 
 return function()
 	for name, gain in AudioMix.BUSES do
@@ -67,14 +69,14 @@ return function()
 		assert(gap >= 0, `music {name} gap`)
 		assert(AudioMix.CUES[name].bus == "Music", `music {name} is on the Music bus`)
 	end
-	local function music(over: { [string]: boolean }): string?
+	local function music(over: { [string]: any }): string?
 		local state: any = {
 			boss = false,
 			tavern = false,
 			underground = false,
 			eclipse = false,
 			arriving = false,
-			noctis = false,
+			region = AudioMix.REGIONS.Wilds,
 			capital = false,
 			night = false,
 		}
@@ -88,7 +90,9 @@ return function()
 	assert(music({ capital = true }) == "MusicDay", "capital by day")
 	assert(music({ capital = true, night = true }) == "MusicNight", "capital by night")
 	assert(music({ arriving = true, night = true }) == "MusicDay", "first arrival hears the day theme")
-	assert(music({ noctis = true }) == "MusicNoctis", "Noctis")
+	assert(music({ region = AudioMix.REGIONS.Noctis }) == "MusicNoctis", "Noctis")
+	assert(music({ region = AudioMix.REGIONS.Millbrook }) == "MusicMillbrook", "a village has its own theme")
+	assert(music({ region = AudioMix.REGIONS.Catacombs }) == nil, "a silent place")
 	assert(music({ eclipse = true, capital = true }) == "MusicEclipse", "eclipse over region")
 	assert(music({ boss = true, eclipse = true, tavern = true }) == "MusicBoss", "boss over everything")
 	assert(music({ tavern = true, capital = true }) == nil, "the tavern band is the music")
@@ -114,4 +118,94 @@ return function()
 	assert(AudioMix.spaceName(false, true, true) == "Cave", "cave over plaza")
 	assert(AudioMix.spaceName(false, false, true) == "Plaza", "plaza")
 	assert(AudioMix.spaceName(false, false, false) == "Open", "open by default")
+
+	-- every zone has a bed, every village and kingdom a track of its own
+	local function resolve(id: string, x: number, z: number): AudioMix.Region
+		local at = Vector3.new(x, 50, z)
+		return AudioMix.REGIONS[AudioMix.regionKey(id, Kingdoms.realmAt(WorldLayout.ZONES, at), at)]
+	end
+	for _, zone in WorldLayout.ZONES do
+		local centre = (zone.min + zone.max) / 2
+		assert(#resolve(zone.id, centre.X, centre.Z).beds > 0, `zone {zone.id} has a bed`)
+	end
+	assert(AudioMix.regionKey("NewZone", "RealmSylvana", Vector3.zero) == "RealmSylvana", "unknown: the kingdom's")
+	assert(AudioMix.regionKey("NewZone", nil, Vector3.zero) == "Wilds", "unknown in the wild")
+	assert(AudioMix.regionKey(nil, nil, Vector3.new(3800, 990, -801)) == "SkyIsle", "the sky isle")
+	local themes: { [string]: boolean } = {}
+	for _, id in { "Millbrook", "Riverbend", "Pinehollow", "Ashford" } do
+		local region = AudioMix.REGIONS[id]
+		assert(region.kind == "village", `{id} is a village`)
+		local theme = assert(region.music, `{id} has a track`)
+		assert(not themes[theme], `{id} shares a track`)
+		themes[theme] = true
+	end
+	for id in Kingdoms.BY_ID do
+		assert(AudioMix.REGIONS[id].music, `kingdom {id} has a track`)
+	end
+	for key, region in AudioMix.REGIONS do
+		if region.music then
+			assert(AudioMix.MUSIC[region.music] ~= nil, `{key} music is a track`)
+		end
+		for _, layer in region.beds do
+			assert(AudioMix.IDS[layer.sound], `{key} bed {layer.sound} has an id`)
+			assert(layer.volume > 0 and layer.volume <= 1, `{key} bed volume`)
+		end
+		for _, name in region.shots or ({} :: { string }) do
+			assert(AudioMix.CUES[name], `{key} one-shot {name} has a cue`)
+		end
+	end
+	for name in AudioMix.MUSIC do
+		assert(AudioMix.CUES[name].bus == "Music", `{name} is on the Music bus`)
+	end
+
+	-- every id has its row in the credits (the headless runner can read the file; Studio skips this)
+	local readFile = (getfenv() :: any).readFile
+	if readFile then
+		local credits = readFile("docs/CREDITS.md")
+		for name, id in AudioMix.IDS do
+			local number = string.match(id, "%d+")
+			assert(not number or string.find(credits, `| {number} |`, 1, true), `{name} {id} has no CREDITS row`)
+		end
+	end
+
+	-- the boss: silence, its theme, silence, the region's theme again
+	local dir = AudioMix.newDirector()
+	local function step(now: number, boss: boolean, shot: boolean): string?
+		return AudioMix.direct(dir, now, "MusicForest", nil, boss, shot)
+	end
+	assert(step(0, false, false) == "MusicForest", "exploring")
+	assert(step(10, true, false) == nil and dir.phase == "hush" and dir.fadeOut == 0.5, "silence first")
+	assert(step(11, true, false) == nil, "0.5 s fade and 0.6 s quiet")
+	assert(step(11.2, true, false) == "MusicBoss" and dir.fadeIn == 0.5, "then the theme")
+	assert(step(20, false, false) == nil and (dir.phase :: string) == "after", "fight over")
+	assert(step(22.9, false, false) == nil, "quiet after")
+	assert(step(23, false, false) == "MusicForest" and dir.fadeIn == 6, "the region returns")
+	assert(step(30, true, true) == nil, "a shot")
+	assert(step(31.5, true, true) == nil, "quiet while it runs")
+	assert(step(32.3, true, true) == "MusicBoss", "at most 1.7 s")
+	dir = AudioMix.newDirector()
+	step(0, true, true)
+	assert(step(1.2, true, false) == "MusicBoss", "the shot ended")
+	dir = AudioMix.newDirector()
+	step(0, true, false)
+	assert(step(0.3, false, false) == "MusicForest", "left before the theme began")
+
+	-- places: a special one waits for its card, a village does not, a border stepped back over waits for nothing
+	dir = AudioMix.newDirector()
+	local function go(now: number, track: string?, kind: string?): string?
+		return AudioMix.direct(dir, now, track, kind, false, false)
+	end
+	assert(go(0, "MusicForest", nil) == "MusicForest", "the wild")
+	assert(go(1, "MusicMillbrook", "village") == "MusicMillbrook" and dir.fadeIn == 6 and dir.fadeOut == 6, "village")
+	assert(go(50, "MusicDay", "special") == nil and dir.fadeOut == 1, "the bed alone")
+	assert(go(59.9, "MusicDay", "special") == nil, "still the card")
+	assert(go(60, "MusicDay", "special") == "MusicDay", "its music")
+	assert(go(65, "MusicMillbrook", "village") == "MusicMillbrook", "back to the village")
+	assert(go(70, "MusicDay", "special") == "MusicDay", "back within 20 s: no wait")
+
+	-- the coast is the nearest edge, from inside or outside
+	local x, z = AudioMix.coastPoint(3000, 100, 3760)
+	assert(x == 3760 and z == 100, "east")
+	x, z = AudioMix.coastPoint(-10, -4000, 3760)
+	assert(x == -10 and z == -3760, "north, from the sea")
 end

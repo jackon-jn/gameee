@@ -2,7 +2,8 @@
 -- Looping ambience at AmbientLoop parts (docs/MVP-SPEC.md, Soundscape): water, fire, the market murmur, birds by day, the
 -- tavern band and the capital bell (Bell). Background music is Music's.
 -- The sky isles and the underworld (shared/Realms) have a bed of their own; the ground's crickets and ravens stay below the
--- clouds. Plus one non-spatial bed per kingdom (shared/Kingdoms.luau) that crossfades with the camera's realm over BED_BLEND seconds.
+-- clouds. Plus the non-spatial beds of the place the camera is in (AudioMix.REGIONS), crossfading over BED_BLEND seconds,
+-- and one source each for the nearest sea edge and waterfall, moved with the camera.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -77,7 +78,11 @@ local halfPlayers: { [string]: AudioPlayer } = {}
 local inTavern = false
 local warned: { [string]: boolean } = {}
 local folder: Folder? = nil
-local beds: { [string]: AudioPlayer } = {} -- kingdom id -> its bed, made when the realm is first entered
+type Bed = { player: AudioPlayer, layer: AudioMix.Layer }
+local beds: { [string]: { Bed } } = {} -- region key -> its players
+local regionWeights: { [string]: number } = {}
+local draconic = 0 -- share of the Draconic realm, which melts the snow wind
+local shore: { coast: BasePart?, fall: BasePart? } = {}
 local globalBeds: { [string]: AudioPlayer? } = {} -- WindLoop / NightLoop / REALM_BEDS; no entry while the sound has no asset id
 local globalBedTried: { [string]: boolean } = {}
 local bedWeights: { [string]: number } = {}
@@ -119,14 +124,77 @@ local function makeBed(name: string, asset: string?): AudioPlayer?
 	return player
 end
 
-local function bedPlayer(id: string): AudioPlayer?
-	if not beds[id] then
-		local player = makeBed(id, AudioMix.IDS[Kingdoms.BY_ID[id].bed.sound])
-		if player then
-			beds[id] = player
+-- The players of a region's beds, made when it is first entered. A muffle or a cave's echo goes between a player and
+-- the speakers.
+local function regionBeds(key: string): { Bed }
+	if beds[key] then
+		return beds[key]
+	end
+	local list = {}
+	beds[key] = list
+	for i, layer in AudioMix.REGIONS[key].beds do
+		local player = makeBed(`{key}{i}`, AudioMix.IDS[layer.sound])
+		local wire = if player then player:FindFirstChildOfClass("Wire") else nil
+		if not (player and wire) then
+			continue
+		end
+		player.PlaybackSpeed = layer.speed or 1
+		local function insert(effect: Instance)
+			local out = Instance.new("Wire")
+			out.SourceInstance, out.TargetInstance = effect, wire.TargetInstance
+			out.Parent = effect
+			wire.TargetInstance = effect
+			effect.Parent = player
+			wire = out
+		end
+		if layer.high then
+			local eq = Instance.new("AudioEqualizer")
+			eq.MidRange = NumberRange.new(400, 4000)
+			eq.HighGain = layer.high
+			insert(eq)
+		end
+		if layer.echo then
+			local reverb = Instance.new("AudioReverb")
+			reverb.DecayTime = AudioMix.SPACES.Cave.decay
+			reverb.WetLevel = AudioMix.SPACES.Cave.wet
+			insert(reverb)
+		end
+		table.insert(list, { player = player, layer = layer })
+	end
+	return list
+end
+
+-- An invisible client-side part that carries one AmbientLoop source round with the camera.
+local function shorePart(loop: string): BasePart
+	local part = Instance.new("Part")
+	part.Name = "Shore" .. loop
+	part.Anchored = true
+	part.CanCollide, part.CanQuery, part.CanTouch = false, false, false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	part:SetAttribute("Loop", loop)
+	part:SetAttribute("Range", AudioMix.SHORE.range)
+	part.Parent = workspace
+	return part
+end
+
+-- The sea source goes to the nearest point of the coast, the waterfall source to the foot of the nearest fall.
+local function moveShore(at: Vector3)
+	local x, z = AudioMix.coastPoint(at.X, at.Z, WorldLayout.PLAY_HALF + AudioMix.SHORE.inset)
+	if shore.coast then
+		shore.coast.Position = Vector3.new(x, WorldLayout.SEA_Y, z)
+	end
+	local here = Vector2.new(at.X, at.Z)
+	local nearest = WorldLayout.FALLS[1].bottom
+	for _, fall in WorldLayout.FALLS do
+		if (fall.bottom - here).Magnitude < (nearest - here).Magnitude then
+			nearest = fall.bottom
 		end
 	end
-	return beds[id]
+	if shore.fall then
+		-- shortcut: the falls table has no height, so the source keeps the camera's within the land's range
+		shore.fall.Position = Vector3.new(nearest.X, math.clamp(at.Y, -60, 400), nearest.Y)
+	end
 end
 
 -- A bed shared by the whole world (WindLoop, NightLoop) or a realm's own (REALM_BEDS). Nil while the sound has no asset id; asked once.
@@ -206,6 +274,9 @@ end
 local function updateNear()
 	local camera = workspace.CurrentCamera
 	local tavern = false
+	if camera then
+		moveShore(camera.CFrame.Position)
+	end
 	for name, list in loopEmitters do
 		local near = camera == nil
 		for i = #list, 1, -1 do
@@ -238,26 +309,38 @@ local function pick(pool: { string }): string
 	return name
 end
 
--- One task: every minGap..maxGap seconds a day or night one-shot sounds at a random point round the camera.
+-- One task: now and then a distant one-shot at a random point round the camera, from the region's own pool, else the
+-- world's day or night one (none of those in the caves or over the clouds).
 local function oneShots()
-	local o = AudioMix.ONESHOTS
+	local own = false
 	while true do
+		local o = if own then AudioMix.REGION_SHOTS else AudioMix.ONESHOTS
 		task.wait(o.minGap + math.random() * (o.maxGap - o.minGap))
 		local camera = workspace.CurrentCamera
-		local zone = if camera then ZoneDiscovery.zoneAt(WorldLayout.ZONES, camera.CFrame.Position) else nil
-		local low = camera and CloudAtmosphereConfig.groundShare(camera.CFrame.Position.Y) > 0.5
-		if camera and low and not (zone and zone.layer ~= "Overworld") then -- none in the caves or over the clouds
-			local pool = if daylight(Lighting.ClockTime) >= 0.5 then o.day else o.night
-			local angle = math.random() * math.pi * 2
-			local dist = o.minDist + math.random() * (o.maxDist - o.minDist)
-			local name = pick(pool)
-			Sounds.play(
-				name,
-				camera.CFrame.Position + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist),
-				AudioMix.CUES[name].volume * o.volume,
-				o.range
-			)
+		if not camera then
+			continue
 		end
+		local position = camera.CFrame.Position
+		local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, position)
+		local realm = Kingdoms.realmAt(WorldLayout.ZONES, position)
+		local shots = AudioMix.REGIONS[AudioMix.regionKey(if zone then zone.id else nil, realm, position)].shots
+		own = shots ~= nil
+		local low = CloudAtmosphereConfig.groundShare(position.Y) > 0.5
+		if not shots and (not low or (zone ~= nil and zone.layer ~= "Overworld")) then
+			continue
+		end
+		local world = AudioMix.ONESHOTS
+		local spot = if shots then AudioMix.REGION_SHOTS else world
+		local pool = shots or (if daylight(Lighting.ClockTime) >= 0.5 then world.day else world.night)
+		local angle = math.random() * math.pi * 2
+		local dist = spot.minDist + math.random() * (spot.maxDist - spot.minDist)
+		local name = pick(pool)
+		Sounds.play(
+			name,
+			position + Vector3.new(math.cos(angle) * dist, 0, math.sin(angle) * dist),
+			AudioMix.CUES[name].volume * spot.volume,
+			spot.range
+		)
 	end
 end
 
@@ -267,12 +350,16 @@ function Soundscape.start()
 		attach(inst)
 	end
 	CollectionService:GetInstanceAddedSignal(TAG):Connect(attach)
+	shore = { coast = shorePart("CoastLoop"), fall = shorePart("WaterfallLoop") }
+	attach(shore.coast :: BasePart)
+	attach(shore.fall :: BasePart)
 	task.spawn(Sounds.preload)
 	task.spawn(Space.start)
 	local nextNear = 0
 	while true do
 		local light = daylight(Lighting.ClockTime)
-		local gain = Sounds.ambienceGain() -- Master x duck
+		local mix = Sounds.ambienceGain() -- Master x duck
+		local gain = mix * Music.hush() -- the ambience drops again in the silence before a boss theme
 		local bedGain = gain * AudioMix.BUSES.Beds
 		if os.clock() >= nextNear then
 			nextNear = os.clock() + NEAR_SECONDS
@@ -331,26 +418,30 @@ function Soundscape.start()
 			)
 		end
 		-- wind over the snow ground (WeatherConfig: the north ridge and the east edge, high up), and Snow weather anywhere
-		local snowShare = if position
-			then WeatherConfig.snowShare(position.Y, bedWeights.RealmDraconic or 0) * outdoors
-			else 0
+		local snowShare = if position then WeatherConfig.snowShare(position.Y, draconic) * outdoors else 0
 		weatherBed("SnowWindLoop", math.max(snowShare, weather.snowWind))
 		local night = globalBed("NightLoop")
 		if night then
 			drive(night, AudioMix.CUES.NightLoop.volume * bedGain * outdoors * ground * (1 - light))
 		end
 		local open = if position then 1 - CaveLayout.gloomAt(position) else 1 -- the land above is not heard in a cave
-		for id, kingdom in Kingdoms.BY_ID do
-			local w = bedWeights[id] or 0
-			w += math.clamp((if id == realm then 1 else 0) - w, -TICK_SECONDS / BED_BLEND, TICK_SECONDS / BED_BLEND)
-			bedWeights[id] = w
-			local bed = kingdom.bed
-			local player = if w > 0.001 then bedPlayer(id) else beds[id]
-			if player then
-				drive(player, bed.volume * w * bedGain * open * (if bed.dayOnly then light else 1))
+		local blend = TICK_SECONDS / BED_BLEND
+		draconic += math.clamp((if realm == "RealmDraconic" then 1 else 0) - draconic, -blend, blend)
+		local here = if position then AudioMix.regionKey(if zone then zone.id else nil, realm, position) else nil
+		for key in AudioMix.REGIONS do
+			local w = regionWeights[key] or 0
+			w += math.clamp((if key == here then 1 else 0) - w, -blend, blend)
+			regionWeights[key] = w
+			local list: { Bed }? = if w > 0.001 then regionBeds(key) else beds[key]
+			if list then
+				for _, bed in list do
+					local layer = bed.layer
+					local share = w * (if layer.echo then 1 else open) * (if layer.dayOnly then light else 1)
+					drive(bed.player, layer.volume * share * bedGain)
+				end
 			end
 		end
-		Music.step(getFolder(), light < 0.5, inTavern, gain, TICK_SECONDS)
+		Music.step(getFolder(), light < 0.5, inTavern, mix, TICK_SECONDS)
 		Bell.step(getFolder(), gain)
 		task.wait(TICK_SECONDS)
 	end
