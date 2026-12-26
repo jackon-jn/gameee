@@ -26,7 +26,6 @@ VisualDirection.BLOOM = { intensity = 0.35, size = 32, threshold = 1.6 } -- soft
 VisualDirection.GRADE_SATURATION = -0.12 -- base ColorCorrection saturation (replaces Moods.BASE_SATURATION)
 VisualDirection.GRADE_CONTRAST = 0.05 -- added to the palette contrast (0.18 crushed low-sun shadows to black)
 VisualDirection.AMBIENT_FLOOR = Color3.fromRGB(52, 60, 66) -- Ambient / OutdoorAmbient never go below this: teal-slate, readable shade
-VisualDirection.WET_NIGHT_FLOOR = Color3.fromRGB(90, 100, 118) -- the floor on a night of rain, storm or fog (phones went black)
 VisualDirection.WIND = Vector3.new(9, 0, 5) -- workspace.GlobalWind: terrain grass, clouds and wind-drag particles sway with it
 VisualDirection.CULL_DISTANCE = 350 -- studs from the camera: god-rays and valley mist beyond this are switched off
 
