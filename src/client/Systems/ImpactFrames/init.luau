@@ -10,6 +10,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.ImpactConfig)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Combat = require(script.Parent.Combat)
 local ScreenFeel = require(script.Parent.Parent.FireballFx.Feel)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
 
@@ -27,6 +29,7 @@ local player = Players.LocalPlayer
 local pool: { Burst } = {}
 local nextBurst = 0
 local lastOn: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local parriedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -192,6 +195,10 @@ local function show(char: Model, value: any)
 		return
 	end
 	lastOn[char] = now
+	if answer.look == Config.LOOKS.Parry then
+		parriedAt[char] = now
+	end
+	Combat.freeze(char, answer.look.freeze)
 	draw(root, answer.look, answer.rings, own and ViewAngle.first())
 	if answer.flash then
 		ScreenFeel.impactFrame() -- a flash of contrast with less colour; the colour split is the ring's
@@ -219,6 +226,14 @@ function ImpactFrames.start()
 	for _, who in Players:GetPlayers() do
 		join(who)
 	end
+	-- Only a player's weapon sends Combat.Hit, so only a player who was parried freezes too, never a monster. Someone else
+	-- who hits the same body within the window is taken for the parried one: a few frames of a wrong freeze.
+	Net.onClient("Combat.Hit", function(attacker: any, target: any)
+		local parried = os.clock() - (parriedAt[target] or -math.huge) < Config.ATTACKER_WINDOW
+		if parried and typeof(attacker) == "Instance" and attacker:IsA("Model") then
+			Combat.freeze(attacker, Config.LOOKS.Parry.freeze)
+		end
+	end)
 	ContentProvider:PreloadAsync({ RING_IMAGE, STREAK_IMAGE }) -- else the first burst is over before they load
 end
 

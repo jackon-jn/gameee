@@ -40,6 +40,7 @@ return function()
 	for name, look: C.Look in C.LOOKS :: { [string]: C.Look } do
 		assert(look.sparks.touch < look.sparks.full, `{name}: phones draw fewer sparks`)
 		assert(look.sparks.full + look.afterimages <= C.STREAKS, `{name}: fits the pool`)
+		assert(look.freeze >= 0.04 and look.freeze <= 0.06, `{name}: freeze in 0.04..0.06`)
 	end
 	assert(C.LOOKS.Dodge.size < C.LOOKS.Parry.size and C.LOOKS.Parry.size <= 1, "the dodge is the smaller one")
 	assert(C.SPARK.life[1] <= C.SPARK.life[2], "life range")

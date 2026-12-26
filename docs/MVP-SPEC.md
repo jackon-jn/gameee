@@ -893,6 +893,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 ### Picture of a parry and of a last-moment dodge (client `ImpactFrames`, server `JustDodge`, numbers in `src/shared/ImpactConfig.luau`)
 
 - One picture for every weapon, seen on every player: a ring, sparks and, for one's own character, a short contrast flash. The parry is warm with a second, cool ring; the dodge is cooler, smaller and leaves two afterimages. The first 0.05 s of the ring have a thin red and a thin cyan copy beside it. One character shows at most one every 0.4 s. Reduced Motion: sparks only. In first person one's own picture is smaller and in front of the eyes.
+- With the picture the weapon or fist clip of that character stands still, 0.06 s for a parry and 0.04 s for a dodge (client `Combat.freeze(char, seconds)`, never longer than 0.07 s); after a parry between two players the attacker's too.
 - The parry is read from the character attribute `Guard` (`parry|seq`, written by `Combat/Harm`).
 - The dodge is the character attribute `Dodge` (number, goes up by one): written only by the server's `JustDodge`, read only by `ImpactFrames`. It means: in the zone of a blow within the last 0.3 s, out of it as it lands, and at dash speed in between (`MovementConfig.DASH_SEEN`). **It gives nothing** (no reward, resource or change of damage), because a client owns its body's position and speed and can fake them. Judged for the blows of the golem, the roaming mini-bosses and wardens, the world event bosses and the counter dummy.
 
