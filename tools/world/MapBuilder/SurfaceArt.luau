@@ -58,6 +58,59 @@ local CLEAR = { -- studs a solid piece keeps from what a player uses
 	PocketExit = 5,
 }
 local GRAIN = { [Enum.Material.Sandstone] = true, [Enum.Material.Mud] = true, [Enum.Material.Marble] = true }
+
+-- Past the streaming radius only Persistent and SLIM models are drawn. The plain pieces of one site go into a model
+-- `Slim`, the name and the rule of tools/world/slim_buildings.luau (24 studs or taller; a tagged, lit or see-through
+-- piece stays out), which leaves such a model alone. Not where a model above already does it.
+local function farCopies(folder: Instance)
+	local up = folder.Parent
+	while up do
+		if
+			up:IsA("Model")
+			and (
+				up.LevelOfDetail == Enum.ModelLevelOfDetail.SLIM
+				or up.ModelStreamingMode == Enum.ModelStreamingMode.Persistent
+			)
+		then
+			return
+		end
+		up = up.Parent
+	end
+	local sites: { { BasePart } } = {}
+	for _, p in folder:GetChildren() do
+		if p:IsA("BasePart") and p.Transparency < 0.9 and #p:GetTags() == 0 and #p:GetChildren() == 0 then
+			local near: { BasePart }? = nil
+			for _, group in sites do
+				if (group[1].CFrame.Position - p.CFrame.Position).Magnitude < 300 then
+					near = group
+					break
+				end
+			end
+			if near then
+				table.insert(near, p)
+			else
+				table.insert(sites, { p })
+			end
+		end
+	end
+	for _, group in sites do
+		local low, high = math.huge, -math.huge
+		for _, p in group do
+			low, high = math.min(low, p.CFrame.Y), math.max(high, p.CFrame.Y)
+		end
+		if high - low >= 24 then
+			local model = Instance.new("Model")
+			model.Name = "Slim"
+			model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+			model.LevelOfDetail = Enum.ModelLevelOfDetail.SLIM
+			for _, p in group do
+				p.Parent = model
+			end
+			model.Parent = folder
+		end
+	end
+end
+
 type Box = { part: BasePart, cf: CFrame, half: Vector3, r: number, points: { Vector3 }, ok: boolean }
 
 local function boxOf(p: BasePart): Box
@@ -242,6 +295,8 @@ local function check(Kit: any, map: any, art: Instance, ground: (number, number)
 				end
 			end
 		end
+	end
+	for _, b in boxes do
 		if not b.ok then
 			fault("floats", b.part)
 		end
@@ -3041,6 +3096,16 @@ return function(Kit: any, only: string?): string
 			kept:Destroy()
 		end
 		local replaced, world = ServerStorage:FindFirstChild(REPLACED), (workspace :: any).Map.OpenWorld
+		for _, place in PLACES do
+			local at = world.Parent
+			for _, step in place.path do
+				at = at and at:FindFirstChild(step)
+			end
+			local art = at and at:FindFirstChild("SpecialArt")
+			if art then
+				art:ClearAllChildren()
+			end
+		end
 		for _, old in if replaced then replaced:GetChildren() else {} do
 			local place = world.POIs:FindFirstChild(old.Name)
 				or world.WildSites:FindFirstChild(old.Name)
@@ -3050,7 +3115,6 @@ return function(Kit: any, only: string?): string
 				d.Parent = place
 				back += 1
 			end
-			place.SpecialArt:ClearAllChildren()
 			old:Destroy()
 		end
 		return `SurfaceArt: the snowfield's ground {if kept then "is as it was" else "was never changed"}, {back} greybox pieces are back; `
@@ -3104,6 +3168,7 @@ return function(Kit: any, only: string?): string
 				d.Material, d.MaterialVariant = SMOOTH, ""
 			end
 		end
+		farCopies(folder)
 		assert(tagsIn(at) == tags, `SurfaceArt: {name} had tags {tags}, now {tagsIn(at)}`)
 		table.insert(report, `{name}: {Kit.tally(folder)}`)
 		Kit.flush()
