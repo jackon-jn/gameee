@@ -327,8 +327,8 @@ return function(Kit: any, only: string?): string
 		for _, s in { -1, 1 } do
 			for i, tall in if small then { h * 1.12, h * 0.66 } else { h * 1.12, h * 0.8, h * 0.45 } do
 				local wide = w * (0.2 + 0.04 * i)
-				local x = s * (w / 2 + w * 0.2 * (i - 0.5))
-				local lean = CFrame.Angles(0, s * 0.12 * i, s * -0.05 * i)
+				local x = s * (w / 2 + w * (0.2 * i - 0.04))
+				local lean = CFrame.Angles(0, s * 0.12 * i, s * 0.05 * i) -- the foot stands clear of the opening
 				block(
 					parent,
 					"Jamb",
@@ -521,7 +521,7 @@ return function(Kit: any, only: string?): string
 			block(keep, "Arch", V3(5, 26, 8), CFrame.new(X + s * 12.5, DECK + 62, FRONT + 2) * lean, lit)
 			block(keep, "Arch", V3(5, 46, 6), CFrame.new(X + s * 18.5, DECK + 23, FRONT + 2), lit, true)
 		end
-		for i, c in { { -72, 26, 9 }, { -40, 14, 15 }, { -12, 20, 7 }, { 14, 18, 12 }, { 62, 34, 6 }, { 84, 9, 17 } } do
+		for i, c in { { -72, 26, 9 }, { -40, 14, 15 }, { -12, 20, 7 }, { 14, 18, 12 }, { 84, 9, 17 } } do
 			block(
 				keep,
 				"Merlon",
@@ -581,10 +581,10 @@ return function(Kit: any, only: string?): string
 
 		-- the crown: a ring of masonry standing on the roof, cracked open at its upper right
 		local ring = CFrame.new(X, TOP - 4, FRONT - 8)
-		for i, a in { 4, 22, 40, 58, 76, 94, 112, 148, 166 } do
+		for i, a in { 4, 22, 40, 58, 76, 94, 107, 148, 166 } do
 			local deg = math.rad(180 - a)
 			local r = 78 + between(i, 51, -1.5, 1.5)
-			local long = if a == 112 then 14 else 25.5
+			local long = if a == 107 then 14 else 25.5
 			block(
 				keep,
 				"Crown",
@@ -781,6 +781,11 @@ return function(Kit: any, only: string?): string
 					between(i, radius + 2, 9, 19),
 					radius * between(i, radius + 3, 0.16, 0.36)
 				)
+				local bridge = landing - temple
+				local off = (a - math.atan2(bridge.Z, bridge.X) + math.pi) % (2 * math.pi) - math.pi
+				if centre == temple and math.abs(off) * radius < size.X / 2 + 10 then
+					continue -- the bridge comes up here; a rock would stand proud of its deck
+				end
 				local spot = CFrame.new(centre)
 					* CFrame.Angles(0, -a, 0)
 					* CFrame.new(radius - 2, -size.Y / 2 - 0.2 - 0.1 * (i % 3), 0)
@@ -825,8 +830,8 @@ return function(Kit: any, only: string?): string
 			block(
 				hall,
 				"Base",
-				V3(9, 2.4, 9),
-				CFrame.lookAt(foot + V3(0, 1.2, 0), foot + V3(0, 1.2, 0) + out2),
+				V3(9, 0.9, 9), -- low enough to step on: the way between two columns stays 16 studs
+				CFrame.lookAt(foot + V3(0, 0.45, 0), foot + V3(0, 0.45, 0) + out2),
 				IVORY[2],
 				true
 			)
@@ -1040,8 +1045,8 @@ return function(Kit: any, only: string?): string
 		for i = 1, 20 do
 			local a = i * 2.4 + 0.6
 			local r = between(i, 131, 170, 690)
-			local size = V3(between(i, 132, 90, 170), 0.5, between(i, 133, 70, 130))
-			local spot = centre + V3(math.cos(a) * r, i * 0.02, math.sin(a) * r)
+			local size = V3(between(i, 132, 90, 170), 0.3, between(i, 133, 70, 130))
+			local spot = centre + V3(math.cos(a) * r, i * 0.015, math.sin(a) * r)
 			block(
 				ground,
 				"Worn",
@@ -1055,8 +1060,8 @@ return function(Kit: any, only: string?): string
 			local a, b = centre + w[1], centre + w[2]
 			local n = math.floor((b - a).Magnitude / 22)
 			for i = 0, n do
-				local spot = a:Lerp(b, i / n) + V3(0, 0.7 + i % 2 * 0.05, 0)
-				local size = V3(between(i, 135 + leg, 13, 20), 0.6, between(i, 137 + leg, 12, 18))
+				local spot = a:Lerp(b, i / n) + V3(0, 0.38 + i % 2 * 0.04, 0)
+				local size = V3(between(i, 135 + leg, 13, 20), 0.3, between(i, 137 + leg, 12, 18))
 				block(
 					ground,
 					"Flag",
@@ -1099,7 +1104,7 @@ return function(Kit: any, only: string?): string
 
 		-- the ruins: a broken moon gate over the altar
 		local ruins = centre + V3(-480, 0, 60)
-		for i = 0, 7 do
+		for i = 0, 8 do
 			local deg = math.rad(i * 25 - 10)
 			if i ~= 5 then
 				block(
@@ -1234,7 +1239,7 @@ return function(Kit: any, only: string?): string
 				)
 			end
 			-- the great crystal leans over the mouth
-			local great = CFrame.new(door.X + 50, centre.Y - 2, door.Z - 14) * CFrame.Angles(0.05, 0, 0.42)
+			local great = CFrame.new(door.X + 60, centre.Y - 2, door.Z - 10) * CFrame.Angles(0.05, 0, 0.42)
 			light(cluster(out, great, 96, 3, look.glass), look.glass[2], LIGHT_RANGE, 3)
 			for i, c in look.stands do
 				local shaft = cluster(out, CFrame.new(centre + V3(c[1], 0, c[2])), c[3], i + 15 + #id, look.glass)
@@ -1299,7 +1304,7 @@ return function(Kit: any, only: string?): string
 					point(
 						set,
 						"Crag",
-						rock * CFrame.new(c[1], -1, 6) * CFrame.Angles(0, i % 2 * 0.3 - 0.15, 0),
+						rock * CFrame.new(c[1], -1, 9.5) * CFrame.Angles(0, i % 2 * 0.3 - 0.15, 0),
 						V3(c[2], c[3], 17),
 						{ tone[2], tone[1], tone[3] },
 						true
@@ -1348,7 +1353,7 @@ return function(Kit: any, only: string?): string
 					block(set, "Banner", V3(3.4, 9, 0.3), cloth * CFrame.new(0, -4.5, 0), accents[id])
 					fang(set, "BannerTip", cloth * CFrame.new(0, -9, 0) * DOWN, V3(3.4, 3, 0.3), accents[id])
 				end
-				local niche = mid * CFrame.new(0, 0, -26.7)
+				local niche = mid * CFrame.new(0, 0, -28.2)
 				block(set, "Niche", V3(11, 17, 1), niche * CFrame.new(0, 8.5, 0), accents[id]:Lerp(tone[3], 0.35))
 				for _, s in { -1, 1 } do
 					local half = niche * CFrame.new(s * 2.75, 20.5, 0) * CFrame.Angles(0, -s * math.pi / 2, 0)
