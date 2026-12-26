@@ -1,6 +1,6 @@
 # Aevrathos: full pass, W1 to W9
 
-Draft. Every missing number is marked `PENDING:`.
+Draft. Every missing number is marked `PENDING:`. The numbers below are the state before the anime pass (Phase 2).
 
 - Integration branch: `feat/aevrathos-full-complete`, head af18cac0. Draft PR #306 (integration to `main`) is open for the owner.
 - Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys), CI green. `main` has nothing the branch lacks (checked 27 Dec). PENDING: final head, and the run of all five checks on it.
@@ -182,7 +182,8 @@ After, on build 6a263b0a at Level04, the same measuring script and window size a
 - Lone oaks now fade out far away: hill Low 536k to 494k, 20 draws fewer (level not written down).
 - Earlier numbers for this map (hill 538k, square 611k, gate 492k, Ashford 171k on Low) did not record the level and are replaced by this table. Compare the "Before" table only with the Level04 table.
 - At Level01 (Studio had fallen to it after a crash) the town and the Book Tower are not drawn from the hill.
-- PENDING: Low, Balanced and High on a phone, after.
+- Phone after (iPhone 14 simulated on this PC, 749x388, touch on, Level04, build 6a263b0a, triangles / draws): hill Low 379,638 / 493, Balanced 403,720 / 544; plaza Low 539,597 / 574, Balanced 617,969 / 679. **The plaza is over the 500,000 target on both.**
+- NOT RUN: the other 12 of the 16 phone rows (High, and the street, west meadow and Noctis road). Studio used 7.6 GB with 0.6 GB left on this PC, so the run was stopped. A real phone was never measured.
 - Single changes, measured before the rebuild on other camera points: hiding far trees 899k to 742k (#317); grass blades off 928k to 603k (#320).
 - #323 (hide more small parts) was closed: it saved nothing (Low 552k with it, 553k without).
 - The "Noctis road" point (-2100, 392) lies outside the Noctis region (centre (-3000, 300), radius 700), so its numbers and pictures do not show the Noctis mood.
@@ -194,9 +195,9 @@ After, on build 6a263b0a at Level04, the same measuring script and window size a
 
 First verdict: 7 passed, 2 failed. Passed: arrival hill, gate street and square, Ashford (narrowly), Pinehollow, Millbrook, Riverbend, Noctis at 0 h. Failed: the plateau's east end (the East Lookout looks at nothing, the oasis bank ends in a hard jagged line, dark slabs in a flat sea) and the World Tree's far copy (flat disc crowns on a stepped trunk). Fixes are merged (#331, #332, #333).
 
-Second verdict (22 pictures): the plateau (narrowly), the World Tree's far copy, rain at dusk and at night, the eclipse after dark and Ashford at eye level (narrowly) passed. A thunderstorm at midnight failed on mood: its sky was a pale grey, lighter than plain rain and than a clear night. #339 gives a night storm the rain's dark blue sky and less exposure. PENDING: picture of it.
+Second verdict (22 pictures): the plateau (narrowly), the World Tree's far copy, rain at dusk and at night, the eclipse after dark and Ashford at eye level (narrowly) passed. A thunderstorm at midnight failed on mood: its sky was a pale grey, lighter than plain rain and than a clear night. #339 gives a night storm the rain's dark blue sky and less exposure. **Final run on build 6a263b0a: still a FAIL.** At midnight the storm is lighter than plain rain (`shots/final/g1-*.jpg`). It is being fixed again in the effects work (#349).
 
-The tree, rain, storm and eclipse pictures of that round were taken before #333 and #336. PENDING: the same pictures on the final code.
+The tree, rain, storm and eclipse pictures of that round were taken before #333 and #336. Taken again on build 6a263b0a at Level04: the eclipse after dark is red but readable (pass); **the World Tree's crowns are not gold (fail)**: the far copy is a pale sand colour at 13 h and a dusty mauve at 17.6 h (`c7-*.jpg`); the storm failed as written above.
 
 Not judged by the gate: golden light on the plateau (its sky is held at late afternoon by design), the dark slabs in the sea, phone performance, motion, sound.
 
@@ -228,7 +229,11 @@ All under `C:\dev\gameee-testplace\shots\`. All folders in this table are **from
 | `p1-npc\riverbend-noon.jpg`, `p1-npc\riverbend-keeper-buy.jpg` | NPCs |
 | `p1-story\` | ranks, tablets, hunts, tracks, sea |
 
-PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: final UI capture and sky/night run.
+Final pictures, build 6a263b0a, Level04, kept outside the repo in `C:\dev\gameee-testplace\shots\final\`:
+
+- Five moods (clear noon, golden hour, rainy evening, night, eclipse) from the hill and the gate street, PC 1530x548 and phone 749x388: 20 files, `1-` to `5-hill|street-pc|844x390.jpg`. The HUD is readable in all of them and nothing is blown out. The rainy evening is the darkest and is still readable.
+- UI at three phone sizes and on PC: 120 files in `ui\`, results in `ui\results.md`. Open failures from it: the temporary green "Weapons" test button covers the menu buttons on a phone, enemy health bars cover "Powers" (#248 removes it), the time chip runs past the right edge at 1280x720, and the zone banner, narrator and toasts can cover the hotbar at 872x547.
+- Not run in that pass: the World Tree close up at the highest render level, and the lines of the sky list that needed a second Play session (memory).
 
 ## 4. Owner checklist (most important first)
 
