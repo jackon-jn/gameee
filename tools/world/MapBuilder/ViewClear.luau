@@ -74,6 +74,7 @@ return function(Kit: any, mode: string?): string
 		{ { "OpenWorld", "FoliageClusters" }, "^Cluster", inView },
 		{ { "OpenWorld", "MicroPois" }, "^watchtowerStump$", inView },
 		{ { "OpenWorld", "MicroPois" }, "", onSurf },
+		{ { "OpenWorld", "RoadsideProps" }, "", onSurf, true },
 		-- true: the models sit one folder further down (a grove's trees, a cluster's pieces)
 		{ { "GoldenVale", "Groves" }, "", onSurf, true },
 		{ { "OpenWorld", "FoliageClusters" }, "", onSurf, true },

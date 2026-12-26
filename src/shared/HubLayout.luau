@@ -68,9 +68,10 @@ H.HILL = { at = V2(-985, 0), radius = 120 }
 -- The surf run's line down the hill into the path: nothing is built within 13 studs of it (ViewClear moves what stands there).
 H.SURF = {
 	Vector2.new(-985, -20),
-	Vector2.new(-860, -72),
-	Vector2.new(-700, -56),
-	Vector2.new(-600, -20),
+	Vector2.new(-860, -86),
+	Vector2.new(-700, -112), -- north of the lake's pools: a sword sinks on water
+	Vector2.new(-630, -86),
+	Vector2.new(-596, -34),
 	Vector2.new(-574, 0),
 }
 
