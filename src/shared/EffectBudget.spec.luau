@@ -50,6 +50,22 @@ return function()
 	assert(EffectBudget.godRays(6, phone) == caps.beams.phone - 6, "god rays share the rest")
 	assert(EffectBudget.godRays(busyPhone, phone) == 0 and EffectBudget.godRays(busyPc, pc) == 0, "never below none")
 
+	-- The waystones take what is left, so they never add to that worst moment.
+	for _, scale in { phone, pc } do
+		local all = EffectBudget.godRays(0, scale)
+		for busy = 0, all + 2 do
+			for _, beside in { false, true } do
+				local ring, shafts = EffectBudget.waystones(beside, busy, scale)
+				local own = 2 * shafts + if ring then 1 else 0
+				assert(shafts >= 0 and own + busy <= math.max(all, busy), `{busy} busy: the waystones add {own}`)
+				assert(beside or not ring, "no ring without a stone beside the player")
+			end
+		end
+	end
+	local ring, shafts = EffectBudget.waystones(true, 0, phone)
+	assert(ring and shafts == EffectBudget.BEAMS.Waystones.phone, "with room, a phone gets the ring and all its shafts")
+	assert(EffectBudget.WARP.phone <= 12 and EffectBudget.WARP.pc <= 30, "streaks of one warp: the caps of one burst")
+
 	assert(
 		EffectBudget.under(10, 4, phone) == 6 and EffectBudget.under(10, 4, pc) == 10,
 		"a phone pays for the new layer"
@@ -162,13 +178,14 @@ return function()
 		end
 		local mist = { own("ValleyMist", scale) } -- one box: all a phone runs
 		local dust = motes(EffectBudget.pick(EffectBudget.MOTES, scale))
+		local stone = { own("StoneMotes", scale) } -- riding past a waystone; they all stand on land
 		local wet = weather(0, 1, 0, scale)
 		return {
-			storm = sum(wet, sword, realm(scale), mist),
-			blizzard = sum(weather(0, 1, 1, scale), sword, realm(scale), mist),
-			meadow = sum(sword, realm(scale), leaves, dust, mist),
-			volcano = sum(volcano(0), sword, leaves),
-			volcanoStorm = sum(volcano(1), wet, sword),
+			storm = sum(wet, sword, realm(scale), mist, stone),
+			blizzard = sum(weather(0, 1, 1, scale), sword, realm(scale), mist, stone),
+			meadow = sum(sword, realm(scale), leaves, dust, mist, stone),
+			volcano = sum(volcano(0), sword, leaves, stone),
+			volcanoStorm = sum(volcano(1), wet, sword, stone),
 			underworld = sum({ embers, own("RedMist", scale) }, sword),
 			isles = sum({ own("SkyDust", scale) }, sword, leaves, dust),
 			seaStorm = sum(wet, page, realm(scale)),
@@ -246,6 +263,6 @@ return function()
 		seaClear = 103.2,
 		dive = 32.5,
 	})
-	near(pc, false, { storm = 366, volcanoStorm = 364.5, seaStorm = 571.8, seaClear = 612.8 })
-	near(pc, true, { storm = 395.8, seaStorm = 705.2, seaClear = 746.2 })
+	near(pc, false, { storm = 370, volcanoStorm = 368.5, seaStorm = 571.8, seaClear = 612.8 })
+	near(pc, true, { storm = 399.8, seaStorm = 705.2, seaClear = 746.2 })
 end

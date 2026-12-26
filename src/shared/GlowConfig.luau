@@ -32,11 +32,15 @@ GlowConfig.CROWN_TONES = {
 	WtCrownE = c(214, 186, 78),
 } :: { [string]: Color3 }
 
--- Beams over undiscovered waystones: a thin pale-gold shaft, faint from afar.
+-- Light over undiscovered waystones: a thin pale-gold shaft, faint from afar.
 GlowConfig.WAYSTONE_BEAM = {
 	color = c(255, 224, 170),
-	width = 2.5,
-	farTransparency = 0.88, -- 0.78 drew six bright streaks across the golden-hour sky
+	width = 5, -- studs, up close; its edges are soft, so about half of it reads as light
+	widthPerStud = 0.006, -- and this much per stud of distance past that (18 wide at 3,000)
+	-- at its brightest point; as solid Neon 0.78 drew six bright streaks across the golden-hour sky, this fades out
+	farTransparency = 0.82,
+	fadeFrom = 400, -- studs: fully at farTransparency beyond this
+	fadeTo = 60, -- studs: invisible within this
 }
 
 -- Personal loot pillars (client Loot): thin and half-clear, toned by what the drop is.
