@@ -27,6 +27,29 @@ return function()
 		assert(math.abs(a.Y - b.Y) < (a - b).Magnitude * 0.4, `{link[1]}-{link[2]} is too steep`)
 	end
 
+	-- the townspeople's day: every door and every place a plan sends them is a corner that can be walked to
+	assert(#CivilianConfig.HOMES == 5, "a door for every house named")
+	local hours = CivilianConfig.HOURS
+	for i = 1, CivilianConfig.COUNT do
+		local places: { CivilianConfig.Place } = { "Home", "Door", "Work", "Meet", "Stall" }
+		for _, place in places do
+			local goal = CivilianConfig.anchor(place :: any, i)
+			assert(CivilianConfig.NODES[goal], `{place} {i}: no corner {goal}`)
+			local at, legs = "S6", 0
+			while at ~= goal do
+				local nextAt = CivilianConfig.step(at, goal)
+				assert(table.find(CivilianConfig.neighbours(at), nextAt), `{nextAt} is not beside {at}`)
+				at, legs = nextAt, legs + 1
+				assert(legs < 30, `the way to {goal} goes round`)
+			end
+		end
+	end
+	for _, home in CivilianConfig.HOMES do
+		assert(#CivilianConfig.neighbours(home) == 1, `{home} is a door, not a way through`)
+	end
+	assert(CivilianConfig.plan(23, hours, 1, false) == "Home", "the capital sleeps at night")
+	assert(CivilianConfig.plan(10, hours, 1, false) == "Work", "and works by day")
+
 	-- posts stand in the hub; lost travellers wait outside it, in open regions
 	for i, post in CivilianConfig.POSTS do
 		assert(math.max(math.abs(post.at.X), math.abs(post.at.Z)) < HubLayout.HALF, `post {i}`)

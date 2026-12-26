@@ -7,6 +7,7 @@ local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Underwater = require(script.Parent.Parent.Underwater)
+local Sounds = require(script.Parent.Parent.Parent.Sounds)
 
 local TICK_SECONDS = 0.1
 local PLAZA_RADIUS = 150 -- studs from the origin: the Hub zone's open square
@@ -85,6 +86,7 @@ function Space.start()
 	local target = "Open"
 	while true do
 		task.wait(TICK_SECONDS)
+		Sounds.muffle(Underwater.share()) -- the 2D sounds, which never pass the listener
 		if chain and not alive(chain) then
 			-- the engine's wire may outlive the chain: give it its output back so nothing goes silent
 			if chain.wire.Parent then

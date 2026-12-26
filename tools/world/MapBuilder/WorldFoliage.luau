@@ -186,6 +186,7 @@ return function(Kit: any, mode: string, a: number?, b: number?): string
 	local W = Kit.shared("WorldLayout")
 	local area = Kit.area("OpenWorld", "jackon-jn")
 	local root = Kit.folder(area, "FoliageClusters")
+	root:AddTag("FarCullPlants") -- the client may fade its small plants far away (Quality); trees stay
 	local side = Kit.folder(area, "RoadsideProps")
 	Kit.folder(area, "POIs")
 	if mode == "clear" then

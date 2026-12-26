@@ -156,7 +156,6 @@ for _, path in files do
 			slot = "Theme.slot (2 lines)",
 			brown = "Theme.brown (1 line)",
 			strip = "Theme.strip (1 bar)",
-			innerBorder = "Theme.innerBorder (1 line)",
 		}
 	do
 		if short ~= "Theme.luau" and draws(helper) then

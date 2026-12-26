@@ -2,6 +2,7 @@
 -- The people of the hub: who they are, the paths they walk, the guards' posts, where lost travellers wait, and what
 -- everyone says (docs/MVP-SPEC.md "Civilians and guards"). Pure: the server decides where they go, each client draws
 -- them. Path points were measured clear of buildings in Gameeee on 2026-12-24.
+local CapitalLayout = require(script.Parent.CapitalLayout)
 local Villages = require(script.Parent.Villages)
 
 local CivilianConfig = {}
@@ -94,6 +95,32 @@ CivilianConfig.LINKS = {
 	{ "S5", "S6" },
 } :: { { string } }
 
+-- The townspeople's day runs on the same `plan` as a village's. They sleep and shelter behind the doors of the west
+-- street's houses: a corner just outside each door, one straight stretch from the street.
+CivilianConfig.HOURS = { wake = 6, work = 8, sleep = 22 }
+CivilianConfig.HOMES = {} :: { string }
+local DOORS = { -- house (CapitalLayout block id), the street corner its door is walked to from
+	{ "Bookbinder", "W1" },
+	{ "Candlemaker", "W2" },
+	{ "Tailor", "W3" },
+	{ "Bakery", "W4" },
+	{ "Mapmaker", "W5" },
+}
+for _, door in DOORS do
+	for _, block in CapitalLayout.BLOCKS do
+		if block.id == door[1] then
+			local out = if block.door == "S" then 1 else -1
+			local id = `Door{block.id}`
+			local z = block.c.Y + out * (block.size.Y / 2 + 4)
+			CivilianConfig.NODES[id] = V3(CapitalLayout.doorX(block), CivilianConfig.NODES[door[2]].Y, z)
+			table.insert(CivilianConfig.LINKS, { door[2], id })
+			table.insert(CivilianConfig.HOMES, id)
+		end
+	end
+end
+local WORK = { "W1", "W2", "W4", "E1", "E2", "P0", "P3", "S0", "S2", "W5" }
+local STALLS = { "P2", "P1", "P0", "W4" } -- corners beside the plaza's and the street's stalls
+
 -- Where guards stand, and the way they face (a flat direction).
 export type Post = { at: Vector3, face: Vector3 }
 CivilianConfig.POSTS = {
@@ -148,6 +175,19 @@ function CivilianConfig.plan(
 		place = if i % 2 == 0 then "Meet" else "Stall"
 	end
 	return if wet and place ~= "Stall" then "Home" else place
+end
+
+-- The corner townsperson `i` is bound for when `plan` says `place`.
+function CivilianConfig.anchor(place: Place, i: number): string
+	local function nth(list: { string }): string
+		return list[(i - 1) % #list + 1]
+	end
+	if place == "Home" or place == "Door" then
+		return nth(CivilianConfig.HOMES)
+	elseif place == "Meet" then
+		return `P{(i - 1) % 8}` -- the ring round the gazebo
+	end
+	return nth(if place == "Work" then WORK else STALLS)
 end
 
 -- Whether `at` stands inside one of the four villages.
@@ -250,6 +290,26 @@ function CivilianConfig.neighbours(id: string): { string }
 		end
 	end
 	return found
+end
+
+--- The next corner on the shortest way (fewest stretches) from `from` to `to`; `to` itself when already there.
+function CivilianConfig.step(from: string, to: string): string
+	-- searched backwards, so the corner that finds `from` is the next one to walk to
+	local seen: { [string]: boolean } = { [to] = true }
+	local queue = { to }
+	local head = 1
+	while queue[head] do
+		for _, id in CivilianConfig.neighbours(queue[head]) do
+			if id == from then
+				return queue[head]
+			elseif not seen[id] then
+				seen[id] = true
+				table.insert(queue, id)
+			end
+		end
+		head += 1
+	end
+	return to
 end
 
 -- Where someone is at `now`, having left `from` for `to` at `t0`, and whether they are still walking. The server

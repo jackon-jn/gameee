@@ -139,7 +139,7 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	circle(frame)
 	Theme.brown(frame)
-	local rim = frame:FindFirstChildOfClass("UIStroke") :: UIStroke -- the gold edge `poor` turns red
+	local rim = frame:FindFirstChildOfClass("UIStroke") :: UIStroke -- the edge `poor` turns red
 	local press = Instance.new("UIScale")
 	press.Parent = frame
 	frame.Parent = screen
@@ -459,7 +459,8 @@ function CombatHud.poor(slotId: string)
 		return
 	end
 	view.rim.Color = Theme.WAX
-	TweenService:Create(view.rim, TweenInfo.new(0.4), { Color = Theme.GOLD }):Play()
+	view.rim.Transparency = 0
+	TweenService:Create(view.rim, TweenInfo.new(0.4), { Color = Theme.EDGE, Transparency = Theme.EDGE_ALPHA }):Play()
 	if not GuiService.ReducedMotionEnabled then
 		view.frame.Rotation = -7
 		TweenService:Create(view.frame, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()

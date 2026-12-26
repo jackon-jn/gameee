@@ -57,8 +57,8 @@ C.BOSSES = {
 C.READY = { from = 4, to = 5, rank = 5 }
 C.MISFIT = 0.25
 
--- What the server's book points at (Chronicle.omens) draws the next event there: a site is 1 + its omens times as
--- likely, with no more than this many counted.
+-- What the server's book points at (Chronicle.omens) draws the next event and the golem's next start there: a spot is
+-- 1 + its omens times as likely, with no more than this many counted.
 C.OMENS = 3
 
 -- One existing item for each player who is paid, by weight (no new items, no save change).
@@ -103,40 +103,53 @@ function C.openAt(at: Vector3): boolean
 	return not (zone and (zone.safe or Villages[`village{zone.id}`]))
 end
 
+-- How likely each of `spots` is drawn, 1 to 1 + OMENS: each place the server's book points at (`omens`, by id) draws the
+-- spot closest to it.
+function C.drawn(spots: { Vector2 }, omens: { [string]: number }): { number }
+	local Chronicle = require(script.Parent.Chronicle)
+	local drawn = table.create(#spots, 0)
+	for id, omen in omens do
+		local place = Chronicle.place(id)
+		if place and #spots > 0 then
+			local nearest = 1
+			for i, spot in spots do
+				if (spot - place.at).Magnitude < (spots[nearest] - place.at).Magnitude then
+					nearest = i
+				end
+			end
+			drawn[nearest] += omen
+		end
+	end
+	for i, omen in drawn do
+		drawn[i] = 1 + math.min(omen, C.OMENS)
+	end
+	return drawn
+end
+
 -- What may come next, each site with each of its bosses: not at one that is `shut`, nor at the site of the event before
 -- (`last`) while another is open. `rank` is the ReaderRank in the middle of the players here (1 + the chapters they finished): a fresh server
 -- mostly meets the easier pairs, one of old readers the harder ones, and every pair stays possible. `omens` are the
--- places the server's book points at, by id: each draws the open site closest to it.
+-- places the server's book points at, by id (C.drawn).
 function C.picks(rank: number, last: string?, shut: { [string]: boolean }, omens: { [string]: number }?): { Pick }
 	local Bosses = require(script.Parent.Bosses)
-	local Chronicle = require(script.Parent.Chronicle)
 	local WorldLayout = require(script.Parent.WorldLayout)
 	local ready = math.map(math.clamp(rank, 1, C.READY.rank), 1, C.READY.rank, C.READY.from, C.READY.to)
-	local open = {}
+	local open, spots = {}, {}
 	for _, site in WorldLayout.WILD_SITES do
 		if C.BOSSES[site.id] and site.id ~= last and not shut[site.id] then
 			table.insert(open, site)
+			table.insert(spots, site.at)
 		end
 	end
 	if #open == 0 then
 		return if last then C.picks(rank, nil, shut, omens) else {}
 	end
-	local pull: { [string]: number } = {}
-	for id, omen in omens or {} :: { [string]: number } do
-		local place = Chronicle.place(id)
-		if place then
-			table.sort(open, function(a, b)
-				return (a.at - place.at).Magnitude < (b.at - place.at).Magnitude
-			end)
-			pull[open[1].id] = (pull[open[1].id] or 0) + omen
-		end
-	end
+	local drawn = C.drawn(spots, omens or {})
 	local picks = {}
-	for _, site in open do
-		local drawn = 1 + math.min(pull[site.id] or 0, C.OMENS)
+	for i, site in open do
 		for _, boss in C.BOSSES[site.id] do
 			local hard = site.tier + Bosses.MINI[boss].danger
-			table.insert(picks, { site = site.id, boss = boss, weight = drawn * C.MISFIT ^ math.abs(hard - ready) })
+			table.insert(picks, { site = site.id, boss = boss, weight = drawn[i] * C.MISFIT ^ math.abs(hard - ready) })
 		end
 	end
 	return picks

@@ -1,6 +1,6 @@
 --!strict
 -- The people of the hub (docs/MVP-SPEC.md "Civilians and guards"). This file walks the townspeople from corner to
--- corner and hears who strikes whom; Village.luau, Guards.luau and Lost.luau run the other two kinds, Body.luau is what all three
+-- corner through their day (the same plan as the villagers') and hears who strikes whom; Village.luau, Guards.luau and Lost.luau run the other two kinds, Body.luau is what all three
 -- are made of. The server draws nobody: it writes where each person is going and every client draws the figure.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,6 +30,7 @@ local ACTIONS = { Follow = true, Carry = true, Stay = true }
 
 type Townsperson = {
 	body: Body.Person,
+	i: number,
 	lane: Vector3,
 	node: string, -- the corner they stand at or last left
 	came: string?, -- the corner before that
@@ -105,32 +106,66 @@ local function inTalk(t: Townsperson, now: number): boolean
 	return w ~= nil and now < t.talkEnds and (Body.at(t.body, now) - w.feet).Magnitude <= Config.SERVER_RANGE
 end
 
-local function stroll(t: Townsperson, now: number)
-	if now < t.nextAt or inTalk(t, now) then
+local function indoors(t: Townsperson, inside: boolean)
+	t.body.prompt.Enabled = not inside
+	t.body.root.CanQuery = not inside
+end
+
+-- A step off the corner and back, so the town keeps moving. Nobody drops in at a stranger's door.
+local function potter(t: Townsperson, now: number)
+	local free = {}
+	for _, node in Config.neighbours(t.node) do
+		if not taken(node) and not table.find(Config.HOMES, node) then
+			table.insert(free, node)
+		end
+	end
+	local back = if #free > 1 and t.came then table.find(free, t.came) else nil
+	if back then
+		table.remove(free, back)
+	end
+	if #free > 0 then
+		walk(t, free[rng:NextInteger(1, #free)], Config.WALK, "Walk", now)
+	else
+		t.nextAt = now + Config.PAUSE.min
+	end
+end
+
+-- `place` is what the day's plan says (Config.plan); `urgent` sends them in past a talk and without stopping.
+local function stroll(t: Townsperson, place: Config.Place, urgent: boolean, now: number)
+	local moving = t.heading ~= nil and t.body.speed > 0
+	if now < t.nextAt and (moving or not urgent) or not urgent and inTalk(t, now) then
 		return
 	end
 	t.talker = nil
+	local gone = t.body.state == "Gone" -- read before the branches narrow the state's type
 	if t.heading and t.body.speed > 0 and t.body.state ~= "Back" then
 		arrive(t)
 		Body.stand(t.body, "Idle", now)
-		t.nextAt = now + rng:NextNumber(Config.PAUSE.min, Config.PAUSE.max)
+		t.nextAt = now + if place == "Home" then 0 else rng:NextNumber(Config.PAUSE.min, Config.PAUSE.max)
 	elseif t.heading then -- a talk stopped them on the way
 		walk(t, t.heading, Config.WALK, "Walk", now)
 	else
-		local free = {}
-		for _, node in Config.neighbours(t.node) do
-			if not taken(node) then
-				table.insert(free, node)
+		local goal = Config.anchor(place, t.i)
+		if t.node ~= goal then
+			if gone then
+				indoors(t, false)
 			end
-		end
-		local back = if #free > 1 and t.came then table.find(free, t.came) else nil
-		if back then
-			table.remove(free, back)
-		end
-		if #free > 0 then
-			walk(t, free[rng:NextInteger(1, #free)], Config.WALK, "Walk", now)
+			walk(t, Config.step(t.node, goal), Config.WALK, "Walk", now)
+		elseif place == "Home" then
+			if not gone then
+				Body.stand(t.body, "Gone", now)
+				indoors(t, true)
+			end
 		else
-			t.nextAt = now + Config.PAUSE.min
+			if gone then
+				Body.stand(t.body, "Idle", now)
+				indoors(t, false)
+			end
+			if place == "Door" then
+				t.nextAt = now + Config.PAUSE.min
+			else
+				potter(t, now)
+			end
 		end
 	end
 end
@@ -171,7 +206,7 @@ local function flee(t: Townsperson, now: number)
 	walk(t, best, Config.FLEE, "Flee", now)
 end
 
-local function think(t: Townsperson, now: number)
+local function think(t: Townsperson, place: Config.Place, urgent: boolean, now: number)
 	if now < t.fleeUntil then
 		flee(t, now)
 	elseif t.body.state == "Flee" then
@@ -184,7 +219,7 @@ local function think(t: Townsperson, now: number)
 			t.nextAt = now + Config.PAUSE.max
 		end
 	else
-		stroll(t, now)
+		stroll(t, place, urgent, now)
 	end
 end
 
@@ -195,6 +230,18 @@ local function watched(at: Vector3): boolean
 		end
 	end
 	return false
+end
+
+-- Nobody can see them, here or where they are bound: the day has simply gone on.
+local function skip(t: Townsperson, place: Config.Place, now: number)
+	local goal = Config.anchor(place, t.i)
+	local inside = place == "Home"
+	if now < t.fleeUntil or (t.node == goal and t.heading == nil and (t.body.state == "Gone") == inside) then
+		return
+	end
+	t.node, t.heading, t.came, t.talker = goal, nil, nil, nil
+	Body.place(t.body, spot(t, goal), if inside then "Gone" else "Idle", now)
+	indoors(t, inside)
 end
 
 -- The player whose blow came from `from`: Combat passes the attacker's own root position, so the nearest one.
@@ -213,7 +260,7 @@ end
 -- What one witness does; `player` struck someone at `at`.
 local function answer(t: Townsperson, reaction: Races.Reaction, player: Player, at: Vector3)
 	local now = workspace:GetServerTimeNow()
-	if now < t.fleeUntil then
+	if now < t.fleeUntil or t.body.state == "Gone" then
 		return
 	end
 	t.talker = nil
@@ -247,7 +294,7 @@ local function witness(player: Player, at: Vector3, victim: Body.Person?)
 	for i, t in people do
 		local here = Body.at(t.body, now)
 		local isVictim = t.body == victim
-		if isVictim or Body.sees(here, at) then
+		if t.body.state ~= "Gone" and (isVictim or Body.sees(here, at)) then
 			Body.wary(t.body, player)
 			if not isVictim then
 				local reaction: Races.Reaction, delay = Races.react("humans", i)
@@ -279,6 +326,7 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 	local at = Config.NODES[node] + lane
 	local t: Townsperson = {
 		body = Body.new(`Person{i}`, "Townsperson", look.name, (i - 1) % #Config.PEOPLE + 1, at, angle, now),
+		i = i,
 		lane = lane,
 		node = node,
 		came = nil,
@@ -292,6 +340,9 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 	}
 	table.insert(people, t)
 	PartBreaks.watch(t.body.model, function(from)
+		if t.body.state == "Gone" then
+			return
+		end
 		local player = struck(from, t.body)
 		if player then
 			local hitAt = workspace:GetServerTimeNow()
@@ -306,7 +357,8 @@ local function addPerson(i: number, node: string, folder: Folder, now: number)
 		local w = walkers[player]
 		local talkAt = workspace:GetServerTimeNow()
 		local here = Body.at(t.body, talkAt)
-		if w and talkAt >= t.fleeUntil and (here - w.feet).Magnitude <= Config.SERVER_RANGE then
+		local out = t.body.state ~= "Gone"
+		if w and out and talkAt >= t.fleeUntil and (here - w.feet).Magnitude <= Config.SERVER_RANGE then
 			Body.stand(t.body, "Talk", talkAt, Body.yawTo(here, w.feet))
 			t.nextAt = talkAt + TALK_TIME
 			t.talker, t.talkEnds = player, talkAt + TALK_MAX
@@ -342,10 +394,18 @@ local function tick()
 	for _, player in Players:GetPlayers() do
 		walkers[player] = walkerOf(player) :: any
 	end
+	local hour, wet, foul = Village.sky()
+	local danger = foul or Village.bossNear(Vector2.zero)
 	for _, t in people do
-		local here = Body.at(t.body, now)
-		if watched(here) then
-			think(t, now)
+		local place: Config.Place = if danger
+			then "Home"
+			elseif hour then Config.plan(hour, Config.HOURS, t.i, wet)
+			else "Work"
+		-- someone bound for a place in sight walks there, so they do not stand frozen out of it
+		if watched((Body.at(t.body, now))) or watched((spot(t, Config.anchor(place, t.i)))) then
+			think(t, place, danger, now)
+		else
+			skip(t, place, now)
 		end
 		Body.step(t.body, now)
 	end
@@ -364,13 +424,8 @@ function Civilians.start()
 	folder.Parent = workspace
 
 	local now = workspace:GetServerTimeNow()
-	local corners = {}
-	for id in Config.NODES do
-		table.insert(corners, id)
-	end
-	rng:Shuffle(corners)
 	for i = 1, Config.COUNT do
-		addPerson(i, corners[(i - 1) % #corners + 1], folder, now)
+		addPerson(i, Config.anchor("Home", i), folder, now) -- the first tick moves them to where the hour says
 	end
 	local posts = Village.start(folder, now, struck)
 	Keepers.start(folder, now, struck)

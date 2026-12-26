@@ -23,6 +23,12 @@ return function()
 		end
 		local deed = VillagerLines.pick(race, { led = true }, {}, 0, 0)
 		assert(deed and deed:find("{name}"), "a deed comes first")
+		local welcome = VillagerLines.pick(race, { hero = true, morning = true }, {}, 0, 0)
+		local isWelcome = false
+		for _, line in lines do
+			isWelcome = isWelcome or (line[1] == "hero" and line[2] == welcome)
+		end
+		assert(isWelcome, "a hero is welcomed first")
 		assert(VillagerLines.pick(race, { shady = true }, {}, 0, 0.99), "bad names get an answer")
 	end
 end

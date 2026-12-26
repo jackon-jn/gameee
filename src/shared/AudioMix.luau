@@ -48,13 +48,15 @@ AudioMix.IDS = {
 	StoneCreak = "rbxassetid://9113807062", -- ProSoundEffects "Cinder Block Slide On Stone Surface Course 2 (SFX)", 4.71 s
 	DistantHowl = "rbxassetid://9120790529", -- ProSoundEffects "Wolf Howl Two Versions 1 (SFX)", 3.51 s
 	-- weather and realm beds (Soundscape)
-	RainLoop = "rbxassetid://9112794090", -- rain
+	RainLoop = "rbxassetid://9112794090", -- the downpour of a storm
+	DrizzleLoop = "rbxassetid://9112852671", -- ProSoundEffects "Rain Continuous Drizzle 2", 36 s
+	BlizzardLoop = "rbxassetid://9113286969", -- ProSoundEffects "Barstow Wind Light Blustery Low Howl 2", 37 s
 	HalcyonLoop = "rbxassetid://9125603749", -- ProSoundEffects "Heavenly Presence Eerie Melodic Tones Mystic", 71.1 s, RMS 0.063
 	EmberLoop = "rbxassetid://9112823199", -- ProSoundEffects "Lava Rumble 2", 53.7 s, RMS 0.106
 	CaveLoop = "rbxassetid://9112795463", -- ProSoundEffects "Hollow Rumble 1 (SFX)", 106.3 s, RMS 0.071
 	MineLoop = "rbxassetid://9120832471", -- ProSoundEffects "Wood Creaks 4", 52.5 s, RMS 0.017
 	ForgeLoop = "rbxassetid://9113447191", -- forge
-	WindmillLoop = "", -- waiting for a candidate
+	WindmillLoop = "rbxassetid://9120930651", -- ProSoundEffects "Wood Movement Slow 1", 11 s
 	TavernLoop = "rbxassetid://80194136724318", -- tavern and bards
 	StreamLoop = "rbxassetid://9120606601", -- stream
 	CoastLoop = "rbxassetid://9125394114", -- coast; fades, so two players cross-fade
@@ -118,6 +120,8 @@ AudioMix.CUES = {
 	BirdsLoop = { bus = "Ambience", volume = 0.7, jitter = 0 },
 	WindLoop = { bus = "Beds", volume = 1.3, jitter = 0 },
 	RainLoop = { bus = "Beds", volume = 0.35, jitter = 0 }, -- a storm at full; the weather scales it down
+	DrizzleLoop = { bus = "Beds", volume = 0.35, jitter = 0 },
+	BlizzardLoop = { bus = "Beds", volume = 0.4, jitter = 0 },
 	NightLoop = { bus = "Beds", volume = 1, jitter = 0 },
 	-- the sky isles, the underworld, the cave and the mine (IDS), level with Noctis' bed at RMS 0.013
 	HalcyonLoop = { bus = "Beds", volume = 0.2, jitter = 0 },
@@ -160,6 +164,13 @@ AudioMix.MUSIC = {
 	MusicBoss = 0,
 } :: { [string]: number }
 AudioMix.MUSIC_FADE = 4 -- seconds of a cross-fade
+AudioMix.MUSIC_STEP_BACK = 0.6 -- share of its volume a track keeps in a storm or an eclipse, so the sky is heard
+
+-- The volume share of `track` under this sky; the boss theme never steps back.
+function AudioMix.musicStepBack(track: string, weather: any, eclipse: boolean): number
+	local heavy = weather == "Storm" or eclipse
+	return if heavy and track ~= "MusicBoss" then AudioMix.MUSIC_STEP_BACK else 1
+end
 AudioMix.BOSS_RANGE = 150 -- studs from the camera within which a living boss brings its theme
 -- extra studs a music region or a boss keeps hold once inside, so walking along an edge does not restart tracks
 AudioMix.LEAVE_MARGIN = { capital = 60, boss = 40 }

@@ -51,7 +51,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	root.BackgroundTransparency = 0
 	root.Position = UDim2.fromOffset(margin, margin)
 	Theme.corner(root)
-	Theme.stroke(root, Theme.GOLD, 2, 0)
+	Theme.stroke(root, Theme.EDGE, 2, 0)
 	if compact then
 		root.Size = UDim2.new(0, 330, 1, -2 * margin)
 	else
@@ -88,7 +88,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 		button.Text = ""
 		button.Parent = top
 		local gem = Page.diamond(button, 0.5, 0.5, 24)
-		Theme.stroke(gem, Theme.GOLD, 1, 0)
+		Theme.stroke(gem, Theme.EDGE, 1, 0)
 		local number =
 			Theme.label(button, tostring(i), { size = 18, title = true, alignX = Enum.TextXAlignment.Center })
 		number.Size = UDim2.fromScale(1, 1)
@@ -176,7 +176,12 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 			local done, open = i < shown, i == shown
 			mark.gem.BackgroundColor3 = if done then Theme.GOLD elseif open then TomeArt.TILE else TomeArt.CLOTH
 			mark.gem.Size = UDim2.fromOffset(if open then 30 else 24, if open then 30 else 24)
-			Theme.stroke(mark.gem, Theme.GOLD, if open then 2 else 1, if done or open then 0 else 0.3)
+			Theme.stroke(
+				mark.gem,
+				if done or open then Theme.GOLD else Theme.EDGE,
+				if open then 2 else 1,
+				if done or open then 0 else 0.3
+			)
 			mark.number.TextColor3 = if done then TomeArt.CLOTH elseif open then Theme.INK_TEXT else Theme.GOLD
 		end
 	end
