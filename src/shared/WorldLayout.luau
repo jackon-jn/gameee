@@ -470,7 +470,8 @@ do
 end
 
 -- Roads (width, polyline) joining the hub avenues to the villages and to each kingdom's entrance; mossy cobbles,
--- graded for walking, no foliage. Indexes matter (Ecosystem.PATROL_ROADS; road 1 starts at the hub's north-east avenue).
+-- graded for walking, no foliage. `calm`: studs beside the road within which the wild ridges come down to it (320 if
+-- not given; MapBuilder/WorldHeight). Indexes matter (Ecosystem.PATROL_ROADS; road 1 starts at the hub's north-east avenue).
 W.ROADS = {
 	-- the royal causeway: straight up the castle's axis to its gate (south-west face), ramped onto the plateau
 	{ width = 20, points = { V2(389, -389), P.hilltopShrine, CASTLE + V2(-680, 680), CASTLE + V2(-100, 100) } },
@@ -513,6 +514,7 @@ W.ROADS = {
 	-- (road 6), so the old trees stay where they stand; its stops are MapBuilder/RoadStops
 	{
 		width = 18,
+		calm = 160,
 		points = {
 			V2(-1915, 377),
 			V2(-1920, 454),
@@ -531,7 +533,7 @@ W.ROADS = {
 			P.wellHouse,
 		},
 	},
-} :: { { width: number, points: { Vector2 } } }
+} :: { { width: number, points: { Vector2 }, calm: number? } }
 
 -- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
 -- ones on their pocket's floor. "Hub" is the gazebo pedestal (HubLayout.GAZEBO), the only stone unlocked from the start.

@@ -206,59 +206,66 @@ local function photoSpot(s: Sheet, label: string)
 	pad.tags = { PhotoSpot = { Label = label } }
 end
 
--- Road 2, landmark: a stone guardian of forty-four studs kneels over its sword. One shoulder lies in the grass, and
--- somebody still sweeps the step and lights the lamp.
+-- Road 2, landmark: a stone guardian of forty studs kneels on one knee, both hands on its sword and its head bowed over
+-- them. Half of the crossguard lies in the grass, and somebody still sweeps the step and lights the lamp.
 local function kneelingGuardian(s: Sheet)
-	box(s, "BedRock", "dark", V3(0, -5, -2), V3(33, 7, 40), 4, 0, 2)
-	box(s, "BedStep", "body", V3(-1, 1.4, -2), V3(26, 2.6, 34), -3)
-	wedge(s, "BedChip", "body", V3(11, 1.2, -16), V3(9, 2.4, 7), 38)
-	bar(s, "KneelingShin", "body", V3(5.5, 6.4, -2), V3(6, 6.4, 14), 7, 5.5)
-	bar(s, "KneelingThigh", "body", V3(5.5, 8, -2), V3(4.4, 17, 4.5), 8, 7.5)
-	box(s, "KneePlate", "cap", V3(5.5, 4.4, -4.6), V3(8.2, 6.6, 4), 0, -10)
-	box(s, "Boot", "dark", V3(-5.5, 4, -9), V3(6.8, 3.4, 11), 3)
-	bar(s, "Shin", "body", V3(-5.5, 6, -7.5), V3(-5.5, 18.5, -8.5), 6.4)
-	box(s, "KneePlate", "cap", V3(-5.5, 15.4, -9.4), V3(8.2, 6.4, 6), 0, -18)
-	bar(s, "Thigh", "body", V3(-5.5, 17.6, -8), V3(-4.2, 16.5, 4), 7.6, 7)
-	box(s, "Hips", "body", V3(0, 13, 4), V3(16, 7.4, 10))
-	box(s, "Belt", "dark", V3(0, 19.6, 3.4), V3(17, 1.8, 11), 0, -6)
+	box(s, "BedRock", "dark", V3(0, -5, 1), V3(35, 7, 46), 4, 0, 2)
+	box(s, "BedStep", "body", V3(-1, 1.4, -4), V3(24, 2.6, 32), -3)
 
-	local chest = sub(s, 0, 20.6, 3.6, 0, -14)
-	box(chest, "Waist", "body", V3(0, 0, 0), V3(13, 7, 8.6))
-	box(chest, "Chest", "body", V3(0, 5.4, 0), V3(18.4, 10.8, 10.6))
-	box(chest, "Tabard", "cap", V3(0, -7, -5.2), V3(6.4, 21, 1.4))
-	box(chest, "Pauldron", "cap", V3(-12.4, 11, 0), V3(9.4, 6.6, 11.6), 0, 0, 13)
-	box(chest, "PauldronRim", "dark", V3(-13.4, 9.6, 0), V3(10.2, 1.6, 12.6), 0, 0, 13)
-	moss(chest, "PauldronMoss", "moss", V3(-12, 17, 1), V3(8, 1.6, 8), 20, 0, 13)
-	wedge(chest, "BrokenShoulder", "fresh", V3(11.2, 10, 0), V3(8.6, 5.6, 6), 90, 0, 6)
-	local head = sub(chest, 0, 15.4, -1.4, 0, -30)
-	box(head, "Hood", "body", V3(0, 0, 0), V3(9.6, 9.6, 10))
-	wedge(head, "HoodPeak", "cap", V3(0, 9.4, 0.8), V3(8.4, 4.4, 10.4))
-	box(head, "HoodBrow", "cap", V3(0, 7.4, -5.2), V3(10.2, 2.2, 2.2))
-	box(head, "Face", "shade", V3(0, 0.8, -4.9), V3(6, 6.6, 0.8))
+	-- the left knee is up, the right one on the step
+	wedge(s, "Boot", "body", V3(-8, 4, -14), V3(6.8, 4.4, 9), 6)
+	bar(s, "Shin", "cap", V3(-8, 4, -10.8), V3(-8, 15.5, -11.8), 6.4)
+	rock(s, "Knee", "fresh", V3(-8, 11.2, -12), V3(8.8, 7.4, 8.8), 20)
+	bar(s, "Thigh", "body", V3(-8, 14.6, -11.4), V3(-4, 14, 5), 7.4)
+	bar(s, "KneelingThigh", "body", V3(5.8, 6, -5), V3(4, 16, 4.6), 7.6, 7)
+	rock(s, "Knee", "cap", V3(5.8, 3, -5.6), V3(8.8, 6.4, 8.6), 60)
+	box(s, "Tabard", "cap", V3(0.4, 4, -6.4), V3(5.6, 14.6, 1.4), 0, 14)
 
-	local left, right, nape, heart = V3(-13, 33, 4), V3(11, 32, 5), V3(-1, 37, 5), V3(0, 18, 0)
-	local hem = { V3(-18, 2.6, 11), V3(-3, 1.6, 21), V3(15, 2, 15) }
-	tri(s, "Cloak", "body", left, hem[1], hem[2], 1.4, heart)
-	tri(s, "Cloak", "cap", left, hem[2], nape, 1.4, heart)
-	tri(s, "Cloak", "body", nape, hem[2], right, 1.4, heart)
-	tri(s, "Cloak", "dark", right, hem[2], hem[3], 1.4, heart)
-	tri(s, "CloakFold", "dark", left, hem[1], V3(-10, 12, -1), 1.4, heart)
+	-- wide shoulders, a narrow waist, the back bent over the sword
+	local chest = sub(s, 0, 16.4, 4.6, 0, -17)
+	local waistL, waistR, armL, armR = V3(-5.4, 0, -4.6), V3(5.4, 0, -4.6), V3(-9.4, 14.6, -4.6), V3(9.4, 14.6, -4.6)
+	tri(chest, "Chest", "body", waistL, waistR, armR, 9, V3(0, 7, 5))
+	tri(chest, "Chest", "body", waistL, armR, armL, 9, V3(0, 7, 5))
+	rock(chest, "Shoulder", "cap", V3(-10, 9, 0), V3(9.6, 8, 11), 15, 0, 14)
+	rock(chest, "Shoulder", "cap", V3(10, 9, 0), V3(9.6, 8, 11), 160, 0, 14)
+	moss(chest, "ShoulderMoss", "moss", V3(-10.4, 15.8, 1), V3(7.6, 2, 8), 20, 0, 14)
+	for k = -1, 1, 2 do
+		bar(s, "UpperArm", "body", V3(k * 10.8, 28.6, -1), V3(k * 11.6, 21, -8), 5.4)
+		bar(s, "Forearm", "cap", V3(k * 12, 20.8, -7), V3(k * 1.4, 23.4 + k, -16.4), 4.8, 4.2)
+	end
+	box(s, "Hands", "body", V3(0, 21.2, -16.6), V3(5.4, 3, 4.6), 14)
+	box(s, "Hands", "cap", V3(0, 24, -16.6), V3(5, 2.6, 4.8), -16)
 
-	bar(s, "UpperArm", "body", V3(-12.6, 33, -1), V3(-9.6, 24, -10), 5.6)
-	bar(s, "Forearm", "body", V3(-9.6, 24.4, -9.4), V3(-1.4, 25.4, -17), 5)
-	bar(s, "UpperArm", "body", V3(10.6, 32, -1), V3(9.4, 23.6, -10), 5.6)
-	bar(s, "Forearm", "body", V3(9.4, 24, -9.4), V3(1.4, 27, -17), 5)
-	box(s, "Gauntlets", "cap", V3(0, 23, -17.4), V3(6.2, 6.4, 5.2), 8)
-	box(s, "Blade", "cap", V3(0, 1, -17.4), V3(4.6, 20, 1.4))
-	box(s, "BladeRidge", "body", V3(0, 1, -17.4), V3(1.4, 20, 2.2))
-	box(s, "Crossguard", "dark", V3(0, 20.4, -17.4), V3(16, 2.4, 3))
-	box(s, "Pommel", "dark", V3(0, 29.2, -17.4), V3(3.2, 3.2, 3.2), 45)
+	box(s, "Blade", "cap", V3(0, 1, -16.6), V3(4.8, 17.4, 1.3))
+	box(s, "BladeRidge", "dark", V3(0, 1, -16.6), V3(1.3, 17.4, 2.2))
+	box(s, "Crossguard", "dark", V3(-2.4, 18, -16.6), V3(10.6, 2.4, 2.8), 0, 0, -3)
 
-	local fallen = stand(s, 14, -23, 34)
-	box(fallen, "FallenShoulder", "cap", V3(0, -2.4, 0), V3(9, 6.4, 10.6), 0, 12, -22)
-	moss(fallen, "FallenMoss", "moss", V3(-0.6, 3.2, 0.6), V3(7.4, 1.8, 8), 0, 12, -22)
-	bar(s, "Broom", "wood", V3(-9, 4, -17), V3(-9.8, 11, -11.4), 0.45)
-	box(s, "BroomHead", "straw", V3(-9, 3.8, -17.2), V3(2.2, 1.7, 0.9), 0, 38)
+	-- the hood hangs over the hands and leaves the face in the dark
+	local head = sub(s, 0, 28.4, -3.8, 0, -36)
+	rock(head, "Hood", "cap", V3(0, 0, 1), V3(11.4, 10, 12), 90)
+	box(head, "HoodBrow", "body", V3(0, 6.4, -5), V3(8.4, 2, 3), 0, 16)
+	box(head, "Face", "shade", V3(0, 0.8, -4.6), V3(6, 6, 1.4))
+	local cowl, throat = V3(0, 34.5, 3), V3(0, 25, -9.4)
+	tri(s, "Cowl", "body", cowl, V3(-13, 29.4, 0), throat, 2, V3(0, 20, 6))
+	tri(s, "Cowl", "body", cowl, V3(13, 29.4, 0), throat, 2, V3(0, 20, 6))
+
+	-- the cloak runs from both shoulders down the back and out over the grass
+	local heart = V3(0, 14, -2)
+	local left, right, nape = V3(-13, 28.4, 0), V3(13, 28.4, 0), V3(0, 34, 4)
+	local hem =
+		{ V3(-14.6, 3.6, -3), V3(-18, 1.2, 11), V3(-7, 0.4, 26), V3(9, 1, 23), V3(18, 1.4, 9), V3(14.4, 3.6, -3) }
+	tri(s, "Cloak", "dark", left, hem[1], hem[2], 1.6, heart)
+	tri(s, "Cloak", "body", left, hem[2], hem[3], 1.6, heart)
+	tri(s, "Cloak", "cap", left, hem[3], nape, 1.6, heart)
+	tri(s, "Cloak", "dark", nape, hem[3], hem[4], 1.6, heart)
+	tri(s, "Cloak", "cap", nape, hem[4], right, 1.6, heart)
+	tri(s, "Cloak", "body", right, hem[4], hem[5], 1.6, heart)
+	tri(s, "Cloak", "dark", right, hem[5], hem[6], 1.6, heart)
+
+	local fallen = stand(s, 13, -23, 34)
+	box(fallen, "FallenCrossguard", "dark", V3(0, -0.8, 0), V3(6.4, 2.4, 2.8), 0, 12, -16)
+	bar(s, "Broom", "wood", V3(-9, 4, -18), V3(-9.8, 11, -12.4), 0.45)
+	box(s, "BroomHead", "straw", V3(-9, 3.8, -18.2), V3(2.2, 1.7, 0.9), 0, 38)
 	drum(s, "Bowl", "clay", V3(4.6, 4, -18.4), 2.4, 1)
 	local lamp = box(s, "VotiveLamp", "ember", V3(-4.4, 4, -18.6), V3(1, 1.5, 1), 20)
 	lamp.light = 18
@@ -380,13 +387,13 @@ local function fishCart(s: Sheet)
 	local keeper = box(stall, "FishmongerPost", "wood", V3(0, 0, 0), V3(1, 6, 1))
 	keeper.ghost, keeper.tags = true, { FishMerchant = {} }
 
-	-- the sign you see from the bend: a painted fish as long as a boat
-	local sign = stand(s, -15, -7, 0)
+	-- the sign: a painted fish as long as a boat, hung across the road so that both ways of it read the fish
+	local sign = stand(s, -15, -9, -74)
 	pole(sign, "SignPole", "bark", V3(0, -3, 0), V3(0.6, 26, 0), 1.5)
-	bar(sign, "SignArm", "bark", V3(-1.4, 24.4, 0), V3(12, 25, 0), 0.9)
-	bar(sign, "SignRope", "bark", V3(3, 24.6, 0), V3(3, 21.4, 0), 0.3)
-	bar(sign, "SignRope", "bark", V3(9.4, 24.8, 0), V3(9.4, 21, 0), 0.3)
-	local fish = sub(sign, 6, 18.4, 0, 0, 0, 5)
+	bar(sign, "SignArm", "bark", V3(-1.4, 24.4, 0), V3(15.4, 25.2, 0), 0.9)
+	bar(sign, "SignRope", "bark", V3(7.4, 24.8, 0), V3(7.4, 21.4, 0), 0.3)
+	bar(sign, "SignRope", "bark", V3(13.4, 25, 0), V3(13.4, 21, 0), 0.3)
+	local fish = sub(sign, 10.4, 18.6, 0, 0, 0, 5)
 	box(fish, "SignFishBody", "teal", V3(0, -2.4, 0), V3(6, 4.8, 1.3))
 	tri(fish, "SignFishHead", "scale", V3(3, 2.4, -0.6), V3(3, -2.4, -0.6), V3(7.4, -0.3, -0.6), 1.2, V3(3, 0, 5))
 	tri(fish, "SignFishBack", "teal", V3(-3, 2.4, -0.6), V3(-3, -2.4, -0.6), V3(-6.6, 0, -0.6), 1.2, V3(0, 0, 5))
@@ -627,7 +634,7 @@ local function roundhouse(s: Sheet)
 	box(news, "BoardPost", "wood", V3(3.6, -2, 0), V3(1, 11, 1), 0, 0, -2)
 	box(news, "BoardRoof", "strawDark", V3(0, 8.8, -0.2), V3(9.6, 0.8, 3.2), 0, -8, -2)
 	local board = box(news, "NewsBoard", "body", V3(0, 3.4, 0), V3(6.6, 4.6, 0.5))
-	board.tags = { Readable = { Page = "Bulletin" }, BulletinBoard = {} }
+	board.tags = { Readable = { Page = "Bulletin" } }
 	for i = 0, 2 do
 		box(news, "Note", "plaster", V3(-2 + i * 2, 4 + i % 2 * 0.7, -0.3), V3(1.5, 2, 0.15), 0, 0, i * 7 - 6)
 	end
@@ -814,20 +821,24 @@ local NOCTIS = {
 	iron = rgb(56, 56, 66),
 	ember = rgb(255, 176, 96),
 }
+-- the stone of the green land that road 10 crosses here, not the violet stone of Noctis
+local GREENSTONE = table.clone(NOCTIS)
+GREENSTONE.dark, GREENSTONE.body, GREENSTONE.cap = rgb(104, 104, 92), rgb(134, 132, 116), rgb(168, 164, 146)
+GREENSTONE.fresh, GREENSTONE.vein, GREENSTONE.moss = rgb(190, 182, 162), rgb(218, 208, 184), rgb(108, 128, 68)
 local BARGE = table.clone(NOCTIS)
 BARGE.dark, BARGE.body, BARGE.cap = rgb(74, 62, 66), rgb(112, 92, 86), rgb(158, 136, 118)
 
 local STOPS: { Stop } = {
 	{ name = "KneelingGuardian", x = 1347, z = 428, fx = 1395, fz = 420, tones = MEADOW, draw = kneelingGuardian },
 	{ name = "TreeWindow", x = 1524, z = 896, fx = 1463, fz = 806, tones = MEADOW, draw = treeWindow },
-	{ name = "PilgrimCamp", x = 1600, z = 1593, fx = 1547, fz = 1602, tones = MEADOW, draw = pilgrimCamp },
-	{ name = "FishCart", x = -663, z = 831, fx = -721, fz = 846, tones = FOREST, draw = fishCart },
+	{ name = "PilgrimCamp", x = 1620, z = 1997, fx = 1670, fz = 1993, tones = MEADOW, draw = pilgrimCamp },
+	{ name = "FishCart", x = -651, z = 932, fx = -695, fz = 943, tones = FOREST, draw = fishCart },
 	{ name = "HollowOak", x = -520, z = 1374, fx = -578, fz = 1388, tones = FOREST, draw = hollowOak },
 	{ name = "PineGate", x = -221, z = -1031, fx = -179, fz = -940, tones = PINE, draw = pineGate },
 	{ name = "FogBell", x = -472, z = -1523, fx = -426, fz = -1540, tones = PINE, draw = fogBell },
 	{ name = "Roundhouse", x = -2018, z = 881, fx = -2068, fz = 861, tones = NOCTIS, draw = roundhouse },
 	{ name = "StrandedBarge", x = -2074, z = 1503, fx = -2126, fz = 1521, tones = BARGE, draw = strandedBarge },
-	{ name = "SplitStone", x = -1541, z = 2017, fx = -1639, fz = 1999, tones = NOCTIS, draw = splitStone },
+	{ name = "SplitStone", x = -1541, z = 2017, fx = -1639, fz = 1999, tones = GREENSTONE, draw = splitStone },
 }
 
 return function(Kit: any): string
@@ -922,7 +933,10 @@ return function(Kit: any): string
 				lights += 1
 			end
 			if row.home and row.tags then
-				(home :: Model).PrimaryPart = part :: BasePart
+				-- whole or not at all: the bell of a model without its part would be heard everywhere
+				local model = home :: Model
+				model.PrimaryPart = part :: BasePart
+				model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 			end
 			for tag, attributes in row.tags or NO_TAGS do
 				Kit.tag(if row.home then home else part, tag, attributes)
