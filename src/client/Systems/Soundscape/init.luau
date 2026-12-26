@@ -62,7 +62,7 @@ local REALM_BEDS: { [string]: { shareAt: (Vector3) -> number } } = {
 	MineLoop = { shareAt = shareIn("mine") },
 	PlateauWindLoop = {
 		shareAt = function(at: Vector3): number
-			return PlateauLayout.weight(at.X, at.Z)
+			return PlateauLayout.weight(at.X, at.Z) * CloudAtmosphereConfig.groundShare(at.Y) -- not on the islands above
 		end,
 	},
 }

@@ -702,15 +702,18 @@ function Ambience.start()
 			local terrain: any = workspace.Terrain
 			local color = VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
 			terrain:SetMaterialColor(Enum.Material.Grass, color)
-			-- Quality may hold these two slots on LeafyGrass (no blades): each keeps the material it has now.
-			-- Grass's colour reaches neither the default slot then, nor the arrival view's lime slot at all.
-			local lime = VisualDirection.ARRIVAL_GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
-			for slot, tint in
-				{ [VisualDirection.DEFAULT_GRASS_SLOT] = color, [VisualDirection.ARRIVAL_GRASS_SLOT] = lime }
+			-- Quality may hold these slots on LeafyGrass (no blades): each keeps the material it has now.
+			-- Grass's colour reaches neither the default slot then, nor the slots with a grass of their own at all.
+			for slot, own in
+				{
+					[VisualDirection.DEFAULT_GRASS_SLOT] = VisualDirection.GRASS,
+					[VisualDirection.ARRIVAL_GRASS_SLOT] = VisualDirection.ARRIVAL_GRASS,
+					[VisualDirection.BANK_GRASS_SLOT] = VisualDirection.BANK_GRASS,
+				}
 			do
 				local material = terrain:GetMaterialSlot(slot)
 				if material then -- a map built before the slot has none, and writing nil throws
-					terrain:SetMaterialSlot(slot, material, "", tint)
+					terrain:SetMaterialSlot(slot, material, "", own:Lerp(VisualDirection.ECLIPSE_GRASS, paint))
 				end
 			end
 		end

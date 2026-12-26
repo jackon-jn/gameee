@@ -112,21 +112,25 @@ end
 
 -- First arrival (server sets FirstArrival): once the title screen is gone, one shot from above and behind looks up the
 -- Book Tower, comes down to the lake, the market and the wall, then eases into the normal play camera. The first
--- input ends it at once.
+-- input ends it at once, and so does the end of the arrival (a friend's invite moves the body away).
 local function revealArrival(player: Player)
 	while not (player:GetAttribute("FirstArrival") and player:GetAttribute("IntroDone")) do
 		player.AttributeChanged:Wait()
 	end
 	task.wait(0.1) -- after Intro has handed the camera back
 	local character = player.Character
-	while not (character and character:GetAttribute("OnHill")) do
+	while player:GetAttribute("FirstArrival") and not (character and character:GetAttribute("OnHill")) do
 		task.wait(0.1) -- the server is still moving them from the pads, and may give them a new body meanwhile
 		character = player.Character
 	end
-	local root = (character :: Model):WaitForChild("HumanoidRootPart", 10)
+	local root = character and character:WaitForChild("HumanoidRootPart", 10)
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local camera = workspace.CurrentCamera
 	if not root or not root:IsA("BasePart") or not camera or camera.CameraType ~= Enum.CameraType.Custom then
 		return
+	end
+	if not player:GetAttribute("FirstArrival") then
+		return -- over before the shot began
 	end
 
 	local shot = HubLayout.REVEAL
@@ -135,10 +139,13 @@ local function revealArrival(player: Player)
 	local level = CFrame.lookAlong(at, flat)
 	local high = level * CFrame.Angles(math.rad(shot.tilt), 0, 0)
 	local from = level * CFrame.Angles(math.rad(shot.low), 0, 0)
-	local down = math.rad(PLAY_PITCH)
-	local look = flat * math.cos(down) - Vector3.yAxis * math.sin(down)
-	local focus = root.Position + Vector3.new(0, 1.5, 0)
-	local goal = CFrame.lookAt(focus - look * PLAY_DISTANCE, focus)
+	-- the play camera behind the body where it stands now, not where the shot began
+	local function playView(): CFrame
+		local _, yaw = root.CFrame:ToOrientation()
+		return CFrame.new(root.Position + Vector3.new(0, 1.5, 0))
+			* CFrame.fromOrientation(-math.rad(PLAY_PITCH), yaw, 0)
+			* CFrame.new(0, 0, PLAY_DISTANCE)
+	end
 
 	local fov, started = camera.FieldOfView, os.clock()
 	local connections: { RBXScriptConnection } = {}
@@ -153,23 +160,28 @@ local function revealArrival(player: Player)
 		for _, connection in connections do
 			connection:Disconnect()
 		end
-		camera.CFrame = goal
+		camera.CFrame = playView()
 		camera.FieldOfView = fov
 		camera.CameraType = Enum.CameraType.Custom
 	end
 	camera.CameraType = Enum.CameraType.Scriptable
 	player:SetAttribute("Cinematic", true) -- the HUD hides on this: the near water sits low in the frame
 	RunService:BindToRenderStep(STEP, Enum.RenderPriority.Camera.Value + 1, function()
-		local clock = os.clock() - started - shot.hold
+		local since = os.clock() - started
+		local clock = since - shot.hold
 		local function eased(seconds: number, over: number): number
 			local share = math.clamp(seconds / over, 0, 1)
 			return TweenService:GetValue(share, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut)
 		end
 		local t = math.clamp((clock - shot.drop - shot.rest) / shot.ease, 0, 1)
 		local away = eased(t, 1)
-		camera.CFrame = if clock < shot.drop then high:Lerp(from, eased(clock, shot.drop)) else from:Lerp(goal, away)
+		camera.CFrame = if clock < shot.drop
+			then high:Lerp(from, eased(clock, shot.drop))
+			else from:Lerp(playView(), away)
 		camera.FieldOfView = shot.fov + (fov - shot.fov) * away
-		if t >= 1 or not root.Parent then
+		-- a key or thumbstick held since before the shot fires no input event
+		local walking = since >= INPUT_GRACE and humanoid ~= nil and humanoid.MoveDirection.Magnitude > 0
+		if t >= 1 or walking or not root.Parent then
 			finish()
 		end
 	end)
@@ -178,6 +190,7 @@ local function revealArrival(player: Player)
 			finish()
 		end
 	end
+	table.insert(connections, player:GetAttributeChangedSignal("FirstArrival"):Connect(finish))
 	table.insert(connections, UserInputService.InputBegan:Connect(cancel))
 	table.insert(
 		connections,

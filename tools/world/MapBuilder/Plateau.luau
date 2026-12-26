@@ -285,8 +285,8 @@ return function(Kit: any): string
 	terrain:SetMaterialSlot(CLIFF_SLOT, Enum.Material.Sandstone, "", Color3.fromRGB(180, 132, 78))
 	-- the oasis: a green bank round the pool and a pale bed under its shallow edge
 	-- 23, 24, 26, 27 are the plateau's; 25 is the arrival hill's (VisualDirection.ARRIVAL_GRASS_SLOT).
-	local BANK_SLOT, SHALLOW_SLOT = 27, 26
-	terrain:SetMaterialSlot(BANK_SLOT, Enum.Material.Grass, "", Color3.fromRGB(96, 138, 58))
+	local BANK_SLOT: number, SHALLOW_SLOT = Kit.shared("VisualDirection").BANK_GRASS_SLOT, 26
+	terrain:SetMaterialSlot(BANK_SLOT, Enum.Material.Grass, "", Kit.shared("VisualDirection").BANK_GRASS)
 	terrain:SetMaterialSlot(SHALLOW_SLOT, Enum.Material.Sand, "", Color3.fromRGB(236, 224, 184))
 	local H = (require :: any)(script.Parent.WorldHeight)(Kit)
 	local cache: { [number]: number } = {}
