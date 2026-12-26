@@ -1,7 +1,11 @@
 --!strict
--- Pure rules of the camera shots and the place cards (docs/MVP-SPEC.md, "Shots, cards and narrator lines"): who holds
--- the screen (client CameraShot), when a boss makes its entrance (client BossPresentation), which place a player
--- stands in and whether it gets a card (client ZoneDiscovery).
+-- Pure rules of the camera shots, the place cards and the Chronicler's queue (docs/MVP-SPEC.md, "Shots, cards and
+-- narrator lines"): who holds the screen (client CameraShot), when a boss makes its entrance (client BossPresentation),
+-- which place a player stands in and whether it gets a card (client ZoneDiscovery), and which line is written next, has
+-- to go, or comes too late (client Chronicler).
+local Bosses = require(script.Parent.Bosses)
+local Chronicle = require(script.Parent.Chronicle)
+local ChronicleAge = require(script.Parent.ChronicleAge)
 local ZoneDiscovery = require(script.Parent.ZoneDiscovery)
 
 local ShotRules = {}
@@ -16,16 +20,50 @@ function ShotRules.hold(holders: { [string]: true }, name: string, on: boolean):
 	return next(holders) ~= nil
 end
 
-ShotRules.ENTRANCE_NEAR = 40 -- studs: closer than this the fight has begun, so nothing takes the camera
-ShotRules.CALM = 8 -- seconds since the last blow, given or taken, before a boss may take the camera
+-- Whether somebody other than `name` holds too: the camera is theirs then.
+function ShotRules.shared(holders: { [string]: true }, name: string): boolean
+	for holder in holders do
+		if holder ~= name then
+			return true
+		end
+	end
+	return false
+end
 
--- Whether a boss `distance` studs away makes its entrance now. `sinceBlow`: seconds since the player last hit or was hit.
-function ShotRules.entrance(seen: boolean, awake: boolean, distance: number, range: number, sinceBlow: number): boolean
-	return not seen
-		and awake
-		and distance > ShotRules.ENTRANCE_NEAR
-		and distance <= range
-		and sinceBlow >= ShotRules.CALM
+ShotRules.FILM = 2 -- seconds of a boss's entrance, in which the player stands still
+ShotRules.CALM = 8 -- seconds since the last blow, given or taken, before a boss may take the camera
+ShotRules.PROMPT_CALM = 15 -- seconds after a prompt: its panel, its harvest or its talk still has the player
+ShotRules.ENTRANCE_RANGE = 130 -- studs: from farther away the camera's way back is a whip
+ShotRules.OTHERS = 60 -- studs: another awake enemy this close could strike during the film
+
+-- By BossId, in studs: how far its longest blow lands, and how near it may be for a player who then stands still for the
+-- whole film. A boss without a row (the sea's, which only swimmers meet) makes no entrance.
+export type Boss = { reach: number, near: number }
+local function boss(reach: number, chase: number): Boss
+	return { reach = reach, near = reach + ShotRules.FILM * chase }
+end
+local golem = Bosses.GOLEM
+local bosses: { [string]: Boss } = {
+	StoneGolem = boss(
+		math.max(golem.attackRange, golem.stompRadius, golem.comboReach + golem.comboRadius),
+		golem.chaseSpeed
+	),
+}
+for id, mini in Bosses.MINI do
+	bosses[id] = boss(math.max(mini.swipeRange, mini.swipeRadius), mini.speed)
+end
+ShotRules.BOSSES = bosses
+
+-- What an awake boss in plain sight does: it makes its entrance ("film"), it is too near for one and counts as met
+-- ("pass"), or nothing yet. `flat` is the distance its blows are measured by, `sinceBlow` the seconds since the player
+-- last hit or was hit.
+function ShotRules.entrance(near: number, distance: number, flat: number, sinceBlow: number): ("film" | "pass")?
+	if distance > ShotRules.ENTRANCE_RANGE then
+		return nil
+	elseif flat < near then
+		return "pass"
+	end
+	return if sinceBlow >= ShotRules.CALM then "film" else nil
 end
 
 ShotRules.CARD_AGAIN = 180 -- seconds before the same place may show a card again
@@ -49,6 +87,99 @@ function ShotRules.placeAt(zones: { any }, places: { any }, position: Vector3): 
 		return if place.max.X - place.min.X < zone.max.X - zone.min.X then place else zone
 	end
 	return place or zone
+end
+
+-- Notices nobody did anything to earn: they are never held back for later.
+ShotRules.AMBIENT = { nightFalls = true, dawnBreaks = true } :: { [string]: true }
+-- An event inside a fight: it goes before every waiting line and does not wait for calm. Only the latest is kept.
+ShotRules.URGENT = { bossPhase = true } :: { [string]: true }
+-- The footnote of a boss's entrance. It goes with the moment: hurt, or seconds later, nobody has eyes for it.
+local footnotes: { [string]: true } = { eventSeen = true }
+for _, id in Chronicle.SEEN do
+	footnotes[id] = true
+end
+ShotRules.FOOTNOTE_LIFE = 7 -- seconds; with the paper's one-second fade a footnote is gone after 8
+
+-- A line of a camera shot (VistaReveal, BossPresentation): written over its bars, and before every other line.
+function ShotRules.filmed(id: string): boolean
+	return id == "firstSteps" or footnotes[id] == true
+end
+
+function ShotRules.arrives(id: string): boolean
+	return string.sub(id, 1, 7) == "arrive_"
+end
+
+-- What the Chronicler knows of the moment it wants to write in.
+export type Moment = {
+	intro: boolean, -- the title screen still stands
+	covered: boolean, -- a dialogue or a window lies over the paper
+	shot: boolean, -- a camera shot runs
+	card: boolean, -- a chapter or place card stands where the strip would
+	sinceHurt: number, -- seconds since the player last lost health
+}
+
+local function rank(id: string): number
+	return if ShotRules.URGENT[id] or ShotRules.filmed(id)
+		then 1
+		elseif id == "told" or ShotRules.arrives(id) then 2
+		else 3
+end
+
+-- Whether a line may be written now. What somebody earned waits out the fight; one that waits never holds up another.
+function ShotRules.ready(id: string, now: Moment): boolean
+	if now.intro then
+		return false
+	elseif ShotRules.filmed(id) then
+		return not now.covered
+	elseif now.shot then
+		return false
+	end
+	local _, style = Chronicle.text(id)
+	if style == "fable" and now.card then
+		return false
+	end
+	return ShotRules.URGENT[id] == true
+		or ShotRules.AMBIENT[id] == true
+		or (now.sinceHurt >= ShotRules.CALM and not now.covered)
+end
+
+-- Where in the queue the next line stands: the first of the best rank that may be written now.
+function ShotRules.pick(queue: { any }, now: Moment): number?
+	local best: number? = nil
+	for i, waiting in queue do
+		if (not best or rank(waiting.id) < rank(queue[best].id)) and ShotRules.ready(waiting.id, now) then
+			best = i
+		end
+	end
+	return best
+end
+
+-- Whether a footnote is over, also when it is being written.
+function ShotRules.spent(id: string, age: number, sinceHurt: number): boolean
+	return footnotes[id] == true and (age > ShotRules.FOOTNOTE_LIFE or sinceHurt < ShotRules.CALM)
+end
+
+-- Whether a waiting line comes too late: its moment or its place is long gone.
+function ShotRules.late(id: string, age: number, sinceHurt: number): boolean
+	return ShotRules.spent(id, age, sinceHurt)
+		or ((ShotRules.filmed(id) or ShotRules.arrives(id)) and age > ChronicleAge.TOLD_LIFE)
+end
+
+-- Whether a line on the paper has to go at once and come again: something covers it, a shot runs that it is no part of,
+-- or a boss line waits.
+function ShotRules.cut(id: string, queue: { any }, now: Moment): boolean
+	if ShotRules.URGENT[id] then
+		return false
+	elseif now.covered or (now.shot and not ShotRules.filmed(id)) then
+		return true
+	end
+	for _, waiting in queue do
+		local first = ShotRules.URGENT[waiting.id] or (ShotRules.filmed(waiting.id) and not ShotRules.filmed(id))
+		if first and ShotRules.ready(waiting.id, now) then
+			return true
+		end
+	end
+	return false
 end
 
 return ShotRules

@@ -1,6 +1,9 @@
 --!strict
--- Headless spec for the shot and place-card rules, and for the words every place needs (`lune run test`).
+-- Headless spec for the shot, place-card and narrator-queue rules, and for the words every place and boss needs
+-- (`lune run test`).
+local Bosses = require(script.Parent.Bosses)
 local Chronicle = require(script.Parent.Chronicle)
+local ChronicleAge = require(script.Parent.ChronicleAge)
 local HubLayout = require(script.Parent.HubLayout)
 local OpenWorld = require(script.Parent.OpenWorld)
 local ShotRules = require(script.Parent.ShotRules)
@@ -11,25 +14,94 @@ return function()
 	local holders: { [string]: true } = {}
 	assert(ShotRules.hold(holders, "Arrival", true) and ShotRules.hold(holders, "Waystone", true), "two holders")
 	assert(ShotRules.hold(holders, "Waystone", true), "taking twice is one hold")
+	assert(ShotRules.shared(holders, "Arrival") and ShotRules.shared(holders, "Waystone"), "each sees the other")
 	assert(ShotRules.hold(holders, "Waystone", false), "the arrival still holds")
+	assert(not ShotRules.shared(holders, "Arrival"), "alone with the camera")
 	assert(not ShotRules.hold(holders, "Arrival", false), "the last one lets go")
 	assert(not ShotRules.hold(holders, "Arrival", false), "letting go twice does no harm")
 
-	-- a boss enters once, awake, in range but not on top of a player, and never into a fight
-	local range, near, calm = 250, ShotRules.ENTRANCE_NEAR, ShotRules.CALM
-	assert(ShotRules.entrance(false, true, 200, range, math.huge), "walking up to a boss")
-	assert(ShotRules.entrance(false, true, range, range, calm), "at the edge of both limits")
-	assert(not ShotRules.entrance(true, true, 200, range, math.huge), "seen before")
-	assert(not ShotRules.entrance(false, false, 200, range, math.huge), "asleep")
-	assert(not ShotRules.entrance(false, true, near, range, math.huge), "too close")
-	assert(not ShotRules.entrance(false, true, range + 1, range, math.huge), "too far")
-	assert(not ShotRules.entrance(false, true, 200, range, calm - 0.1), "in a fight")
+	-- a boss that could strike during the film makes no entrance: its longest blow and two seconds of its chase
+	local golem = Bosses.GOLEM
+	local near, reach = ShotRules.BOSSES.StoneGolem.near, ShotRules.BOSSES.StoneGolem.reach
+	assert(reach == 57 and near == 93, `the golem's longest blow lands at 57 studs, not {reach}`)
+	assert(reach >= golem.attackRange and reach >= golem.stompRadius, "no blow of the golem is longer")
+	assert(near >= reach + 2 * golem.chaseSpeed, "it cannot arrive during the film")
+	for id, mini in Bosses.MINI do
+		local row = ShotRules.BOSSES[id]
+		assert(row.near >= mini.swipeRange + 2 * mini.speed, `{id} cannot arrive during the film`)
+	end
+	local lines: { [string]: true } = {}
+	for id, row in ShotRules.BOSSES do
+		assert(row.near < ShotRules.ENTRANCE_RANGE, `{id} can make an entrance`)
+		local text, style = Chronicle.text(Chronicle.SEEN[id])
+		assert(text and style == "prose" and not lines[text], `{id} has a footnote of its own`)
+		lines[text] = true
+	end
+	for id in Chronicle.SEEN do
+		assert(ShotRules.BOSSES[id], `{id} is a boss with an entrance`)
+	end
+
+	-- the entrance: in range, not too near, and never into a fight
+	local range, calm = ShotRules.ENTRANCE_RANGE, ShotRules.CALM
+	assert(ShotRules.entrance(near, 110, 110, math.huge) == "film", "walking up to a boss")
+	assert(ShotRules.entrance(near, range, near, calm) == "film", "at the edge of every limit")
+	assert(ShotRules.entrance(near, range + 1, near, math.huge) == nil, "too far: later, when it is near")
+	assert(ShotRules.entrance(near, 110, 110, calm - 0.1) == nil, "in a fight: later")
+	assert(ShotRules.entrance(near, near, near - 1, math.huge) == "pass", "too near: met without a film")
+	assert(ShotRules.entrance(near, near, near - 1, 0) == "pass", "met in a fight")
+	assert(ShotRules.entrance(near, range + 1, 5, math.huge) == nil, "far overhead is not near")
 
 	-- cards: full once, quiet later, never twice within CARD_AGAIN for one place
 	local again = ShotRules.CARD_AGAIN
 	assert(ShotRules.card(true, nil) == "full" and ShotRules.card(false, nil) == "quiet", "first and later entries")
 	assert(ShotRules.card(true, again - 1) == nil and ShotRules.card(false, again - 1) == nil, "too soon")
 	assert(ShotRules.card(false, again) == "quiet", "after three minutes")
+
+	-- the Chronicler's queue: which line is next
+	local function moment(changes: { [string]: any }?): ShotRules.Moment
+		local now: any = { intro = false, covered = false, shot = false, card = false, sinceHurt = math.huge }
+		for key, value in changes or {} :: { [string]: any } do
+			now[key] = value
+		end
+		return now
+	end
+	local function queue(...: string): { any }
+		local list = {}
+		for _, id in { ... } do
+			table.insert(list, { id = id })
+		end
+		return list
+	end
+	local spot, foot = "arrive_Hub", "golemSeen"
+	assert(ShotRules.pick(queue("meadowgate", spot, foot), moment()) == 3, "a boss's footnote goes first")
+	assert(ShotRules.pick(queue("nightFalls", spot, "told"), moment()) == 2, "then the first of place and told")
+	assert(ShotRules.pick(queue(spot, foot), moment({ intro = true })) == nil, "nothing over the title screen")
+	assert(ShotRules.pick(queue(spot), moment({ sinceHurt = calm - 1 })) == nil, "a place waits out the fight")
+	assert(ShotRules.pick(queue(spot, "bossPhase"), moment({ sinceHurt = 0 })) == 2, "a boss's phase does not")
+	assert(ShotRules.pick(queue(spot), moment({ covered = true })) == nil, "nothing behind a window")
+	assert(ShotRules.pick(queue(spot, foot), moment({ shot = true })) == 2, "only its own line in a shot")
+	assert(ShotRules.pick(queue("nightFalls"), moment({ card = true })) == nil, "no strip under a card")
+
+	-- ... which one has to go and comes again
+	assert(not ShotRules.cut(spot, queue("told"), moment()), "a waiting line cuts nothing")
+	assert(ShotRules.cut(spot, {}, moment({ covered = true })), "a window opened over it")
+	assert(ShotRules.cut(spot, {}, moment({ shot = true })), "a shot began")
+	assert(not ShotRules.cut(foot, {}, moment({ shot = true })), "a footnote belongs to the shot")
+	assert(ShotRules.cut(spot, queue(foot), moment()) and ShotRules.cut(foot, queue("bossPhase"), moment()), "cut")
+	assert(not ShotRules.cut("bossPhase", queue(foot), moment({ covered = true })), "nothing cuts a boss's phase")
+
+	-- ... and which one is lost: a footnote is gone after eight seconds with its fade, or with the first wound
+	local life = ShotRules.FOOTNOTE_LIFE
+	assert(life <= 7, "seven seconds and one of fading")
+	for _, id in { foot, "wardenSeen", "eventSeen" } do
+		assert(not ShotRules.spent(id, life, math.huge) and ShotRules.spent(id, life + 0.1, math.huge), "its time")
+		assert(ShotRules.spent(id, 0, 0) and ShotRules.late(id, 0, 0), "hurt")
+	end
+	assert(not ShotRules.spent(spot, math.huge, 0), "a line that is being written stays")
+	local told = ChronicleAge.TOLD_LIFE
+	assert(not ShotRules.late(spot, told, 0) and ShotRules.late(spot, told + 1, 0), "a place left long ago")
+	assert(not ShotRules.late("firstSteps", told, 0) and ShotRules.late("firstSteps", told + 1, 0), "the arrival")
+	assert(not ShotRules.late("meadowgate", math.huge, 0), "what somebody earned is never late")
 
 	-- the smaller box names the spot
 	local function at(x: number, y: number, z: number): string?
@@ -51,6 +123,7 @@ return function()
 
 	-- every place a player can walk into has a name and one short sentence, and no sentence is left over
 	local known: { [string]: boolean } = {}
+	local leaning = 0 -- lines about people who are not there
 	for _, rows in { WorldLayout.ZONES, WorldLayout.PLACES } do
 		for _, row in rows do
 			assert(not known[row.id], `one row for {row.id}`)
@@ -58,10 +131,19 @@ return function()
 			local arrival = Chronicle.ARRIVALS[row.id]
 			assert(#row.name > 0 and arrival, `{row.id} has a name and an arrival`)
 			local line = Chronicle.text("arrive_" .. row.id) :: string
-			assert(#line > 0 and #line <= 120, `{row.id}: one sentence of at most 120 characters`)
+			assert(#line > 0 and #line <= 72, `{row.id}: at most 72 characters`)
+			assert(not string.find(line, "!", 1, true), `{row.id} does not shout`)
+			local low = string.lower(line)
+			for _, crutch in { "nobody", "no one", "someone", "anyone" } do
+				if string.find(low, crutch, 1, true) then
+					leaning += 1
+					break
+				end
+			end
 			assert(#(arrival.title or row.name) <= 24 and #(arrival.sub or "") <= 24, `{row.id} fits its card`)
 		end
 	end
+	assert(leaning <= 4, `{leaning} of the lines lean on nobody or someone: say what can be seen or heard there`)
 	for id in Chronicle.ARRIVALS do
 		assert(known[id], `{id} is a place`)
 	end

@@ -21,17 +21,17 @@ local SETTLE, SETTLE_SPECIAL = 0.5, 2
 local LINE_AFTER, LINE_AFTER_SPECIAL = 1, 0.6
 
 local player = Players.LocalPlayer
-local news: { [string]: true } = {} -- zones the server says are new to this save, until their card has shown
--- shortcut: a spot without a zone is new once per session, because only zones are saved; save it if that gets old.
-local met: { [string]: true } = {}
+local news: { [string]: true } = {} -- zones the server says are new to this save, until their line was read
+local met: { [string]: true } = {} -- spots without a zone (WorldLayout.PLACES) whose line was read this session
 local shownAt: { [string]: number } = {}
 
 local ZoneDiscovery = {}
 
-local function show(id: string, name: string, first: boolean)
+-- False: this place showed its card a moment ago.
+local function show(id: string, name: string, first: boolean): boolean
 	local kind = ShotRules.card(first, shownAt[id] and os.clock() - shownAt[id])
 	if not kind then
-		return
+		return false
 	end
 	shownAt[id] = os.clock()
 	local arrival = Chronicle.ARRIVALS[id]
@@ -39,9 +39,17 @@ local function show(id: string, name: string, first: boolean)
 	Sounds.play("ShardTake", nil, if quiet then 0.35 else 0.7)
 	Banners.card(arrival.title or name, if quiet then nil else arrival.sub, quiet)
 	if not quiet then
-		news[id], met[id] = nil, true
-		task.delay(if arrival.sub then LINE_AFTER_SPECIAL else LINE_AFTER, Chronicler.say, "arrive_" .. id)
+		task.delay(
+			if arrival.sub then LINE_AFTER_SPECIAL else LINE_AFTER,
+			Chronicler.say,
+			"arrive_" .. id,
+			nil,
+			function()
+				news[id], met[id] = nil, true -- a line lost to a fight or the next place comes with this place's next card
+			end
+		)
 	end
+	return true
 end
 
 local function watch()
@@ -75,8 +83,10 @@ local function watch()
 			and Banners.cardFree()
 			and not Chronicler.covered()
 		then
-			waiting, last = false, os.clock()
-			show(id, place.name, if zone then news[id] == true else not met[id])
+			waiting = false
+			if show(id, place.name, if zone then news[id] == true else not met[id]) then
+				last = os.clock()
+			end
 		end
 	end
 end

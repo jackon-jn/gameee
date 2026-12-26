@@ -1,27 +1,32 @@
 --!strict
 -- A boss's entrance (docs/MVP-SPEC.md, "Shots, cards and narrator lines"): the first time this session that an awake
--- boss is in reach of a player at peace, two seconds of film. The boss stands dark over a low camera that moves in a
--- little, a footnote is written, and the camera goes back to the player. `BossShot` is true on the local player
--- meanwhile (for the sound).
+-- boss stands in sight of a player at peace, two seconds of film. The boss stands dark over a low camera that moves in a
+-- little, a footnote is written, and the camera goes back to the player. A boss that is near enough to strike during the
+-- film is met without one (ShotRules). `BossShot` is true on the local player meanwhile (for the sound).
+local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Data = require(ReplicatedStorage.Shared.BossPhases)
+local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ShotRules = require(ReplicatedStorage.Shared.ShotRules)
 local Banners = require(script.Parent.Parent.Banners)
 local CameraShot = require(script.Parent.Parent.Parent.CameraShot)
 local Chronicler = require(script.Parent.Parent.Chronicler)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
+local ViewAngle = require(script.Parent.Parent.Parent.ViewAngle)
 
-local EVERY = 0.25 -- s: a mini-boss wakes at 60 studs, and nothing starts once it is within ShotRules.ENTRANCE_NEAR
-local SECONDS = 2
+local EVERY = 0.25 -- s: a mini-boss wakes at 60 studs, few steps before it is too near for a film
+local SECONDS = ShotRules.FILM
 local PUSH_FROM, PUSH_TO = 0.4, 1.7
 local PUSH = 4 -- studs
 local EYE_UP = 6 -- studs over the ground
+local HEAD_UP = 1.5 -- studs from the root to the eyes
 local AWAY, AWAY_HEIGHTS = 45, 1.2 -- the camera stands this many studs from the boss, or heights of a taller one ...
 local BEHIND = 8 -- ... but this many studs nearer to it than the player
 local AIM = 0.45 -- of its height
@@ -32,6 +37,7 @@ local DARK = -0.25
 local player = Players.LocalPlayer
 local seen: { [string]: boolean } = {}
 local blowAt = -math.huge -- when this player last struck, cast or was struck
+local promptAt = -math.huge -- when this player last used a prompt
 
 local Entrance = {}
 
@@ -42,13 +48,35 @@ local function body(): (Humanoid?, BasePart?)
 	return humanoid, if root and root:IsA("BasePart") then root else nil
 end
 
--- Nothing else has the player's eyes or hands: no fight, window, card, other shot, ride, swim, fall or death.
--- shortcut: a panel at a world object (a waystone, an altar) is not seen here and closes for the shot, as for any other;
--- ask Theme once it can tell that a panel is open.
+-- The player's hands are full: a trip, whatever a prompt opened or began, a forge strike or a build, a pick, a rod.
+-- shortcut: a prompt's panel is known by its prompt only, so one read for longer than PROMPT_CALM closes for the shot; ask
+-- Theme once it can tell that a panel is open.
+local function busy(): boolean
+	if
+		player:GetAttribute("Travelling")
+		or player:GetAttribute("KeysTaken")
+		or os.clock() - promptAt < ShotRules.PROMPT_CALM
+	then
+		return true
+	end
+	local swungAt = player.Character and player.Character:GetAttribute("MineSwingAt") -- in server time
+	if type(swungAt) == "number" and workspace:GetServerTimeNow() - swungAt < ShotRules.CALM then
+		return true
+	end
+	for _, part in workspace:GetChildren() do -- the server puts every float there (Fishing)
+		if part.Name == "Bobber" and part:GetAttribute("UserId") == player.UserId then
+			return true
+		end
+	end
+	return false
+end
+
+-- Nothing else has the player's eyes or hands: no fight, window, card, other shot, work, ride, swim, fall or death.
 local function atPeace(humanoid: Humanoid): boolean
 	local camera = workspace.CurrentCamera
 	return humanoid.Health > 0
 		and humanoid.FloorMaterial ~= Enum.Material.Air
+		and humanoid.FloorMaterial ~= Enum.Material.Water
 		and camera ~= nil
 		and camera.CameraType == Enum.CameraType.Custom
 		and player:GetAttribute("Riding") ~= true
@@ -56,6 +84,24 @@ local function atPeace(humanoid: Humanoid): boolean
 		and not GuiService.MenuIsOpen
 		and Banners.cardFree()
 		and not Chronicler.covered()
+		and not busy()
+end
+
+local function rayParams(model: Model): RaycastParams
+	local params = RaycastParams.new()
+	params.FilterDescendantsInstances = { model, player.Character :: Instance }
+	params.IgnoreWater = true
+	return params
+end
+
+local function aimAt(model: Model, height: number): Vector3
+	return model:GetPivot().Position + Vector3.yAxis * height * AIM
+end
+
+-- Nothing stands between the player's head and the boss.
+local function inSight(model: Model, height: number, root: BasePart): boolean
+	local head = root.Position + Vector3.yAxis * HEAD_UP
+	return workspace:Raycast(head, aimAt(model, height) - head, rayParams(model)) == nil
 end
 
 -- Where the shot stands and looks, on the player's side of the boss; nil where something hides the boss from there.
@@ -66,24 +112,33 @@ local function framing(model: Model, height: number, root: BasePart): CFrame?
 	if away <= 0 then
 		return nil -- straight above or below it
 	end
-	local params = RaycastParams.new()
-	params.FilterDescendantsInstances = { model, player.Character :: Instance }
-	params.IgnoreWater = true
+	local params = rayParams(model)
 	local over = foot + flat.Unit * away
 	over = Vector3.new(over.X, math.max(foot.Y, root.Position.Y) + PROBE, over.Z)
 	local ground = workspace:Raycast(over, Vector3.yAxis * -4 * PROBE, params)
 	local eye = Vector3.new(over.X, (if ground then ground.Position.Y else foot.Y) + EYE_UP, over.Z)
-	local aim = foot + Vector3.yAxis * height * AIM
+	local aim = aimAt(model, height)
 	if workspace:Raycast(aim, eye - aim, params) then
 		return nil
 	end
 	return CFrame.lookAt(eye, aim)
 end
 
--- Films it. False: another script has the camera, so it may still come.
-local function film(from: CFrame, model: Model, root: BasePart, line: string, alive: (Model) -> boolean): boolean
+local function flatDistance(model: Model, root: BasePart): number
+	return ((model:GetPivot().Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude
+end
+
+-- Films it. False: another script has the camera, so it may still come. `reach` is how far the boss strikes.
+local function film(
+	from: CFrame,
+	model: Model,
+	root: BasePart,
+	line: string,
+	reach: number,
+	alive: (Model) -> boolean
+): boolean
 	local camera = workspace.CurrentCamera :: Camera
-	local playAt, stoodAt, fov = camera.CFrame, root.Position, camera.FieldOfView
+	local playAt, stoodAt, fov = camera.CFrame, root.Position, ViewAngle.base()
 	local function home(): CFrame?
 		return if root.Parent then playAt + (root.Position - stoodAt) else nil
 	end
@@ -134,13 +189,33 @@ local function film(from: CFrame, model: Model, root: BasePart, line: string, al
 				or not alive(model)
 				or not root.Parent
 				or Chronicler.sinceHurt() < at
-				or (model:GetPivot().Position - root.Position).Magnitude < ShotRules.ENTRANCE_NEAR / 2
+				or player:GetAttribute("Travelling") == true
+				or flatDistance(model, root) < reach
 		end,
 	})
 	running = false
 	player:SetAttribute("BossShot", nil)
 	lighten()
 	return played
+end
+
+local function awake(model: Model, alive: (Model) -> boolean): boolean
+	return model:GetAttribute("Awake") ~= false and model:IsDescendantOf(workspace) and alive(model)
+end
+
+-- Another awake enemy is near enough to strike a player who stands still.
+local function crowded(boss: Model, root: BasePart, alive: (Model) -> boolean): boolean
+	for _, enemy in CollectionService:GetTagged("Enemy") do
+		if
+			enemy ~= boss
+			and enemy:IsA("Model")
+			and (enemy:GetPivot().Position - root.Position).Magnitude < ShotRules.OTHERS
+			and awake(enemy, alive)
+		then
+			return true
+		end
+	end
+	return false
 end
 
 -- `bosses` is BossPresentation's own table of the bosses on this client, `heightOf` and `alive` its helpers.
@@ -159,6 +234,11 @@ function Entrance.watch(bosses: { [Model]: number }, heightOf: (string) -> numbe
 			blowAt = os.clock()
 		end
 	end)
+	ProximityPromptService.PromptTriggered:Connect(function(_prompt: ProximityPrompt, who: Player)
+		if who == player then
+			promptAt = os.clock()
+		end
+	end)
 	while true do
 		task.wait(EVERY)
 		local humanoid, root = body()
@@ -169,16 +249,23 @@ function Entrance.watch(bosses: { [Model]: number }, heightOf: (string) -> numbe
 			local bossId = model:GetAttribute("BossId") :: string
 			local event = model:GetAttribute("WorldEvent") == true
 			local key = if event then "event:" .. bossId else bossId
+			local boss = ShotRules.BOSSES[bossId]
+			if not boss or seen[key] or not awake(model, alive) then
+				continue
+			end
 			local distance = (model:GetPivot().Position - root.Position).Magnitude
 			local calm = math.min(os.clock() - blowAt, Chronicler.sinceHurt())
-			local awake = model:GetAttribute("Awake") ~= false and model:IsDescendantOf(workspace) and alive(model)
-			if
-				ShotRules.entrance(seen[key] == true, awake, distance, Data.PRESENT_RANGE, calm)
-				and atPeace(humanoid)
-			then
-				local from = framing(model, heightOf(bossId), root)
+			local entrance = ShotRules.entrance(boss.near, distance, flatDistance(model, root), calm)
+			local height = heightOf(bossId)
+			if not entrance or not inSight(model, height, root) then
+				continue
+			elseif entrance == "pass" then
+				seen[key] = true
+			elseif atPeace(humanoid) and not crowded(model, root, alive) then
+				local from = framing(model, height, root)
 				if from then
-					seen[key] = film(from, model, root, if event then "eventSeen" else "bossSeen", alive)
+					local line = if event then "eventSeen" else Chronicle.SEEN[bossId]
+					seen[key] = film(from, model, root, line, boss.reach, alive)
 					break -- the table may have changed during the shot
 				end
 			end

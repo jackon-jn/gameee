@@ -77,9 +77,15 @@ Chronicle.ARRIVALS = {
 		sub = "Realm of the grove",
 		line = "The forest remembers your footsteps. It has not decided about you.",
 	},
-	RealmNoctis = { sub = "Realm of the dusk", line = "Dusk came to visit, and nobody asked it to leave." },
-	RealmDraconic = { sub = "Realm of the flame", line = "The ground is warm. Something under it is still breathing." },
-	HalcyonIsles = { sub = "Above the clouds", line = "They rose before anyone thought to ask them not to." },
+	RealmNoctis = {
+		sub = "Realm of the dusk",
+		line = "The light goes violet at the border, as if evening kept a gate.",
+	},
+	RealmDraconic = { sub = "Realm of the flame", line = "The ground is warm enough to dry your boots on." },
+	HalcyonIsles = {
+		sub = "Above the clouds",
+		line = "Grass, then an edge, then cloud. Kick a pebble and hear nothing.",
+	},
 	Embermaw = { sub = "Under the Ashlands", line = "The mountain swallowed a kingdom and has not finished chewing." },
 	StarlightAbyss = { sub = "Under the world", line = "Far below the sun, something learned to shine by itself." },
 	-- landmarks
@@ -98,7 +104,7 @@ Chronicle.ARRIVALS = {
 	MistfallHollow = { sub = "Behind the water", line = "Sound arrives late here, when it arrives at all." },
 	SeedkeeperLedge = { sub = "On the World Tree", line = "Someone saved seeds for a spring they would not see." },
 	WhisperdeepCave = { sub = "Under the hills", line = "Speak softly. The cave repeats only what it likes." },
-	SableveinMine = { sub = "Under the hills", line = "The last shift left its lamps and took its reasons." },
+	SableveinMine = { sub = "Under the hills", line = "Count the lamps on the way in. The timber creaks between them." },
 	-- the coast and the sea
 	MossmouthStrand = { sub = "The coast", line = "The tide reads the sand and erases the draft." },
 	LanternSands = { sub = "The coast", line = "Fishers leave a light here for boats long overdue." },
@@ -113,7 +119,7 @@ Chronicle.ARRIVALS = {
 	-- sites in the wilds
 	SunkenNave = { sub = "The Wildlands", line = "The choir drowned. The acoustics survived." },
 	WyvernRoost = { sub = "The Wildlands", line = "Old bones below, fresh claw marks above." },
-	Sunwatch = { sub = "The Wildlands", line = "The watcher left. The watching did not." },
+	Sunwatch = { sub = "The Wildlands", line = "Half a tower, a long view, and wind coming up out of the gorge." },
 	FrontierWatch = { sub = "The Wildlands", line = "The last fire before the map gets vague." },
 	SilverrunBridge = {
 		sub = "Solarian Dominion",
@@ -122,19 +128,16 @@ Chronicle.ARRIVALS = {
 	LanternCaps = { sub = "The Wildlands", line = "Mushrooms, glowing, entirely pleased with themselves." },
 	BarrowCamp = { sub = "The Wildlands", line = "Campers sleep soundly here. The barrow sleeps lighter." },
 	PilgrimsRest = { sub = "The Wildlands", line = "Many sat here meaning to go on tomorrow." },
-	MosswaterBridge = { sub = "The Wildlands", line = "The moss is holding it up more than anyone admits." },
+	MosswaterBridge = { sub = "The Wildlands", line = "The stones are green and soft underfoot. Cross slowly." },
 	AshenOssuary = { sub = "The Wildlands", line = "Ash keeps no names, so the bones are stacked with care." },
 	CinderScar = { sub = "Draconic Ashlands", line = "The land has healed badly and knows it." },
 	HollowrootGate = { sub = "The Wildlands", line = "A tree died above. Its memory is still down here." },
 	-- places without a zone (WorldLayout.PLACES)
 	BookTower = { sub = "Aevrathos", line = "No one has read the top floor. The clouds keep the place." },
 	GoldenVale = { sub = "West of the capital", line = "Long grass, an old windmill, and a wind that does the rounds." },
-	SunscarPlateau = {
-		sub = "The Wildlands",
-		line = "Gold stone to the edge of the world, and one seal nobody has explained.",
-	},
+	SunscarPlateau = { sub = "The Wildlands", line = "The stone here is gold and holds the noon heat well past dark." },
 	SnowHeights = { sub = "The Wildlands", line = "Snow keeps every footprint until it decides otherwise." },
-	GreatWaterfall = { sub = "Solarian Dominion", line = "The river steps off the edge here and does not look back." },
+	GreatWaterfall = { sub = "Solarian Dominion", line = "Stand close and you stop hearing your own boots." },
 	EmbermawGate = { sub = "Draconic Ashlands", line = "The path goes down, and the warm air comes up to meet it." },
 	MirrorTarn = { sub = "The Wildlands", line = "On still days the lake has the better copy of the sky." },
 	SilverMouth = { sub = "Solarian Dominion", line = "The river slows down here and lets go of its silver." },
@@ -142,21 +145,39 @@ Chronicle.ARRIVALS = {
 		sub = "The Wildlands",
 		line = "Green water, cold to the wrist. The river starts here without a sound.",
 	},
-	SunderGorge = { sub = "The Solarian border", line = "Two edges that would still fit, if anyone could push." },
-	MistfallRavine = { sub = "The Sylvana border", line = "The mist goes down first and does not say how far." },
+	SunderGorge = { sub = "The Solarian border", line = "Shout across and your voice comes back lower than it left." },
+	MistfallRavine = { sub = "The Sylvana border", line = "The mist lies level here. The ground does not." },
 	Hollowmere = { sub = "The Noctis border", line = "The falls keep talking to whoever climbed down and stayed." },
 	TrapRuinsWest = { sub = "Dawn Meadow", line = "The roof is gone. It is the floor that wants watching." },
 	TrapRuinsEast = { sub = "Dawn Meadow", line = "The doorway outlived the house. Mind what it opens on." },
-	RootHollow = { sub = "Under the World Tree", line = "Roots as thick as beams hold this up. Nobody asked them to." },
-	NoctisCrypt = { sub = "Under the cathedrals", line = "The candles are short. Someone has been counting nights." },
+	RootHollow = {
+		sub = "Under the World Tree",
+		line = "The beams in this hall are roots. Some of them are still growing.",
+	},
+	NoctisCrypt = {
+		sub = "Under the cathedrals",
+		line = "The light is violet down here, and every step comes back twice.",
+	},
 	SunVault = { sub = "Under the Dominion", line = "They buried a little daylight here and locked the door on it." },
-	DragonForge = { sub = "Under the Ashlands", line = "The anvil is still warm, and no one has owned up to it." },
+	DragonForge = {
+		sub = "Under the Ashlands",
+		line = "Black glass walls, and a seam of fire in the floor between them.",
+	},
 } :: { [string]: Arrival }
 
--- Lines only a client says, kept out of LINES, which CombatAndStoryContract lists: the arrivals, and the two boss
--- entrances (client BossPresentation), one for the bosses of the land and one for a world event's boss.
+-- The line written during a boss's entrance (client BossPresentation), by BossId; a world event's boss has `eventSeen`.
+Chronicle.SEEN = {
+	StoneGolem = "golemSeen",
+	Thornmaw = "thornmawSeen",
+	["Ashen Warden"] = "wardenSeen",
+	Mirefang = "mirefangSeen",
+} :: { [string]: string }
+
+-- Lines only a client says, kept out of LINES, which CombatAndStoryContract lists: the arrivals and the boss entrances.
 local shown: { [string]: Line } = {
-	bossSeen = { style = "prose", text = "[Footnote: it was old when the map was young.]" },
+	thornmawSeen = { style = "prose", text = "[Footnote: the hedge was shorter yesterday.]" },
+	wardenSeen = { style = "prose", text = "[Footnote: the earlier maps leave a gap here.]" },
+	mirefangSeen = { style = "prose", text = "[Footnote: the frogs stopped first.]" },
 	eventSeen = { style = "prose", text = "[Footnote: nobody wrote this one in. It came anyway.]" },
 }
 for id, arrival in Chronicle.ARRIVALS do
