@@ -1,5 +1,7 @@
 --!strict
 -- Lighting looks as pure data: the golden afternoon, and the royal capital's noon, night and rain. Ambience blends them in.
+local VisualDirection = require(script.Parent.VisualDirection)
+
 local LightingPresetConfig = {}
 
 LightingPresetConfig.HERO_CLOCK = 16.5 -- the middle of the golden hour: the sun stands about 22 degrees over the west road
@@ -90,8 +92,8 @@ LightingPresetConfig.ECLIPSE = {
 	exposure = 0,
 	density = 0.36,
 	haze = 2.2,
-	atmoColor = Color3.fromRGB(75, 9, 8),
-	decay = Color3.fromRGB(65, 3, 3),
+	atmoColor = VisualDirection.ECLIPSE_HAZE,
+	decay = VisualDirection.ECLIPSE_DECAY,
 	glare = 0,
 	tint = Color3.fromRGB(255, 130, 115),
 	saturation = 0.12,

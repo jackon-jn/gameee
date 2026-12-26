@@ -20,4 +20,11 @@ return function()
 		assert(string.find(map, region.name, 1, true), `the World Map names {region.name}`)
 	end
 	assert(Readables.PAGES.WindShrine.grant == "ShrineWindSlash", "the Wind Shrine grants ShrineWindSlash")
+	-- the bulletin's hint stays true: a night-only boss really does lurk in the south (+Z)
+	local hint = table.concat(Readables.PAGES.Bulletin.lines, " ")
+	assert(string.find(hint, "southern marsh only after dark", 1, true), "the bulletin names the night hunter's ground")
+	assert(require(script.Parent.Bosses).MINI.Mirefang.nightOnly, "Mirefang hunts only at night")
+	for _, lair in require(script.Parent.WorldLayout).MINIBOSSES do
+		assert(lair.id ~= "Mirefang" or lair.home.Y > 0, "Mirefang's lair is in the south")
+	end
 end

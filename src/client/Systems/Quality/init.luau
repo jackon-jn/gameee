@@ -84,8 +84,8 @@ function Quality.start()
 		dof.Enabled = tier.dof
 		terrain.WaterWaveSize = if tier.flatWater then 0 else wave
 		terrain.WaterReflectance = if tier.flatWater then reflect / 2 else reflect
-		FarCull.set(tier.cull)
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		FarCull.set(tier.cull, VisualDirection.treeCull(tier, touch))
 		setBlades(VisualDirection.blades(tier, touch))
 	end
 	FarCull.start()
