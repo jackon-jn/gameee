@@ -2,8 +2,8 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head 9b82ae7c. Draft PR #306 (integration to `main`) is open for the owner.
-- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys); CI green. `main` has nothing the branch lacks (checked 27 Dec). PENDING: final head, and the run of all five checks on it.
+- Integration branch: `feat/aevrathos-full-complete`, head af18cac0. Draft PR #306 (integration to `main`) is open for the owner.
+- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys). `main` has nothing the branch lacks (checked 27 Dec). PENDING: final head, and the run of all five checks on it.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
 Proof classes: **PLAYED** (normal play in Studio), **HARNESS** (staged or simulated), **READ** (code read only), **NOT CHECKED**. Most Studio results come from builder sessions; the lead did not rerun them.
@@ -77,7 +77,8 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | First arrival on the west hill | Camera from the title book into play | #203, #247 | PLAYED (with the older tilt); final tilt HARNESS |
 | Fifth independent review of the late merges (2 important, 5 minor, 4 notes) | Ten points fixed: the first arrival always ends, its camera follows a moved player, a held key ends the shot, no plateau sound on sky islands, eclipse track and oasis bank over the plateau, spec and text. The eleventh, a ground step at the plateau's edge, belongs to #327 | #329 | READ (not run in Studio) |
 | Sixth independent review (0 important, 7 minor, 3 nits; code read only) | All ten fixed | #333, #331 | READ (lead read both diffs; not run in Studio) |
-| Seventh independent review (1 important, 2 minor, 5 nits; code read only) | The important one: World Tree crowns kept their far colour up close. Also a safer landing for an invited friend, plant recolour only in our own areas, texts. Seven of eight fixed; left: a new crown leaf can keep its raw colour for up to 3 s | #336, #337 | READ (not run in Studio; no second reader for these two PRs) |
+| Seventh independent review (1 important, 2 minor, 5 nits; code read only) | The important one: World Tree crowns kept their far colour up close. Also a safer landing for an invited friend, plant recolour only in our own areas, texts. Seven of eight fixed; left: a new crown leaf can keep its raw colour for up to 3 s | #336, #337 | READ (not run in Studio) |
+| Eighth independent review, of #336 and #337 (0 important, 2 minor, 5 nits; code read only) | Both minor points are in the invited friend's landing: a part a player walks through, or water, counted as ground. Fixed, with the sealed-region case and the spec text. Left, three nits: the 3 s raw leaf colour above, and two in the listening script (a sound's length can show as 0.0 s for a moment, or not at all, when it is stopped within 1.5 s) | #338 | READ (not run in Studio; no second reader for #338) |
 | Wet dusk and night, eclipse after dark, light shafts | Rain and storm at 18 h and 0 h: own floor light 145,155,180, exposure 0.60 (was nearly black). Eclipse after dark: floor 225,140,125, exposure 1. Soft light shafts, no hard-edged wedge | #332 | HARNESS (test copy, PC; one phone-size picture of the rainy hill, dim but readable) |
 | Three-layer view | Grass, bridge, wall and gate; tower top not in frame | #247 | HARNESS (art review of pictures: pass) |
 | Surf line moved north of the lake | 615 samples, no water or solid | #247 | HARNESS |
@@ -87,7 +88,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Plateau east end | Plateau rocks, East Lookout, the ground step at its edge (at x 3496/3504, z -676: 57.5 and 49.7 before, 57.5 and 53.6 after); then three sea stacks, dry tufts and stones at the oasis, one sandstone kerb. The stacks always stream (18 cheap meshes). The saved test map does not have the last version yet (the Plateau and HillPlants steps must run again) | #243, #327, #331 | #243 HARNESS (art review), #327 HARNESS; #331 NOT CHECKED (no picture: captures came out white) |
 | Surf hint | No "Ride your sword" hint while on the stag | #330 | NOT CHECKED (not run in Studio) |
 | MeshPart placeholder table | Table and villages table | #214, #213, #247 | NOT CHECKED |
-| Invited first-timer | The body moves to the friend first, the arrival shot ends second. With a wall in between or no ground beside the friend, the player lands on the friend's own spot | #335, #336 | NOT CHECKED (step 0b of the two-client probe tests it) |
+| Invited first-timer | The body moves to the friend first, the arrival shot ends second. With a wall in between, no solid ground or a sealed region beside the friend, the player lands on the friend's own spot. A friend swimming in water deeper than 8 studs counts as in mid-air: no landing | #335, #336, #338 | NOT CHECKED (step 0b of the two-client probe tests it) |
 
 ### W6: Four villages
 
@@ -182,7 +183,7 @@ First verdict: 7 passed, 2 failed. Passed: arrival hill, gate street and square,
 
 Not judged by the gate: rainy dusk on the hill, the eclipse (only an old picture), Ashford at eye level, phone performance, motion, sound.
 
-### UI recount (same tool, `main` 53c2e35 and 2677d4d6; unchanged at 9b82ae7c)
+### UI recount (same tool, `main` 53c2e35 and 2677d4d6; unchanged at 9b82ae7c; #338 after it changes no client file)
 
 | Measure | Before | After |
 |---|---|---|
@@ -231,7 +232,7 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #337 are merged (#331 art-gate plateau fixes, #332 and #333 sky, #334 listening marks, #335 invite order, #336 and #337 seventh review). Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose. Each of the seven merges cleanly into the branch alone (tried at e963c36f). Merged one after another, only #251 conflicts, in the text of `docs/CREDITS.md` and `docs/MVP-SPEC.md`: keep both sides. The other six together pass all five checks; they were not run in Studio together.
+5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #338 are merged (#331 art-gate plateau fixes, #332 and #333 sky, #334 listening marks, #335 invite order, #336 and #337 seventh review, #338 eighth review). Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose. Each of the seven merges cleanly into the branch alone (tried at e963c36f). Merged one after another, only #251 conflicts, in the text of `docs/CREDITS.md` and `docs/MVP-SPEC.md`: keep both sides. The other six together pass all five checks; they were not run in Studio together.
 
     **Issues:** merging #306 closes #197, #198, #199, #218, #219 and #238. #195 stays open until #208 removes the old Blink scripts, #196 until #220 replaces the footsteps.
 
