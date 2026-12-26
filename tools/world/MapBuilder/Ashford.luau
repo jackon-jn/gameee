@@ -183,7 +183,7 @@ return function(Kit: any): string
 				local turn = CFrame.Angles(0, s * k * 0.012, -s * slope)
 				box(frame, "RoofSlab", Vector3.new(long * 0.58, course[3], d + course[4]), at, finish, turn)
 			end
-			local eave = Vector3.new(s * (w / 2 + 0.35), y - 0.5, 0)
+			local eave = Vector3.new(s * (w / 2 + 0.35), y - 0.55, 0)
 			box(frame, "EaveLine", Vector3.new(0.9, 1, d + 1), eave, DARK, nil, false).CastShadow = false
 		end
 		local stones = math.floor(d / 4.4)
@@ -269,7 +269,7 @@ return function(Kit: any): string
 			trim(frame, "Footing", Vector3.new(foot, 1.8, 1), Vector3.new(s * (5.6 + foot / 2), 0.7, 2.3), DARK)
 			-- the door frame steps out: a tall jamb, then a low block that the lamp stands on
 			trim(frame, "DoorJamb", Vector3.new(2.2, 7.4, 2), Vector3.new(s * 3.3, 3.7, 1.7), DARK)
-			trim(frame, "DoorStepStone", Vector3.new(1.5, 4.6, 2.4), Vector3.new(s * 5, 2.3, 1.5), STONE)
+			trim(frame, "DoorStepStone", Vector3.new(1.5, 4.6, 2.4), Vector3.new(s * 5.1, 2.3, 1.5), STONE)
 		end
 		wedge(frame, "Bank", Vector3.new(w, rise, 5), Vector3.new(0, rise / 2, 2.5 + d + 2.5), math.pi, heap)
 		-- a plank door under copper straps and one thick lintel with two runes and a keystone
@@ -306,7 +306,7 @@ return function(Kit: any): string
 		if kind == "Stepped" then
 			for _, s in { -1, 1 } do
 				for k = 0, 2 do
-					local size = Vector3.new(w * (1 - k / 3) + 2.6, peak / 3 + 0.8, 2.6)
+					local size = Vector3.new(w * (1 - k / 3) + 2.6, peak / 3 + 0.8, 2.6 + k % 2 * 0.3)
 					local at = Vector3.new(0, h + (k + 0.5) * peak / 3 + 1.4, s * (d / 2 + 1))
 					box(middle, "GableStep", size, at, if k == 1 then DARK else STONE)
 				end
@@ -336,7 +336,7 @@ return function(Kit: any): string
 			box(frame, "HearthFlue", Vector3.new(2.6, h + 3, 1.4), Vector3.new(x, h / 2 + 5, 1.9), DARK)
 		end
 		-- a chimney in two steps, far too big for the house
-		local x, z, top = side * (w / 2 - 3.9), mid + d / 4, h + stack
+		local x, z, top = side * (w / 2 - 3.6), mid + d / 4, h + stack -- its foot stands proud of the wall
 		local high = 2 + i % 2 * 0.4
 		local waist = h + stack * 0.5
 		box(frame, "ChimneyFoot", Vector3.new(7.8, waist - h + 3, 7.4), Vector3.new(x, (waist + h - 3) / 2, z), DARK)
@@ -370,7 +370,7 @@ return function(Kit: any): string
 	local peak = gable(forge * CFrame.new(0, 0, -1), 35, 24, 19.2, 24, SLATE)
 	box(forge, "ForgeHammerHead", Vector3.new(6, 2.4, 0.6), Vector3.new(0, 17 + peak, -13.2), COPPER, nil, false)
 	box(forge, "ForgeHammerHandle", Vector3.new(1.3, 5, 0.5), Vector3.new(0, 14.2 + peak, -13.2), COPPER, nil, false)
-	for k, x in { -9.4, -3.6, 2.9, 9 } do
+	for k, x in { -9.2, -3.6, 2.9, 9 } do
 		trim(forge, "Rafter", Vector3.new(1.3, 1.5, 17 - k % 2), Vector3.new(x, 17.6, 0.6), TIMBER)
 	end
 	-- the hearth burns day and night, under a copper hood that slopes up into the stack

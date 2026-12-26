@@ -194,7 +194,7 @@ return function(Kit: any): string
 		-- cross boards, no two as long or as straight as the next: the walk looks crooked and stays level underfoot
 		for n = 0, (long - 4) // 8 do
 			local k = n * 3 % 5 - 2
-			local slat = CFrame.new(k * 0.25, 0.04, n * 8 + 3 - long / 2) * CFrame.Angles(0, k * 0.07, 0)
+			local slat = CFrame.new(k * 0.25, 0.04 + n * 0.02, n * 8 + 3 - long / 2) * CFrame.Angles(0, k * 0.07, 0)
 			small(box(Vector3.new(width + 1.7 + k % 2, 0.3, 2.3 + k * 0.3), cf * slat, DRIFT, false, "PlankSlat"))
 		end
 	end

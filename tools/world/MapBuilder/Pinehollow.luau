@@ -231,7 +231,7 @@ return function(Kit: any): string
 				for k, o in { { w / 2 + 3, -1.6, w * 0.27, high * 0.42 }, { w * 0.31, high * 0.35, 0, high } } do
 					local from, to =
 						Vector3.new(s * o[1], o[2], e * long / 2), Vector3.new(s * o[3], o[4], e * long / 2)
-					panel(half, "SweptRoof", from, to, long + 0.8, 0.9, if k == 1 then ROOF else LEAFROOF)
+					panel(half, "SweptRoof", from, to, long + 0.4 + k * 0.4, 0.9, if k == 1 then ROOF else LEAFROOF)
 				end
 			end
 			local top, tail = Vector3.new(0, high + 0.4, -e * 0.4), Vector3.new(0, high + 0.6, e * (long + 0.6))

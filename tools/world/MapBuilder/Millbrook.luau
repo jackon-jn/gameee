@@ -192,7 +192,7 @@ return function(Kit: any): string
 			local under = CFrame.new(s * (width / 2 + 0.3), eave - 0.5, 0)
 			box("EaveShade", Vector3.new(0.7, 0.6, length + 0.8), frame * under, SHADE, false).CastShadow = false
 			for _, e in { -1, 1 } do
-				local verge = side * CFrame.new(0, 0.2, e * (length / 2 + 1.15)) * lean
+				local verge = side * CFrame.new(0, 0.12, e * (length / 2 + 1.15 + s * 0.05)) * lean
 				box("Verge", Vector3.new(long * 0.97, 1.4, 1.1), verge, CUT, false).CastShadow = false
 			end
 		end
@@ -282,7 +282,7 @@ return function(Kit: any): string
 			end
 			local edge = frame * CFrame.new(0, eave + 0.2, e * (half - 0.3)) * QUARTER
 			roll("EaveRoll", edge, width + 3, 1.6, THATCH)
-			roll("EaveRoll", frame * CFrame.new(e * (width / 2 + 1.1), eave + 0.2, 0), depth + 3, 1.6, THATCH)
+			roll("EaveRoll", frame * CFrame.new(e * (width / 2 + 1.1), eave + 0.3, 0), depth + 3, 1.6, THATCH)
 		end
 		roll("RidgeRoll", frame * CFrame.new(0, eave + rise, 0) * QUARTER, ridge + 1.6, 1.5, STRAW)
 	end
@@ -512,7 +512,7 @@ return function(Kit: any): string
 	end
 	box("CapFloor", Vector3.new(19, 1.4, 20), mill * CFrame.new(0, 62.6, 0), TIMBER, false)
 	for k = 0, 7 do -- the miller's gallery: eight decks round the tower on braces, below the reach of the sails
-		local deck = mill * CFrame.Angles(0, math.rad(22.5 + k * 45), 0) * CFrame.new(0, 15.6, -14.6)
+		local deck = mill * CFrame.Angles(0, math.rad(22.5 + k * 45), 0) * CFrame.new(0, 15.6 + k % 2 * 0.1, -14.6)
 		box("Gallery", Vector3.new(13.6, 0.8, 4.6), deck, WOOD, false)
 		box("GalleryRail", Vector3.new(13.6, 0.5, 0.5), deck * CFrame.new(0, 3, -2), TIMBER, false).CastShadow = false
 		trim("GalleryPost", Vector3.new(0.7, 3.8, 0.7), deck * CFrame.new(-6.2, 1.6, -2), TIMBER)
@@ -595,7 +595,7 @@ return function(Kit: any): string
 	column("OvenDome", oven + Vector3.yAxis * 3, 3, 7, STONE)
 	box("OvenShoulder", Vector3.new(5, 1.4, 5), bakery * CFrame.new(-13, 6.5, 0) * CFrame.Angles(0, 0.5, 0), STONE)
 	box("OvenFlue", Vector3.new(1.8, 7, 1.8), bakery * CFrame.new(-13, 9.4, 0.6), STONE)
-	trim("OvenFlueCap", Vector3.new(2.5, 0.6, 2.5), bakery * CFrame.new(-13, 12.6, 0.6), FOOTING)
+	trim("OvenFlueCap", Vector3.new(2.5, 0.6, 2.5), bakery * CFrame.new(-13, 12.7, 0.6), FOOTING)
 	local mouth = bakery * CFrame.new(-13, 4, -3.7)
 	box("OvenMouth", Vector3.new(3.8, 3, 1), mouth, STONE, false)
 	box("OvenShelf", Vector3.new(4.6, 0.5, 2), mouth * CFrame.new(0, -1.6, -0.6), STONE, false)
@@ -653,7 +653,8 @@ return function(Kit: any): string
 		end
 		local n = math.ceil((b - a).Magnitude / 14)
 		for i = 0, n do
-			trim("FencePost", Vector3.new(0.7, 3.6, 0.7), CFrame.new(a:Lerp(b, i / n) + Vector3.yAxis * 1.6), WOOD)
+			local size = Vector3.new(0.7, 3.6, 0.7) * (if i == n then 0.9 else 1) -- two fences share a corner post
+			trim("FencePost", size, CFrame.new(a:Lerp(b, i / n) + Vector3.yAxis * 1.6), WOOD)
 		end
 	end
 
