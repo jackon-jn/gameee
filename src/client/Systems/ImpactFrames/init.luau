@@ -229,6 +229,7 @@ function ImpactFrames.start()
 	-- Only a player's weapon sends Combat.Hit, so only a player who was parried freezes too, never a monster. Someone else
 	-- who hits the same body within the window is taken for the parried one: a few frames of a wrong freeze.
 	Net.onClient("Combat.Hit", function(attacker: any, target: any)
+		task.wait() -- the parry's `Guard` can arrive just after its hit, and Combat sets the blow's own shorter stop first
 		local parried = os.clock() - (parriedAt[target] or -math.huge) < Config.ATTACKER_WINDOW
 		if parried and typeof(attacker) == "Instance" and attacker:IsA("Model") then
 			Combat.freeze(attacker, Config.LOOKS.Parry.freeze)
