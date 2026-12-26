@@ -29,7 +29,9 @@ local TIMBER: Finish = { look = "DarkTimber", tone = C(255, 255, 255) }
 -- One mass: middle, turn in degrees (about 0: the long eave looks at the hill, about 90: the gable does), length along
 -- the ridge, depth, the ridge's world height, roof pitch, tones. `timber`: a jettied half-timbered top storey.
 -- `chimney`: its place along the ridge (-0.5 to 0.5). `spire`: the height of a stair turret at one corner. `hidden`:
--- the wall and nearer roofs hide its hill side up to the gable, so that side gets no window row.
+-- the wall and nearer roofs hide its hill side up to the gable (6 studs of mass 2's wall show), so that side gets no
+-- window row. `avenue`: windows on the side that looks at the gate street, where a player sees that side: the
+-- places of two along the wall, and of a third in the gable or lower down.
 type Mass = {
 	x: number,
 	z: number,
@@ -44,6 +46,7 @@ type Mass = {
 	chimney: number?,
 	spire: number?,
 	hidden: boolean?,
+	avenue: { number }?,
 }
 local M: { Mass } = {
 	-- north of the gate, in front of the Book Tower's foot: three steps up from the wall
@@ -58,6 +61,7 @@ local M: { Mass } = {
 		roof = "slate",
 		wall = "stone",
 		hidden = true,
+		avenue = { -0.3, 0.29 },
 	},
 	{
 		x = -452,
@@ -72,6 +76,7 @@ local M: { Mass } = {
 		timber = true,
 		chimney = 0.3,
 		hidden = true,
+		avenue = { -0.3, 0.29, 0 },
 	},
 	{
 		x = -450,
@@ -108,6 +113,7 @@ local M: { Mass } = {
 		roof = "slate",
 		wall = "stone",
 		spire = 178,
+		avenue = { -0.3, 0.29 },
 	},
 	{
 		x = -335,
@@ -134,6 +140,7 @@ local M: { Mass } = {
 		wall = "ochre",
 		timber = true,
 		chimney = -0.3,
+		avenue = { -0.3, 0.29, 0 },
 	},
 	-- south of it: a loose pair right of the clock tower, then a tight group joined by a bridge
 	{
@@ -148,6 +155,7 @@ local M: { Mass } = {
 		wall = "ivory",
 		timber = true,
 		chimney = 0.25,
+		avenue = { -0.3, 0.29, -0.22 },
 	},
 	{
 		x = -512,
@@ -173,6 +181,7 @@ local M: { Mass } = {
 		roof = "plum",
 		wall = "ivory",
 		spire = 164,
+		avenue = { 0.2, 0.42 },
 	},
 	{
 		x = -484,
@@ -199,6 +208,7 @@ local M: { Mass } = {
 		wall = "stone",
 		timber = true,
 		chimney = -0.2,
+		avenue = { -0.3, 0.29 },
 	},
 	{
 		x = -486,
@@ -304,10 +314,13 @@ return function(Kit: any): string
 		-- and one in the gable, or under an eave a third in that row (hill) or lower down (streets)
 		local gable = faces(plan)
 		local width = if gable then deep else long
-		for _, side in { -1, 1 } do
-			local face = if gable
+		local function front(ends: boolean, side: number): CFrame -- a gable end, or a wall under the eaves; -Z is out
+			return if ends
 				then at * CFrame.Angles(0, if side < 0 then 0 else math.pi, 0) * CFrame.new(0, 0, -long / 2)
 				else at * CFrame.Angles(0, -side * math.pi / 2, 0) * CFrame.new(0, 0, -deep / 2)
+		end
+		for _, side in { -1, 1 } do
+			local face = front(gable, side)
 			local row, middle = eave - 7, if index % 2 == 0 then 0.02 else -0.06
 			if side > 0 or not plan.hidden then
 				for _, along in { -0.3, 0.29 } do
@@ -320,6 +333,22 @@ return function(Kit: any): string
 				pane(V3(3.2, 7, 0.8), face * CFrame.new(-0.22 * width, row - 20, 0))
 			elseif not plan.hidden then
 				pane(V3(3.4, 6.4, 0.8), face * CFrame.new(middle * width, row, -out / 2))
+			end
+		end
+		if plan.avenue then
+			local toward = if plan.z < 0 then 1 else -1 -- the street runs along z 0
+			local face = front(not gable, if gable then -toward else toward)
+			local span, row = if gable then long else deep, eave - 7
+			if gable then
+				row -= 3 -- a player below sees less of a wall under the overhanging roof
+			end
+			for i = 1, 2 do
+				pane(V3(3.4, 6.4, 0.8), face * CFrame.new(plan.avenue[i] * span, row, -out / 2))
+			end
+			local third = plan.avenue[3]
+			if third then
+				local y, z = if gable then row - 17 else eave + rise * 0.34, if gable then 0 else -out / 2
+				pane(V3(3.2, 6.4, 0.8), face * CFrame.new(third * span, y, z))
 			end
 		end
 		if plan.spire then

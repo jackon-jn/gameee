@@ -347,12 +347,14 @@ return function(Kit: any): string
 				local beyond = if i == last and after then after[3] else dx
 				tower(ground(-552 + (dx + beyond) / 2, side * (34 + i * 40)), plan.towers[i])
 			end
-			-- one stand for each run, but the breach has its own, so no far wall stands in the hoarding's place
-			if i == last or look == "R" or plan.looks[i + 1] == "R" then
+			-- one stand for each run, but the breach has its own, so no far wall stands in the hoarding's place; the run
+			-- before it stops a stud short, so the two end faces never share a plane
+			local short = if plan.looks[i + 1] == "R" and i < last then 1 else 0
+			if i == last or look == "R" or short == 1 then
 				table.insert(stands, {
 					x = -552 + dx,
 					z0 = side * (34 + (first - 1) * 40),
-					z1 = side * (34 + i * 40),
+					z1 = side * (34 + i * 40 - short),
 					top = if look == "R" then BROKEN else top,
 				})
 				first = i + 1
