@@ -236,6 +236,18 @@ function Moods.nightAt(clock: number): number
 	return 0
 end
 
+-- The look `look` becomes under the full weather `id` (a key of Palettes.OVERLAYS).
+function Moods.weather(look: Palettes.Look, id: string, clock: number): Palettes.Look
+	-- fog and snow are pale: they darken as the night floor rises, or its exposure makes their dusk lighter than their noon
+	local pale = id == "Fog" or id == "Snow"
+	local night = if pale then LightingPresetConfig.nightFloorShare(clock) else Moods.nightAt(clock)
+	local goal = Palettes.overlayTarget(look, Palettes.OVERLAYS[id], night)
+	if id == "Storm" then -- outside the bright day a storm is the rain's dark blue, so the lightning is the bright moment
+		goal = Palettes.lerp(goal, Moods.weather(look, "Rain", clock), LightingPresetConfig.stormShare(clock))
+	end
+	return goal
+end
+
 -- `look` with the mood's overrides applied (the blend target).
 local function target(look: Palettes.Look, over: { [string]: any }): Palettes.Look
 	local out: any = table.clone(look)
@@ -271,8 +283,14 @@ end
 -- villages share them).
 -- The night goes after the rain: rain after dark keeps the night's light, not the grey daylight of a wet noon. A storm
 -- (`storm`, 0..1) then darkens that night a step.
-function Moods.capital(look: Palettes.Look, capital: number, town: number, rain: number, storm: number): Palettes.Look
-	local clock = Lighting.ClockTime
+function Moods.capital(
+	look: Palettes.Look,
+	clock: number,
+	capital: number,
+	town: number,
+	rain: number,
+	storm: number
+): Palettes.Look
 	local looks = LightingPresetConfig.CAPITAL
 	look = Palettes.lerp(look, target(look, looks.day), capital * LightingPresetConfig.noonShare(clock))
 	look = Palettes.lerp(look, target(look, looks.rain), capital * rain * LightingPresetConfig.noonShare(clock))

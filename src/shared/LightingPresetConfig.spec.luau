@@ -90,10 +90,7 @@ return function()
 		"a night storm is darker than rain"
 	)
 	assert(stormExposure > LightingPresetConfig.NIGHT_EXPOSURE, "and still readable")
-	assert(
-		select(2, floorFor(18.5, 1, 0, 1)) == LightingPresetConfig.WET_NIGHT_EXPOSURE,
-		"a dusk storm keeps the dusk light"
-	)
+	assert(select(2, floorFor(18.5, 1, 0, 1)) == LightingPresetConfig.STORM_NIGHT_EXPOSURE, "and so is a dusk storm")
 	for _, case in { { 18.5, 1 }, { 19.5, 0 }, { 0, 1 } } do
 		local colour, exposure = floorFor(case[1], case[2], 1, 0)
 		assert(colour == blue, "a lantern town keeps its own dusk and rain")
@@ -101,10 +98,10 @@ return function()
 	end
 	-- the same storm in a lantern town: it used to drop the town's night for the lighter open land
 	local calm, lamps = LightingPresetConfig.townCalm, LightingPresetConfig.CAPITAL.night :: { [string]: any }
-	assert(calm(0, 1, 0) == 0 and calm(1, 0, 1) == 0 and calm(1, 0, 0) == 1, "a day storm and fog look as outside")
+	assert(calm(12, 1, 0) == 0 and calm(0, 0, 1) == 0 and calm(0, 0, 0) == 1, "a day storm and fog look as outside")
 	for _, clock in { 18, 18.3, 19, 0, 5.5 } do -- the floor is full before the night look comes (18.5) and after it goes
-		local rainColour, rainExposure = floorFor(clock, 1, calm(floorShare(clock), 0, 0), 0)
-		stormColour, stormExposure = floorFor(clock, 1, calm(floorShare(clock), 1, 0), 1)
+		local rainColour, rainExposure = floorFor(clock, 1, calm(clock, 0, 0), 0)
+		stormColour, stormExposure = floorFor(clock, 1, calm(clock, 1, 0), 1)
 		assert(
 			stormColour.G <= rainColour.G and stormExposure <= rainExposure,
 			`a town's storm at {clock} h gets no more light than its rain`
