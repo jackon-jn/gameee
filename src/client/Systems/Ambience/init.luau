@@ -693,8 +693,9 @@ function Ambience.start()
 			local terrain: any = workspace.Terrain
 			local color = VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
 			terrain:SetMaterialColor(Enum.Material.Grass, color)
-			-- Quality may hold the default grass slot (2) on LeafyGrass, which Grass's colour does not reach
-			terrain:SetMaterialSlot(2, terrain:GetMaterialSlot(2), "", color)
+			-- Quality may hold the default grass slot on LeafyGrass, which Grass's colour does not reach
+			local slot = VisualDirection.DEFAULT_GRASS_SLOT
+			terrain:SetMaterialSlot(slot, terrain:GetMaterialSlot(slot), "", color)
 		end
 		if eclipsed then
 			look = Moods.eclipse(look, eclipseWeight)
