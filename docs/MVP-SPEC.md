@@ -1889,7 +1889,7 @@ Owner: jackon-jn; the lines in combat that read it: omivie. Four branches (parry
 
 ### Client
 
-- `Systems/SkillTree` draws the **Runes** ribbon of the Memory Book: a night sky with a constellation per branch. A small dot = no line leads there yet, a dark disc with a light rim = can be reached, a gold star with rays = taken. Pressing a rune shows its text and why it cannot be taken; **Take** takes it; **Reset** asks "Sure?" and needs a second press within 3 s. A new point shows a toast.
+- `Systems/SkillTree` draws the **Runes** ribbon of the Memory Book: a night sky with a constellation per branch. A thin outline = no line leads there yet, a dark disc with a light rim = can be reached, a gold star with rays = taken. Every rune has its own picture (`ART`, all from `Icons`); a diamond is the end of a branch and a small plus marks a rune that is only a number. The white ring is on the rune that is read and on the one under the pointer or the gamepad's selection. Pressing a rune shows its text and why it cannot be taken; **Take** shows "Taking..." until `SkillNodes` changes or 2 s pass, and then says that the server did not take it; **Reset** asks "Sure?" and needs a second press within 3 s, which closing the book or another ribbon calls off. A new point shows a toast.
 - It opens and closes with the book (J, the seal, Escape, B on a gamepad).
 
 ### Remotes

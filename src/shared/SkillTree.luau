@@ -26,7 +26,7 @@ SkillTree.POWER = {
 	parry_1 = { stamina = 25 },
 	parry_2 = { share = 0.2, lasts = 3 },
 	parry_3 = { window = 0.05 },
-	parry_4 = { share = 0.5, lasts = 2 },
+	parry_4 = { share = 0.5, lasts = 2, every = 6 }, -- every: for each foe, whoever parries it
 	parry_5 = { heal = 0.04, every = 4 },
 	parry_6 = { share = 0.4, most = 40 },
 
@@ -83,7 +83,12 @@ add(
 	`Your next weapon hit on a foe you parried within {P.parry_2.lasts} s deals {percent(P.parry_2.share)} more.`
 )
 add("parry", 3, "Patient Hand", `The parry window is {P.parry_3.window} s longer.`, true)
-add("parry", 4, "Stagger", `A foe you parry moves {percent(P.parry_4.share)} slower for {P.parry_4.lasts} s.`)
+add(
+	"parry",
+	4,
+	"Stagger",
+	`A foe you parry is {percent(P.parry_4.share)} slower for {P.parry_4.lasts} s, once in {P.parry_4.every} s for each foe.`
+)
 add("parry", 5, "Steady Heart", `A parry heals {percent(P.parry_5.heal)} of your health, once in {P.parry_5.every} s.`)
 add("parry", 6, "Mirror", `A parry throws {percent(P.parry_6.share)} of the blow back, up to {P.parry_6.most} damage.`)
 
