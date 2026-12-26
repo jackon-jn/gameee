@@ -1,14 +1,12 @@
 --!strict
 -- Herbs on this screen (docs/MVP-SPEC.md "Gathering"): the clues a lit lantern or a campfire shows on a plant (veins, spores that
--- rise or sink, a faint sound), the toast for a species just learnt, and the edge and countdown while poisoned.
+-- rise or sink, a faint sound), the toast for a species just learnt, and the edge while poisoned (the seconds left are in the combat HUD).
 local CollectionService = game:GetService("CollectionService")
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
-local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Crafting = require(ReplicatedStorage.Shared.Crafting)
 local HerbData = require(ReplicatedStorage.Shared.HerbData)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -160,21 +158,11 @@ local function buildPoison()
 		table.insert(bands, band)
 	end
 
-	local top = Theme.screen("PoisonLabel", 5)
-	top.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
-	local label = Theme.label(top, "", { size = 15, bold = true, alignX = Enum.TextXAlignment.Center })
-	label.AnchorPoint = Vector2.new(0.5, 1)
-	label.Size = UDim2.fromOffset(160, 18)
-	label.TextStrokeColor3 = Theme.INK
-	label.TextStrokeTransparency = 0
-	label.Visible = false
-
 	-- Only the children are hidden: the Bag turns whole screens off and on again itself.
 	RunService.Heartbeat:Connect(function()
 		local untilAt = player:GetAttribute("PoisonedUntil")
 		local left = if type(untilAt) == "number" then untilAt - workspace:GetServerTimeNow() else 0
 		local on = left > 0
-		label.Visible = on
 		for _, band in bands do
 			band.Visible = on
 		end
@@ -183,9 +171,6 @@ local function buildPoison()
 			for _, band in bands do
 				band.BackgroundTransparency = 0.35 + pulse
 			end
-			local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-			label.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch))
-			label.Text = `Poisoned {math.ceil(left)} s`
 		end
 	end)
 end

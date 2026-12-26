@@ -89,7 +89,8 @@ local function tryDash(hum: Humanoid, now: number)
 	if hum.Parent and (hum.Parent :: Instance):GetAttribute("Crawling") then
 		return
 	end
-	if bound(hum) then
+	-- PlatformStand: on a zipline, a vine or knocked over, where a dash would only burn stamina
+	if bound(hum) or hum.PlatformStand then
 		return
 	end
 	if stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then

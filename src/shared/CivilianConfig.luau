@@ -2,6 +2,9 @@
 -- The people of the hub: who they are, the paths they walk, the guards' posts, where lost travellers wait, and what
 -- everyone says (docs/MVP-SPEC.md "Civilians and guards"). Pure: the server decides where they go, each client draws
 -- them. Path points were measured clear of buildings in Gameeee on 2026-12-24.
+local CapitalLayout = require(script.Parent.CapitalLayout)
+local Villages = require(script.Parent.Villages)
+
 local CivilianConfig = {}
 
 local V3 = Vector3.new
@@ -92,6 +95,32 @@ CivilianConfig.LINKS = {
 	{ "S5", "S6" },
 } :: { { string } }
 
+-- The townspeople's day runs on the same `plan` as a village's. They sleep and shelter behind the doors of the west
+-- street's houses: a corner just outside each door, one straight stretch from the street.
+CivilianConfig.HOURS = { wake = 6, work = 8, sleep = 22 }
+CivilianConfig.HOMES = {} :: { string }
+local DOORS = { -- house (CapitalLayout block id), the street corner its door is walked to from
+	{ "Bookbinder", "W1" },
+	{ "Candlemaker", "W2" },
+	{ "Tailor", "W3" },
+	{ "Bakery", "W4" },
+	{ "Mapmaker", "W5" },
+}
+for _, door in DOORS do
+	for _, block in CapitalLayout.BLOCKS do
+		if block.id == door[1] then
+			local out = if block.door == "S" then 1 else -1
+			local id = `Door{block.id}`
+			local z = block.c.Y + out * (block.size.Y / 2 + 4)
+			CivilianConfig.NODES[id] = V3(CapitalLayout.doorX(block), CivilianConfig.NODES[door[2]].Y, z)
+			table.insert(CivilianConfig.LINKS, { door[2], id })
+			table.insert(CivilianConfig.HOMES, id)
+		end
+	end
+end
+local WORK = { "W1", "W2", "W4", "E1", "E2", "P0", "P3", "S0", "S2", "W5" }
+local STALLS = { "P2", "P1", "P0", "W4" } -- corners beside the plaza's and the street's stalls
+
 -- Where guards stand, and the way they face (a flat direction).
 export type Post = { at: Vector3, face: Vector3 }
 CivilianConfig.POSTS = {
@@ -100,7 +129,84 @@ CivilianConfig.POSTS = {
 	{ at = V3(-120, 40, 70), face = V3(1, 0, 0) },
 	{ at = V3(120, 41, -70), face = V3(-1, 0, 0) },
 } :: { Post }
-CivilianConfig.ARREST_AT = V3(0, 9, 470) -- the road at the south gate, between its two guards
+CivilianConfig.VILLAGE_LIVE = 350 -- studs from a village's centre: its people move only while a player is this near
+-- Weather ids: under WET the meeting places empty, under FOUL everyone goes home.
+CivilianConfig.WET = { Rain = true, Snow = true } :: { [string]: boolean }
+CivilianConfig.FOUL = { Storm = true, Blizzard = true } :: { [string]: boolean }
+CivilianConfig.VILLAGE_BOSS = 400 -- studs from the centre at which a boss sends everyone home
+CivilianConfig.MIDDAY = { from = 11.5, to = 13.5 } -- clock hours at the meeting place
+CivilianConfig.EVENING = 17 -- from this hour, the meeting place or a stall
+
+-- Six people to a village, by their people's own names.
+CivilianConfig.NAMES = {
+	humans = { "Hobb", "Dela", "Perrin", "Ansa", "Cole", "Mirren" },
+	["elves and fairies"] = { "Ilvane", "Serith", "Aelwen", "Thessaly", "Pim", "Luz" },
+	dwarves = { "Borin", "Hedda", "Durm", "Sigga", "Orrik", "Brannoch" },
+	beastfolk = { "Tavi", "Rook", "Nim", "Burrow", "Sorrel", "Kesh" },
+} :: { [string]: { string } }
+
+-- The keeper at each village's first stall.
+CivilianConfig.KEEPERS = {
+	humans = "Wenna",
+	["elves and fairies"] = "Caelith",
+	dwarves = "Thrain",
+	beastfolk = "Juniper",
+} :: { [string]: string }
+
+export type Place = "Home" | "Door" | "Work" | "Meet" | "Stall"
+
+-- Where villager `i` wants to be at this clock hour. Hours may run past midnight. In rain only the stalls stay out.
+function CivilianConfig.plan(
+	hour: number,
+	hours: { wake: number, work: number, sleep: number },
+	i: number,
+	wet: boolean
+): Place
+	local since = (hour - hours.wake) % 24
+	if since >= (hours.sleep - hours.wake) % 24 then
+		return "Home"
+	end
+	local place: Place = "Work"
+	if since < (hours.work - hours.wake) % 24 then
+		place = "Door"
+	elseif hour >= CivilianConfig.MIDDAY.from and hour < CivilianConfig.MIDDAY.to then
+		place = "Meet"
+	elseif hour >= CivilianConfig.EVENING or hour < hours.wake then
+		place = if i % 2 == 0 then "Meet" else "Stall"
+	end
+	return if wet and place ~= "Stall" then "Home" else place
+end
+
+-- The corner townsperson `i` is bound for when `plan` says `place`.
+function CivilianConfig.anchor(place: Place, i: number): string
+	local function nth(list: { string }): string
+		return list[(i - 1) % #list + 1]
+	end
+	if place == "Home" or place == "Door" then
+		return nth(CivilianConfig.HOMES)
+	elseif place == "Meet" then
+		return `P{(i - 1) % 8}` -- the ring round the gazebo
+	end
+	return nth(if place == "Work" then WORK else STALLS)
+end
+
+-- Whether `at` stands inside one of the four villages.
+function CivilianConfig.inVillage(at: Vector3): boolean
+	for _, village in Villages do
+		if (Vector2.new(at.X, at.Z) - village.centre).Magnitude <= village.radius then
+			return true
+		end
+	end
+	return false
+end
+
+CivilianConfig.KNEEL = 2.5 -- seconds someone taken down is held before they are led to the nearest post
+CivilianConfig.GRAB_SPEED = 16 -- studs a second: a faster rider cannot be pulled down
+CivilianConfig.BOSS_NEAR = 150 -- studs to a boss inside which the Watch takes nobody
+CivilianConfig.STUCK = 2 -- seconds a guard stands still on a chase before trying another way
+CivilianConfig.DEBT_WATCH = { sees = 30, leash = 25, keep = 14 } -- studs: a debtor noticed, followed, kept at
+CivilianConfig.WITNESS = 35 -- studs from a blow at which people see it
+CivilianConfig.WARY = 600 -- seconds they remember who struck it
 
 -- Where a lost traveller waits, off the roads outside town. Bring them inside the hub.
 CivilianConfig.LOST = {
@@ -162,8 +268,12 @@ CivilianConfig.LINES = {
 	GuardIdle = { "Keep your blade low in town.", "All quiet. I would like it to stay that way." },
 	GuardHero = { "An honour. Pass freely.", "The Watch salutes you." },
 	GuardWarn = { "That was your one warning. Strike again and you come with me." },
-	GuardWanted = { "There is a price on you: {gold} gold. Pay it now, or I take you to the gate." },
-	GuardChase = { "Stop, in the name of the Watch!", "You there! Stand still!" },
+	GuardWanted = { "There is a price on you: {gold} gold. Pay it now, or I take you in." },
+	GuardChase = { "Halt!", "Halt! Stand where you are!", "Stop, in the name of the Watch!" },
+	GuardDebt = { "You owe the Watch {gold} gold." },
+	Witness = { "Guard! Over here!", "Somebody fetch the Watch!", "I saw that. Guard!" },
+	Wary = { "I saw what you did. Not today.", "Keep your hands where I can see them.", "No. Off you go." },
+	Owes = { "Pay the Watch what you owe first.", "I hear you owe the Watch. Sort that out." },
 	LostAsk = { "Please, I lost the road and I dare not walk it alone. Can you see me back to town?" },
 	LostFollow = { "Slow down a little, would you?", "Are those the town walls?", "I owe you for this." },
 	LostSafe = { "The town! I will not forget this." },
@@ -180,6 +290,26 @@ function CivilianConfig.neighbours(id: string): { string }
 		end
 	end
 	return found
+end
+
+--- The next corner on the shortest way (fewest stretches) from `from` to `to`; `to` itself when already there.
+function CivilianConfig.step(from: string, to: string): string
+	-- searched backwards, so the corner that finds `from` is the next one to walk to
+	local seen: { [string]: boolean } = { [to] = true }
+	local queue = { to }
+	local head = 1
+	while queue[head] do
+		for _, id in CivilianConfig.neighbours(queue[head]) do
+			if id == from then
+				return queue[head]
+			elseif not seen[id] then
+				seen[id] = true
+				table.insert(queue, id)
+			end
+		end
+		head += 1
+	end
+	return to
 end
 
 -- Where someone is at `now`, having left `from` for `to` at `t0`, and whether they are still walking. The server

@@ -65,11 +65,16 @@ export type Landmark = { id: string, at: Vector2, use: string }
 P.LANDMARKS = {
 	{ id = "GateStones", at = V2(2120, 405), use = "waymarker at the mouth of the river bed, shade, a readable" },
 	{ id = "LeaningArch", at = V2(2420, 280), use = "rock arch over the river bed, a chest in its shade" },
+	{
+		id = "DeadTree",
+		at = V2(2680, 160),
+		use = "a tall bare tree on the bank, the mark between the arch and the oasis",
+	},
 	{ id = "Oasis", at = P.OASIS, use = "pool, palms, cloth shades, the seal stone, herbs" },
 	{ id = "Needle", at = P.MESA, use = "the mark you steer by, seen from Ashford; ore at its foot" },
 	{ id = "SaltPan", at = V2(2500, -640), use = "herbs on a white pan, by the north pass" },
 	{ id = "IronShelf", at = V2(3080, -560), use = "iron ore" },
-	{ id = "EastLookout", at = V2(3330, 160), use = "the sea and nothing beyond it, a chest" },
+	{ id = "EastLookout", at = V2(3330, 160), use = "open sea and its crags, a chest" },
 	{ id = "BrokenCistern", at = V2(2870, 620), use = "a small puzzle by the south pass" },
 } :: { Landmark }
 
@@ -164,7 +169,10 @@ function P.apply(x: number, z: number, base: number): (number, number?, boolean)
 		if along > 0 and side < P.WAY_HALF + 10 then
 			local ramp = math.max(low, rock.y - math.max(0, along - rock.r * 0.5) * P.WAY_SLOPE)
 			-- a causeway: it also fills where the rock's ragged edge ends before the ramp does
-			h = lerp(h, ramp, 1 - smooth(P.WAY_HALF, P.WAY_HALF + 10, side))
+			-- past its foot it stops, so it cannot slot a butte that stands further along the same line
+			if ramp > low or along < rock.r * 1.5 + 12 then
+				h = lerp(h, ramp, 1 - smooth(P.WAY_HALF, P.WAY_HALF + 10, side))
+			end
 		end
 	end
 

@@ -28,8 +28,11 @@ local Mana = require(ReplicatedStorage.Shared.Mana)
 local Net = require(ReplicatedStorage.Shared.Net)
 local QuickSlots = require(ReplicatedStorage.Shared.QuickSlots)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
+local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
 local Dialogue = require(script.Parent.Dialogue)
 local FishData = require(ReplicatedStorage.Shared.FishData)
+local Forge = require(ReplicatedStorage.Shared.Forge)
+local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Fishing = require(script.Parent.Fishing)
 local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
@@ -125,6 +128,13 @@ local function showHud()
 	GuiService.TouchControlsEnabled = touchWasOn
 end
 
+-- A drawn weapon's rarity from its style's tier (1..10, two tiers a rarity); nil for any other tool.
+local function styleRarity(tool: Tool?): string?
+	local id = tool and (tool:GetAttribute("Weapon") or tool:GetAttribute("Style"))
+	local style = if type(id) == "string" then WeaponStyles.DATA[id] else nil
+	return if style then Forge.RARITIES[math.ceil(style.tier / 2)].id else nil
+end
+
 -- Everything carried: tools first (one entry per name), then the server's item counts.
 local function carried(): { InventoryConfig.Entry }
 	local all: { InventoryConfig.Entry } = {}
@@ -136,7 +146,14 @@ local function carried(): { InventoryConfig.Entry }
 		if known then
 			known.count += 1
 		else
-			local entry = { id = id, name = tool.Name, kind = "Weapon", rarity = "Common", count = 1, value = 0 }
+			local entry = {
+				id = id,
+				name = tool.Name,
+				kind = "Weapon",
+				rarity = styleRarity(tool) or "Common",
+				count = 1,
+				value = 0,
+			}
 			byId[id], toolOf[id] = entry, tool
 			table.insert(all, entry)
 		end
@@ -186,17 +203,16 @@ local function setIcon(image: ImageLabel, entry: InventoryConfig.Entry)
 		image.ImageColor3 = Color3.new(1, 1, 1)
 	else
 		if not LimbSlots.setIcon(image, entry.id) then
-			Icons.setBag(
-				image,
-				if tool
-					then tool.Name
-					elseif entry.kind == "Fish" then "GrilledFish"
-					else DISH_ICONS[entry.id] or entry.id
-			)
+			local name = if tool
+				then tool.Name
+				elseif entry.kind == "Fish" then "GrilledFish"
+				else DISH_ICONS[entry.id] or entry.id
+			Icons.setBag(image, name)
+			-- things that share a picture differ by colour, a poison herb from its twin among them
+			image.ImageColor3 = Icons.TINT[name] or Theme.TAN_LIGHT
+		else
+			image.ImageColor3 = Theme.TAN_LIGHT
 		end
-		local herb = HerbData.SPECIES[entry.id]
-		-- a known poison herb shares its twin's picture, so its colour tells the two apart
-		image.ImageColor3 = if herb and herb.poison then Icons.TINT[entry.id] else Theme.TAN_LIGHT
 	end
 end
 
@@ -428,8 +444,9 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 	local item = (Items :: any)[LimbSlots.itemId(entry.id)]
 	local use = tool and GatheringConfig.USE[tool.Name]
 	local worn, price = LimbSlots.slotOf(entry.id) ~= nil, LimbSlots.price(entry)
-	view.cardKind.Text = if item then `{entry.rarity} {string.lower(kind)}` elseif use then "Tool" else kind
-	view.cardKind.TextColor3 = if item then rarityColor[entry.rarity] else Theme.MUTED
+	local rated = item ~= nil or styleRarity(tool) ~= nil
+	view.cardKind.Text = if rated then `{entry.rarity} {string.lower(kind)}` elseif use then "Tool" else kind
+	view.cardKind.TextColor3 = if rated then rarityColor[entry.rarity] else Theme.MUTED
 	local lines = {}
 	if item then
 		table.insert(lines, item.desc)
@@ -470,9 +487,14 @@ local function showCard(entry: InventoryConfig.Entry, beside: GuiObject)
 		elseif raw then "Examine" -- dragging still puts a raw herb in a slot
 		elseif quick and Hotbar.slotOf(quick) then "Unpin"
 		else "Quick slot"
-	view.cardDrop.Text = if dropAsked and not dropSure then "Sure?" else "Drop"
+	local locked = Hotbar.locked(entry.id)
+	view.cardDrop.Text = if locked then "Locked" elseif dropAsked and not dropSure then "Sure?" else "Drop"
+	view.cardDrop.TextTransparency = if locked then 0.55 else 0
+	view.cardLock.Visible = pinned and item ~= nil and not worn
+	view.cardLock.Text = if locked then "Unlock" else "Lock"
 	if isTouch() then
 		view.cardActions.Size = UDim2.new(1, 0, 0, 44)
+		view.cardLock.Size = UDim2.new(1, 0, 0, 44)
 	end
 	view.card.Visible = true
 	InventoryUIBuilder.placeCard(view, beside)
@@ -587,6 +609,7 @@ local function fill()
 		cell.icon.Visible = entry ~= nil
 		cell.count.Visible = false
 		cell.badge.Visible = entry ~= nil and newIds[entry.id] == true
+		cell.locked.Visible = entry ~= nil and Hotbar.locked(entry.id)
 		local glows = entry ~= nil and (rarityRank[entry.rarity] or 1) > 1
 		cell.glow.Enabled = glows
 		cell.button.BackgroundColor3 = if glows then WHITE else Theme.GLASS_LIFT -- a gradient multiplies its ground
@@ -595,18 +618,22 @@ local function fill()
 			local tool = toolOf[entry.id]
 			-- a tool's icon is shared or borrowed, so it is named wherever a count is not needed
 			local named = tool ~= nil and tool.TextureId == "" and (entry.count == 1 or not Icons.BAG[tool.Name])
-			cell.count.Text = if named then entry.name else `x{entry.count}`
+			-- a long name keeps its last word in the small cell ("Rod"); the card says it in full
+			local short = if #entry.name > 9 then string.match(entry.name, "%S+$") :: string else entry.name
+			cell.count.Text = if named then short else `x{entry.count}`
 			cell.count.Visible = named or entry.count > 1
 			local inHand = tool ~= nil and tool.Parent == player.Character
 			cell.stroke.Color = if inHand then Theme.GOLD else rarityColor[entry.rarity]
 			cell.glow.Color = rarityGlow[entry.rarity]
 			cell.stroke.Thickness = if inHand then 3 else 2
+			cell.stroke.Transparency = 0
 			if shown and entry.id == shown.id then
 				stillShown = true
 				showCard(entry, cell.button)
 			end
 		else
-			cell.stroke.Color, cell.stroke.Thickness = Theme.TAN:Lerp(Theme.GLASS, 0.5), 1
+			cell.stroke.Color, cell.stroke.Thickness = Theme.EDGE, 1
+			cell.stroke.Transparency = Theme.EDGE_ALPHA
 		end
 	end
 	local slot = if shown then LimbSlots.slotOf(shown.id) else nil
@@ -663,7 +690,7 @@ function focusFirst()
 end
 
 local function focusCard()
-	for _, button in { view.cardUse, view.cardSlot, view.cardDrop } do
+	for _, button in { view.cardUse, view.cardSlot, view.cardLock, view.cardDrop } do
 		if button.Visible then
 			GuiService.SelectedObject = button
 			break
@@ -936,6 +963,15 @@ local function onMade(recipe: any, result: any)
 end
 
 local function wire()
+	local function watchLimbs(character: Model) -- a limb that breaks while the Bag is open marks its slot
+		for _, limb in Limbs.ORDER do
+			character:GetAttributeChangedSignal(Limbs.attribute(limb :: any)):Connect(fill)
+		end
+	end
+	if player.Character then
+		watchLimbs(player.Character)
+	end
+	player.CharacterAdded:Connect(watchLimbs)
 	for i, button in view.tabs do
 		button.Activated:Connect(function()
 			turnTo(i)
@@ -988,8 +1024,15 @@ local function wire()
 			view.cardHint.Visible = true
 		end
 	end)
+	view.cardLock.Activated:Connect(function()
+		if shown then
+			dropAsked, dropSure = false, false -- a "Sure?" does not carry over a lock
+			Net.fireServer("Inventory.Lock", shown.id, not Hotbar.locked(shown.id))
+			Sounds.play("UiClick")
+		end
+	end)
 	view.cardDrop.Activated:Connect(function()
-		if not shown then
+		if not shown or Hotbar.locked(shown.id) then
 			return
 		elseif not dropAsked then
 			dropAsked = true

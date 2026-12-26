@@ -65,7 +65,7 @@ local function buildOverlay(caption: string, close: () -> ()): { ScreenGui }
 	inner.BackgroundTransparency = 1
 	inner.Position = UDim2.fromScale(EDGE, EDGE * 1.4)
 	inner.Size = UDim2.fromScale(1 - EDGE * 2, 1 - EDGE * 2.8)
-	Theme.stroke(inner, Theme.GOLD, 2, 0.2)
+	Theme.stroke(inner, Theme.EDGE, 2, 0.2)
 	inner.Parent = border
 
 	local content = Theme.screen("PhotoCaption", 101)

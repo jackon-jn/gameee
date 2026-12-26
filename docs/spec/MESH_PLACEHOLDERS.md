@@ -25,7 +25,10 @@ exists yet, and nothing has been uploaded. Positions in the capital are hub coor
 | `Sailboat` | 10 x 22 x 28 | 3,500 | timber, cloth | hull box | none | the lake below the hill, and moored at Riverbend |
 | `SandstoneNeedle` | 30 x 126 x 28 | 3,000 | layered sandstone | one box per third | never `FarCull`, `Persistent` | plateau, (2720, -320), on its rock; seen from Ashford |
 | `SandstoneArch` | 84 x 58 x 20 | 3,000 | layered sandstone | two legs and the span | none | plateau, (2420, 280), over the dry river bed |
+| `SandstoneFin` | 40 x 52-84 x 46 | 3,000 | layered sandstone | two leaning slabs | none | plateau, beside the way in: (2256, 214), (2783, 343), (2668, 280) |
+| `SandstoneFallenArch` | 60 x 48 x 40 | 3,000 | layered sandstone | one leg and the fallen span | none | plateau, (2338, 300), at the mouth |
 | `DatePalm` | 15 x 18 to 34 x 15 | 350 | palm bark, fronds | trunk only | `FarCullPlants` | oasis, six of unlike heights |
 | `ClothShade` | 18 x 12 x 13 | 50 | pale cloth, timber | two posts | `FarCull` | oasis, three |
+| `DeadTree` | 12 x 34 x 12 | 600 | bleached wood | the trunk | never `FarCull` | plateau, (2680, 160), beside the river bed between the arch and the oasis |
 
 A mesh of the clock tower, the wall section or the gate also needs a lower detail copy for the view from the hill.

@@ -46,6 +46,7 @@ type Sky = {
 local sky: Sky? = nil
 local shown = false
 local fade = 0 -- 0 to 1, so clouds never pop in or out with the hour or the weather
+local set = "day" -- whose pictures the panels wear
 
 local function block(name: string, size: Vector3): Part
 	local part = Instance.new("Part")
@@ -55,6 +56,17 @@ local function block(name: string, size: Vector3): Part
 	part.Transparency = 1
 	part.Size = size
 	return part
+end
+
+-- The ids the panels wear for the current `set`.
+local function dome(): { string }
+	return (Config.TEXTURES.sets :: any)[set] or Config.TEXTURES.dome
+end
+
+local function dress(made: Sky)
+	for i, decal in made.panels do
+		decal.Texture = dome()[i]
+	end
 end
 
 -- A picture inside the ViewportFrame, upright side up, facing the middle.
@@ -85,7 +97,7 @@ local function build(): Sky
 
 	local panels: { Decal } = {}
 	local size = Vector3.new(2 * RADIUS * math.tan(math.pi / PANELS), RADIUS * HERO.rise, 0.05)
-	for i, texture in Config.TEXTURES.dome do
+	for i, texture in dome() do
 		local a = i / PANELS * 2 * math.pi
 		local middle = Vector3.new(math.cos(a) * RADIUS, size.Y / 2, math.sin(a) * RADIUS)
 		local part, decal = picture(view, "Panel" .. i, size, texture)
@@ -140,13 +152,19 @@ end
 -- Colours for the height of the sun, and the disc of light that melts the clouds round a low one.
 local function paint(made: Sky, clear: number, low: number)
 	made.view.ImageTransparency = 1 - clear
-	made.gui.Brightness = HERO.brightNoon + (HERO.brightLow - HERO.brightNoon) * low
+	made.gui.Brightness = if set == "night"
+		then HERO.brightNight
+		elseif set == "storm" then HERO.brightStorm
+		else HERO.brightNoon + (HERO.brightLow - HERO.brightNoon) * low
 	local sun = CFrame.Angles(0, -drift(), 0) * Lighting:GetSunDirection()
-	local colour = HERO.noon:Lerp(HERO.low, low) -- one for all: panels of different colours would show their edges
+	-- one for all, as panels of different colours would show their edges; a set of its own carries its own colour
+	local colour = if set == "day" then HERO.noon:Lerp(HERO.low, low) else HERO.noon
 	for _, decal in made.panels do
 		decal.Color3 = colour
 	end
-	local share = low * HERO.veil * math.clamp((sun.Y + 0.12) / 0.12, 0, 1)
+	local share = (if set == "night" or set == "storm" then 0 else low)
+		* HERO.veil
+		* math.clamp((sun.Y + 0.12) / 0.12, 0, 1)
 	made.veil.Transparency = 1 - share
 	made.veilPart.CFrame = CFrame.lookAt(sun * RADIUS * 0.9, Vector3.zero)
 end
@@ -164,6 +182,17 @@ function Cumulus.update(look: Palettes.Look, mist: number, below: boolean): numb
 			and Workspace:GetAttribute("Weather") ~= "Starfall"
 		then Config.heroShare(clock, look.cover)
 		else 0
+	local wanted = Config.cloudSet(clock, look.cover)
+	if wanted ~= set and goal > 0 then
+		if fade > 0 then
+			goal = 0 -- out first, so the pictures never change in view
+		else
+			set = wanted
+			if sky then
+				dress(sky)
+			end
+		end
+	end
 	fade += math.clamp(goal - fade, -FADE_STEP, FADE_STEP)
 	local clear = if below then fade * (1 - mist) else 0
 	show(clear > 0.01)
