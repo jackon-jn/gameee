@@ -166,7 +166,7 @@ After the full map rebuild and #327 (fresh Play, 16.5 to 17.7 h, Clear, PC windo
 - Phone target: 500,000 triangles, judged on Low at Level08. **The hill (519k), the gate street (569k) and the square (797k) are over it**; Ashford east (202k) is under.
 - Why: on the hill the largest parts are the houses (92k), the west district (70k) and the kit dressing (67k), measured before the last cuts at a level that was not written down. Houses were kept on purpose: lighter house meshes need an upload, and fewer houses would leave the capital bare. No split was measured for the square or the gate street.
 - Lone oaks now fade out far away: hill Low 536k to 494k, 20 draws fewer (level not written down).
-- Earlier numbers for this map (hill 538k, square 611k, gate 492k, Ashford 171k on Low) did not record the level and are replaced by this table. The "Before" table above did not record it either.
+- Earlier numbers for this map (hill 538k, square 611k, gate 492k, Ashford 171k on Low) did not record the level and are replaced by this table. Compare the "Before" table only with the Level04 column.
 - At Level01 (Studio had fallen to it after a crash) the town and the Book Tower are not drawn from the hill.
 - PENDING: FPS and memory after, at every point.
 - PENDING: Balanced on PC, after.
@@ -249,7 +249,7 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 8. **Settings switch:** EditableMesh / EditableImage access (Experience Settings, Security).
 9. **Decisions waiting:** `CLAUDE.md` line 24 (needs a yes, not edited); draft #306.
 10. **Lessons PRs** in `jackon-jn/roblox`: #247, #248, #249, #250, merge in this order, then one last lessons PR that is not opened yet.
-11. PENDING: final two-client probe (14 steps). PENDING: player persona runs.
+11. Last two-client probe (27 Dec, build af18cac0): 11 passed, 0 failed, 14 not run, 0 script errors of the game. One server and two clients no longer fitted in this PC's 16 GB, on the full map (0.55 GB left) or on the small copy (1.08 GB left), so it ran with one client. Not run, because each needs a second player: the shared narrator line heard by the other player, shares of the golem and of the event boss, a hunt handed in together, the arrest seen by the other player, the same hour, weather and eclipse side by side, the far-player pose range, and a real friend's arrival. PENDING: player persona runs.
 
 ## 5. [BLOCKED]
 
