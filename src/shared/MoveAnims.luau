@@ -7,6 +7,7 @@ local FistClips = require(script.Parent.FistClips)
 local FlowClips = require(script.Parent.FlowClips)
 local MoveClips = require(script.Parent.MoveClips)
 local SwordClips = require(script.Parent.SwordClips)
+local WeaponPacks = require(script.Parent.WeaponPacks)
 
 local MoveAnims = {}
 
@@ -46,6 +47,11 @@ local function load(name: string, raw: any)
 end
 for _, file in { MoveClips :: any, FlowClips :: any, FistClips :: any, SwordClips :: any } do
 	for name, raw in file :: { [string]: any } do
+		load(name, raw)
+	end
+end
+for _, pack in WeaponPacks do
+	for name, raw in pack.motion do
 		load(name, raw)
 	end
 end

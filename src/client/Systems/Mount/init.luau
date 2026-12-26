@@ -2,7 +2,7 @@
 -- Mounts, client half: Y (or the mount's button on touch) calls the player's mount or sends it away, the prompt on it
 -- gets on. The server says who rides (Player attribute "Riding") and what (MountId, MountSkin); this half then moves the
 -- rider's own character the way surfing does: PlatformStand, with a LinearVelocity and an AlignOrientation on the root,
--- steered by the file of the mount's kind (Land.luau). Numbers: Shared.MountConfig. Look.luau draws every player's
+-- steered by the file of the mount's kind (Land.luau, Water.luau). Numbers: Shared.MountConfig. Look.luau draws every player's
 -- mount, Fx.luau the rider's camera and wind, Hud.luau the keys, Stable.luau the stable's counter. Contract: docs/MVP-SPEC.md "Mount".
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -22,8 +22,11 @@ local Look = require(script.Look)
 local Sounds = require(script.Parent.Parent.Sounds)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
 local Theme = require(script.Parent.Parent.Theme)
+local Water = require(script.Water)
+local depthAt = require(ReplicatedStorage.Shared.WaterDepth)
+local jumpAction = require(script.Parent.Parent.JumpAction)
 
-local MOVERS = { Land = Land } -- by the row's `kind`
+local MOVERS = { Land = Land, Water = Water } -- by the row's `kind`
 local TAG = "Mount"
 local CALL_SLOT = 6 -- in the touch row, left of Surf
 local PRIORITY = 1500 -- over the skill bar, the menu and Movement, under the open Bag (2000)
@@ -38,8 +41,9 @@ local player = Players.LocalPlayer
 local Mount = {}
 
 local ride: Land.Ride? = nil
-local galloping, lookingBack = false, false -- the keys now held
-local held: Land.Held = { gallop = false, lookBack = false, stopped = false } -- what the mover hears of them
+local galloping, lookingBack, diving = false, false, false -- the keys now held
+local rising: InputAction? = nil -- the jump button: held down under water, it goes up
+local held: Land.Held = { gallop = false, lookBack = false, dive = false, rise = false, stopped = false } -- what the mover hears of them
 local waitingAt: CFrame? = nil -- where the player's own mount last waited: the seat, facing its way
 local ownMount: BasePart? = nil -- the last anchor of the player's own mount; gone from the world when it left
 local nextCall = 0 -- os.clock before which a call is not sent
@@ -52,9 +56,14 @@ local solid = RaycastParams.new()
 solid.RespectCanCollide = true
 solid.IgnoreWater = true
 
--- The row of the mount a call brings, or that is being ridden; nil while the player owns none.
-local function myRow(): MountConfig.Mount?
-	return MountConfig.MOUNTS[player:GetAttribute("MountId") :: any]
+local function swimming(): boolean
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	return hum ~= nil and hum:GetState() == Enum.HumanoidStateType.Swimming
+end
+
+-- The row of the mount a call brings here, or nil: for a swimmer the sea mount, else the chosen land mount.
+local function calledRow(): MountConfig.Mount?
+	return MountConfig.MOUNTS[player:GetAttribute(if swimming() then "SeaMount" else "MountId") :: any]
 end
 
 local function missCharacters()
@@ -101,7 +110,7 @@ local function endRide(exit: Vector3?)
 	r.ao:Destroy()
 	r.attach:Destroy()
 	rideKeys.Enabled = false
-	galloping, lookingBack = false, false
+	galloping, lookingBack, diving = false, false, false
 	Hud.hide()
 	Fx.finish()
 	for _, gui in hiddenGuis do
@@ -173,6 +182,8 @@ local function step(dt: number)
 	held.lookBack = lookingBack
 	-- a Shift already held while getting on sends no press
 	held.gallop = galloping or UserInputService:IsKeyDown(Enum.KeyCode.LeftShift)
+	held.dive = diving
+	held.rise = rising ~= nil and rising:GetState() == true
 	padOff.Enabled = not held.stopped and player:GetAttribute("Reading") == nil
 	local over = MOVERS[r.row.kind].step(r, held, dt)
 	if over then
@@ -206,6 +217,10 @@ local function lookBack(on: boolean)
 	Fx.lookBack(lookingBack)
 end
 
+local function dive(on: boolean)
+	diving = on and ride ~= nil
+end
+
 local function startRide()
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -213,7 +228,7 @@ local function startRide()
 	if ride then
 		return
 	end
-	local row = myRow()
+	local row = MountConfig.MOUNTS[player:GetAttribute("MountId") :: any]
 	if not row or not hum or hum.Health <= 0 or not root or not root:IsA("BasePart") or busy() then
 		task.spawn(tellOff)
 		return
@@ -257,6 +272,7 @@ local function startRide()
 		vy = 0,
 		onGround = true,
 		hopping = false,
+		diving = depthAt(seat.Position) ~= nil,
 		rearing = 0,
 		lastPos = root.Position,
 		charactersAt = 0,
@@ -274,10 +290,11 @@ local function startRide()
 		end
 	end
 	mountedAt = os.clock()
-	Hud.show({
+	Hud.show(row.kind, {
 		gallop = gallop,
 		lookBack = lookBack,
 		rear = rear,
+		dive = dive,
 		getOff = function()
 			if os.clock() - mountedAt >= SETTLE then
 				getOff()
@@ -288,13 +305,22 @@ local function startRide()
 	Sounds.play(row.sounds.call, root)
 end
 
+-- The player's mount that stands waiting, or nil. A swimmer cannot get on a land mount, so one on the pier is no answer.
+local function waitingMount(): BasePart?
+	if not ownMount or not ownMount.Parent then
+		return nil
+	end
+	local row = MountConfig.MOUNTS[ownMount:GetAttribute("MountId") :: any]
+	return if swimming() and not (row and row.kind == "Water") then nil else ownMount
+end
+
 local function mountNear(): boolean
 	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local mount = waitingMount()
 	return root ~= nil
 		and root:IsA("BasePart")
-		and ownMount ~= nil
-		and ownMount.Parent ~= nil
-		and (root.Position - ownMount.Position).Magnitude <= MountConfig.SERVER_RANGE
+		and mount ~= nil
+		and (root.Position - mount.Position).Magnitude <= MountConfig.SERVER_RANGE
 end
 
 local function call()
@@ -302,7 +328,7 @@ local function call()
 		return
 	end
 	nextCall = os.clock() + MountConfig.CALL_COOLDOWN + 0.2 -- a little over the server's, so no call is lost to lag
-	local row = myRow()
+	local row = calledRow()
 	if row then
 		local calling, before = not mountNear(), ownMount
 		Net.fireServer("Mount.Call")
@@ -312,7 +338,7 @@ local function call()
 			end
 		end)
 	else
-		Banners.toast("No mount answers you yet", nil, Theme.MUTED)
+		Banners.toast(`No {if swimming() then "sea mount" else "mount"} answers you yet`, nil, Theme.MUTED)
 	end
 end
 
@@ -370,7 +396,8 @@ local function makeInput()
 		backKey.KeyCode = if player:GetAttribute("KeysTaken") then Enum.KeyCode.None else Enum.KeyCode.R
 	end)
 	bind(rideKeys, "Rear", { Enum.KeyCode.E, Enum.KeyCode.ButtonY }, onPress(rear))
-	bind(rideKeys, "NoSurf", { Enum.KeyCode.V, Enum.KeyCode.ButtonX }, function() end) -- only kept from Surf
+	bind(rideKeys, "Dive", { Enum.KeyCode.C, Enum.KeyCode.ButtonX }, dive) -- on land only kept from crouching and Surf
+	bind(rideKeys, "NoSurf", { Enum.KeyCode.V }, function() end) -- only kept from Surf
 	rideKeys.Parent = ReplicatedStorage
 end
 
@@ -390,8 +417,8 @@ local function makeCallButton(): () -> ()
 		end
 	end)
 	local function place()
-		local row = myRow()
-		button.Text = if not row or (ownMount and ownMount.Parent) then "Ride" else row.short
+		local row = calledRow()
+		button.Text = if not row or waitingMount() then "Ride" else row.short
 		button.Position = Theme.touchRowPosition(CALL_SLOT)
 		button.Visible = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 			and row ~= nil
@@ -399,9 +426,20 @@ local function makeCallButton(): () -> ()
 	end
 	place()
 	player:GetAttributeChangedSignal("MountId"):Connect(place)
+	player:GetAttributeChangedSignal("SeaMount"):Connect(place)
 	player:GetAttributeChangedSignal("Riding"):Connect(place)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(place)
+	local function watchWater(char: Model)
+		local hum = char:WaitForChild("Humanoid", 10)
+		if hum and hum:IsA("Humanoid") then
+			hum.StateChanged:Connect(place) -- in and out of the water
+		end
+	end
+	player.CharacterAdded:Connect(watchWater)
+	if player.Character then
+		task.spawn(watchWater, player.Character)
+	end
 	return place
 end
 
@@ -422,6 +460,9 @@ local function waiting(part: BasePart)
 end
 
 function Mount.start()
+	task.spawn(function()
+		rising = jumpAction()
+	end)
 	makeInput()
 	local updateButton = makeCallButton()
 	Look.start()

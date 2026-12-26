@@ -110,7 +110,9 @@ function Stable.start(changed: (player: Player) -> ())
 			show(player, "That mount is not yours yet.", false)
 			return
 		end
-		saved.selected = id
+		if MountConfig.MOUNTS[id].kind ~= "Water" then
+			saved.selected = id
+		end
 		saved.skins[id] = skin
 		changed(player)
 		show(player, "", false)

@@ -33,7 +33,7 @@ local offset = Vector3.zero -- eased move of the box, forward under a roof
 local offsetGoal = Vector3.zero
 local shelter, covered = 0, false -- shelter eases to 1 when neither here nor ahead is open sky
 local sheltered = false
-local heard = { rain = 0, wind = 1, pitch = 1 } -- for Soundscape
+local heard = { drizzle = 0, downpour = 0, snowWind = 0, blizzard = 0, wind = 1, pitch = 1 } -- for Soundscape
 local roofWait = 0
 local splashDebt, splashIndex = 0, 0
 local lastPosition: Vector3? = nil
@@ -98,8 +98,8 @@ function Weather.start(camera: Camera)
 	drops.Rotation = NumberRange.new(90) -- the engine lays a sprite's width along the fall; our streaks run up it
 	drops.Speed = NumberRange.new(90, 110)
 	drops.Lifetime = NumberRange.new(0.5, 0.65)
-	drops.Size = NumberSequence.new(14)
-	drops.Transparency = fade(0.45)
+	drops.Size = NumberSequence.new(9) -- longer or more solid, a drop by the lens reads as a beam of light
+	drops.Transparency = fade(0.65)
 	drops.LightEmission = 0.15
 	drops.Color = ColorSequence.new(Color3.fromRGB(200, 214, 232))
 
@@ -204,7 +204,7 @@ end
 -- snow; particleScale: WeatherConfig.particleScale.
 function Weather.step(dt: number, camera: Camera, rain: number, storm: number, snow: number, particleScale: number)
 	local wet = rain + storm
-	heard.rain = WeatherConfig.rainSound(rain, storm, snow, shelter)
+	heard.drizzle, heard.downpour, heard.snowWind, heard.blizzard = WeatherConfig.bedSounds(rain, storm, snow, shelter)
 	heard.wind, heard.pitch = WeatherConfig.windSound(rain, storm, snow, shelter)
 	if wet <= 0.01 then
 		setRate(drops, 0)
@@ -240,9 +240,9 @@ function Weather.step(dt: number, camera: Camera, rain: number, storm: number, s
 	end
 end
 
--- What the weather sounds like at this camera: rain bed 0..1, wind bed multiplier and PlaybackSpeed.
-function Weather.sound(): (number, number, number)
-	return heard.rain, heard.wind, heard.pitch
+-- What the weather sounds like at this camera: the four weather beds 0..1, the wind bed's multiplier and PlaybackSpeed.
+function Weather.sound()
+	return heard
 end
 
 return Weather

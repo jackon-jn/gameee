@@ -4,6 +4,7 @@
 local MoveAnims = require(script.Parent.MoveAnims)
 local WeaponAnims = require(script.Parent.WeaponAnims)
 local WeaponGuard = require(script.Parent.WeaponGuard)
+local WeaponPacks = require(script.Parent.WeaponPacks)
 
 local STEP = 1 / WeaponGuard.RATE
 local BLOCK_HELD = 0.34 -- seconds into the block clip where Systems/Combat holds it
@@ -68,6 +69,9 @@ local function checkBlock(id: string, name: string, points: { number })
 		end
 	end
 	assert(WeaponGuard.clear(held, points, blocks, nil), `{id} block: the weapon is in its owner`)
+	if WeaponPacks[id] then
+		return -- every pack blocks in its own way
+	end
 	local blade = MoveAnims.grip(pose)
 	assert(blade.UpVector.X < -0.4 and blade.UpVector.Y > 0.3, `{id} block: the blade is not diagonal across the body`)
 	assert(blade.Position.Y < 1.5, `{id} block: the hand is above the head`)
@@ -146,6 +150,40 @@ return function()
 				end
 			end
 			assert((free.Position - grip).Magnitude < 1.2, `out: it left the hand at {yaw}, {pitch}`)
+		end
+	end
+
+	-- the way out of the body never leads under the floor, also on a slope
+	for _, normal in { Vector3.yAxis, Vector3.new(0.3, 1, -0.2).Unit } do
+		local floor = { normal = normal, at = -3 }
+		local all = table.clone(body)
+		table.insert(all, WeaponGuard.ground(floor))
+		for yaw = 0, 330, 30 do
+			for pitch = -90, 90, 15 do
+				local aim = CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(pitch), 0, 0)
+				local points = WeaponGuard.points("SunSpear") :: { number }
+				aim = WeaponGuard.lift(CFrame.new(grip) * aim, points, floor, 0) * aim
+				local free = WeaponGuard.out(CFrame.new(grip) * aim, staff, all, grip)
+				for _, point in staff do
+					assert(normal:Dot(free * point) > -3.05, `out: under the floor at {yaw}, {pitch}`)
+				end
+			end
+		end
+	end
+
+	-- running legs do not throw a still blade from one side to the other
+	for yaw = 0, 330, 30 do
+		local held = CFrame.new(grip) * CFrame.Angles(0, math.rad(yaw), 0) * CFrame.Angles(math.rad(-100), 0, 0)
+		local seat = nil :: CFrame?
+		for i = 0, 40 do
+			local all = WeaponGuard.body()
+			for _, side in { -1, 1 } do
+				local swing = CFrame.Angles(math.sin(i * 0.35) * 0.9 * side, 0, 0)
+				table.insert(all, WeaponGuard.leg(CFrame.new(0.5 * side, -2, 0) * swing))
+			end
+			local now = WeaponGuard.steady(seat or held, held, staff, all, grip, math.rad(45))
+			assert(not seat or now.UpVector:Angle(seat.UpVector) < math.rad(75), `steady: it jumps at {yaw}, {i}`)
+			seat = now
 		end
 	end
 

@@ -1,17 +1,21 @@
 --!strict
 -- The town guards on the server (docs/MVP-SPEC.md "Civilians and guards"): they stand at their posts, run down a
--- wanted player they can see inside the hub, take them to the south gate and walk back. A guard only ever acts on a
--- bounty, never on what one player does to another.
+-- wanted player they can see inside the hub, hold them on their knees, lead them to the nearest post and take the
+-- fine. They watch and follow a debtor. A guard only ever acts on a bounty or a debt, never on what one player does to
+-- another.
+local CollectionService = game:GetService("CollectionService")
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Body = require(script.Parent.Body)
+local Chronicle = require(script.Parent.Parent.Chronicle)
 local Config = require(ReplicatedStorage.Shared.CivilianConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Reputation = require(script.Parent.Parent.Reputation)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
+local Villages = require(ReplicatedStorage.Shared.Villages)
 
 local CHASERS = 2 -- guards after one player
 local AIM_EVERY = 0.5 -- seconds between two looks at where to run
@@ -20,7 +24,9 @@ local STEEP = 6 -- studs of height, over what the hub's slopes give, at which a 
 local SLOPE = 0.2
 local PATH = { AgentRadius = 2, AgentHeight = 5, AgentCanJump = false, AgentCanClimb = false, WaypointSpacing = 12 }
 local WALK_BACK = 90 -- seconds after which a guard still on its way back is put at its post
-local STREAM_TIMEOUT = 5 -- seconds the arrested player waits for the gate to load, at most
+local STREAM_TIMEOUT = 5 -- seconds the arrested player waits for the post to load, at most
+local OUT = 6 -- studs in front of a post where someone taken there is set down
+local FALL = Vector3.new(0, -6, 0) -- an R6 root has ground this close unless it falls or jumps
 
 type Guard = {
 	body: Body.Person,
@@ -33,12 +39,17 @@ type Guard = {
 	searchAt: number,
 	searching: boolean,
 	backBy: number,
+	holdUntil: number, -- stands over someone on their knees
+	seenAt: Vector3, -- where they last got somewhere, and when
+	movedAt: number,
+	detoured: boolean,
 }
 
 local Guards = {}
 
 local guards: { Guard } = {}
 local calmUntil: { [Player]: number } = {}
+local held: { [Player]: boolean } = {} -- being taken down; the Kneeling attribute is only for drawing
 
 local function clear(from: Vector3, to: Vector3): boolean
 	return math.abs(to.Y - from.Y) < STEEP + SLOPE * (to - from).Magnitude
@@ -119,13 +130,12 @@ local function setTarget(g: Guard, target: Player?, now: number)
 	end
 end
 
--- Sets the player down at the south gate, as TrapTeleporter does: held still until the ground there has loaded.
-local function moveToGate(w: Body.Walker)
+-- Sets the player down at `at`, as TrapTeleporter does: held still until the ground there has loaded.
+local function moveTo(w: Body.Walker, at: CFrame)
 	local player, character, root = w.player, w.character, w.root
-	root.Anchored = true
 	local streamed = false
 	task.spawn(function()
-		pcall(player.RequestStreamAroundAsync, player, Config.ARREST_AT, STREAM_TIMEOUT)
+		pcall(player.RequestStreamAroundAsync, player, at.Position, STREAM_TIMEOUT)
 		streamed = true
 	end)
 	local deadline = os.clock() + STREAM_TIMEOUT
@@ -133,25 +143,175 @@ local function moveToGate(w: Body.Walker)
 		task.wait(0.1)
 	end
 	if player.Character == character and root.Parent then
-		character:PivotTo(CFrame.new(Config.ARREST_AT + CHEST) * CFrame.Angles(0, math.pi, 0)) -- facing the road out
+		character:PivotTo(at)
 		root.AssemblyLinearVelocity = Vector3.zero
-		root.Anchored = false
 	end
 end
 
-local function arrest(w: Body.Walker, now: number)
-	local player = w.player
-	if now < (calmUntil[player] or 0) then
-		return
+-- Just in front of the post nearest to `feet`, facing away from it.
+local function nearestPost(feet: Vector3): CFrame
+	local best = guards[1]
+	for _, g in guards do
+		if (g.post.at - feet).Magnitude < (best.post.at - feet).Magnitude then
+			best = g
+		end
 	end
-	calmUntil[player] = now + Config.CALM_AFTER_ARREST
-	Net.fire("Civilians.News", player, "Arrested", Reputation.arrest(player))
-	task.spawn(moveToGate, w)
+	local way = Vector3.new(best.post.face.X, 0, best.post.face.Z).Unit
+	local at = best.post.at + way * OUT
+	at = (Body.ground(at.X, at.Y, at.Z) or at) + CHEST
+	return CFrame.lookAt(at, at + way)
+end
+
+local function bossNear(at: Vector3): boolean
+	for _, model in CollectionService:GetTagged("Enemy") do
+		if
+			model:IsA("Model")
+			and (model:GetAttribute("BossId") ~= nil or model:HasTag("MiniBoss"))
+			and (model:GetPivot().Position - at).Magnitude <= Config.BOSS_NEAR
+		then
+			return true
+		end
+	end
+	return false
+end
+
+-- Never out of the air, out of water, off a fast mount or in a boss fight (`busy` covers the rest).
+local function canGrab(w: Body.Walker): boolean
+	local velocity = w.root.AssemblyLinearVelocity
+	if w.player:GetAttribute("Riding") and Vector3.new(velocity.X, 0, velocity.Z).Magnitude > Config.GRAB_SPEED then
+		return false
+	end
+	local humanoid = w.character:FindFirstChildOfClass("Humanoid")
+	if humanoid == nil or humanoid:GetState() == Enum.HumanoidStateType.Swimming then
+		return false
+	end
+	local params = RaycastParams.new() -- anything one can stand on, not only the map
+	params.FilterType = Enum.RaycastFilterType.Exclude
+	params.FilterDescendantsInstances = { w.character }
+	params.RespectCanCollide = true
+	local under = workspace:Raycast(w.root.Position, FALL, params)
+	return under ~= nil and under.Material ~= Enum.Material.Water and not bossNear(w.root.Position)
+end
+
+-- The place id of the town someone is taken down in: a village, else the hub (nobody is wanted anywhere else).
+local function town(at: Vector3): string
+	for id, village in Villages do
+		if (Vector2.new(at.X, at.Z) - village.centre).Magnitude <= village.radius then
+			return id
+		end
+	end
+	return "Hub"
+end
+
+-- Holds the player on their knees, then takes them to a post and fines them. Whoever dies or leaves first is let go
+-- with the bounty still on them. The player gets control back on every path.
+local function grab(w: Body.Walker)
+	local player, character, root = w.player, w.character, w.root
+	local humanoid = character:FindFirstChildOfClass("Humanoid")
+	held[player] = true
+	root.Anchored = true
+	root.AssemblyLinearVelocity = Vector3.zero
+	player:SetAttribute("Riding", nil) -- off the saddle; Mount ends the ride on this
+	player:SetAttribute("Kneeling", true)
+	local shield = Instance.new("ForceField") -- nobody cuts down someone who cannot move
+	shield.Visible = false
+	shield.Parent = character
+	local function there(): boolean
+		return player.Parent ~= nil and player.Character == character and humanoid ~= nil and humanoid.Health > 0
+	end
+	task.spawn(function()
+		local ok, err = pcall(function()
+			local untilAt = os.clock() + Config.KNEEL
+			while os.clock() < untilAt and there() do
+				task.wait(0.1)
+			end
+			if there() then
+				moveTo(w, nearestPost(w.feet))
+				if there() then
+					Chronicle.note("guardDowned", { who = player.UserId, place = town(w.feet) })
+					Net.fire("Civilians.News", player, "Arrested", Reputation.arrest(player))
+				end
+			end
+		end)
+		if not ok then
+			warn(`Civilians: arrest of {player.Name}: {err}`)
+		end
+		held[player] = nil
+		shield:Destroy()
+		if player.Parent then
+			calmUntil[player] = os.clock() + Config.CALM_AFTER_ARREST
+		end
+		player:SetAttribute("Kneeling", nil)
+		if root.Parent then
+			root.Anchored = false
+		end
+	end)
+end
+
+function Guards.holds(player: Player): boolean
+	return held[player] == true
+end
+
+-- Whether any living player could see someone standing at `at`.
+local function seen(walkers: { [Player]: Body.Walker }, at: Vector3): boolean
+	for _, w in walkers do
+		local from = w.feet + CHEST
+		local way = at + CHEST - from
+		if way.Magnitude <= Config.DRAW and workspace:Raycast(from, way, Body.mapRays()) == nil then
+			return true
+		end
+	end
+	return false
+end
+
+-- A guard getting nowhere tries a new path; still nowhere, they are put back at the post once nobody sees either end.
+local function unstick(g: Guard, walkers: { [Player]: Body.Walker }, here: Vector3, now: number)
+	local state = g.body.state
+	if (here - g.seenAt).Magnitude > 1 or (state ~= "Chase" and state ~= "Return") then
+		g.seenAt, g.movedAt, g.detoured = here, now, false
+	elseif now - g.movedAt < Config.STUCK then
+		return
+	elseif not g.detoured then
+		g.route, g.searchAt, g.aimAt, g.movedAt, g.detoured = nil, 0, 0, now, true
+	elseif not seen(walkers, here) and not seen(walkers, g.post.at) then
+		setTarget(g, nil, now)
+		Body.place(g.body, g.post.at, "Idle", now, g.yaw)
+	end
+end
+
+-- An idle guard keeps an eye on a debtor near the post and walks after them a little way. False without one.
+local function watch(
+	g: Guard,
+	walkers: { [Player]: Body.Walker },
+	taken: { [Player]: boolean },
+	here: Vector3,
+	now: number
+): boolean
+	local reach = Config.DEBT_WATCH
+	for player, w in walkers do
+		if
+			not taken[player]
+			and not w.busy
+			and Reputation.debt(player) > 0
+			and (w.feet - here).Magnitude <= reach.sees
+			and (w.feet - g.post.at).Magnitude <= reach.leash + reach.keep
+		then
+			taken[player] = true
+			local body = g.body
+			if (w.feet - here).Magnitude > reach.keep and (here - g.post.at).Magnitude < reach.leash then
+				Body.toward(body, w.feet, Config.WALK, "Watch", now)
+			elseif body.speed > 0 or body.state ~= "Watch" then
+				Body.stand(body, "Watch", now, Body.yawTo(here, w.feet))
+			end
+			return true
+		end
+	end
+	return false
 end
 
 local function wanted(w: Body.Walker): boolean
 	return not w.busy
-		and SurfConfig.inHub(w.feet)
+		and (SurfConfig.inHub(w.feet) or Config.inVillage(w.feet))
 		and ReputationConfig.standing(0, Reputation.bounty(w.player)) == "Wanted"
 end
 
@@ -189,9 +349,14 @@ function Guards.step(walkers: { [Player]: Body.Walker }, now: number)
 			alarm(w, now)
 		end
 	end
+	local watched: { [Player]: boolean } = {}
 	for _, g in guards do
 		local body = g.body
 		local here = Body.at(body, now)
+		if now < g.holdUntil then
+			Body.step(body, now)
+			continue
+		end
 		local target = g.target
 		local prey: Body.Walker? = if target then hunted[target] else nil
 		if
@@ -208,10 +373,16 @@ function Guards.step(walkers: { [Player]: Body.Walker }, now: number)
 		if prey then
 			if (prey.feet - here).Magnitude <= Config.ARREST_RANGE then
 				Body.stand(body, "Chase", now, Body.yawTo(here, prey.feet))
-				arrest(prey, now)
+				g.movedAt = now
+				if not held[prey.player] and os.clock() >= (calmUntil[prey.player] or 0) and canGrab(prey) then
+					g.holdUntil = now + Config.KNEEL
+					grab(prey)
+				end
 			else
 				travel(g, here, prey.feet, Config.CHASE, "Chase", now)
 			end
+		elseif watch(g, walkers, watched, here, now) then
+			g.backBy = now + WALK_BACK
 		elseif body.state ~= "Idle" then
 			if (here - g.post.at).Magnitude < 1 or now > g.backBy then
 				Body.place(body, g.post.at, "Idle", now, g.yaw)
@@ -219,6 +390,7 @@ function Guards.step(walkers: { [Player]: Body.Walker }, now: number)
 				travel(g, here, g.post.at, Config.WALK, "Return", now)
 			end
 		end
+		unstick(g, walkers, Body.at(body, now), now)
 		Body.step(body, now)
 	end
 end
@@ -234,9 +406,11 @@ function Guards.near(feet: Vector3, now: number): boolean
 end
 
 -- Builds the guards at their posts and returns their bodies.
-function Guards.start(folder: Folder, now: number): { Body.Person }
+function Guards.start(folder: Folder, now: number, more: { Config.Post }): { Body.Person }
 	local bodies = {}
-	for i, post in Config.POSTS do
+	local posts = table.clone(Config.POSTS)
+	table.move(more, 1, #more, #posts + 1, posts)
+	for i, post in posts do
 		local yaw = Body.yawTo(Vector3.zero, post.face)
 		local at = Body.ground(post.at.X, post.at.Y, post.at.Z) or post.at
 		local body = Body.new(`Guard{i}`, "Guard", Config.GUARD_LOOK.name, 1, at, yaw, now)
@@ -253,6 +427,10 @@ function Guards.start(folder: Folder, now: number): { Body.Person }
 			searchAt = 0,
 			searching = false,
 			backBy = 0,
+			holdUntil = 0,
+			seenAt = at,
+			movedAt = now,
+			detoured = false,
 		})
 	end
 	Players.PlayerRemoving:Connect(function(player)

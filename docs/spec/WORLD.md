@@ -19,7 +19,7 @@ Builders: `tools/world/MapBuilder/World*.luau` (run with `WorldAll`, `WorldTerra
   The well builder carves the shaft on the voxel grid out to the walls' outer faces (4-stud walls) and stops the platform on the
   abyss landing slab (`BottomY` = floor + 1.6), so a ride arrives in about 7.5 s instead of waiting for the snap.
 - TrapTeleporter: distance `useRange`, cooldown `cooldown` per player, alive check, destination streamed first.
-- RoamingBoss / RoamingMiniBoss: all numbers in `Bosses.GOLEM` and `Bosses.MINI`; loot goes to players within range of the death (`Inventory`).
+- RoamingBoss / RoamingMiniBoss: all numbers in `Bosses.GOLEM` and `Bosses.MINI`; loot goes to everyone who fought it (`Inventory`; MVP-SPEC "Boss credit"). A roaming warden swipes at a player within `swipeRange` flat and `height` up or down, and walks right up to one on ground too steep for that.
 - Waystones auto-unlock within `Waystones.AUTO_RANGE` (40 studs), checked every second on the server.
 
 ## Client look
@@ -35,4 +35,4 @@ Added `PADS`, `CHASM`, `LAKES`, `RIVERS`, `ROADS`; Cinderhold waystone moved to 
 2026-12-23 (#114, the owner's answer): `WAYSTONES` adds `PilgrimsRamp` ("Pilgrim's Ramp", `NOCTIS` + (366, 154)) south of the Pilgrim Road where it meets the Noctis cathedrals' ramp: past Millbrook the west road had no stone for about 1,200 studs. Built with `MapBuilder("WorldWaystones", "PilgrimsRamp")`.
 
 ## Villages (2026-12-26, docs/spec/PHASE1.md)
-`src/shared/Villages.luau` is the one table for the four villages, keyed by their `WorldLayout.POI` names: race, accent colour, roof, wall, materials, speech style and greeting, daily hours, the answer to order and to chaos, and the spots (centre, radius, meeting place, homes, work, stalls, guard posts; world X and Z on walkable ground, read by the village builders and the people in them).
+`src/shared/Villages.luau` is the one table for the four villages, keyed by their `WorldLayout.POI` names: race, accent colour, roof, daily hours and the spots (centre, radius, meeting place, homes, work, stalls, guard posts; world X and Z on walkable ground, read by the village builders and the people in them).

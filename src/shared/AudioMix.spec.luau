@@ -33,6 +33,14 @@ return function()
 	for name, id in AudioMix.IDS do
 		assert(id == "" or string.match(id, "^rbxassetid://%d+$") ~= nil, `id {name} is empty or an asset id`)
 	end
+	-- two names on one recording sound the same; no pair is meant to share one today
+	local owner: { [string]: string } = {}
+	for name, id in AudioMix.IDS do
+		if id ~= "" then
+			assert(owner[id] == nil, `{name} and {owner[id]} share {id}`)
+			owner[id] = name
+		end
+	end
 	for _, name in AudioMix.PRELOAD do
 		assert(AudioMix.IDS[name] ~= nil, `preload {name} has an id entry`)
 	end
@@ -93,6 +101,10 @@ return function()
 	assert(AudioMix.clockPassed(23.99, 0.01, { 12, 0 }), "midnight wraps")
 	assert(not AudioMix.clockPassed(12.02, 12.05, { 12, 0 }), "once a passing")
 	assert(not AudioMix.clockPassed(10, 16.9, { 12, 0 }), "a jumped clock rings nothing")
+	assert(AudioMix.musicStepBack("MusicForest", "Storm", false) < 1, "exploring music steps back in a storm")
+	assert(AudioMix.musicStepBack("MusicEclipse", nil, true) < 1, "and in an eclipse")
+	assert(AudioMix.musicStepBack("MusicBoss", "Storm", true) == 1, "the boss theme does not")
+	assert(AudioMix.musicStepBack("MusicDay", "Rain", false) == 1, "rain alone changes nothing")
 	assert(AudioMix.SPACES.Open.wet <= -70, "Open has no audible reverb")
 	for _, name in { "Open", "Plaza", "Cave", "Water" } do
 		assert(AudioMix.SPACES[name] ~= nil, "space exists")

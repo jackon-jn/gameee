@@ -1,6 +1,9 @@
 --!strict
 -- Headless spec for the Week 1 chapters (`lune run test`).
+local Book = require(script.Parent.MemoryBook)
 local Chapters = require(script.Parent.Chapters)
+local Frontier = require(script.Parent.Frontier)
+local Islands = require(script.Parent.Islands)
 
 return function()
 	assert(#Chapters.LIST == 6, "six chapters")
@@ -31,4 +34,14 @@ return function()
 		end
 	end
 	assert(Chapters.current(Chapters.tally(all)) == 7, "all six done points past the list (the prophecy)")
+
+	-- the edge: its spot can be walked to today, and its entry is the one old saves hold
+	local edge, id = Chapters.EDGE, Chapters.SEALS[1]
+	assert(Islands.shore(edge.at.X, edge.at.Z) > 0, "the edge is on land")
+	assert(Frontier.isOpen(Frontier.regionAt(edge.at.X, edge.at.Z), Frontier.CURRENT_WEEK), "in an open region")
+	local new: { any } = {}
+	assert(Book.add(new, id, 1, edge.note) and Chapters.tally(new)[6] == 1, "a save without the seal earns it there")
+	local old: { any } = { { id = id, at = 1, note = "The Glitch Frontier" } }
+	assert(not Book.add(old, id, 2, edge.note) and #old == 1, "a save with the seal gets it once")
+	assert(old[1].note == "The Glitch Frontier" and Chapters.tally(old)[6] == 1, "and keeps its page")
 end

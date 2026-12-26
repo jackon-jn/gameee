@@ -67,7 +67,7 @@ return function(
 	strip.LayoutOrder = 1
 	strip:SetAttribute("Paper", true)
 	Theme.corner(strip)
-	local edge = Theme.stroke(strip, Theme.INK_GOLD, 2, 0.1)
+	local edge = Theme.stroke(strip, Theme.EDGE, 2, 0.1)
 	-- A soft outer stroke in the bloodline's colour that breathes: the glow of the strip.
 	local glow = Instance.new("UIStroke")
 	glow.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
@@ -302,9 +302,9 @@ return function(
 		cells[3].Position = UDim2.fromScale(0.5, 0.5)
 		cells[3].TextTransparency = 0
 		cells[3].Text = if entry then entry.name else "Unwritten"
-		local color = if entry then Bloodlines.RARITIES[entry.rarity].color else Theme.INK_MUTED
+		local color = if entry then Bloodlines.RARITIES[entry.rarity].color else Theme.INK_TEXT
 		cells[3].TextColor3 = color
-		edge.Color = if entry then color else Theme.INK_GOLD
+		edge.Color = if entry then color else Theme.EDGE
 		edge.Thickness = if entry then 1 + Bloodlines.RARITIES[entry.rarity].rank * 0.5 else 1
 		glow.Enabled = entry ~= nil
 		glow.Color = color
@@ -400,7 +400,7 @@ return function(
 		note.Text = "The ink stirs..."
 		kind.Text, effect.Text, lore.Text = "", "", ""
 		bloom.ImageTransparency = 1
-		edge.Color = Theme.INK_GOLD
+		edge.Color = Theme.EDGE
 		glow.Enabled = false
 		closeOdds()
 		stage.charge(true)

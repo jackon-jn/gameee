@@ -394,6 +394,7 @@ local function build(gui: ScreenGui)
 
 	local function show(on: boolean)
 		panel.Visible = on
+		gui.DisplayOrder = if on then 15 else 13 -- the open panel covers the DEV button, which lies on its tabs on a phone
 		open.Visible = not on and not player:GetAttribute("CardsAside") -- set while a line is written there on a phone
 	end
 	player:GetAttributeChangedSignal("CardsAside"):Connect(function()
