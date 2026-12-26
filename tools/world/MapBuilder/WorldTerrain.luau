@@ -271,7 +271,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 						if top == pal.flat then
 							if pal == REALM.draconic and math.noise(x / 50, z / 50, 9.1) > 0.45 then
 								top = M.CrackedLava
-							elseif patch > 0.3 then
+							elseif if pal.patch == M.Ground then Kit.dirtPatch(x, z, patch) else patch > 0.3 then
 								top = pal.patch
 							elseif GRASSY[pal] and patch < LEAFY_PATCH[pal] then
 								top = M.LeafyGrass
