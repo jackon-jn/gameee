@@ -512,16 +512,22 @@ function Skyline.update(eye: Vector3, light: Color3)
 			then
 				impostor.lastLight = light
 				local sunRight = sun:Dot(impostor.right) > 0
+				local day = math.clamp((sun.Y - 0.15) / 0.25, 0, 1) -- 0 with the sun low, 1 well up
 				for _, piece in impostor.pieces do
 					local part = piece.part
 					if #piece.frames == 2 then
 						piece.frames[1].BackgroundColor3 = shade(part.Color, light, if sunRight then SHADOWED else LIT)
 						piece.frames[2].BackgroundColor3 = shade(part.Color, light, if sunRight then LIT else SHADOWED)
 					elseif piece.frames[1] then
-						-- Neon glows at its own colour whatever the light, so the gold and cyan accents still read at dusk
-						piece.frames[1].BackgroundColor3 = if part.Material == Enum.Material.Neon
-							then part.Color
-							else shade(part.Color, light, 1)
+						-- Neon glows at its own colour whatever the light, so the gold and cyan accents read at dusk; by day
+						-- that is a flat block, so it sinks halfway into the haze
+						if part.Material ~= Enum.Material.Neon then
+							piece.frames[1].BackgroundColor3 = shade(part.Color, light, 1)
+						elseif atmosphere then
+							piece.frames[1].BackgroundColor3 = part.Color:Lerp(atmosphere.Color, 0.5 * day)
+						else
+							piece.frames[1].BackgroundColor3 = part.Color
+						end
 					end
 				end
 				colourSlope(impostor.hill, HILL_COLOUR, light, sunRight)
