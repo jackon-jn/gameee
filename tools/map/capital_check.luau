@@ -3,7 +3,8 @@
 -- arrival hill sees: a wall line that breaks, no two neighbouring towers alike, 10 to 14 unequal roof masses and two
 -- bridges, all off the avenues, the lawn, the Waystone and the line of sight from the hill to the clock tower. The
 -- real builders run on Lune's instances over HubLayout's ground; doors and houses that stand already need the map.
--- The two builders that change what stands (CapitalTwins, CapitalLooks) run twice on three made-up houses.
+-- The builders that change what stands run on made-up stand-ins: CapitalTwins and CapitalLooks twice on three houses,
+-- TowerRead on a tower of one mesh, for its triangles and for the far copy that has to match it.
 -- From the repo root: lune run tools/map/capital_check
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
@@ -71,6 +72,9 @@ env = {
 	},
 	workspace = workspace,
 	task = { wait = function() end },
+	warn = function(message: string)
+		print("warn: " .. message)
+	end,
 	RaycastParams = {
 		new = function()
 			return {}
@@ -154,6 +158,25 @@ end
 check("neighbouring wall towers differ in height, and in width or turn (the gate's pair in height only)", alike)
 check(`the wall's line breaks at least 5 times ({breaks})`, if breaks >= 5 then {} else { "too even" })
 
+-- the far stand-in stays hidden inside the wall: at every spot of a Line the wall round it is the higher one
+local above = {}
+for _, line in named.Line do
+	local at, top = line.CFrame.Position, line.CFrame.Y + line.Size.Y / 2
+	for z = at.Z - line.Size.Z / 2 + 1, at.Z + line.Size.Z / 2 - 1, 3 do
+		local wall = -math.huge
+		for _, part in named.Wall do
+			local p = part.CFrame.Position
+			if math.abs(p.X - at.X) < 1 and math.abs(p.Z - z) <= part.Size.Z / 2 then
+				wall = math.max(wall, p.Y + part.Size.Y / 2)
+			end
+		end
+		if top > wall then
+			table.insert(above, `x {math.round(at.X)}, z {math.round(z)}: {math.round(top - wall)} over`)
+		end
+	end
+end
+check("no Line above the wall in front of it", above)
+
 -- 2. the upper town: one plinth, body and ridge beam for each mass, in the same order
 local bases, ridges = named.TerracePlinth, named.RoofRidge
 check(`10 to 14 roof masses ({#bases})`, if #bases >= 10 and #bases <= 14 then {} else { "count" })
@@ -192,7 +215,11 @@ check("masses near each other differ in height", twins)
 check("avenues, lawn, Waystone and the hill's sight of the clock tower stay free", blocked)
 
 -- 3. what phones pay
-local BUDGET = { parts = 330, triangles = 4000 }
+-- The lead's numbers for this package: with them each of the four measured views (hill, hill tilted up, gate street,
+-- square) stays at or below the triangles it had before the package.
+local BUDGET = { parts = 240, triangles = 3600 }
+local TOWER_TRIANGLES = 4400 -- the Book Tower's added parts with its cloud collar
+local CLOUD_TRIANGLES = 2920 -- HubTowerCloudA's own count
 local triangles, parts, loose, neon = 0, 0, 0, 0
 for _, part in workspace.Map.SpawnHub.UpperTown:GetDescendants() do
 	if part:IsA("BasePart") then
@@ -284,6 +311,71 @@ if kinds ~= 3 then
 	table.insert(wrong, `{kinds} kinds of roof`)
 end
 check("the three houses differ, stand on the ground, wear painted looks, and a second run changes nothing", wrong)
+-- a house without its light model is repainted all the same
+houses.HouseD_20_Glow:Destroy()
+houses.HouseD_20:SetAttribute("Twin", nil) -- so the builder takes it for a new one
+local fine, notes = pcall(run, "CapitalTwins")
+check(
+	"a house without its glow does not stop the builder",
+	if fine and string.find(notes, "HouseD_20 changed", 1, true) then {} else { tostring(notes) }
+)
+
+-- 5. the Book Tower and its far copy, which must keep its shape when the engine swaps the two
+local function model(parent: any, name: string): any
+	local made = roblox.Instance.new("Model")
+	made.Name, made.Parent = name, parent
+	return made
+end
+local greybox = model(model(hub, "LandmarkGreybox"), "TowerGreybox")
+local impostor, entrance = model(greybox, "Impostor"), model(hub, "BookTowerEntrance")
+local stone = roblox.Instance.new("MeshPart")
+stone.Name, stone.Parent = "Stone", model(model(greybox, "Kit"), "LmTowerShaft1")
+for _, name in { "UpperDrum", "MidRing", "GalleryDeck", "GalleryRoof" } do
+	mesh(impostor, name, "", Vector3.new(6, 224, 224), CFrame.new(0, 800, -260))
+end
+mesh(entrance, "WallBandLow", "", Vector3.one, CFrame.new())
+mesh(entrance, "CloudBank", "", Vector3.one, CFrame.new())
+local cloud = roblox.Instance.new("MeshPart")
+cloud.Size, cloud.CFrame = Vector3.new(420, 60, 420), CFrame.new()
+SERVICES.ServerStorage.HubHeroKit = { HubTowerCloudA = { HCloud = cloud } }
+local report = run("TowerRead")
+print(`TowerRead: {report}`)
+local boxes = tonumber(string.match(report, "about (%d+) triangles")) :: number
+local total = boxes + CLOUD_TRIANGLES
+check(
+	`the Book Tower's additions stay inside {TOWER_TRIANGLES} triangles with the collar ({total})`,
+	if total <= TOWER_TRIANGLES then {} else { "over" }
+)
+local rings, shaft, odd = {}, {}, {}
+for _, part in impostor.TowerRead:GetChildren() do
+	if part.Name == "FarBand" then
+		rings[`{part.Size} {part.CFrame} {part.Color}`] = true
+	elseif part.Name == "FarShaft" then
+		table.insert(shaft, part)
+	end
+end
+for _, part in greybox.TowerRead:GetChildren() do
+	if part.Name == "Band" and not rings[`{part.Size} {part.CFrame} {part.Color}`] then
+		table.insert(odd, `no far ring at {math.round(part.CFrame.Y)}`)
+	end
+end
+table.sort(shaft, function(a, b)
+	return a.CFrame.Y < b.CFrame.Y
+end)
+local reach = 1750 -- the greybox drum's top; the cloud crown's own far copy starts at 4336
+for _, part in shaft do
+	if part.CFrame.Y - part.Size.X / 2 > reach + 0.1 then
+		table.insert(odd, `a gap in the far shaft at {math.round(reach)}`)
+	end
+	reach = part.CFrame.Y + part.Size.X / 2
+end
+if reach < 4336 then
+	table.insert(odd, `the far shaft ends at {math.round(reach)}, under the cloud crown`)
+end
+if #entrance:GetChildren() > 0 then
+	table.insert(odd, "old bands or cloud discs left")
+end
+check("the tower's far copy has the real rings, and a shaft up into the cloud crown", odd)
 if failures > 0 then
 	print(`{failures} checks failed`)
 	process.exit(1)

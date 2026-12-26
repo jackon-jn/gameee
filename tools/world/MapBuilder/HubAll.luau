@@ -18,6 +18,10 @@ local ORDER = {
 	"HubTerraces",
 	"HubKitDress",
 	"CapitalStreet", -- after the builders above: it clears its lots of what they put there
+	"UpperTown",
+	"CapitalTwins", -- repaints three houses of HubKitDress
+	"TowerRead", -- after HubBookTower; needs the tower's kit, which landmark_dress makes
+	"CapitalLooks", -- repaints what the others left in the old photo looks
 	"HillPlants", -- last: recolours plants the others (and OpenWorld) planted
 }
 
