@@ -42,6 +42,37 @@ function Sheet.pick(i: number, salt: number, low: number, high: number): number
 	return low + (n - math.floor(n)) * (high - low)
 end
 
+-- How the ground lies under a piece `wide` across and `long` along `dir`: the plane that fits it best (height in the
+-- middle, rise a stud along and across), how far the ground stands over and under that plane, and its lowest point.
+-- One sample a stud: basalt is drawn in lumps of about a stud every 4, on flat ground too, so a few rays miss them.
+function Sheet.lie(ground: Ground, at: Vector2, dir: Vector2, wide: number, long: number)
+	local side = Vector2.new(-dir.Y, dir.X)
+	local w, l = math.ceil(wide / 2), math.ceil(long / 2)
+	local spots, count, sum, alongs, sides, along2, side2 = {}, 0, 0, 0, 0, 0, 0
+	local lowest = math.huge
+	for a = -l, l do
+		for b = -w, w do
+			local p = at + dir * a + side * b
+			local y = ground(p.X, p.Y)
+			table.insert(spots, { a, b, y })
+			count += 1
+			sum += y
+			alongs += a * y
+			sides += b * y
+			along2 += a * a
+			side2 += b * b
+			lowest = math.min(lowest, y)
+		end
+	end
+	local middle, along, across = sum / count, alongs / along2, sides / side2
+	local over, under = 0, 0
+	for _, s in spots do
+		local off = s[3] - (middle + along * s[1] + across * s[2])
+		over, under = math.max(over, off), math.max(under, -off)
+	end
+	return { middle = middle, along = along, across = across, over = over, under = under, lowest = lowest }
+end
+
 function Sheet.new(frame: CFrame, rows: { Row })
 	local S = {}
 
@@ -168,8 +199,9 @@ function Sheet.new(frame: CFrame, rows: { Row })
 	return S
 end
 
--- A marked way over open ground: flat flags that follow the slope and a post at every second one, on alternating
--- sides. No flag and no post stands inside a `keep` circle (a Waystone, a tree); in a `flat` one the flags stay.
+-- A marked way over open ground: flags that lie on the highest bumps under them and reach below the lowest, so none
+-- floats or drowns, and a post at every second one, on alternating sides. No flag and no post stands inside a `keep`
+-- circle (a Waystone, a tree); in a `flat` one the flags stay.
 function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: { Keep })
 	local S = Sheet.new(CFrame.identity, rows)
 	local laid = 0
@@ -190,23 +222,23 @@ function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: {
 			local p = from + dir * (long * step / steps)
 			if free(p, false) then
 				laid += 1
-				local ahead, side = dir * 6, Vector2.new(-dir.Y, dir.X) * 4
-				local function height(offset: Vector2): number
-					return ground(p.X + offset.X, p.Y + offset.Y)
-				end
-				local forward = Vector3.new(ahead.X, (height(ahead) - height(-ahead)) / 2, ahead.Y).Unit
-				local right = Vector3.new(side.X, (height(side) - height(-side)) / 2, side.Y).Unit
-				local middle = Vector3.new(p.X, height(Vector2.zero), p.Y)
+				local side = Vector2.new(-dir.Y, dir.X)
+				local lie = Sheet.lie(ground, p, dir, 8, 12)
+				local forward = Vector3.new(dir.X, lie.along, dir.Y).Unit
+				local right = Vector3.new(side.X, lie.across, side.Y).Unit
+				local up = right:Cross(forward)
+				local thick = (lie.over + lie.under) * up.Y + 0.4
+				local top = Vector3.new(p.X, lie.middle + lie.over + 0.1, p.Y)
 				table.insert(rows, {
 					name = "TrailFlag",
 					role = "Route" :: Role,
 					tone = "path",
 					shape = "Block" :: "Block",
-					size = Vector3.new(8, 0.8, 12),
-					cf = CFrame.lookAt(middle, middle + forward, right:Cross(forward)),
+					size = Vector3.new(8, thick, 12),
+					cf = CFrame.lookAt(top, top + forward, up) * CFrame.new(0, -thick / 2, 0),
 					solid = true,
 				})
-				local off = side.Unit * (if laid % 4 == 0 then 9 else -9)
+				local off = side * (if laid % 4 == 0 then 9 else -9)
 				if laid % 2 == 0 and free(p + off, true) then
 					local tall = Sheet.pick(laid, 1, 6, 10)
 					local x, z = p.X + off.X, p.Y + off.Y

@@ -56,12 +56,12 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		return ground(centre.X + at.X, centre.Y + at.Y)
 	end
 
-	-- The place `along` studs down the ash slope of cluster i: its middle, its way down, its height and length.
-	local slopes: { [number]: { middle: Vector2, down: Vector2, high: number, long: number } } = {}
+	-- The place `along` studs down the ash slope of cluster i: its middle, its way down, its foot, height and length.
+	local slopes: { [number]: { middle: Vector2, down: Vector2, foot: number, high: number, long: number } } = {}
 	local function onSlope(i: number, along: number): (number, number, number)
 		local s = slopes[i]
 		local at = s.middle + s.down * along
-		return at.X, floor(s.middle + s.down * s.long / 2) + s.high * (1 - along / s.long), at.Y
+		return at.X, s.foot + s.high * (1 - along / s.long), at.Y
 	end
 	for i, c in CLUSTERS do
 		local bearing, tallest = c[1], c[4]
@@ -89,8 +89,11 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		local toKeep = i % 3 ~= 0
 		local step = if toKeep then -polar(bearing, 1) else polar(bearing + 90, 1)
 		local at = middle + step * long / 2
-		slopes[i] = { middle = middle, down = step, high = high, long = long }
-		S.wedge("AshSlope", "Walk", "cap", at.X, floor(at) - 1, at.Y, Sheet.pick(i, 7, 24, 34), high + 1, long, {
+		local wide = Sheet.pick(i, 7, 24, 34)
+		-- Its thin end goes into the ground: ash has no edge.
+		local foot = Sheet.lie(ground, centre + at, step, wide, long).lowest - 0.3
+		slopes[i] = { middle = middle, down = step, foot = foot, high = high + 1, long = long }
+		S.wedge("AshSlope", "Walk", "cap", at.X, foot, at.Y, wide, high + 1, long, {
 			turn = if toKeep then out else out - 90 + 180,
 		})
 	end
@@ -135,14 +138,15 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.box("BasaltBridge", "Route", "path", cross.X, y + BRIDGE - 2, cross.Y, 16, 2, 28, { turn = out + 90 })
 	for side = -1, 1, 2 do
 		local at = cross + polar(CHANNEL + 90, side * 23)
-		S.wedge("BridgeRamp", "Route", "path", at.X, y, at.Y, 16, BRIDGE, 18, {
+		local foot = Sheet.lie(ground, centre + at, polar(CHANNEL + 90, 1), 16, 18).lowest - 0.3
+		S.wedge("BridgeRamp", "Route", "path", at.X, foot, at.Y, 16, y + BRIDGE - foot, 18, {
 			turn = if side == 1 then out + 90 else out - 90,
 		})
 		local kerb = cross + polar(CHANNEL, side * 7.25)
 		S.box("BridgeKerb", "Wall", "cap", kerb.X, y + BRIDGE, kerb.Y, 1.5, 1.5, 28, { turn = out + 90 })
 		for edge = -1, 1, 2 do
 			local post = cross + polar(CHANNEL, edge * 9) + polar(CHANNEL + 90, side * 12)
-			S.box("BridgePost", "Wall", "base", post.X, y, post.Y, 3, if side == edge then 15 else 12, 3, {
+			S.box("BridgePost", "Wall", "base", post.X, y - 2, post.Y, 3, if side == edge then 17 else 14, 3, {
 				turn = out + side * 5,
 			})
 		end
@@ -160,7 +164,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	table.insert(walk, walk[1])
 	Sheet.trail(rows, ground, walk, { { at = centre + cross, r = 40 } })
 	local tablet = polar(200, 254)
-	S.spot("CalderaTablet", "Readable", tablet.X, floor(tablet), tablet.Y, 5, 7, 3)
+	S.spot("CalderaTablet", "Readable", tablet.X, floor(tablet) - 1, tablet.Y, 5, 8, 3)
 	local chestX, chestY, chestZ = onSlope(6, 22)
 	S.spot("AshChest", "SeaChest", chestX, chestY - 1, chestZ, 4, 4, 3)
 	local viewX, viewY, viewZ = onSlope(11, 20)
