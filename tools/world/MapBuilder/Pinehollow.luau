@@ -233,7 +233,7 @@ return function(Kit: any): string
 
 	Kit.furnish(V, ground, function(size, cf, grey, collide)
 		return box(size, cf, Color3.fromRGB(grey, grey, grey), collide)
-	end)
+	end, Color3.fromRGB(104, 116, 88)) -- moss stone
 
 	return `{count} parts, mother tree to y {math.round(base + 242)}`
 end

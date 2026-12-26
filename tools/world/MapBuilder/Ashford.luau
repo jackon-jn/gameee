@@ -163,7 +163,7 @@ return function(Kit: any): string
 
 	Kit.furnish(V, ground, function(size, cf, grey, collide)
 		return paint(Kit.part(folder, "Piece", size, cf, "HStone", collide), Color3.fromRGB(grey, grey, grey))
-	end)
+	end, Color3.fromRGB(112, 104, 96)) -- dwarf stone
 
 	return `{count} parts, forge chimney to y {math.round(floor.Y + 111)}`
 end

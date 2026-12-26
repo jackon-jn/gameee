@@ -219,7 +219,7 @@ return function(Kit: any): string
 
 	Kit.furnish(village, ground, function(size, cf, grey, collide)
 		return box(size, cf, Color3.fromRGB(grey, grey, grey), collide)
-	end)
+	end, Color3.fromRGB(128, 112, 90)) -- farm cobbles
 
 	return `{count} parts, windmill sails to y {math.round(hub.Position.Y + 31)}`
 end

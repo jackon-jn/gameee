@@ -302,7 +302,7 @@ return function(Kit: any): string
 		return ground(x - centre.X, z - centre.Y).Y
 	end, function(size, cf, grey, collide)
 		return box(size, cf, Color3.fromRGB(grey, grey, grey), collide)
-	end)
+	end, Color3.fromRGB(118, 100, 80)) -- river gravel
 
 	-- read the water back: under each deck's middle, and beside it where it shows
 	local wet = RaycastParams.new()
