@@ -12,6 +12,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local CivilianConfig = require(ReplicatedStorage.Shared.CivilianConfig)
+local FeelConfig = require(ReplicatedStorage.Shared.FeelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Shots = require(ReplicatedStorage.Shared.Shots)
 local StormLift = require(ReplicatedStorage.Shared.StormLift)
@@ -588,6 +589,15 @@ end
 function Combat.free(char: Model): number
 	local s = states[char]
 	return if s and s.clip == nil then 1 - s.out else 0
+end
+
+-- For other systems: a character's blow, punch or block stands still for `seconds`, at most the longest hit-stop. One
+-- that never fought has no state and is left alone.
+function Combat.freeze(char: Model, seconds: number)
+	local s = states[char]
+	if s then
+		s.freeze = math.max(s.freeze, os.clock() + math.min(seconds, FeelConfig.TIERS.large.hitstop))
+	end
 end
 
 -- The sand of a Sun Spear in the hand: "calm", or "full" when the next hit is the Sandstorm.
