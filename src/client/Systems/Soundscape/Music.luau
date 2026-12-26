@@ -79,31 +79,29 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 	end
 	local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, at)
 	local eclipse = workspace:GetAttribute("Eclipse")
+	local eclipsed = type(eclipse) == "number" and eclipse >= 0.5
+	local ground = CloudAtmosphereConfig.groundShare(at.Y) -- 0 on the sky isles and islands above
 	local fromCentre = math.max(math.abs(at.X), math.abs(at.Z))
 	inCapital = AudioMix.within(fromCentre, HubLayout.HALF, AudioMix.LEAVE_MARGIN.capital, inCapital)
 	local wanted = AudioMix.musicFor({
 		boss = bossNear,
 		tavern = tavern,
 		underground = zone ~= nil and zone.layer ~= "Overworld",
-		eclipse = type(eclipse) == "number" and eclipse >= 0.5,
+		eclipse = eclipsed,
 		arriving = Players.LocalPlayer:GetAttribute("FirstArrival") == true,
 		noctis = zone ~= nil and NOCTIS[zone.id] == true,
-		capital = inCapital and CloudAtmosphereConfig.groundShare(at.Y) > 0.5, -- not on the sky isles above
+		capital = inCapital and ground > 0.5,
 		night = night,
 	})
-	-- the plateau at night is wind only; a fight or a tavern still has its music
-	if night and not bossNear and PlateauLayout.weight(at.X, at.Z) > 0.5 then
+	-- the plateau at night is wind only; a fight, a tavern or the eclipse still has its music
+	if night and not bossNear and not eclipsed and PlateauLayout.weight(at.X, at.Z) * ground > 0.5 then
 		wanted = nil
 	end
 	if wanted then
 		track(wanted, folder)
 	end
 	local step = dt / AudioMix.MUSIC_FADE
-	local back = AudioMix.musicStepBack(
-		wanted or "",
-		workspace:GetAttribute("Weather"),
-		type(eclipse) == "number" and eclipse >= 0.5
-	)
+	local back = AudioMix.musicStepBack(wanted or "", workspace:GetAttribute("Weather"), eclipsed)
 	stepBack += math.clamp(back - stepBack, -step, step)
 	for name, entry in tracks do
 		entry.weight = math.clamp(entry.weight + (if name == wanted then step else -step), 0, 1)
