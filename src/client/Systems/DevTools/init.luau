@@ -118,7 +118,7 @@ local function build(gui: ScreenGui)
 		local styles = (require :: any)(module)
 		for i, id in styles.ORDER do
 			local style = styles.DATA[id]
-			weapon(#styles.ORDER - i, `T{style.tier}  {style.name}  ({style.kind})`, id, style.glow) -- the strongest first
+			weapon(#styles.ORDER - i, `T{style.tier}  {style.name}  ({style.class or style.kind})`, id, style.glow) -- the strongest first
 		end
 		weapon(#styles.ORDER, "Put away", "")
 	end

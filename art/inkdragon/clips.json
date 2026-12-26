@@ -1,0 +1,129 @@
+{
+ "outline": [
+  -1.6,
+  5.72,
+  -0.15,
+  0.15,
+  -1.12,
+  0.86,
+  -0.35,
+  0.86,
+  -0.52,
+  0.29,
+  -0.7,
+  0.14,
+  -0.69,
+  -0.05
+ ],
+ "clips": [
+  {
+   "name": "InkdragonIdle",
+   "file": "ual1.glb",
+   "clip": "Sword_Idle",
+   "loop": true
+  },
+  {
+   "name": "InkdragonRise",
+   "file": "ual2.glb",
+   "clip": "Sword_Regular_A"
+  },
+  {
+   "name": "InkdragonFlat",
+   "file": "ual2.glb",
+   "clip": "Sword_Regular_B"
+  },
+  {
+   "name": "InkdragonFall",
+   "file": "ual2.glb",
+   "clip": "Sword_Regular_C",
+   "from": 0.12,
+   "to": 1.2,
+   "speed": 1.15
+  },
+  {
+   "name": "InkdragonSpin",
+   "file": "m2m/kick-spin.glb",
+   "from": 0.0,
+   "to": 0.12,
+   "speed": 1,
+   "then": [
+    {
+     "file": "m2m/kick-spin.glb",
+     "from": 0.07,
+     "to": 0.95,
+     "speed": 3,
+     "blend": 0.05,
+     "hop": [
+      0,
+      0.3,
+      1.1
+     ]
+    },
+    {
+     "file": "m2m/kick-spin.glb",
+     "from": 0.8,
+     "to": 1.4,
+     "speed": 1.3,
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "InkdragonDash",
+   "file": "ual2.glb",
+   "clip": "Sword_Dash",
+   "to": 0.95,
+   "from": 0.02
+  },
+  {
+   "name": "InkdragonSweep",
+   "file": "m2m/sword-attack.glb",
+   "from": 0.1,
+   "to": 0.42,
+   "speed": 1,
+   "then": [
+    {
+     "file": "m2m/sword-attack.glb",
+     "from": 0.37,
+     "to": 0.68,
+     "speed": 1.4,
+     "blend": 0.05
+    },
+    {
+     "file": "m2m/sword-attack.glb",
+     "from": 0.6,
+     "to": 0.97,
+     "speed": 1,
+     "blend": 0.05
+    }
+   ]
+  },
+  {
+   "name": "InkdragonGuard",
+   "file": "m2m/weapon-block.glb",
+   "from": 0,
+   "to": 0.4,
+   "speed": 2,
+   "aim": 1,
+   "toward": [
+    -0.95,
+    -0.22,
+    -0.3
+   ],
+   "then": [
+    {
+     "file": "m2m/weapon-block.glb",
+     "from": 0.4,
+     "to": 0.8,
+     "speed": 0.7,
+     "aim": 1,
+     "toward": [
+      -0.95,
+      -0.22,
+      -0.3
+     ]
+    }
+   ]
+  }
+ ]
+}

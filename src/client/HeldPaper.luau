@@ -598,6 +598,7 @@ function HeldPaper.new(name: string, onLost: () -> (), rolls: Color3?): Paper
 	surface.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
 	surface.CanvasSize = Vector2.new(800, 500)
 	surface.LightInfluence = 0
+	surface.AlwaysOnTop = true -- the sheet is 1.6 studs out, and tall grass stands between it and the eye
 	surface.ClipsDescendants = true
 	surface.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	surface.ResetOnSpawn = false

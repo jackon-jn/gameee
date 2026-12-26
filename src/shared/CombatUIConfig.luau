@@ -92,4 +92,11 @@ function CombatUIConfig.lineTop(touch: boolean): number
 	return CombatUIConfig.stackTop(touch) + (if touch then bar.touchSlot else bar.tool) + bar.gap
 end
 
+-- The width of a centred parchment line with a mouse or gamepad, at most `most`: clear of the skill cluster (`reach` px
+-- on each side) and of the minimap column (`column` px on the right, and the same on the left to stay centred). A window
+-- too narrow for that keeps a readable line and lets it cover.
+function CombatUIConfig.lineWidth(screen: number, reach: number, column: number, most: number): number
+	return math.max(math.min(most, screen - 2 * math.max(reach, column)), math.min(260, screen * 0.92))
+end
+
 return CombatUIConfig

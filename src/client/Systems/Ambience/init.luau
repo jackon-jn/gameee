@@ -690,15 +690,17 @@ function Ambience.start()
 		local paint = math.round(eclipseWeight * 20) / 20
 		if paint ~= grassPaint then
 			grassPaint = paint
-			workspace.Terrain:SetMaterialColor(
-				Enum.Material.Grass,
-				VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
-			)
-			-- the arrival view's lime slot is its own material, which Grass's colour does not reach
-			workspace.Terrain:SetMaterialSlot(
-				VisualDirection.ARRIVAL_GRASS_SLOT,
-				-- kept as it is now: a phone may hold this slot on LeafyGrass (no blades)
-				(workspace.Terrain :: any):GetMaterialSlot(VisualDirection.ARRIVAL_GRASS_SLOT),
+			local terrain: any = workspace.Terrain
+			local color = VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
+			terrain:SetMaterialColor(Enum.Material.Grass, color)
+			-- Quality may hold these two slots on LeafyGrass (no blades): each keeps the material it has now.
+			-- Grass's colour reaches neither the default slot then, nor the arrival view's lime slot at all.
+			local slot = VisualDirection.DEFAULT_GRASS_SLOT
+			terrain:SetMaterialSlot(slot, terrain:GetMaterialSlot(slot), "", color)
+			local arrival = VisualDirection.ARRIVAL_GRASS_SLOT
+			terrain:SetMaterialSlot(
+				arrival,
+				terrain:GetMaterialSlot(arrival),
 				"",
 				VisualDirection.ARRIVAL_GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
 			)
@@ -840,3 +842,4 @@ function Ambience.start()
 end
 
 return Ambience
+

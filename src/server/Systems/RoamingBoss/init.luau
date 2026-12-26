@@ -4,7 +4,7 @@
 -- clients draw), Strike (damage to players still inside the ring) and Stagger (a vulnerable pause after a combo or
 -- a burst of damage). The server never animates: it writes the state on the model and each client poses the body.
 -- On death it pays gold and a GolemCore to everyone who fought it (WorldEvent/Credit) and returns around `respawn`
--- seconds later, anywhere on its circuit.
+-- seconds later at a point of its circuit, likelier near what the server's book points at.
 -- All numbers live in Bosses.GOLEM; workspace GolemPos and GolemAlive feed the map.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -19,6 +19,7 @@ local WorldEventConfig = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local BodyGear = require(script.Parent.BodyGear)
+local Chronicle = require(script.Parent.Chronicle)
 local Credit = require(script.Parent.WorldEvent.Credit)
 local Newcomers = require(script.Parent.WorldEvent.Newcomers)
 local Told = require(script.Parent.WorldEvent.Told)
@@ -100,28 +101,36 @@ local function headingTo(from: Vector3, to: Vector3): number
 end
 
 local function pay(ledger: BossCredit.Ledger, model: Model, position: Vector3, called: boolean)
-	for player, part in Credit.earned(ledger, position) do
+	Credit.pay(ledger, position, RULES.name, function(player, part)
 		BodyGear.winGold(player, math.round(RULES.gold * part))
 		Inventory.add(player, RULES.item, RULES.itemCount)
 		Limbs.bossFelled(player, "Golem", model)
 		Journal.count(player, "golem", 1)
 		MemoryBook.record(player, "boss:StoneGolem", RULES.name)
-	end
+	end)
 	Told.fell(RULES.name, position, ledger, nil, called)
 end
 
 local forced = false -- RoamingBoss.force: ends this life without a reward, or the wait for the next one
 
 -- A point of its circuit it may stand up at: outside the villages, and not close to a new player unless an admin calls
--- it. Nil while there is none.
+-- it. The server's book draws it like an event. Nil while there is none.
 local function startAt(points: { Vector3 }): number?
-	local clear = {}
+	local clear, spots = {}, {}
 	for i, p in points do
 		if WorldEventConfig.openAt(p) and (forced or not Newcomers.near(p, WorldEventConfig.NEW_CLEAR)) then
 			table.insert(clear, i)
+			table.insert(spots, Vector2.new(p.X, p.Z))
 		end
 	end
-	return if #clear > 0 then clear[math.random(#clear)] else nil
+	if #clear == 0 then
+		return nil
+	end
+	local picks = {}
+	for n, weight in WorldEventConfig.drawn(spots, Chronicle.omens()) do
+		picks[n] = { point = clear[n], weight = weight }
+	end
+	return WorldEventConfig.draw(picks, math.random()).point
 end
 
 -- Runs one life of the giant, from the point `waypoint` of its circuit; returns when it dies or is removed. `called`: an

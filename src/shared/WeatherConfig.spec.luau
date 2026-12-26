@@ -42,10 +42,21 @@ return function()
 		local lean, speed = WeatherConfig.sway(storm)
 		assert(lean > 1 and lean <= 2.2 and speed > 1 and speed <= 1.8, "sway stays capped")
 	end
-	assert(WeatherConfig.rainSound(0, 0, 0, 0) == 0, "no rain sound in clear weather")
-	assert(WeatherConfig.rainSound(1, 0, 1, 0) == 0, "snow is silent")
-	assert(WeatherConfig.rainSound(0, 1, 0, 0) > WeatherConfig.rainSound(1, 0, 0, 0), "a storm is louder than rain")
-	assert(WeatherConfig.rainSound(0, 1, 0, 1) < WeatherConfig.rainSound(0, 1, 0, 0), "a roof muffles rain")
+	local function beds(rain: number, storm: number, snow: number, shelter: number): { number }
+		return { WeatherConfig.bedSounds(rain, storm, snow, shelter) }
+	end
+	local function only(heard: { number }, at: number, what: string)
+		for i, loudness in heard do
+			assert((loudness > 0) == (i == at), what)
+		end
+	end
+	only(beds(0, 0, 0, 0), 0, "clear weather has no weather bed")
+	only(beds(1, 0, 0, 0), 1, "rain is the drizzle")
+	only(beds(0, 1, 0, 0), 2, "a storm is the downpour")
+	only(beds(1, 0, 1, 0), 3, "snow weather is the snow wind")
+	only(beds(0, 1, 1, 0), 4, "a storm on snow is the blizzard")
+	assert(beds(0, 1, 0, 0)[2] > beds(1, 0, 0, 0)[1], "a storm is louder than rain")
+	assert(beds(0, 1, 0, 1)[2] < beds(0, 1, 0, 0)[2], "a roof muffles rain")
 	local calm, pitch = WeatherConfig.windSound(0, 0, 0, 0)
 	assert(calm == 1 and pitch == 1, "clear weather leaves the wind bed as it was")
 	local howl, high = WeatherConfig.windSound(0, 1, 1, 0)

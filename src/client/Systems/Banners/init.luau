@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
+local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -106,6 +107,10 @@ local function dismiss(slot: Frame)
 		slot:Destroy()
 		return
 	end
+	local edge = card:FindFirstChildOfClass("UIStroke")
+	if edge then
+		TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = 1 }):Play()
+	end
 	local out =
 		TweenService:Create(card, TweenInfo.new(FADE), { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
 	out.Completed:Once(function()
@@ -150,7 +155,8 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	card.Position = UDim2.fromOffset(0, -14)
 	card.GroupTransparency = 1
 	Theme.corner(card)
-	Theme.stroke(card, Theme.GOLD, if big then 2 else 1, if big then 0 else 0.25)
+	-- A CanvasGroup's own stroke is drawn outside it and ignores GroupTransparency, so it fades by itself.
+	local edge = Theme.stroke(card, if big then Theme.GOLD else Theme.EDGE, if big then 2 else 1, 1)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)
@@ -176,6 +182,7 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	card.Parent = slot
 	slot.Parent = list
 	table.insert(active, slot)
+	TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = if big then 0 else Theme.EDGE_ALPHA }):Play()
 	TweenService:Create(card, TweenInfo.new(FADE, Enum.EasingStyle.Quad), {
 		GroupTransparency = 0,
 		Position = UDim2.fromOffset(0, 0),
@@ -250,7 +257,7 @@ function Banners.chapter(title: string, subtitle: string)
 	if onPhone() then
 		local inset = -(chapterGui :: ScreenGui).AbsolutePosition.Y
 		group.Position = UDim2.new(0, 0, 0.07, inset + RIBBON_TOP) -- 0.07: half its height
-		Players.LocalPlayer:SetAttribute("CardsAside", true) -- the quest cards stand there
+		CardsAside.set(Players.LocalPlayer, "chapter", true) -- the quest cards stand there
 	end
 	group.Visible = true
 	placeToasts()
@@ -263,7 +270,7 @@ function Banners.chapter(title: string, subtitle: string)
 		out.Completed:Once(function()
 			if ticket == chapterTicket then
 				group.Visible = false
-				Players.LocalPlayer:SetAttribute("CardsAside", nil)
+				CardsAside.set(Players.LocalPlayer, "chapter", false)
 				placeToasts()
 			end
 		end)

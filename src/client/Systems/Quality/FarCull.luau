@@ -1,6 +1,7 @@
 --!strict
 -- Far culling for this client only: a small model under a CULL_TAGS folder fades out past the tier's cull distance, by
--- LocalTransparencyModifier, so nothing moves or is destroyed. A model with a part over CULL_SIZE (a tree) always stays.
+-- LocalTransparencyModifier, so nothing moves or is destroyed. A model with a part over CULL_SIZE (a tree) stays, except
+-- under a FarCullPlants root, where the tier may hide it much farther out.
 -- shortcut: lights and particles of a hidden model keep showing (FarCullPlants holds only Models and MeshParts); turn
 -- them off with it before tagging anything that has some.
 local CollectionService = game:GetService("CollectionService")
@@ -12,12 +13,13 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local STEP = 0.25
 local SIZE, FADE = VisualDirection.CULL_SIZE, VisualDirection.CULL_FADE
 
-type Unit = { parts: { [BasePart]: number }, big: number, at: Vector3, hidden: number }
+type Unit = { parts: { [BasePart]: number }, big: number, at: Vector3, hidden: number, plant: boolean }
 
 local units: { [Instance]: Unit } = {}
 local home: { [BasePart]: Instance } = {} -- part -> the model it was filed under
 local roots: { [Instance]: { RBXScriptConnection } } = {}
 local from: number? = nil
+local trees: number? = nil
 
 local function large(part: BasePart): number
 	return if math.max(part.Size.X, part.Size.Y, part.Size.Z) > SIZE then 1 else 0
@@ -34,7 +36,8 @@ local function add(root: Instance, instance: Instance)
 	end
 	local unit = units[model]
 	if not unit then
-		unit = { parts = {}, big = 0, at = instance.Position, hidden = 0 }
+		local plant = CollectionService:HasTag(root, "FarCullPlants")
+		unit = { parts = {}, big = 0, at = instance.Position, hidden = 0, plant = plant }
 		units[model] = unit
 	end
 	local made = unit :: Unit
@@ -42,7 +45,7 @@ local function add(root: Instance, instance: Instance)
 		home[instance] = model
 		made.parts[instance] = large(instance)
 		made.big += made.parts[instance]
-		instance.LocalTransparencyModifier = if made.big > 0 then 0 else made.hidden
+		instance.LocalTransparencyModifier = if made.big > 0 and not made.plant then 0 else made.hidden
 	end
 end
 
@@ -91,22 +94,26 @@ local function unwatch(root: Instance)
 	end
 end
 
+local dirty = false -- `set` was called since the last pass: something may still be faded out
+
 local function update()
 	local camera = workspace.CurrentCamera
-	if not camera then
+	if not camera or not (from or trees or dirty) then
 		return
 	end
+	dirty = false
 	local eye = camera.CFrame.Position
 	for _, unit in units do
 		local hidden = 0
-		if from and unit.big == 0 then
+		local start = if unit.big == 0 then from elseif unit.plant then trees else nil
+		if start then
 			-- tenths, so a standing camera writes nothing
-			hidden = math.floor(math.clamp(((unit.at - eye).Magnitude - from) / FADE, 0, 1) * 10) / 10
+			hidden = math.floor(math.clamp(((unit.at - eye).Magnitude - start) / FADE, 0, 1) * 10) / 10
 		end
 		if hidden ~= unit.hidden then
 			unit.hidden = hidden
 			for part in unit.parts do
-				part.LocalTransparencyModifier = if unit.big > 0 then 0 else hidden
+				part.LocalTransparencyModifier = hidden
 			end
 		end
 	end
@@ -114,9 +121,9 @@ end
 
 local FarCull = {}
 
--- The distance past which small scenery fades out; nil shows it all again.
-function FarCull.set(distance: number?)
-	from = distance
+-- The distances past which small scenery and plant-folder trees fade out; nil shows them again.
+function FarCull.set(distance: number?, treeDistance: number?)
+	from, trees, dirty = distance, treeDistance, true
 end
 
 function FarCull.start()

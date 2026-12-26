@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
 local FishData = require(ReplicatedStorage.Shared.FishData)
 local FishingConfig = require(ReplicatedStorage.Shared.FishingConfig)
 local FishingSim = require(ReplicatedStorage.Shared.FishingSim)
@@ -75,7 +76,7 @@ function Reel.meter(alpha: number?)
 		back.AnchorPoint = Vector2.new(0.5, 1)
 		back.Position = UDim2.new(0.5, 0, 1, -Reel.VITALS)
 		back.Size = UDim2.fromOffset(160, 10)
-		Theme.stroke(back)
+		Theme.stroke(back, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 		meterGui, meterFill = gui, box(back, Theme.GOLD, 0)
 		local upTo = 1
 		for _, cast in FishingConfig.CASTS do -- best first: the zones at the top of the meter
@@ -153,7 +154,7 @@ function Reel.hide()
 	if reelGui then
 		reelGui:Destroy()
 		reelGui = nil
-		Players.LocalPlayer:SetAttribute("CardsAside", nil)
+		CardsAside.set(Players.LocalPlayer, "reel", false)
 	end
 end
 
@@ -166,7 +167,7 @@ function Reel.show(rarity: string)
 	local holder = Instance.new("Frame")
 	holder.BackgroundTransparency = 1
 	if Reel.isTouch() then -- the free strip between the minimap and the Bag button, above the health bar
-		Players.LocalPlayer:SetAttribute("CardsAside", true) -- the quest cards stand there
+		CardsAside.set(Players.LocalPlayer, "reel", true) -- the quest cards stand there
 		holder.Position = UDim2.new(0.5, -145, 0.02, 0)
 		holder.Size = UDim2.new(0, 200, 0.76, 0)
 	else
@@ -183,7 +184,7 @@ function Reel.show(rarity: string)
 	track.AnchorPoint = Vector2.new(0.5, 0)
 	track.Position = UDim2.fromScale(0.5, 0)
 	track.Size = UDim2.new(0, width, 1, -36)
-	Theme.stroke(track, Theme.GOLD, 1, 0.25)
+	Theme.stroke(track, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	playerBar = box(track, Theme.GOLD, 0.1)
 	playerBar.AnchorPoint = Vector2.new(0, 1)
 	marker = box(track, Theme.PARCHMENT, 0)

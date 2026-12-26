@@ -76,7 +76,7 @@ local function plate(model: Model, root: BasePart, name: string): (BillboardGui,
 	strip.BackgroundTransparency = Theme.INK_ALPHA
 	strip.Parent = gui
 	Theme.corner(strip)
-	Theme.stroke(strip, Theme.GOLD, 1, 0.4)
+	Theme.stroke(strip, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	local title = Theme.label(strip, name, { title = true, size = Theme.TEXT_SMALL })
 	title.Size = UDim2.new(1, -60, 0, 20)
 	title.Position = UDim2.fromOffset(8, 2)
@@ -326,6 +326,10 @@ function WorldEvent.start()
 		local root = model.PrimaryPart
 		if not (humanoid and humanoid:IsA("Humanoid") and root) then
 			return
+		end
+		local old = model:FindFirstChild("EventPlate") -- the same boss streamed in again
+		if old then
+			old:Destroy()
 		end
 		local _, fill, left = plate(model, root, if boss then boss.name else "Beacon foe")
 		local function refresh()

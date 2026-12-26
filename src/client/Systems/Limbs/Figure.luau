@@ -135,7 +135,7 @@ function Figure.build(onTap: () -> ())
 	button.BorderSizePixel = 0
 	button.Visible = false
 	Theme.corner(button)
-	Theme.stroke(button, Theme.GOLD, 1, 0.5)
+	Theme.stroke(button, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	scale = Instance.new("UIScale")
 	scale.Parent = button
 	block(26, 11, 10, 10)

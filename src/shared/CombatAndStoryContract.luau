@@ -38,6 +38,7 @@ Contract.REMOTES = {
 	{ name = "Combat.Hit", direction = "toAll", payload = { "Instance", "Instance", "string", "number" } }, -- attacker, target, weapon, step (0 = burst, -1 = a passive's extra hit)
 	{ name = "Combat.Punch", direction = "toServer", payload = {} }, -- an empty-handed click
 	{ name = "Combat.Shot", direction = "toAll", payload = { "Instance", "string", "number", "Vector3", "boolean" } }, -- thrower, weapon, step, way (unit), full power
+	{ name = "Combat.Storm", direction = "toAll", payload = { "Instance", "string", "Vector3" } }, -- attacker, weapon, middle: a full blade's storm (WeaponPowers)
 	{ name = "Consumables.Use", direction = "toServer", payload = { "string" } }, -- item id
 	{ name = "Consumables.Used", direction = "toClient", payload = { "string", "number" } }, -- item id, cooldown seconds
 	{ name = "Crafting.Made", direction = "toClient", payload = { "string", "string" } }, -- recipe id, "made", "materials", "full", "hub" or "ground"
@@ -48,7 +49,7 @@ Contract.REMOTES = {
 	{ name = "DevTools.Weapon", direction = "toServer", payload = { "string" } }, -- WeaponStyles id ("" = put away); developers only
 	{ name = "Exploration.Shards", direction = "toClient", payload = { "number", "Vector3?" } }, -- count, ink stain
 	{ name = "Fishing.Cancel", direction = "toServer", payload = {} }, -- reels an empty line in
-	{ name = "Fishing.Cast", direction = "toServer", payload = { "Vector3", "string?" } }, -- where (server uses x and z), cast rating
+	{ name = "Fishing.Cast", direction = "toServer", payload = { "Vector3" } }, -- where (server uses x and z; how far it goes is the rating)
 	{ name = "Fishing.Cook", direction = "toServer", payload = { "string" } }, -- FishingConfig recipe id
 	{ name = "Fishing.Cooked", direction = "toClient", payload = { "string" } }, -- item id
 	{ name = "Fishing.Creel", direction = "toClient", payload = { "table" } }, -- {fish={{u,id,g}}, best={id=grams}}

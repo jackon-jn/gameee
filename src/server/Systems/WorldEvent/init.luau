@@ -116,7 +116,7 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 	local spec = Bosses.MINI[bossId]
 	local dark = if Eclipse.wide() then C.ECLIPSE.gold else 1
 	local i = 0
-	for player, part in Credit.earned(f.ledger, at) do
+	Credit.pay(f.ledger, at, spec.name, function(player, part)
 		i += 1
 		local items: { [string]: number } = { [spec.item] = spec.itemCount }
 		local rolled = C.roll(math.random())
@@ -129,17 +129,12 @@ local function payOut(f: Fight, site: WorldLayout.Site, bossId: string, at: Vect
 		Limbs.bossFelled(player, "Warden", f.model)
 		MemoryBook.record(player, "mini:" .. bossId, spec.name)
 		Journal.felled(player, site.id, part)
-	end
+	end)
 	Told.fell(spec.name, at, f.ledger, site.id, forced)
 end
 
--- One event at `site`: the beacon burns for `gather` seconds, then the boss stands for at most LIMIT. `caller` is the
--- UserId of the hunter who called it, and the server's book names them. `forced`: `light` started it.
-local function run(site: WorldLayout.Site, bossId: string, gather: number, caller: number?, forced: boolean?)
-	running = true
-	lastSite = site.id
-	local f: Fight = { home = Boss.ground(site.at), seen = {}, up = Bosses.MINI[bossId].height }
-	fight = f
+-- The event itself, from the beacon to the fall or the timeout. True when the boss was defeated.
+local function play(f: Fight, site: WorldLayout.Site, bossId: string, gather: number, caller: number?, forced: boolean?)
 	setState("Gathering", site, bossId, workspace:GetServerTimeNow() + gather)
 	local told: Chronicle.Data = { boss = Bosses.MINI[bossId].name, place = site.id, x = f.home.X, z = f.home.Z }
 	local called = table.clone(told)
@@ -183,10 +178,28 @@ local function run(site: WorldLayout.Site, bossId: string, gather: number, calle
 	elseif not f.stopped then
 		Chronicle.note("rallyFailed", told)
 	end
+	return ok and defeated
+end
+
+-- One event at `site`: the beacon burns for `gather` seconds, then the boss stands for at most LIMIT. `caller` is the
+-- UserId of the hunter who called it, and the server's book names them. `forced`: `light` started it. However `play` ends,
+-- the server is left ready for the next one.
+local function run(site: WorldLayout.Site, bossId: string, gather: number, caller: number?, forced: boolean?)
+	local f: Fight = { home = Boss.ground(site.at), seen = {}, up = Bosses.MINI[bossId].height }
+	running = true
+	lastSite = site.id
+	fight = f
+	local ran, won = pcall(play, f, site, bossId, gather, caller, forced)
+	if not ran then
+		warn(`[WorldEvent] {site.id}: {won}`)
+	end
 	fight = nil
-	setState(if ok and defeated then "Won" else "Lost", site, bossId)
+	setState(if ran and won then "Won" else "Lost", site, bossId)
 	if f.endFire then
-		f.endFire() -- after the state, so clients do not take it for a relighting
+		local out, err: any = pcall(f.endFire) -- after the state, so clients do not take it for a relighting
+		if not out then
+			warn(`[WorldEvent] {site.id} fire: {err}`)
+		end
 	end
 	task.wait(10)
 	setState("Idle")
@@ -269,12 +282,19 @@ function WorldEvent.start()
 			workspace:SetAttribute("EventForce", nil)
 			light(forced)
 		end
-		local dark = Eclipse.step()
-		if dark and not running then
+		-- neither may end this loop: an eclipse would then never end and no rally come again
+		local stepped, dark: any = pcall(Eclipse.step)
+		if not stepped then
+			warn(`[WorldEvent] eclipse: {dark}`)
+		elseif dark and not running then
 			due = math.max(due, os.clock() + dark + between(C.GAP)) -- it takes one rally's place
 		end
 		if not running and os.clock() >= due and not Journal.onTrail() then
-			rally()
+			local ran, err: any = pcall(rally)
+			if not ran then
+				warn(`[WorldEvent] rally: {err}`)
+				due = os.clock() + C.RETRY
+			end
 		end
 	end
 end

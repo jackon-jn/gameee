@@ -4,6 +4,7 @@ local MountConfig = require(script.Parent.MountConfig)
 local MountGuard = require(script.Parent.MountGuard)
 
 local STAG = MountConfig.MOUNTS.Stag
+local SHARK = MountConfig.MOUNTS.Shark
 local TICK = 0.25
 
 return function()
@@ -76,4 +77,22 @@ return function()
 	assert(MountGuard.judge(lift, STAG, Vector3.new(0, 70, 0), true, TICK) == "ok", "a lift carries the mount")
 	assert(MountGuard.judge(lift, STAG, Vector3.new(0, -500, 0), false, 3) == "ok", "a long fall")
 	assert(MountGuard.judge(lift, STAG, Vector3.new(0, -400, 0), false, 1) == "back", "no flying back up")
+
+	-- At sea.
+	local function launch(): MountGuard.Track
+		return MountGuard.begin(SHARK, Vector3.zero)
+	end
+	local diver = launch()
+	assert(MountGuard.judge(diver, SHARK, Vector3.new(0, -200, 0), true, 6) == "ok", "a dive")
+	assert(MountGuard.judge(diver, SHARK, Vector3.new(0, 0, 0), true, 6) == "ok", "and back up")
+	local top = SHARK.jump ^ 2 / (2 * 196.2)
+	assert(MountGuard.judge(diver, SHARK, Vector3.new(15, top, 0), false, TICK) == "ok", "a leap")
+	assert(MountGuard.judge(diver, SHARK, Vector3.new(30, top * 4, 0), false, TICK) == "back", "climbing the air")
+	local beached, verdict = launch(), "ok" :: MountGuard.Verdict
+	for look = 1, MountGuard.DRY / TICK + 1 do
+		assert(verdict == "ok", "still a leap")
+		verdict = MountGuard.judge(beached, SHARK, Vector3.new(SHARK.gallop * look * TICK, 0, 0), false, TICK)
+	end
+	assert(verdict == "moved", "no riding a shark over land")
+	assert(MountGuard.DRY > 2 * SHARK.jump / 196.2, "a whole leap fits")
 end

@@ -1,9 +1,9 @@
 --!strict
 -- Who fought which boss (docs/MVP-SPEC.md "Boss credit"): one BossCredit ledger for each standing boss, written from the
--- damage every hit really did (Combat's Harm) and from real help (Limbs calls `mended`). WorldEvent, RoamingBoss and
--- RoamingMiniBoss open a ledger when their boss stands up and pay whom it names when the boss falls. Kept by UserId, so
--- a player who drops out and comes back to this server keeps their part. The same hits set the boss's health: more of it
--- for each player who fights it.
+-- damage every hit really did (Combat's Harm) and from real help (Limbs calls `mended`). WorldEvent, RoamingBoss,
+-- RoamingMiniBoss and SeaMonsters open a ledger when their boss stands up and pay whom it names when the boss falls. Kept
+-- by UserId, so a player who drops out and comes back to this server keeps their part. The same hits set the boss's
+-- health: more of it for each player who fights it.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -51,6 +51,13 @@ function Credit.earned(ledger: BossCredit.Ledger, at: Vector3): { [Player]: numb
 		end
 	end
 	return earned
+end
+
+-- Pays everyone `earned` names through `give`; `boss` names the fight in the warning when one player's pay errors.
+function Credit.pay(ledger: BossCredit.Ledger, at: Vector3, boss: string, give: (Player, number) -> ())
+	BossCredit.each(Credit.earned(ledger, at), give, function(player: Player, err: any)
+		warn(`[Credit] {boss}: pay for {player.UserId} failed: {err}`)
+	end)
 end
 
 -- `helper` gives a limb of `patient`, who stands at `at`, `restored` health back (Limbs checked and charged it): it

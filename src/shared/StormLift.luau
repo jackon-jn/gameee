@@ -53,9 +53,12 @@ function StormLift.room(at: Vector3, caught: { Model }): (Vector3, number)
 end
 
 -- `t` seconds into a storm whose blow falls at `delay`: how far in (0 to 1), how high (0 to 1) and how flat on its back
--- (0 to 1) the body is.
-function StormLift.pose(t: number, delay: number): (number, number, number)
+-- (0 to 1) the body is. `held` (WeaponPowers.Storm): dragged in but not thrown.
+function StormLift.pose(t: number, delay: number, held: string?): (number, number, number)
 	local pull = math.clamp(t / StormLift.PULL, 0, 1)
+	if held then
+		return 1 - (1 - pull) ^ 2, 0, 0
+	end
 	local rise = math.clamp((t - StormLift.PULL) / StormLift.RISE, 0, 1)
 	local fall = math.clamp((t - delay + StormLift.SLAM) / StormLift.SLAM, 0, 1)
 	local up = math.clamp((t - delay - StormLift.DOWN) / StormLift.UP, 0, 1)

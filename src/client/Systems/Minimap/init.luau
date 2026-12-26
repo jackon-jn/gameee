@@ -329,7 +329,7 @@ local function build()
 	rim.BackgroundTransparency = 1
 	rim.ZIndex = 6
 	Theme.corner(rim).CornerRadius = UDim.new(0.5, 0)
-	Theme.stroke(rim, Theme.GOLD, 1, 0.35) -- thin inner gold line inside the thick outer one: an engraved bezel
+	Theme.stroke(rim, Theme.EDGE, 1, Theme.EDGE_ALPHA) -- thin inner line inside the thick outer one: an engraved bezel
 	rim.Parent = holder
 	local outer = Instance.new("Frame")
 	outer.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -348,7 +348,7 @@ local function build()
 	plate.BackgroundColor3 = Theme.INK
 	plate.Rotation = 45
 	plate.ZIndex = 7
-	Theme.stroke(plate, Theme.GOLD, 1.5, 0)
+	Theme.stroke(plate, Theme.EDGE, 1.5, 0)
 	plate.Parent = holder
 	local north =
 		Theme.label(holder, "N", { size = 13, title = true, color = Theme.GOLD, alignX = Enum.TextXAlignment.Center })

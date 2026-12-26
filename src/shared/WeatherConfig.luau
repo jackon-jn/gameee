@@ -80,10 +80,21 @@ function WeatherConfig.sway(strength: number): (number, number)
 	return math.min(2.2, 1 + extra * 0.6), math.min(1.8, 1 + extra * 0.3)
 end
 
--- Loudness 0..1 of the rain bed: a storm is louder than rain, snow is silent, a roof muffles it. It comes back quickly
--- to a player who steps out.
-function WeatherConfig.rainSound(rain: number, storm: number, snow: number, shelter: number): number
-	return math.clamp(0.45 * rain + storm, 0, 1) * (1 - snow) * (1 - 0.6 * shelter)
+-- Loudness 0..1 of the four weather beds: drizzle (Rain), downpour (Storm), snow wind (Rain falling as snow) and
+-- blizzard (Storm on snow). A roof muffles them all; it comes back quickly to a player who steps out.
+function WeatherConfig.bedSounds(
+	rain: number,
+	storm: number,
+	snow: number,
+	shelter: number
+): (number, number, number, number)
+	local open = 1 - 0.6 * shelter
+	local wet = math.clamp(rain, 0, 1) * (1 - math.clamp(storm, 0, 1)) -- a storm takes over from the drizzle
+	local downpour = math.clamp(storm, 0, 1)
+	return 0.45 * wet * (1 - snow) * open,
+		downpour * (1 - snow) * open,
+		math.clamp(rain, 0, 1) * (1 - math.clamp(storm, 0, 1)) * snow * open,
+		downpour * snow * open
 end
 
 -- How much louder and higher the wind bed plays: volume multiplier, PlaybackSpeed. A blizzard howls most.

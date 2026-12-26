@@ -114,6 +114,25 @@ return function()
 		open += if C.openAt(Vector3.new(p.X, 0, p.Y)) then 1 else 0
 	end
 	assert(open >= 5, `the golem keeps points to stand up at: {open}`)
+
+	-- the same weights draw the golem's next start (RoamingBoss): the point closest to each place the book points at
+	local circuit = WorldLayout.GOLEM.circuit
+	for i, weight in C.drawn(circuit, {}) do
+		assert(weight == 1, `without an omen every point is as likely: {i}`)
+	end
+	local scar: Vector2
+	for _, wild in WorldLayout.WILD_SITES do
+		scar = if wild.id == "CinderScar" then wild.at else scar
+	end
+	local pulled = C.drawn(circuit, { CinderScar = 2, nowhere = 3 })
+	local three = table.find(pulled, 3) :: number
+	assert(#pulled == #circuit and three, "an omen of 2 makes a point three times as likely")
+	for i, p in circuit do
+		assert(i == three or pulled[i] == 1, `and leaves the others as likely as before: {i}`)
+		assert((p - scar).Magnitude >= (circuit[three] - scar).Magnitude, `the closest one is drawn, not {i}`)
+	end
+	assert(C.drawn(circuit, { CinderScar = 50 })[three] == 1 + C.OMENS, "many omens stop at OMENS here too")
+	assert(#C.drawn({}, { CinderScar = 2 }) == 0, "no open point, nothing drawn")
 	local drawn: { [string]: boolean } = {}
 	for i = 0, 999 do
 		local p = C.draw(C.picks(1, nil, {}), i / 1000)

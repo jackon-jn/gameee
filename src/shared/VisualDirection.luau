@@ -12,6 +12,7 @@ VisualDirection.GRASS = Color3.fromRGB(128, 158, 70) -- terrain grass; the place
 -- client that repaints Grass has to repaint this slot too.
 VisualDirection.ARRIVAL_GRASS = Color3.fromRGB(135, 184, 56)
 VisualDirection.ARRIVAL_GRASS_SLOT = 25
+VisualDirection.DEFAULT_GRASS_SLOT = 2 -- the terrain material slot the map's Grass voxels sit in
 -- The eclipse: far towers sink toward (30, 10, 16) and grass in the red light reads toward (120, 44, 9) on screen. These
 -- are the haze and paint that aim there, not the screen colours themselves.
 VisualDirection.ECLIPSE_HAZE = Color3.fromRGB(48, 8, 12) -- Atmosphere.Color
@@ -74,6 +75,7 @@ export type Tier = {
 	painted: boolean, -- the painted cloud panels round the horizon
 	cull: number?, -- studs: small scenery under CULL_TAGS fades out past this; nil keeps it all
 	blades: string, -- terrain grass blades (Terrain.Decoration): "all" | "pc" (not on a touch device) | "none"
+	farTrees: string, -- trees under FarCullPlants hide past TREE_CULL: "all" | "touch" (a touch device) | "none"
 }
 
 -- godRays: "all" | "half" (every second one) | "none"; motes scales the Ambience mote rate; weather scales
@@ -91,6 +93,7 @@ VisualDirection.TIERS = {
 		flatWater = false,
 		painted = true,
 		blades = "all",
+		farTrees = "none",
 	},
 	Balanced = {
 		godRays = "half",
@@ -104,6 +107,7 @@ VisualDirection.TIERS = {
 		painted = true,
 		cull = 400,
 		blades = "pc",
+		farTrees = "touch",
 	},
 	Performance = {
 		godRays = "none",
@@ -117,6 +121,7 @@ VisualDirection.TIERS = {
 		painted = false,
 		cull = 250,
 		blades = "none",
+		farTrees = "all",
 	},
 } :: { [string]: Tier }
 VisualDirection.TIER_ORDER = { "Ultra", "Balanced", "Performance" } -- best first
@@ -125,11 +130,18 @@ VisualDirection.TIER_ORDER = { "Ultra", "Balanced", "Performance" } -- best firs
 function VisualDirection.blades(tier: Tier, touch: boolean): boolean
 	return tier.blades == "all" or (tier.blades == "pc" and not touch)
 end
+-- The distance past which this device hides plant-folder trees; nil keeps them.
+function VisualDirection.treeCull(tier: Tier, touch: boolean): number?
+	local hide = tier.farTrees == "all" or (tier.farTrees == "touch" and touch)
+	return if hide then VisualDirection.TREE_CULL else nil
+end
+
 VisualDirection.TIER_NAMES = { Ultra = "High", Balanced = "Balanced", Performance = "Low" } -- as the player reads them
 
 VisualDirection.CULL_TAGS = { "FarCullPlants", "FarCull" } -- CollectionService tags whose small models may hide
 VisualDirection.CULL_SIZE = 20 -- studs: a model with a part larger than this (a tree, a house) is never hidden
 VisualDirection.CULL_FADE = 60 -- studs past the tier's `cull` over which a model fades out
+VisualDirection.TREE_CULL = 440 -- studs: where a tree starts to fade, so it is gone at 500
 
 VisualDirection.STEP_DOWN_FRAME = 1 / 45 -- mean frame time above this for STEP_DOWN_SECONDS drops a tier
 VisualDirection.STEP_DOWN_SECONDS = 3
@@ -214,3 +226,4 @@ VisualDirection.HALL =
 	{ SCREEN_W = 18, SCREEN_H = 10, SCREEN_T = 1.6, SCONCE_RANGE = 20, SCONCE_BRIGHTNESS = 1.2, FLAME = 4 }
 
 return VisualDirection
+

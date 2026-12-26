@@ -145,7 +145,7 @@ local function revealArrival(player: Player)
 	end
 	local root = (character :: Model):WaitForChild("HumanoidRootPart", 10)
 	local camera = workspace.CurrentCamera
-	if not root or not root:IsA("BasePart") or not camera then
+	if not root or not root:IsA("BasePart") or not camera or camera.CameraType ~= Enum.CameraType.Custom then
 		return
 	end
 

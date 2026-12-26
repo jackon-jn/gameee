@@ -38,6 +38,7 @@ local MemoryBook = require(script.Parent.MemoryBook)
 local Minimap = require(script.Parent.Minimap)
 
 local HALF = WorldLayout.HALF
+local REACH = HALF + Islands.beyondHome() -- how far the view goes: past the painted sheet only for a far island
 local MAX_SCALE = 0.4 -- px per stud
 local REALM_ZOOM = 0.16 -- below this realm names show, from it on place names show
 local LABEL_MIN_PX = 90 -- underground zone label shows once its box is this wide on screen
@@ -272,11 +273,11 @@ end
 -- How far the centre may go on each axis: the map's edge comes a little inside the view.
 local function limits(): Vector2
 	local reach = view.AbsoluteSize * 0.4 / math.max(scale, 1e-4)
-	return Vector2.new(math.max(0, HALF - reach.X), math.max(0, HALF - reach.Y))
+	return Vector2.new(math.max(0, REACH - reach.X), math.max(0, REACH - reach.Y))
 end
 
 local function layout()
-	minScale = math.min(view.AbsoluteSize.X, view.AbsoluteSize.Y) / (2 * HALF) * 0.95
+	minScale = math.min(view.AbsoluteSize.X, view.AbsoluteSize.Y) / (2 * REACH) * 0.95
 	scale = math.clamp(scale, minScale, MAX_SCALE)
 	for _, item in items do
 		place(item)
@@ -663,7 +664,7 @@ local function buildWorld()
 	end
 	local swell = string.rep("~ ~ ~                ~ ~ ~                ~ ~ ~\n~ ~ ~                ~ ~ ~\n", 3)
 	for _, side in { -1, 1 } do -- the sea beyond the sheet's square, seen when the whole world is on it
-		waves(Vector2.new(side * 2.1 * HALF, 0), Vector2.new(1.9 * HALF, 1.8 * HALF), swell)
+		waves(Vector2.new(side * (2.1 * HALF + REACH - HALF), 0), Vector2.new(1.9 * HALF, 1.8 * HALF), swell)
 	end
 	local out = (WorldLayout.PLAY_HALF + HALF) / 2 + 40 -- the strip of open sea round the continent
 	for along = -out, out - WAVE_EVERY / 2, WAVE_EVERY do
@@ -686,7 +687,7 @@ local function buildWorld()
 			frame.AnchorPoint = Vector2.new(0.5, 0.5)
 			frame.BorderSizePixel = 0
 			frame.ZIndex = 2 + rank
-			Theme.stroke(frame, Theme.GOLD, 1, 0.4)
+			Theme.stroke(frame, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 			local label = Theme.label(
 				frame,
 				"",
@@ -1686,7 +1687,7 @@ local function updateHint()
 		badge.Size = UDim2.fromScale(0, 1)
 		badge.TextWrapped = false
 		Theme.corner(badge, 99)
-		Theme.stroke(badge, Theme.GOLD, 1, 0.4)
+		Theme.stroke(badge, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 		local pad = Instance.new("UIPadding")
 		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 		pad.Parent = badge

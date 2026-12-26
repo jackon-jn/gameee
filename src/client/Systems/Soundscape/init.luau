@@ -108,13 +108,8 @@ local function makeBed(name: string, asset: string?): AudioPlayer?
 	player.Asset = asset
 	player.Looping = true
 	player.Volume = 0
-	local output = Instance.new("AudioDeviceOutput")
-	local wire = Instance.new("Wire")
-	wire.SourceInstance = player
-	wire.TargetInstance = output
 	player.Parent = getFolder()
-	output.Parent = player
-	wire.Parent = player
+	Sounds.wire(player)
 	return player
 end
 
@@ -306,32 +301,34 @@ function Soundscape.start()
 				drive(bed, AudioMix.CUES[name].volume * w * bedGain)
 			end
 		end
-		local rainHeard, windHeard, windPitch = Weather.sound() -- already 0 under water, under ground and over the clouds
-		local rain = if rainHeard > 0.001 then globalBed("RainLoop") else globalBeds.RainLoop
-		if rain then
-			drive(rain, AudioMix.CUES.RainLoop.volume * bedGain * rainHeard)
+		local weather = Weather.sound() -- already 0 under water, under ground and over the clouds
+		local function weatherBed(name: string, share: number)
+			local bed = if share > 0.001 then globalBed(name) else globalBeds[name]
+			if bed then
+				drive(bed, AudioMix.CUES[name].volume * bedGain * share)
+			end
 		end
+		weatherBed("DrizzleLoop", weather.drizzle)
+		weatherBed("RainLoop", weather.downpour)
+		weatherBed("BlizzardLoop", weather.blizzard)
 		local wind = globalBed("WindLoop")
 		if wind then
-			wind.PlaybackSpeed = windPitch
+			wind.PlaybackSpeed = weather.pitch
 			local town = zone ~= nil and AudioMix.WIND.townZones[zone.id] == true
 			drive(
 				wind,
 				AudioMix.CUES.WindLoop.volume
 					* bedGain
 					* outdoors
-					* windHeard
+					* weather.wind
 					* (if town then AudioMix.WIND.townScale else 1)
 			)
 		end
-		-- wind over the snow ground (WeatherConfig: the north ridge and the east edge, high up)
+		-- wind over the snow ground (WeatherConfig: the north ridge and the east edge, high up), and Snow weather anywhere
 		local snowShare = if position
 			then WeatherConfig.snowShare(position.Y, bedWeights.RealmDraconic or 0) * outdoors
 			else 0
-		local snowWind = if snowShare > 0.001 then globalBed("SnowWindLoop") else globalBeds.SnowWindLoop
-		if snowWind then
-			drive(snowWind, AudioMix.CUES.SnowWindLoop.volume * bedGain * snowShare)
-		end
+		weatherBed("SnowWindLoop", math.max(snowShare, weather.snowWind))
 		local night = globalBed("NightLoop")
 		if night then
 			drive(night, AudioMix.CUES.NightLoop.volume * bedGain * outdoors * ground * (1 - light))

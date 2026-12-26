@@ -32,7 +32,7 @@ type Session = {
 	startedAt: number, -- of the reel game
 	seed: number,
 	fish: FishData.Fish?,
-	rating: string?, -- of the cast, as the client says; it only changes the wait
+	rating: string?, -- of the cast, read from its length; it only changes the wait
 	shakes: number, -- in this wait
 	shakeAt: number, -- os.clock() of the last one
 }
@@ -40,6 +40,7 @@ type Session = {
 local STEP = 0.2
 local RAY_UP, RAY_DOWN, BED_DOWN = 15, 130, 600
 local CAST_STEP = 4 -- studs between the spots a cast tries on its way back
+local HOLD = 2 -- seconds a landed fish is held up
 local KEEP_RANK = 5 -- "sell all" leaves Legendary and Mythic fish; they sell one at a time
 
 local FISHMONGER = {
@@ -158,7 +159,7 @@ local function watch(player: Player, session: Session)
 	end
 end
 
-local function cast(player: Player, target: Vector3, rating: string?)
+local function cast(player: Player, target: Vector3)
 	local root, tool, save = aliveRoot(player), heldRod(player), saved(player)
 	if sessions[player] or not root or not tool or not save then
 		return
@@ -185,7 +186,7 @@ local function cast(player: Player, target: Vector3, rating: string?)
 		startedAt = 0,
 		seed = 0,
 		fish = nil,
-		rating = rating,
+		rating = FishingConfig.rate(FishingConfig.chargeOf(flat.Magnitude)).id,
 		shakes = 0,
 		shakeAt = 0,
 	}
@@ -257,6 +258,19 @@ local function land(player: Player, save: Save, fish: FishData.Fish)
 	end
 end
 
+-- Every client draws the fish in the angler's left hand while the character carries this attribute.
+local function holdUp(player: Player, fish: FishData.Fish)
+	local character = player.Character
+	if character then
+		character:SetAttribute("HeldFish", fish.id)
+		task.delay(HOLD, function()
+			if character:GetAttribute("HeldFish") == fish.id then
+				character:SetAttribute("HeldFish", nil)
+			end
+		end)
+	end
+end
+
 local function done(player: Player, flips: { number })
 	local session, save = sessions[player], saved(player)
 	local fish = session and session.fish
@@ -273,6 +287,7 @@ local function done(player: Player, flips: { number })
 	end
 	stop(player, "Landed")
 	land(player, save, fish)
+	holdUp(player, fish)
 end
 
 local function near(player: Player, tag: string): boolean
@@ -380,12 +395,8 @@ function Fishing.start()
 
 	Net.on("Fishing.Cast", {
 		perSecond = 3,
-		check = function(_, target, rating)
-			local known = rating == nil
-			for _, each in FishingConfig.CASTS do
-				known = known or each.id == rating
-			end
-			return known and finite(target)
+		check = function(_, target)
+			return finite(target)
 		end,
 	}, cast)
 	Net.on("Fishing.Shake", {

@@ -65,7 +65,7 @@ local function buildOverlay(caption: string, close: () -> ()): { ScreenGui }
 	inner.BackgroundTransparency = 1
 	inner.Position = UDim2.fromScale(EDGE, EDGE * 1.4)
 	inner.Size = UDim2.fromScale(1 - EDGE * 2, 1 - EDGE * 2.8)
-	Theme.stroke(inner, Theme.GOLD, 2, 0.2)
+	Theme.stroke(inner, Theme.EDGE, 2, 0.2)
 	inner.Parent = border
 
 	local content = Theme.screen("PhotoCaption", 101)
@@ -97,6 +97,12 @@ local function enter(spot: BasePart)
 	if active or not root or not root:IsA("BasePart") then
 		return
 	end
+	local close: () -> ()
+	-- M or J inside photo mode ends it first. Claimed before `active` is set, so an earlier session's close does
+	-- nothing, and before prompts are read, so whatever this closes has given them back.
+	Theme.claimPanel(function()
+		close()
+	end)
 	active = true
 
 	-- Hide everything else, remembering exactly what was on.
@@ -126,7 +132,7 @@ local function enter(spot: BasePart)
 	local overlay: { ScreenGui } = {}
 	local watch: RBXScriptConnection? = nil
 	local added: RBXScriptConnection? = nil
-	local function close()
+	function close()
 		if not active then
 			return
 		end

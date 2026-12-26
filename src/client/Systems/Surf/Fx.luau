@@ -60,12 +60,8 @@ local function makeLoop(name: string): AudioPlayer?
 	p.Asset = asset
 	p.Looping = true
 	p.Volume = 0
-	local output = Instance.new("AudioDeviceOutput")
-	local w = Instance.new("Wire")
-	w.SourceInstance, w.TargetInstance = p, output
 	p.Parent = folder
-	output.Parent = p
-	w.Parent = p
+	Sounds.wire(p)
 	p:Play()
 	return p
 end

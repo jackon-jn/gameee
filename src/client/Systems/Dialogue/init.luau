@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Feel = require(script.Parent.Parent.FireballFx.Feel)
 local Keys = require(script.Keys)
+local Minimap = require(script.Parent.Minimap)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -70,6 +71,7 @@ local function setStackHidden(hidden: boolean)
 	local gui = player:FindFirstChildOfClass("PlayerGui")
 	local hotbar = gui and gui:FindFirstChild("Hotbar")
 	if hotbar and hotbar:IsA("ScreenGui") then
+		hotbar:SetAttribute("Shut", hidden or nil) -- a sheet that closes now must not bring it back over the box
 		hotbar.Enabled = not hidden
 	end
 	local hud = gui and gui:FindFirstChild("CombatHud")
@@ -131,7 +133,7 @@ local function layout()
 	Theme.resize(hint, if big then Theme.TEXT_BODY else Theme.TEXT_SMALL)
 	local width = if touch
 		then math.clamp(wide - 2 * TOUCH_MARGIN, TOUCH_MIN_WIDTH, TOUCH_WIDTH)
-		else math.min(wide * 0.92, if big then BIG_WIDTH else WIDTH)
+		else CombatUIConfig.lineWidth(wide, wide * 0.04, Minimap.menuInset(), if big then BIG_WIDTH else WIDTH)
 	box.Position = UDim2.new(0.5, 0, 1, -below)
 	box.Size = UDim2.fromOffset(width, 0)
 	setStackHidden(touch)

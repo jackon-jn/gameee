@@ -55,6 +55,15 @@ return function()
 		local left = CombatUIConfig.vitalsCentre(width, false) - vitals.touchWidth / 2
 		assert(left >= 100, `the vitals run into the thumbstick at {width} px`)
 	end
+	-- a parchment line never reaches the minimap column: margin 12, the map (175 under 700 px tall, else 250), gap 8
+	for _, screen in { { 667, 375 }, { 749, 388 }, { 844, 390 }, { 872, 547 }, { 932, 430 }, { 1280, 720 } } do
+		local column = 12 + (if screen[2] < 700 then 175 else 250) + 8
+		local width = CombatUIConfig.lineWidth(screen[1], 28, column, 716)
+		assert((screen[1] + width) / 2 <= screen[1] - column, `a line covers the minimap at {screen[1]}`)
+		assert(width >= 260, `no room for a line at {screen[1]}`)
+	end
+	assert(CombatUIConfig.lineWidth(1920, 28, 270, 640) == 640, "a wide screen keeps the full line")
+	assert(CombatUIConfig.lineWidth(400, 28, 195, 640) == 260, "a narrow window keeps a readable line")
 	for _, screen in { Vector2.new(667, 375), Vector2.new(844, 390) } do
 		local barTop = CombatUIConfig.stackTop(true) + CombatUIConfig.touchSlot(screen.X)
 		assert(CombatUIConfig.lineTop(true) >= barTop + bar.gap, "a hint stands clear of the open tool bar")

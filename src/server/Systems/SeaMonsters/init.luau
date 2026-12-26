@@ -1,18 +1,21 @@
 --!strict
 -- Sea monsters (docs/MVP-SPEC.md "The Inkdeep and sea monsters"): one shared body per SeaMonsterData.SPAWNS entry. It
--- wanders round its home, hunts swimmers inside its leash and bites a marked sphere after a windup. When it dies every
--- player near it is paid separately, and it returns after `respawn`. The server owns movement, damage and pay.
+-- wanders round its home, hunts swimmers inside its leash and bites a marked sphere after a windup. When it dies
+-- everyone who fought it is paid by their part (WorldEvent/Credit), and it returns after `respawn`. The server owns
+-- movement, damage and pay.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
+local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local Data = require(ReplicatedStorage.Shared.SeaMonsterData)
 local Body = require(script.Body)
 local BodyGear = require(script.Parent.BodyGear)
-local Frontier = require(script.Parent.Frontier)
 local Harm = require(script.Parent.Combat.Harm)
 local Inventory = require(script.Parent.Inventory)
 local MemoryBook = require(script.Parent.MemoryBook)
+local Credit = require(script.Parent.WorldEvent.Credit)
+local Told = require(script.Parent.WorldEvent.Told)
 
 local SENSE_PERIOD = 0.3 -- seconds between target checks
 local SLEEP_PERIOD = 1
@@ -54,24 +57,20 @@ local function nearestSwimmer(kind: Data.Kind, home: Vector3, p: Vector3, range:
 	return best
 end
 
--- Each player near the body and where it could bite them (a rider on the surface did not fight it) gets a full share of their own; nothing lies in the water to be taken by another.
-local function pay(kind: Data.Kind, home: Vector3, p: Vector3)
-	for _, player in Players:GetPlayers() do
-		local root = living(player)
-		if
-			root
-			and Data.reaches(kind, home, root.Position)
-			and (root.Position - p).Magnitude <= kind.lootRadius
-			and Frontier.allows(player, root.Position)
-		then
-			BodyGear.winGold(player, kind.gold)
-			if kind.item then
-				Inventory.add(player, kind.item, 1)
-			end
-			if kind.boss then
-				MemoryBook.record(player, "mini:" .. kind.name, kind.name)
-			end
+-- Everyone who earned it gets a reward of their own; nothing lies in the water to be taken by another. The server's book
+-- hears of a boss.
+local function pay(kind: Data.Kind, ledger: BossCredit.Ledger, p: Vector3)
+	Credit.pay(ledger, p, kind.name, function(player, part)
+		BodyGear.winGold(player, math.round(kind.gold * part))
+		if kind.item then
+			Inventory.add(player, kind.item, 1)
 		end
+		if kind.boss then
+			MemoryBook.record(player, "mini:" .. kind.name, kind.name)
+		end
+	end)
+	if kind.boss then
+		Told.fell(kind.name, p, ledger)
 	end
 end
 
@@ -85,8 +84,7 @@ local function bite(kind: Data.Kind, mark: Vector3)
 end
 
 -- One life, from its first swim to its pay.
-local function live(kind: Data.Kind, home: Vector3, seed: number)
-	local model = Body.build(kind)
+local function live(model: Model, kind: Data.Kind, home: Vector3, seed: number)
 	local root = model.PrimaryPart :: BasePart
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	model:PivotTo(CFrame.new(home))
@@ -101,6 +99,11 @@ local function live(kind: Data.Kind, home: Vector3, seed: number)
 		model:AddTag("MiniBoss")
 	end
 	model.Parent = workspace
+	-- A rider on the surface or a player on a shelf it cannot enter does not fight it: it cannot bite them.
+	local ledger = Credit.open(model, function(player)
+		local theirs = living(player)
+		return theirs ~= nil and Data.reaches(kind, home, theirs.Position)
+	end)
 
 	local clock, nextSense, nextBite, calmSince = 0, 0, 0, 0
 	local target: BasePart? = nil
@@ -164,9 +167,8 @@ local function live(kind: Data.Kind, home: Vector3, seed: number)
 	end
 
 	model:SetAttribute("Alive", false)
-	pay(kind, home, root.Position)
+	pay(kind, ledger, root.Position)
 	task.wait(0.5) -- the clients' death burst
-	model:Destroy()
 end
 
 local SeaMonsters = {}
@@ -176,7 +178,18 @@ function SeaMonsters.start()
 		local kind = Data.KINDS[spawn.kind]
 		task.spawn(function()
 			while true do
-				live(kind, spawn.home, i)
+				local model: Model? = nil
+				local ok, err: any = pcall(function()
+					local body = Body.build(kind)
+					model = body
+					live(body, kind, spawn.home, i)
+				end)
+				if not ok then
+					warn(`[SeaMonsters] {kind.name}: {err}`)
+				end
+				if model then
+					model:Destroy()
+				end
 				task.wait(kind.respawn)
 			end
 		end)

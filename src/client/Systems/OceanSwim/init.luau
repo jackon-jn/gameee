@@ -4,10 +4,10 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local StarterPlayer = game:GetService("StarterPlayer")
 local GuiService = game:GetService("GuiService")
 local UserInputService = game:GetService("UserInputService")
 
+local MountConfig = require(ReplicatedStorage.Shared.MountConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
@@ -18,26 +18,30 @@ local Fx = require(script.Fx)
 local R6Pose = require(script.Parent.Parent.R6Pose)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Vortex = require(script.Vortex)
-local depthAt = require(script.Parent.Parent.WaterDepth)
+local depthAt = require(ReplicatedStorage.Shared.WaterDepth)
+local jumpAction = require(script.Parent.Parent.JumpAction)
 
 local TICK = 0.2
 local RANGE = 150 -- studs from the camera within which swimmers are posed
-local SHORE_Z = SeaLayout.HALF - 256 -- the water starts north of SeaLayout's own sea, at the Southern Shore
 local SWIM_DEPTH = 0.5 -- studs of water over another player's root that count as swimming
 local MOVING = 3 -- studs a second
 local SPLASH_FROM = 25 -- studs a second into or out of the water
 local HARD_FALL = 60 -- from here Playground makes the local player's splash
 local FORCE_G = 20 -- the strongest push, in multiples of the swimmer's weight: the swimming humanoid pulls against it
 local LEAP_SECONDS = 0.3 -- the longest a leap is carried up through the last of the water
+local BELOW = 512 -- studs looked down for the water or ground under a faller
 -- CharacterAnims, where the place has it, already moves every swimmer; the two would fight over the same joints.
 local HAS_SWIM_POSE = script.Parent:FindFirstChild("CharacterAnims") ~= nil
 
 local player = Players.LocalPlayer
+local downward = RaycastParams.new() -- water counts as a hit
+downward.FilterType = Enum.RaycastFilterType.Include
+downward.FilterDescendantsInstances = { workspace.Terrain }
 
 local OceanSwim = {}
 
-type Seen = { model: Model, pose: string?, swims: boolean, fall: number, spinUntil: number }
-local seen: { [Player]: Seen } = {} -- players near the camera and the sea
+type Seen = { model: Model, pose: string?, swims: boolean, fall: number, surface: number, spinUntil: number }
+local seen: { [Player]: Seen } = {} -- players near the camera
 local nextDash = 0
 local stopPush: (() -> ())? = nil
 
@@ -94,6 +98,7 @@ local function push(
 			or humanoid.SeatPart
 			or not root:IsDescendantOf(workspace)
 			or player:GetAttribute("Surfing") ~= nil
+			or player:GetAttribute("Riding") == true
 			or (here - at).Magnitude > SurfConfig.TELEPORT_JUMP
 		then
 			return stop()
@@ -183,19 +188,13 @@ local function onRing(ring: SwimConfig.Ring)
 	end
 end
 
--- The jump action of the engine's own controls: one Pressed per press of Space, the gamepad's A or the touch jump
--- button. JumpRequest repeats while held, so a quick double tap could not be told from one press.
 local function watchJump()
-	local at: Instance? = StarterPlayer
-	for _, name in { "PlayerModule", "InputContexts", "CharacterContext", "JumpAction" } do
-		at = at and at:WaitForChild(name, 10)
-	end
-	if not at or not at:IsA("InputAction") then
-		warn("OceanSwim: JumpAction not found, no spin dash")
+	local action = jumpAction()
+	if not action then
 		return
 	end
 	local lastPress = 0
-	at.Pressed:Connect(function()
+	action.Pressed:Connect(function()
 		local now = os.clock()
 		if now - lastPress <= SwimConfig.DOUBLE_TAP then
 			lastPress = 0
@@ -259,12 +258,12 @@ local function refresh(who: Player)
 		or not humanoid
 		or not root
 		or not head
-		or root.Position.Z <= SHORE_Z
 		or (root.Position - workspace.CurrentCamera.CFrame.Position).Magnitude > RANGE
 	then
 		return forget(who)
 	end
-	local here: Seen = entry or { model = character, pose = nil, swims = false, fall = 0, spinUntil = 0 }
+	local here: Seen = entry
+		or { model = character, pose = nil, swims = false, fall = 0, surface = SeaLayout.SEA_Y, spinUntil = 0 }
 	seen[who] = here
 
 	local at, velocity = root.Position, root.AssemblyLinearVelocity
@@ -273,27 +272,38 @@ local function refresh(who: Player)
 		and who:GetAttribute("Surfing") == nil
 		and who:GetAttribute("Riding") ~= true
 		and character:GetAttribute("Ragdolled") == nil
-	local depth = if free then depthAt(at) else nil
+	local depth = if free or MountConfig.ridden(who) == "Water" then depthAt(at) else nil
 	-- another client's humanoid state is not to be relied on; the water around them is
-	local swims = if who == player
-		then free and humanoid:GetState() == Enum.HumanoidStateType.Swimming
-		else depth ~= nil and depth > SWIM_DEPTH
+	local swims = free
+		and (
+			if who == player
+				then humanoid:GetState() == Enum.HumanoidStateType.Swimming
+				else depth ~= nil and depth > SWIM_DEPTH
+		)
 	if swims ~= here.swims then
 		here.swims = swims
 		local speed = if swims then here.fall else velocity.Y
 		if free and speed >= SPLASH_FROM and not (swims and who == player and speed >= HARD_FALL) then
-			Fx.splash(Vector3.new(at.X, SeaLayout.SEA_Y, at.Z))
+			-- the water they are in, else the one they fell to or just left
+			Fx.splash(Vector3.new(at.X, if depth then at.Y + depth else here.surface, at.Z))
 		end
 		if who == player then
 			Vortex.watch(if swims then root else nil, onRing)
 		end
 	end
+	-- the surface they are in, else what is under them; the sea's level where there is neither
+	if depth then
+		here.surface = at.Y + depth
+	elseif not swims then
+		local hit = workspace:Raycast(at, Vector3.new(0, -BELOW, 0), downward)
+		here.surface = if hit then hit.Position.Y else SeaLayout.SEA_Y
+	end
 	-- the speed they will meet the water at, from how fast and how high they are now
 	here.fall = if swims
 		then 0
-		else math.sqrt(velocity.Y ^ 2 + 2 * workspace.Gravity * math.max(0, at.Y - SeaLayout.SEA_Y))
+		else math.sqrt(velocity.Y ^ 2 + 2 * workspace.Gravity * math.max(0, at.Y - here.surface))
 
-	local under = if swims and depth then depth - (head.Position.Y - at.Y) else 0
+	local under = if depth and (swims or not free) then depth - (head.Position.Y - at.Y) else 0
 	Fx.bubbles(head, if under > 0 then under else nil)
 	if os.clock() >= here.spinUntil then -- a pose begun now would cover the spin
 		setPose(

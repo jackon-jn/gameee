@@ -8,6 +8,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
 local ChronicleAge = require(ReplicatedStorage.Shared.ChronicleAge)
@@ -148,7 +149,7 @@ end
 
 local function clearCards(top: number)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	player:SetAttribute("CardsAside", touch and top < CARDS_BOTTOM)
+	CardsAside.set(player, "chronicler", touch and top < CARDS_BOTTOM)
 end
 
 -- Pixels the prose keeps free at the bottom: a rider's key bar (Mount) stands above the vitals too, so it goes over that.
@@ -175,7 +176,12 @@ local function showProse(text: string, urgent: boolean)
 	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
 	page.Size = if touch
 		then UDim2.fromScale(0.4, PROSE_HEIGHT)
-		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
+		else UDim2.new(
+			0,
+			CombatUIConfig.lineWidth(screen.AbsoluteSize.X, CombatHud.reach() + PROSE_GAP, Minimap.menuInset(), 640),
+			PROSE_HEIGHT,
+			0
+		)
 	local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
 	if touch and centre then
 		page.Position = UDim2.new(0, centre, 1, -free)
@@ -212,7 +218,7 @@ local function showProse(text: string, urgent: boolean)
 	fade.Completed:Wait()
 	page.Visible = false
 	player:SetAttribute("ProseUp", nil)
-	player:SetAttribute("CardsAside", nil)
+	CardsAside.set(player, "chronicler", false)
 end
 
 local function showFable(text: string)
@@ -234,29 +240,31 @@ local function showFable(text: string)
 	fade:Play()
 	fade.Completed:Wait()
 	Banners.makeRoom(nil)
-	player:SetAttribute("CardsAside", nil)
+	CardsAside.set(player, "chronicler", false)
 end
 
--- Holds a line until the opening intro is over, and "firstSteps" until the character first walks.
-local function waitFor(id: string)
-	while not player:GetAttribute("IntroDone") do
+-- Holds a line until the opening intro and any camera shot are over, and "firstSteps" until the character first
+-- walks. False: an urgent line is queued behind it, so it goes back and lets that one through.
+local function waitFor(id: string): boolean
+	while not player:GetAttribute("IntroDone") or player:GetAttribute("Cinematic") do
 		task.wait(0.25)
 	end
 	if id ~= "firstSteps" then
-		return
+		return true
 	end
 	local start: Vector3? = nil
-	while true do
+	while not urgentWaits() do
 		local root = rootPart()
 		if root then
 			local from = start or root.Position
 			start = from
 			if (root.Position - from).Magnitude > MOVED then
-				return
+				return true
 			end
 		end
 		task.wait(0.25)
 	end
+	return false
 end
 
 local function drain()
@@ -281,7 +289,10 @@ local function drain()
 		local item = table.remove(queue, at) :: Queued
 		local text, style = Chronicle.text(item.id, item.arg)
 		if text and style then
-			waitFor(item.id)
+			if not waitFor(item.id) then
+				table.insert(queue, 1, item)
+				continue
+			end
 			local ambient = AMBIENT[item.id] == true
 			local missed = ambient and (os.clock() - hurtAt < CALM or os.clock() - spokeAt < QUIET or covered())
 			if not (missed or ChronicleAge.stale(item.id, text, os.clock() - item.at, standingBoss())) then

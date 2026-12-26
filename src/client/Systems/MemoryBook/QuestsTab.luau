@@ -238,7 +238,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		plate.Position = UDim2.new(0, 8, 0.5, 0)
 		plate.Size = UDim2.fromOffset(44, 44)
 		Theme.corner(plate, 4)
-		Theme.stroke(plate, Theme.GOLD, 1, 0.5)
+		Theme.stroke(plate, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 		plate.Parent = row
 		local kind = if item.quest then item.quest.kind else "main"
 		local cell = CELL[kind]

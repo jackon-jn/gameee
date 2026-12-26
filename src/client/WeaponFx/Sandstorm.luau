@@ -320,7 +320,7 @@ end
 
 -- Carries a caught `target` whose body no physics moves (a practice dummy, a creature that a script moves), on this
 -- client alone; everyone else is thrown by the server, by the same times (Systems/Combat).
-local function carry(target: Model, spot: Vector3, high: number, delay: number)
+local function carry(target: Model, spot: Vector3, high: number, delay: number, held: string?)
 	local root = target:FindFirstChild("HumanoidRootPart") or target.PrimaryPart
 	if
 		not (root and root:IsA("BasePart") and root.Anchored)
@@ -350,12 +350,15 @@ local function carry(target: Model, spot: Vector3, high: number, delay: number)
 			return
 		end
 		local t = k * whole
-		local pull, up, flat = StormLift.pose(t, delay)
+		local pull, up, flat = StormLift.pose(t, delay, held)
 		-- a dummy goes home as it stands up; a creature stays where the server has put it
 		local there = if t > delay and not creature then flat else pull
+		if held and t > delay and not creature then
+			there = 1 - math.min((t - delay) / StormLift.UP, 1)
+		end
 		local place = from.Position:Lerp(spot + Vector3.new(0, rest, 0), there)
 		local floor = Vector3.new(0, (lying - rest) * flat, 0)
-		local spin = math.max(t - StormLift.PULL, 0) * -11 * (if t > delay then 0 else 1)
+		local spin = math.max(t - StormLift.PULL, 0) * -11 * (if held or t > delay then 0 else 1)
 		local frame = CFrame.new(place + floor + Vector3.new(0, (high - rest) * up, 0))
 			* CFrame.Angles(0, spin, 0)
 			* from.Rotation
@@ -375,6 +378,18 @@ local function carry(target: Model, spot: Vector3, high: number, delay: number)
 			part.CanCollide = true
 		end
 	end)
+end
+
+-- The same for all of `caught` (in the order of StormLift) in the summon of a weapon pack at `at`; returns the ground
+-- there. Those held "still" stand where they are.
+function Sandstorm.carryAll(at: Vector3, caught: { Model }, rules: WeaponPowers.Storm): Vector3
+	local ground, high = StormLift.room(at, caught)
+	if rules.held ~= "still" then
+		for i, target in caught do
+			carry(target, ground + StormLift.spot(i, #caught), high, rules.delay, rules.held)
+		end
+	end
+	return ground
 end
 
 -- The storm of a full hourglass at `at`, where its shot ended: it throws `caught` (in the order of StormLift) into the
