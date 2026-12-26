@@ -24,15 +24,21 @@ return function(Kit: any): string
 	local base = ground(centre.X, centre.Y)
 
 	-- A finish is a look from aev_materials and the tones its pieces take in turn, so no two neighbours match.
-	type Finish = { look: string, tones: { Color3 } }
+	type Finish = { look: string, tones: { Color3 }, plain: boolean? } -- plain: no texture variant, so it stays light
 	local rgb = Color3.fromRGB
-	local BARK: Finish = { look = "Bark", tones = { rgb(134, 112, 90), rgb(118, 99, 80), rgb(148, 126, 102) } }
-	local WOOD: Finish = { look = "Wood", tones = { rgb(158, 130, 98), rgb(142, 118, 92), rgb(172, 144, 108) } }
-	local ROOF: Finish = { look = "Moss", tones = { rgb(84, 110, 58), rgb(72, 98, 52), rgb(98, 120, 62) } }
-	local LEAF: Finish =
-		{ look = "Leaf", tones = { rgb(98, 142, 64), rgb(122, 156, 70), rgb(84, 128, 60), rgb(146, 154, 70) } }
-	local SHADE: Finish = { look = "LeafDark", tones = { rgb(56, 88, 48), rgb(64, 98, 52) } }
-	local STONE: Finish = { look = "HRock", tones = { rgb(132, 140, 114), rgb(118, 126, 104) } }
+	local BARK: Finish =
+		{ look = "Bark", plain = true, tones = { rgb(168, 142, 108), rgb(150, 128, 98), rgb(186, 158, 118) } }
+	local WOOD: Finish =
+		{ look = "Wood", plain = true, tones = { rgb(202, 168, 122), rgb(186, 154, 114), rgb(214, 182, 136) } }
+	local ROOF: Finish =
+		{ look = "Moss", plain = true, tones = { rgb(138, 166, 82), rgb(122, 152, 74), rgb(156, 176, 86) } }
+	local LEAF: Finish = {
+		look = "Leaf",
+		plain = true,
+		tones = { rgb(148, 184, 84), rgb(172, 196, 90), rgb(126, 170, 78), rgb(212, 172, 70) },
+	}
+	local SHADE: Finish = { look = "LeafDark", plain = true, tones = { rgb(106, 142, 68), rgb(118, 152, 72) } }
+	local STONE: Finish = { look = "HRock", plain = true, tones = { rgb(170, 178, 148), rgb(156, 164, 136) } }
 	local AMBER: Finish = { look = "Glass", tones = { rgb(150, 104, 50) } } -- lantern glass by day
 	local PANE: Finish = { look = "Glass", tones = { rgb(74, 62, 46) } }
 
@@ -42,6 +48,9 @@ return function(Kit: any): string
 	local function paint(part: BasePart, finish: Finish): BasePart
 		Kit.apply(part, finish.look)
 		part.CanTouch = false
+		if finish.plain then
+			part.MaterialVariant = ""
+		end
 		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
 		count += 1
 		return part
@@ -209,10 +218,14 @@ return function(Kit: any): string
 			BARK,
 			false
 		)
-		for k, angle in { 52, -44 - i * 4 } do
+		for k, angle in { 52, -44 - i * 4, 138 + i * 3 } do
 			local way = CFrame.Angles(0, math.rad(angle), 0) * -outward
 			local at = house + way * (houseWidth / 2 - 0.1) + Vector3.yAxis * (5.6 + k * 0.5)
-			window(CFrame.lookAt(at, at + way), 3.4 - k * 0.6, 3.6)
+			window(CFrame.lookAt(at, at + way), 3.4 - k * 0.3, 3.6)
+		end
+		for k, angle in { 14, -96 } do -- lamps under the eaves
+			local way = CFrame.Angles(0, math.rad(angle), 0) * -outward
+			lantern(house + way * (houseWidth / 2 + 1.6) + Vector3.yAxis * 11, 1.4 + k * 0.5)
 		end
 		roof(house + Vector3.yAxis * 10.5, houseWidth + 7, houseWidth * 1.5, outward * 5)
 		local top = foot + Vector3.yAxis * height
@@ -247,7 +260,17 @@ return function(Kit: any): string
 			beam(heart + Vector3.yAxis * (118 + k * 5), at, 8 - k * 0.8, BARK)
 		end
 	end
+	for k = 1, 7 do -- windows winding up the mother trunk
+		local a = k * 2.4
+		local way = Vector3.new(math.cos(a), 0, math.sin(a))
+		local at = heart + way * (MOTHER_WIDTH / 2 + 0.2) + Vector3.yAxis * (44 + k * 11)
+		window(CFrame.lookAt(at, at + way), 3.2, 4.2)
+	end
 	local gallery = decks[6].at
+	for k = 1, 8 do
+		local a = k / 8 * 2 * math.pi + 0.2
+		lantern(gallery + Vector3.new(math.cos(a), 0, math.sin(a)) * (GALLERY + 0.6), 1.5 + k % 3)
+	end
 	column(gallery - Vector3.yAxis, 1, GALLERY * 2, WOOD)
 	roof(gallery + Vector3.yAxis * 46, 56, 34, Vector3.zero)
 	-- The stair ends at 300 degrees, so that its high steps pass under no bridge.
@@ -333,7 +356,7 @@ return function(Kit: any): string
 		small(beam(at - Vector3.yAxis, bend, 0.8, BARK))
 		small(beam(bend - Vector3.yAxis * 0.2, tip, 0.6, BARK))
 		small(box(Vector3.new(2, 1.2, 1.7), CFrame.new(at) * lean, STONE, false))
-		lantern(tip, 0.8 + k % 2 * 0.5, 38)
+		lantern(tip, 0.8 + k % 2 * 0.5, if k == 1 or k == 3 or k == 5 or k == 8 then 44 else nil)
 	end
 
 	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board

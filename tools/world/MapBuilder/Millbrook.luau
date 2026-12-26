@@ -24,25 +24,36 @@ return function(Kit: any): string
 	end
 
 	-- A finish is a look from aev_materials and the tones its pieces take in turn, so no two neighbours match.
-	type Finish = { look: string, tones: { Color3 } }
+	type Finish = { look: string, tones: { Color3 }, plain: boolean? } -- plain: no texture variant, so it stays light
 	local rgb = Color3.fromRGB
-	local PLASTER: Finish = { look = "Plaster", tones = { rgb(232, 220, 196), rgb(222, 207, 180), rgb(238, 229, 210) } }
-	local TIMBER: Finish = { look = "Timber", tones = { rgb(136, 106, 82), rgb(120, 94, 74), rgb(150, 118, 90) } }
-	local STONE: Finish = { look = "HStone", tones = { rgb(156, 145, 127), rgb(141, 131, 116), rgb(169, 157, 137) } }
-	local WOOD: Finish = { look = "Wood", tones = { rgb(172, 142, 106), rgb(153, 125, 94), rgb(186, 156, 116) } }
-	local THATCH: Finish = { look = "Thatch", tones = { rgb(212, 181, 118), rgb(198, 167, 106), rgb(222, 193, 131) } }
-	local WHEAT: Finish = { look = "Hay", tones = { rgb(224, 186, 88), rgb(208, 169, 74), rgb(235, 203, 112) } }
+	local PLASTER: Finish =
+		{ look = "Plaster", plain = true, tones = { rgb(246, 234, 208), rgb(240, 222, 190), rgb(250, 241, 222) } }
+	local TIMBER: Finish =
+		{ look = "Timber", plain = true, tones = { rgb(168, 126, 90), rgb(154, 114, 82), rgb(182, 140, 102) } }
+	local STONE: Finish =
+		{ look = "HStone", plain = true, tones = { rgb(188, 176, 156), rgb(174, 162, 144), rgb(200, 188, 168) } }
+	local WOOD: Finish =
+		{ look = "Wood", plain = true, tones = { rgb(204, 166, 122), rgb(188, 150, 110), rgb(216, 180, 136) } }
+	local THATCH: Finish =
+		{ look = "Thatch", plain = true, tones = { rgb(218, 146, 74), rgb(200, 124, 62), rgb(230, 168, 88) } }
+	local WHEAT: Finish =
+		{ look = "Hay", plain = true, tones = { rgb(222, 221, 43), rgb(232, 204, 52), rgb(214, 212, 48) } }
+	local STEM: Finish = { look = "Hay", plain = true, tones = { rgb(58, 81, 11), rgb(70, 96, 16) } }
+	local HAY: Finish = { look = "Hay", plain = true, tones = { rgb(224, 188, 92), rgb(210, 172, 80) } }
 	local CLOTH: Finish = { look = "Cloth", tones = { rgb(214, 170, 70) } }
 	local CREAM: Finish = { look = "CreamCanvas", tones = { rgb(234, 222, 194), rgb(222, 209, 180) } }
 	local BREAD: Finish = { look = "Plaster", tones = { rgb(196, 138, 76), rgb(180, 121, 64), rgb(210, 154, 90) } }
 	local IRON: Finish = { look = "Iron", tones = { rgb(78, 74, 72) } }
-	local PANE: Finish = { look = "Glass", tones = { rgb(72, 60, 46) } }
+	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
 	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
 
 	local count = 0
 	local function paint(part: BasePart, finish: Finish): BasePart
 		Kit.apply(part, finish.look)
 		part.CanTouch = false
+		if finish.plain then
+			part.MaterialVariant = ""
+		end
 		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
 		count += 1
 		return part
@@ -79,12 +90,14 @@ return function(Kit: any): string
 			end
 		end
 	end
-	-- A lantern under a short iron arm; it lights up at night.
-	local function lantern(cf: CFrame)
+	-- A lantern under a short iron arm; it glows at night. `lit` also gives it a real light: six in the village.
+	local function lantern(cf: CFrame, lit: boolean?)
 		trim(Vector3.new(0.25, 0.25, 1.7), cf * CFrame.new(0, 0.9, -0.7), IRON)
 		local glass = box(Vector3.new(0.9, 1.3, 0.9), cf * CFrame.new(0, 0, -1.3), PANE, false)
 		P.night(glass, Glow.NIGHT_LAMP)
-		Kit.light(glass, P.WARM, 26, 1.1)
+		if lit then
+			Kit.light(glass, P.WARM, 34, 1.2)
+		end
 	end
 
 	-- A spot from Villages, as studs from the centre, on the ground.
@@ -133,7 +146,15 @@ return function(Kit: any): string
 		end
 	end
 	-- `side` is the side of the door with the lantern; the front window stands on the other, wide fronts have two.
-	local function house(frame: CFrame, width: number, depth: number, height: number, rise: number, side: number)
+	local function house(
+		frame: CFrame,
+		width: number,
+		depth: number,
+		height: number,
+		rise: number,
+		side: number,
+		lit: boolean?
+	)
 		box(Vector3.new(width, height + 1, depth), frame * CFrame.new(0, (height - 1) / 2, 0), PLASTER)
 		box(Vector3.new(width + 0.7, 2.4, depth + 0.7), frame * CFrame.new(0, -0.1, 0), STONE, false)
 		gable(frame, width, depth, height, rise)
@@ -147,7 +168,7 @@ return function(Kit: any): string
 			local brace = CFrame.new(s * (width / 2 - 1.4), height - 2, -depth / 2 - 0.1) * CFrame.Angles(0, 0, s * 0.8)
 			box(Vector3.new(0.6, 3.4, 0.4), frame * brace, TIMBER, false)
 		end
-		lantern(frame * CFrame.new(side * 3, 7, -depth / 2))
+		lantern(frame * CFrame.new(side * 3, 7, -depth / 2), lit)
 		for _, sx in { -1, 1 } do
 			for _, sz in { -1, 1 } do
 				local post = CFrame.new(sx * width / 2, height / 2, sz * depth / 2)
@@ -200,7 +221,7 @@ return function(Kit: any): string
 	end
 	column(mill.Position + Vector3.yAxis * 62, 1.5, 20, TIMBER)
 	door(mill, 28)
-	lantern(mill * CFrame.new(3.4, 7, -13.4))
+	lantern(mill * CFrame.new(3.4, 7, -13.4), true)
 	for _, w in { { 13, 34, 12.9 }, { 22, -20, 11.9 }, { 31, 58, 10.9 }, { 40, 6, 9.9 }, { 49, -52, 8.9 } } do
 		window(mill * CFrame.new(0, w[1], 0) * CFrame.Angles(0, math.rad(w[2]), 0) * CFrame.new(0, 0, -w[3]), 2.4, 3.4)
 	end
@@ -226,7 +247,7 @@ return function(Kit: any): string
 	-- The bakery (work spot 2), turned south of the capital road, with its domed oven on the far side from the road.
 	local bakery = behind(village.work[2], Vector2.new(1, 1), 4, 14)
 	into = Kit.slot(folder, "MillbrookBakery", bakery)
-	house(bakery, 18, 14, 11, 9, 1)
+	house(bakery, 18, 14, 11, 9, 1, true)
 	chimney(bakery, -5, 3, 24)
 	for i = -2.5, 2.5 do -- a striped awning over the whole front
 		local cf = bakery * CFrame.new(i * 3, 9, -9.4) * CFrame.Angles(-0.3, 0, 0)
@@ -267,7 +288,7 @@ return function(Kit: any): string
 	-- The inn (work spot 3): two storeys, door north onto the Pilgrim Road, which runs past its spot.
 	local inn = behind(village.work[3], Vector2.new(0, 1), 2, 16)
 	into = Kit.slot(folder, "MillbrookInn", inn)
-	house(inn, 24, 16, 19, 11, 1)
+	house(inn, 24, 16, 19, 11, 1, true)
 	box(Vector3.new(25.4, 1, 17.4), inn * CFrame.new(0, 9.5, 0), TIMBER, false)
 	for _, x in { -8, -3, 3, 8 } do
 		window(inn * CFrame.new(x, 14, -8.1), 2.6, 3.4)
@@ -297,7 +318,7 @@ return function(Kit: any): string
 
 	into = folder
 	-- Three wheat fields round the last work spots (offsets x0, z0, x1, z1), each with no rail on its village (east)
-	-- side: rows of standing wheat close enough to make one rippled field, each thinning out to an edge at the ears.
+	-- side: rows of green stems under a golden head, seen from the hill, with loose ears standing over them close up.
 	local rng = Random.new(1267)
 	local function fence(x0: number, z0: number, x1: number, z1: number)
 		local a, b = at(x0, z0), at(x1, z1)
@@ -317,15 +338,26 @@ return function(Kit: any): string
 		fence(x0, z0, x0, z1)
 		local spot: Vector2 = village.work[3 + i] - centre
 		for z = z0 + 2.2, z1 - 1.8, 3 do
-			for x = x0 + 6 + rng:NextNumber(0, 2), x1 - 3, 10.6 do
-				local p = Vector2.new(x, z + rng:NextNumber(-0.5, 0.5))
-				if (p - spot).Magnitude > 5 and rng:NextNumber() > 0.04 then
-					local h = rng:NextNumber(3.1, 4.3)
-					local cf = CFrame.new(at(p.X, p.Y) + Vector3.yAxis * (h / 2 - 0.5))
-					local turn = rng:NextNumber(-0.07, 0.07) + if rng:NextNumber() < 0.4 then math.pi else 0
-					local lean = CFrame.Angles(0, turn, rng:NextNumber(-0.06, 0.06))
-					local size = Vector3.new(rng:NextNumber(9.5, 12), h, rng:NextNumber(2.8, 3.8))
-					small(paint(Kit.wedge(into, "Wheat", size, cf * lean, WHEAT.look, false), WHEAT))
+			local pieces = math.ceil((x1 - x0 - 5) / 9)
+			local long = (x1 - x0 - 5) / pieces
+			for k = 1, pieces do
+				local x = x0 + 2.5 + (k - 0.5) * long
+				if (Vector2.new(x, z) - spot).Magnitude > long / 2 + 2 then
+					local a, b = at(x - long / 2, z), at(x + long / 2, z)
+					local cf = CFrame.lookAt((a + b) / 2, b)
+					local length = (b - a).Magnitude + 0.1
+					local h = rng:NextNumber(1.6, 2.3)
+					box(Vector3.new(1.1, h, length), cf * CFrame.new(0, h / 2 - 0.2, 0), STEM, false).CastShadow = false
+					box(Vector3.new(1.9, 0.9, length), cf * CFrame.new(0, h + 0.2, 0), WHEAT, false).CastShadow = false
+					for d = -long / 2 + 0.8, long / 2 - 0.6, 1.8 do
+						local tilt = CFrame.Angles(
+							rng:NextNumber(-0.25, 0.25),
+							rng:NextNumber(0, 3),
+							rng:NextNumber(-0.25, 0.25)
+						)
+						local ear = cf * CFrame.new(rng:NextNumber(-0.5, 0.5), h + rng:NextNumber(0.9, 1.4), d) * tilt
+						small(box(Vector3.new(0.5, 1.5, 0.5), ear, WHEAT, false))
+					end
 				end
 			end
 		end
@@ -348,18 +380,18 @@ return function(Kit: any): string
 		local foot = at(p.X, p.Y)
 		column(foot, 16, 0.8, TIMBER)
 		small(box(Vector3.new(4, 7, 0.3), CFrame.new(foot + Vector3.new(2.3, 12, 0)), CLOTH, false))
-		lantern(CFrame.lookAt(foot + Vector3.yAxis * 7.6, at(meet.X, meet.Y) + Vector3.yAxis * 7.6))
+		lantern(CFrame.lookAt(foot + Vector3.yAxis * 7.6, at(meet.X, meet.Y) + Vector3.yAxis * 7.6), true)
 	end
 	local cart = CFrame.new(at(40, 54)) * CFrame.Angles(0, math.rad(34), 0)
 	box(Vector3.new(5, 1.6, 8), cart * CFrame.new(0, 3, 0), WOOD)
-	box(Vector3.new(4.4, 1.8, 7), cart * CFrame.new(0, 4.6, 0), WHEAT)
+	box(Vector3.new(4.4, 1.8, 7), cart * CFrame.new(0, 4.6, 0), HAY)
 	for _, x in { -3, 3 } do
 		cylinder(Vector3.new(0.8, 4.4, 4.4), cart * CFrame.new(x, 2.2, 0.5), TIMBER)
 		box(Vector3.new(0.4, 0.4, 6), cart * CFrame.new(x * 0.6, 2.6, -6.5), TIMBER, false)
 	end
 	for _, b in { { -84, 40, 20, 0 }, { -83, 35, -35, 0 }, { -84, 38, 5, 3.6 }, { 54, 40, 70, 0 } } do
 		local cf = CFrame.new(at(b[1], b[2]) + Vector3.yAxis * (2 + b[4])) * CFrame.Angles(0, math.rad(b[3]), 0)
-		cylinder(Vector3.new(4.5, 4, 4), cf, WHEAT, false)
+		cylinder(Vector3.new(4.5, 4, 4), cf, HAY, false)
 	end
 
 	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
@@ -374,7 +406,7 @@ return function(Kit: any): string
 				box(Vector3.new(2.9, 0.3, 5.6), cf * cover, if i == 0 then CREAM else CLOTH, false)
 			end
 			trim(Vector3.new(1.6, 1.3, 1.3), cf * CFrame.new(-2.3, 2.1, 0) * CFrame.Angles(0, 0.3, 0), CREAM)
-			trim(Vector3.new(1.9, 0.9, 1.4), cf * CFrame.new(0.3, 1.9, 0.1) * CFrame.Angles(0, -0.2, 0), WHEAT)
+			trim(Vector3.new(1.9, 0.9, 1.4), cf * CFrame.new(0.3, 1.9, 0.1) * CFrame.Angles(0, -0.2, 0), HAY)
 			small(cylinder(Vector3.new(1, 1.5, 1.5), cf * CFrame.new(2.3, 2, -0.1) * UPRIGHT, BREAD, false))
 		end
 		local finish = if grey == 90 then TIMBER elseif grey == 150 then STONE else WOOD

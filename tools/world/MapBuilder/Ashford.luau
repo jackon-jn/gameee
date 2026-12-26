@@ -23,19 +23,23 @@ return function(Kit: any): string
 	end
 
 	-- A finish is a look from aev_materials and the tones its pieces take in turn, so no two neighbours match.
-	type Finish = { look: string, tones: { Color3 } }
+	type Finish = { look: string, tones: { Color3 }, plain: boolean? } -- plain: no texture variant, so it stays light
 	local rgb = Color3.fromRGB
-	local STONE: Finish = { look = "HStone", tones = { rgb(150, 138, 124), rgb(136, 126, 115), rgb(162, 149, 132) } }
-	local DARK: Finish = { look = "DarkStone", tones = { rgb(104, 99, 95), rgb(90, 87, 86), rgb(116, 109, 102) } }
-	local ROCK: Finish = { look = "HRock", tones = { rgb(142, 140, 126), rgb(124, 124, 114) } }
-	local TURF: Finish = { look = "Moss", tones = { rgb(92, 104, 62), rgb(80, 94, 56) } }
-	local SLATE: Finish = { look = "DarkStone", tones = { rgb(84, 91, 102), rgb(74, 80, 92), rgb(97, 101, 108) } }
-	local TIMBER: Finish = { look = "Timber", tones = { rgb(168, 140, 116), rgb(146, 120, 100) } }
-	local COPPER: Finish = { look = "Iron", tones = { rgb(160, 96, 58), rgb(140, 84, 54), rgb(178, 106, 60) } }
+	local STONE: Finish =
+		{ look = "HStone", plain = true, tones = { rgb(198, 186, 168), rgb(186, 174, 158), rgb(210, 198, 178) } }
+	local DARK: Finish =
+		{ look = "DarkStone", plain = true, tones = { rgb(142, 134, 126), rgb(130, 124, 120), rgb(154, 144, 134) } }
+	local ROCK: Finish = { look = "HRock", plain = true, tones = { rgb(174, 170, 152), rgb(160, 158, 144) } }
+	local TURF: Finish = { look = "Moss", plain = true, tones = { rgb(120, 138, 76), rgb(108, 128, 70) } }
+	local SLATE: Finish =
+		{ look = "DarkStone", plain = true, tones = { rgb(124, 132, 146), rgb(112, 120, 136), rgb(136, 142, 154) } }
+	local TIMBER: Finish = { look = "Timber", plain = true, tones = { rgb(190, 158, 128), rgb(172, 142, 116) } }
+	local COPPER: Finish =
+		{ look = "Iron", plain = true, tones = { rgb(184, 112, 66), rgb(166, 100, 60), rgb(200, 122, 68) } }
 	local IRON: Finish = { look = "Iron", tones = { rgb(74, 72, 74) } }
 	local CLOTH: Finish = { look = "Cloth", tones = { rgb(158, 84, 44) } }
 	local COAL: Finish = { look = "Basalt", tones = { rgb(46, 43, 44), rgb(58, 54, 54) } }
-	local PANE: Finish = { look = "Glass", tones = { rgb(64, 56, 48) } }
+	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
 	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
 
 	local into: Instance = folder -- the slot model being built
@@ -43,6 +47,9 @@ return function(Kit: any): string
 	local function paint(part: BasePart, finish: Finish): BasePart
 		Kit.apply(part, finish.look)
 		part.CanTouch = false
+		if finish.plain then
+			part.MaterialVariant = ""
+		end
 		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
 		count += 1
 		return part
@@ -89,10 +96,12 @@ return function(Kit: any): string
 			box(frame, Vector3.new(1.1, high, across), middle + Vector3.new(s * (across / 2 - 0.55), 0, 0), DARK)
 		end
 	end
-	local function lantern(frame: CFrame, at: Vector3, size: number, range: number)
+	local function lantern(frame: CFrame, at: Vector3, size: number, range: number?) -- a range: a real light
 		local glass = box(frame, Vector3.new(size, size * 1.4, size), at, PANE, nil, false)
 		P.night(glass, Glow.NIGHT_LAMP)
-		Kit.light(glass, P.WARM, range, 1.1)
+		if range then
+			Kit.light(glass, P.WARM, range, 1.1)
+		end
 		trim(frame, Vector3.new(size + 0.5, 0.4, size + 0.5), at + Vector3.yAxis * (size * 0.7 + 0.2), COPPER)
 	end
 
@@ -181,7 +190,7 @@ return function(Kit: any): string
 		for _, o in windows do
 			window(frame, o[1], o[2], 2.5, o[3], o[4])
 		end
-		lantern(frame, Vector3.new(lampSide * 4.9, 6.1, 0.8), 1, 22)
+		lantern(frame, Vector3.new(lampSide * 4.9, 6.1, 0.8), 1)
 		for _, o in yard do
 			PROPS[o[1]](frame, Vector3.new(o[2], 0, 0.6))
 		end
