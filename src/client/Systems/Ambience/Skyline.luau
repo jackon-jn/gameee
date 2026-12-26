@@ -690,7 +690,7 @@ function Skyline.update(eye: Vector3, light: Color3)
 					if #piece.frames == 2 then
 						paint(piece.frames[1], shade(part.Color, light, if sunRight then SHADOWED else LIT))
 						paint(piece.frames[2], shade(part.Color, light, if sunRight then LIT else SHADOWED))
-					elseif piece.frames[1] then
+					elseif #piece.frames == 1 then
 						-- Neon glows at its own colour whatever the light, so the gold and cyan accents read at dusk; by day
 						-- that is a flat block, so it sinks halfway into the haze
 						if part.Material ~= Enum.Material.Neon then
