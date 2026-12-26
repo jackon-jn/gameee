@@ -52,6 +52,12 @@ local MARKS: { { any } } = {
 	{ "shrub", 2746, 496, 1 },
 	{ "boulder", 2820, 504, 1.2 },
 	{ "shrub", 2822, 574, 0.8 },
+	-- the last stretch in from the south: a find every 50 to 70 studs up to the cistern
+	{ "cairn", 2812, 708, 0.5 },
+	{ "shrub", 2826, 700, 1 },
+	{ "rib", 2830, 662, 1.1 },
+	{ "boulder", 2846, 604, 1.3 },
+	{ "shrub", 2834, 596, 0.7 },
 }
 
 -- sandstone courses, golden sand to rust red; the thin lines cut between them
