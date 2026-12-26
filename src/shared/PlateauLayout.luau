@@ -233,8 +233,8 @@ P.ORE = {
 	V2(2274, 389), -- road
 	V2(2728, 149), -- road
 	V2(3080, -560), -- the iron shelf
-	V2(3094, -548),
-	V2(3066, -546),
+	V2(3114, -540),
+	V2(3046, -540),
 	V2(2730, -200), -- the needle's foot
 }
 -- what stands on the rocks
