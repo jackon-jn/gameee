@@ -24,7 +24,7 @@ The weapon packs bring blocks of their own ([../WEAPON-PACKS.md](../WEAPON-PACKS
 
 | Moment | Kingsguard | Hourglass Ward |
 |---|---|---|
-| Raised | the blades of five dead kings rise from the ground as a crown | a giant hourglass grows before the wielder, sand winds round it; it runs for 4 s, then turns over |
+| Raised | the blades of five dead kings rise from the ground as a crown | a giant hourglass grows before the wielder; its sand runs for 4 s, then turns over |
 | Blow | the struck blade passes it on to the others | the sand leaps, the ring at the waist is thrown wide |
 | Parry | the blades lunge at the attacker, two souls fly out | the glass turns over |
 | Guard broken | the blades topple and their souls leave | the glass breaks into shards, the sand falls |
