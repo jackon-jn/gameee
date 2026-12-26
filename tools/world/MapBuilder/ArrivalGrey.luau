@@ -106,10 +106,20 @@ return function(Kit: any): string
 		return part
 	end
 	local function lantern(at: Vector3, size: number, range: number)
-		local glass = box("Lantern", V3(size, size * 1.4, size), CFrame.new(at), PANE)
+		local glass = box("Lantern", V3(size * 0.7, size, size * 0.7), CFrame.new(at), PANE)
 		P.night(glass, Glow.NIGHT_LAMP)
 		Kit.light(glass, Glow.NIGHT_LAMP, range, 1.4)
-		trim("LanternCap", V3(size + 0.8, 0.5, size + 0.8), CFrame.new(at + Vector3.yAxis * (size * 0.7 + 0.25)), IRON)
+		-- an iron foot, four corner bars and a stepped roof, so by day it is a lantern and not a black block
+		for _, y in { -0.58, 0.58 } do
+			trim("LanternCap", V3(size, size * 0.16, size), CFrame.new(at + Vector3.yAxis * size * y), IRON)
+		end
+		for _, sx in { -1, 1 } do
+			for _, sz in { -1, 1 } do
+				local bar = V3(size * 0.14, size, size * 0.14)
+				trim("LanternBar", bar, CFrame.new(at + V3(sx, 0, sz) * size * 0.38), IRON)
+			end
+		end
+		trim("LanternCap", V3(size * 0.6, size * 0.3, size * 0.6), CFrame.new(at + Vector3.yAxis * size * 0.8), BRONZE)
 	end
 	local OUT = CFrame.Angles(0, math.pi / 2, 0) -- a slope that rises towards the city (+x)
 	local function yaw(side: number): CFrame -- +Z of a slope turned to z = side
@@ -232,18 +242,12 @@ return function(Kit: any): string
 	function FACES.I(at: Vector3)
 		mended(at)
 		slit(at, 6)
-		-- clumps set on a corner climb out of the breach: height, place along the wall, size, turn
-		for _, leaf in
-			{
-				{ 6, -13, 13, 0.7 },
-				{ 16, -15, 11, 0.95 },
-				{ 26, -12, 10, 0.6 },
-				{ 35, -14.5, 8, 0.85 },
-				{ 43, -12.5, 6, 0.7 },
-			}
-		do
-			local cf = CFrame.new(at + V3(-4.9, leaf[1], leaf[2])) * CFrame.Angles(leaf[4], 0, 0)
-			box("Ivy", V3(1, leaf[3], leaf[3]), cf, IVY)
+		-- a patch of round leaf clumps that climbs out of the breach, wide at the foot and thinning upwards
+		local rng = Random.new(math.floor(at.Z))
+		for i = 0, 17 do
+			local up = i / 17
+			local spot = V3(-4.7 - rng:NextNumber(0, 0.6), 3 + 42 * up, -13.5 + rng:NextNumber(-4, 4) * (1 - up * 0.7))
+			round("Ivy", 0.8, rng:NextNumber(4, 6.5) * (1 - up * 0.45), CFrame.new(at + spot), IVY)
 		end
 	end
 	function FACES.B(at: Vector3)
@@ -500,7 +504,7 @@ return function(Kit: any): string
 			},
 		},
 		{
-			at = { -610, 21 },
+			at = { -610, 27 },
 			width = 13,
 			high = 10.5,
 			cloth = { C(44, 88, 152), CREAM },
@@ -512,7 +516,7 @@ return function(Kit: any): string
 			},
 		},
 		{
-			at = { -592, 19 },
+			at = { -592, 25 },
 			width = 8,
 			high = 7.5,
 			cloth = { C(220, 164, 48), C(132, 48, 40) },
@@ -523,7 +527,7 @@ return function(Kit: any): string
 			},
 		},
 		{
-			at = { -574, 20 },
+			at = { -574, 29 },
 			width = 15,
 			high = 14,
 			cloth = { C(46, 124, 78), CREAM },
