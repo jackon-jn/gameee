@@ -72,10 +72,14 @@ return function()
 			local centre = Vector2.new(view.X - at.right, view.Y - at.bottom)
 			taken[`skill {i}`] = { centre - Vector2.one * size / 2, centre + Vector2.one * size / 2 }
 		end
-		-- "1234 m", then with a short and with the longest note under it
-		for _, words in { Vector2.new(27, 40), Vector2.new(60, 57), Vector2.new(90, 57) } do
-			local function clear(from: Vector2, off: boolean, what: string)
-				local at = middle + CombatUIConfig.beaconSpot(view, from, off, words.X, words.Y)
+		-- "1234 m" is 27 px to each side: alone, then with a short and with the longest note under it
+		for _, note in { 0, 60, 90 } do
+			local noteHalf = if note > 0 then note else nil
+			local function clear(from: Vector2, off: boolean, right: boolean, what: string)
+				local spot, noted = CombatUIConfig.beaconSpot(view, from, off, 27, noteHalf, right)
+				assert(noted == (noteHalf ~= nil and view.Y >= 390), `the note, {what}, at {view}`) -- under 390 it has no room
+				local at = middle + spot
+				local words = if noted then Vector2.new(note, beacon.note) else Vector2.new(27, beacon.foot)
 				local arrow = at + from.Unit * 30 -- as BeaconMark draws it, 18 px
 				local pieces = {
 					{ at - Vector2.one * beacon.ring, at + Vector2.one * beacon.ring },
@@ -93,24 +97,29 @@ return function()
 			end
 			for degrees = 0, 355, 5 do
 				local way = Vector2.new(math.cos(math.rad(degrees)), math.sin(math.rad(degrees)))
-				clear(view * beacon.oval * way, true, `spot out of sight, {degrees} degrees`)
+				for _, right in { false, true } do
+					clear(view * beacon.oval * way, true, right, `spot out of sight, {degrees} degrees, right {right}`)
+				end
 			end
-			clear(Vector2.new(0, 60), false, "spot low in sight, behind the potions")
+			clear(Vector2.new(0, 60), false, false, "spot low in sight, behind the potions")
 		end
-		local ahead = CombatUIConfig.beaconSpot(view, Vector2.new(-3, -60), true, 27, 40)
-		assert(
-			ahead == CombatUIConfig.beaconSpot(view, Vector2.new(3, -60), true, 27, 40),
-			"it jumps sides on a straight run"
-		)
+		local function side(x: number, right: boolean): boolean
+			return (CombatUIConfig.beaconSpot(view, Vector2.new(x, -60), true, 27, nil, right)).X > 0
+		end
+		assert(not side(-3, false) and not side(3, false), "it jumps sides on a straight run")
+		assert(side(61, false) and not side(59, false), "it goes right for a spot well to the right")
+		for x = 31, 60 do
+			assert(side(x, true) and not side(x, false), `it does not keep its side at {x} px`)
+		end
+		assert(not side(29, true), "it stays right for a spot straight ahead")
 		local inSight = Vector2.new(10, -40)
-		assert(
-			CombatUIConfig.beaconSpot(view, inSight, false, 27, 40) == inSight,
-			"a spot in sight has its marker on it"
-		)
+		local spot, noted = CombatUIConfig.beaconSpot(view, inSight, false, 27, 90, false)
+		assert(spot == inSight and noted, "a spot in sight has its marker and its note on it")
 	end
 	local tablet = Vector2.new(1024, 768)
 	local low = tablet * beacon.oval * Vector2.yAxis
-	assert(CombatUIConfig.beaconSpot(tablet, low, true, 27, 40) == low, "a tablet has room under the character")
+	local under, noteUnder = CombatUIConfig.beaconSpot(tablet, low, true, 27, 90, false)
+	assert(under == low and noteUnder, "a tablet has room under the character, for the note too")
 	-- the arc's top stays under the 58 px top bar on the lowest phone
 	assert(CombatUIConfig.arc(4, false).bottom + size / 2 <= 375 - 58, "the arc runs into the top bar")
 	local full = CombatUIConfig.bottomRow(1280)

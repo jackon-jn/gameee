@@ -75,7 +75,8 @@ function BeaconMark.show(at: Vector3, look: Look)
 	local distance = line("Distance", 0, 16, Theme.PARCHMENT)
 	local note = line("Note", 19, 14, Theme.GOLD)
 	note.Text = look.note
-	local foot = 20 + (if look.note == "" then 20 else 19 + 18) -- px from the ring's centre to the end of the words
+	local noteHalf = 0 -- px; kept, because a hidden label may have no size
+	local right = false -- it stood right of the character last
 
 	local target = at + Vector3.new(0, ABOVE, 0)
 	local shown = -1
@@ -108,11 +109,14 @@ function BeaconMark.show(at: Vector3, look: Look)
 		if way and off then
 			from /= reach
 		end
-		local held = from
+		local held, noted = from, true
 		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
-			local half = math.max(distance.AbsoluteSize.X, note.AbsoluteSize.X) / 2
-			held = CombatUIConfig.beaconSpot(view, from, off, half, foot)
+			noteHalf = math.max(noteHalf, note.AbsoluteSize.X / 2)
+			local half, words = distance.AbsoluteSize.X / 2, if look.note == "" then nil else noteHalf
+			held, noted = CombatUIConfig.beaconSpot(view, from, off, half, words, right)
+			right = held.X > 0
 		end
+		note.Visible = noted
 		local outside = off or held ~= from
 		from = held
 		arrow.Visible = outside

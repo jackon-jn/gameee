@@ -283,14 +283,21 @@ function WorldEvent.start()
 				`A beacon burns at {site.name}`,
 				`{foe} comes in {clockText(wait)}. It is marked on your map: gather there with others.`,
 				TOAST,
-				true
+				true,
+				10
 			)
 		elseif state == "Active" then
-			Banners.toast(`{foe} has come to {site.name}`, "Strike, mend or tend the fire to be paid.", TOAST)
+			Banners.toast(`{foe} has come to {site.name}`, "Strike, mend or tend the fire to be paid.", TOAST, nil, 30)
 		elseif state == "Won" then
-			Banners.toast(`{foe} has fallen`, "If you fought or helped, your reward lies where it fell.", TOAST)
+			Banners.toast(
+				`{foe} has fallen`,
+				"If you fought or helped, your reward lies where it fell.",
+				TOAST,
+				nil,
+				30
+			)
 		elseif state == "Lost" then
-			Banners.toast(`{foe} has gone from {site.name}`, "The beacon burns out.", TOAST)
+			Banners.toast(`{foe} has gone from {site.name}`, "The beacon burns out.", TOAST, nil, 30)
 		end
 	end
 
@@ -306,7 +313,8 @@ function WorldEvent.start()
 				"The sun goes dark",
 				`For {clockText(dark - workspace:GetServerTimeNow())} every warden walks, and each pays {more}% more gold.`,
 				TOAST,
-				true
+				true,
+				10
 			)
 		end
 	end)

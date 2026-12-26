@@ -104,33 +104,58 @@ end
 
 -- The tracked spot's marker (client BeaconMark). Off screen it waits on an oval round the middle of the view, `oval`
 -- shares of it wide and high. `ring` and `arrow` are how many px they reach from its centre. On touch it keeps out of a
--- box round the character, `clear` px each way from the middle, and under the quest card, which ends `card` px down.
-CombatUIConfig.BEACON =
-	{ oval = Vector2.new(0.22, 0.18), ring = 20, arrow = 39, clear = Vector2.new(60, 80), card = 132 }
+-- box round the character, `clear` px each way from the middle, and under the quest card, whose single line (client
+-- Objective) ends `card` px down. The distance ends `foot` px under the ring's centre, the note under it `note` px. A
+-- marker right of the character goes back to its left only when its spot is less than `back` px to the right.
+CombatUIConfig.BEACON = {
+	oval = Vector2.new(0.22, 0.18),
+	ring = 20,
+	arrow = 39,
+	clear = Vector2.new(60, 80),
+	back = 30,
+	card = 158,
+	foot = 40,
+	note = 57,
+}
 
--- Where that marker stands on a touch screen, from the middle of it. Its words are `half` px to each side of it and end
--- `foot` px under it. It stands on its spot, `from`, unless that is out of sight (`off`: `from` is on the oval) or the
--- words would touch the skills or the potions: then beside the character, over the height of the potions.
-function CombatUIConfig.beaconSpot(view: Vector2, from: Vector2, off: boolean, half: number, foot: number): Vector2
+-- Where that marker stands on a touch screen, from the middle of it, and whether its note shows. The distance is `half`
+-- px to each side of it and the note `noteHalf` (nil: no note). It stands on its spot, `from`, unless that is out of
+-- sight (`off`: `from` is on the oval) or the words would touch the skills or the potions: then beside the character,
+-- over the height of the potions. `right`: it stands right of the character now.
+function CombatUIConfig.beaconSpot(
+	view: Vector2,
+	from: Vector2,
+	off: boolean,
+	half: number,
+	noteHalf: number?,
+	right: boolean
+): (Vector2, boolean)
 	local mark, bar = CombatUIConfig.BEACON, CombatUIConfig.HOTBAR
+	local noted = noteHalf ~= nil
+	local foot = if noted then mark.note else mark.foot
 	local skills = view.X / 2 - CombatUIConfig.touchReach(math.min(view.X, view.Y) > 500)
 	local potions = view.Y / 2 - CombatUIConfig.stackTop(true)
-	local words, wide = math.max(mark.ring, half), math.max(mark.arrow, half)
+	local widest = math.max(half, noteHalf or 0)
+	local words, wide = math.max(mark.ring, widest), math.max(mark.arrow, widest)
 	if not off and from.X + words <= skills and from.Y + foot <= potions then
-		return from
+		return from, noted
 	end
-	local y = math.min(math.max(from.Y, mark.card + mark.arrow - view.Y / 2), potions - foot)
+	local top = mark.card + mark.arrow - view.Y / 2
+	if noted and potions - foot < top then -- a low phone: no room for the note between the quest card and the potions
+		return CombatUIConfig.beaconSpot(view, from, off, half, nil, right)
+	end
+	local y = math.min(math.max(from.Y, top), potions - foot)
 	if y - mark.arrow >= mark.clear.Y or y + foot <= -mark.clear.Y then -- a tablet: over or under the box
-		return Vector2.new(math.min(from.X, skills - wide), y)
+		return Vector2.new(math.min(from.X, skills - wide), y), noted
 	end
 	-- Right of the character only for a spot well to the right, and where the words fit before the skills. One straight
 	-- ahead or behind stays left, so the marker does not jump from side to side while the player runs at it.
 	local near, far = mark.clear.X + words, skills - wide
-	if from.X > mark.clear.X and near <= far then
-		return Vector2.new(math.clamp(from.X, near, far), y)
+	if from.X > (if right then mark.back else mark.clear.X) and near <= far then
+		return Vector2.new(math.clamp(from.X, near, far), y), noted
 	end
 	local row = 1.5 * CombatUIConfig.SIZES.touch + bar.gap -- half of Tools and the two potions
-	return Vector2.new(math.min(from.X, -row - bar.gap - wide), y)
+	return Vector2.new(math.min(from.X, -row - bar.gap - wide), y), noted
 end
 
 -- The width of a centred parchment line with a mouse or gamepad, at most `most`: clear of the skill cluster (`reach` px

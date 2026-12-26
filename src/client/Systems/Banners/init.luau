@@ -35,7 +35,7 @@ Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line t
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
-local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
+local queue: { ToastRule.Entry } = {} -- toasts that wait (ToastRule)
 local chapterGroup: CanvasGroup? = nil
 local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
 local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the badge is built
@@ -133,8 +133,11 @@ local function release()
 			local _, list = ensureGui()
 			local up = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
 			if ToastRule.nextMay(up, onPhone(), os.clock() - last) then
-				last = os.clock()
-				task.spawn(table.remove(queue, 1) :: () -> ())
+				local entry = ToastRule.take(queue, os.clock())
+				if entry then
+					last = os.clock()
+					task.spawn(show, entry.title, entry.body, entry.color, entry.big)
+				end
 			end
 		end
 		task.wait(0.1)
@@ -142,16 +145,16 @@ local function release()
 	releasing = false
 end
 
--- `big` makes a taller, gold-edged toast for rare events.
-function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
-	if not releasing and not held() and not (onPhone() and #active > 0) then
+-- `big` makes a taller, gold-edged toast for rare events. `lasts` is for news of the world: seconds it may wait before it
+-- is too old to show (10 with a time left in it, else 30). `over`: the title of a waiting toast that this one makes
+-- untrue; that one goes and this one waits first.
+function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, over: string?)
+	local new = { title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }
+	local entry = ToastRule.add(queue, new, over)
+	if ToastRule.atOnce(held(), onPhone(), #active, #queue - 1, lasts) then
+		table.remove(queue, table.find(queue, entry))
 		show(title, body, color, big)
-		return
-	end
-	table.insert(queue, function()
-		show(title, body, color, big)
-	end)
-	if not releasing then
+	elseif not releasing then
 		task.spawn(release)
 	end
 end
@@ -394,16 +397,19 @@ local function announceWeather(id: string)
 	local mutation = mutationFor(id)
 	local body = if mutation then `Forge now: {math.round(mutation.chance * 100)}% {mutation.id}` else nil
 	if info and info.rare then
-		Banners.toast(string.upper(info.name), body, Theme.GOLD, true)
+		Banners.toast(string.upper(info.name), body, Theme.GOLD, true, 30)
 	else
-		Banners.toast(weatherName(id), body, if mutation then mutation.color else nil)
+		Banners.toast(weatherName(id), body, if mutation then mutation.color else nil, nil, 30)
 	end
 end
 
 local function announceNight()
+	if Players.LocalPlayer:GetAttribute("FirstArrival") then -- the sky is held at the arrival hour (Ambience)
+		return
+	end
 	local mutation = mutationFor("Night")
 	local body = if mutation then `{string.lower(mutation.id)} forges may carry a mutation` else nil
-	Banners.toast("Night falls", body, Theme.PARCHMENT)
+	Banners.toast("Night falls", body, Theme.PARCHMENT, nil, 30)
 end
 
 local started = false
@@ -443,22 +449,25 @@ function Banners.start()
 		announceWeather(id)
 	end)
 
+	local coming: { [string]: boolean } = {} -- the weathers whose notice waits, so that each waits once
 	workspace:GetAttributeChangedSignal("NextWeather"):Connect(function()
 		local id = workspace:GetAttribute("NextWeather")
 		local info = if type(id) == "string" then WorldClock.WEATHER[id] else nil
-		if not info or not info.rare or os.clock() - startedAt < QUIET_SECONDS then
+		if not info or not info.rare or coming[id] or os.clock() - startedAt < QUIET_SECONDS then
 			return
 		end
+		coming[id] = true
 		task.defer(function() -- NextWeatherAt may be written just after NextWeather
 			while held() do -- the time left is told when the toast shows
 				task.wait(0.5)
 			end
+			coming[id] = nil
 			if workspace:GetAttribute("NextWeather") ~= id then -- it has begun meanwhile, and that has its own toast
 				return
 			end
 			local at = workspace:GetAttribute("NextWeatherAt")
 			local left = if type(at) == "number" then formatCountdown(at - workspace:GetServerTimeNow()) else "soon"
-			Banners.toast(`A {info.name} is coming`, `in {left}`, Theme.GOLD, true)
+			Banners.toast(`A {info.name} is coming`, `in {left}`, Theme.GOLD, true, 10)
 		end)
 	end)
 

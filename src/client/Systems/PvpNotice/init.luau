@@ -24,7 +24,14 @@ function PvpNotice.start()
 				if safe then
 					Banners.toast("Safe ground", "No player can hurt you here", Theme.MUTED)
 				else
-					Banners.toast("Player fights are on", "Other players can attack you, and you them", Theme.GOLD)
+					Banners.toast(
+						"Player fights are on",
+						"Other players can attack you, and you them",
+						Theme.GOLD,
+						nil,
+						nil,
+						"Safe ground"
+					)
 				end
 			end
 		end
