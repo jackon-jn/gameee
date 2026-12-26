@@ -591,13 +591,15 @@ function Combat.free(char: Model): number
 	return if s and s.clip == nil then 1 - s.out else 0
 end
 
--- For other systems: a character's blow, punch or block stands still for `seconds`, at most the longest hit-stop. One
--- that never fought has no state and is left alone.
+-- For other systems: the whole pose of a character stands still for `seconds`, at most the longest hit-stop, while its
+-- body moves on. CharacterAnims reads `frozen` and holds every pose clock, so it works without a weapon or a blow too.
+local stillUntil: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 function Combat.freeze(char: Model, seconds: number)
-	local s = states[char]
-	if s then
-		s.freeze = math.max(s.freeze, os.clock() + math.min(seconds, FeelConfig.TIERS.large.hitstop))
-	end
+	local ends = os.clock() + math.min(seconds, FeelConfig.TIERS.large.hitstop)
+	stillUntil[char] = math.max(stillUntil[char] or 0, ends)
+end
+function Combat.frozen(char: Model): boolean
+	return os.clock() < (stillUntil[char] or 0)
 end
 
 -- The sand of a Sun Spear in the hand: "calm", or "full" when the next hit is the Sandstorm.

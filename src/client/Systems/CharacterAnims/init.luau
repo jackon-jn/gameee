@@ -487,6 +487,13 @@ local function step(char: Model, dt: number, near: boolean)
 		return
 	end
 	local s = stateOf(char)
+	-- The picture of a parry or a dodge stops the pose, not the body: no clock below moves on. What runs by the real time
+	-- gets `passed`: the wait for a double jump, an ability's clip (its effects do not wait), a weapon's cloth and sand.
+	local passed = dt
+	if Combat.frozen(char) then
+		dt = 0
+		s.airTime += passed
+	end
 	local root = rig.root
 	local velocity = root.AssemblyLinearVelocity
 	local flat = Vector3.new(velocity.X, 0, velocity.Z)
@@ -752,7 +759,8 @@ local function step(char: Model, dt: number, near: boolean)
 	if near then
 		blendSpecial(char, rig, s)
 	end
-	Body.pose(char, rig :: any, 1 - info.special, move, dt)
+	Body.pose(char, rig :: any, 1 - info.special, move, passed)
+	info.dt = passed
 	Combat.place(char, rig, info) -- last: the weapon follows the arms as they are now
 end
 
