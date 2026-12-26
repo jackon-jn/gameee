@@ -1,7 +1,8 @@
 --!strict
 -- The Book Tower: stair and gold portal, the enterable lobby (balcony, stair, pillars, chandeliers, sealed test-floor
--- room), a cloud bank, guardian statues, leaderboards and queue circles. The tower above the lobby is the landmark
--- Workspace.Map.SpawnHub.LandmarkGreybox.TowerGreybox (kit meshes from art/lm_tower, dressed by landmark_dress.luau).
+-- room), guardian statues, leaderboards and queue circles. The tower above the lobby is the landmark
+-- Workspace.Map.SpawnHub.LandmarkGreybox.TowerGreybox (kit meshes from art/lm_tower, dressed by landmark_dress.luau);
+-- its plinth, bands and clouds come from TowerRead.luau.
 -- Builds Workspace.Map.SpawnHub.BookTowerEntrance.
 local P = require(script.Parent.HubParts)
 local HK = require(script.Parent.HubHeroKit)
@@ -30,8 +31,6 @@ local function lobby(Kit: any, BT: any, f: Instance)
 	P.ring(Kit, f, "LobbyLintel", c, 84, fy + 48, L.height - 48, 12, 48, "Stone", true, function(a)
 		return not inGap(a)
 	end)
-	P.ring(Kit, f, "WallBandLow", c, 90.2, fy, 3, 0.6, 96, "Gold", false)
-	P.ring(Kit, f, "WallBandHigh", c, 90.2, fy + L.height - 3, 3, 0.6, 96, "Gold", false)
 	Kit.disc(f, "Ceiling", c, fy + L.height + 4, BT.baseR * 2, 4, "DarkStone")
 	Kit.disc(f, "CeilingGold", c, fy + L.height + 4.1, BT.baseR * 2 + 4, 0.8, "Gold", false)
 	-- inner glow windows high in the wall
@@ -211,31 +210,6 @@ local function approach(Kit: any, BT: any, f: Instance)
 	P.night(plane, Color3.fromRGB(255, 225, 150))
 end
 
-local function clouds(Kit: any, BT: any, f: Instance)
-	local m = Kit.model(f, "CloudBank")
-	local rng = Random.new(3)
-	for _ = 1, 70 do
-		local a = rng:NextNumber(0, 360)
-		local r = rng:NextNumber(BT.cloudR[1], BT.cloudR[2])
-		local p = P.polar(r, a)
-		local d = rng:NextNumber(60, 140)
-		local ball = Kit.ball(
-			m,
-			"Cloud",
-			V3(BT.c.X + p.X, rng:NextNumber(BT.cloudY[1], BT.cloudY[2]), BT.c.Y + p.Y),
-			d,
-			"Paper",
-			false
-		)
-		ball.Size = V3(d, d * rng:NextNumber(0.35, 0.55), d * rng:NextNumber(0.8, 1.1))
-		ball.Color = Color3.fromRGB(246, 248, 255)
-		ball.Material = Enum.Material.SmoothPlastic
-		ball.Transparency = rng:NextNumber(0.3, 0.5)
-		ball.CastShadow = false
-	end
-	m.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-end
-
 local function guardians(BT: any, f: Instance)
 	for _, g in BT.guardians do
 		HK.place("HubGuardian", f, at(g.X, 0.5, g.Y, 180), nil, "Guardian")
@@ -276,7 +250,6 @@ return function(Kit: any): string
 	local f = P.section(Kit, "BookTowerEntrance")
 	lobby(Kit, BT, f)
 	approach(Kit, BT, f)
-	clouds(Kit, BT, f)
 	guardians(BT, f)
 	boards(Kit, BT, f)
 	queues(Kit, BT, f)

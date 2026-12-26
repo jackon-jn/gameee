@@ -10,6 +10,7 @@
 -- streaks blow off each glide lip, with gold motes drifting under the tree's crowns.
 -- Run through Studio MCP execute_luau in Edit:
 --   return require(game.ServerStorage.WorldTools.landmark_dress:Clone())
+-- After the section "Meshes" run the MapBuilder's "TowerRead" again: it paints the Book Tower's kit and its far copy.
 -- Each section sets an attribute on Workspace.Map.SpawnHub.LandmarkGreybox and is skipped once set.
 
 local CS = game:GetService("CollectionService")
