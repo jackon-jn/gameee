@@ -67,6 +67,8 @@ return function()
 	end
 	assert(v <= S.MAX_SPEED, "clamps to MAX_SPEED")
 
+	assert(S.GRASS_LIFT > 0 and S.GRASS_LIFT < S.GROUND_REACH, "the lift over grass keeps the ground in reach")
+
 	-- sword: crash damage
 	assert(C.crashDamage(S.CRASH_SPEED - 0.1) == 0, "below the crash speed costs nothing")
 	assert(C.crashDamage(S.CRASH_SPEED) == S.DAMAGE_MIN, "the crash speed costs the minimum")

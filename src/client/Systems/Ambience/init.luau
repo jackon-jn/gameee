@@ -39,9 +39,9 @@ local FLOOR = VisualDirection.AMBIENT_FLOOR
 local AMBIENT_SCALE = VisualDirection.AMBIENT_SCALE
 
 -- Scales the palette fill down (full PBR sky lighting fills the shade) but keeps canopy undersides from going black.
-local function floorColor(c: Color3): Color3
+local function floorColor(c: Color3, floor: Color3): Color3
 	local k = AMBIENT_SCALE
-	return Color3.new(math.max(c.R * k, FLOOR.R), math.max(c.G * k, FLOOR.G), math.max(c.B * k, FLOOR.B))
+	return Color3.new(math.max(c.R * k, floor.R), math.max(c.G * k, floor.G), math.max(c.B * k, floor.B))
 end
 
 -- How much of the open sky's weather reaches a camera: none over the clouds, under water or under the ground.
@@ -414,6 +414,7 @@ function Ambience.start()
 	-- The Eclipse look: workspace attribute `Eclipse` (0..1, server-set, nil = 0); the weight eases toward it.
 	local baseSun = if sky then sky.SunAngularSize else 14
 	local eclipseGoal, eclipseWeight, sunHidden = 0, 0, false
+	local grassPaint = 0
 	local eclipsePart, showEclipse = buildEclipseSun(baseSun)
 	eclipsePart.Parent = camera
 	local function readEclipse()
@@ -685,6 +686,15 @@ function Ambience.start()
 			dt / LightingPresetConfig.ECLIPSE_SECONDS
 		)
 		local eclipsed = eclipseWeight > 0.001
+		-- painted on this client only, in 20 steps so the terrain is not repainted every frame
+		local paint = math.round(eclipseWeight * 20) / 20
+		if paint ~= grassPaint then
+			grassPaint = paint
+			workspace.Terrain:SetMaterialColor(
+				Enum.Material.Grass,
+				VisualDirection.GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
+			)
+		end
 		if eclipsed then
 			look = Moods.eclipse(look, eclipseWeight)
 			sunShift = sunShift:Lerp(LightingPresetConfig.ECLIPSE_SUN_SHIFT, eclipseWeight)
@@ -709,8 +719,9 @@ function Ambience.start()
 		local skyFill = caveFill * waterFill
 		local open = openAir(camPos)
 
-		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient), skyFill)
-		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor), skyFill)
+		local floor = FLOOR:Lerp(VisualDirection.WET_NIGHT_FLOOR, Moods.nightAt(clockTime) * wet * ground)
+		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient, floor), skyFill)
+		Lighting.OutdoorAmbient = look.outdoor:Lerp(floorColor(look.outdoor, floor), skyFill)
 		Lighting.Brightness = look.brightness
 		Lighting.ColorShift_Top = Color3.new():Lerp(sunShift, skyFill * (1 - 0.8 * wet * ground * (1 - eclipseWeight)))
 		Lighting.ExposureCompensation = look.exposure
