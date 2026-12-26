@@ -312,11 +312,11 @@ local function build()
 	cover.Name = "Cover"
 	cover.AnchorPoint = Vector2.new(0.5, 0.5)
 	cover.Position = UDim2.fromScale(0.5, 0.5)
-	cover.Size = UDim2.new(1, -6, 1, -6) -- room for the gold edge inside the sheet
+	cover.Size = UDim2.new(1, -6, 1, -6) -- room for the edge inside the sheet
 	cover.BackgroundColor3 = COVER
 	cover.BorderSizePixel = 0
 	Theme.corner(cover, 6)
-	Theme.stroke(cover, Theme.GOLD, 2, 0.2)
+	Theme.stroke(cover, Theme.EDGE, 2, 0.2)
 	cover.Parent = screen
 
 	local left = pageFrame(cover, "Left", 0.03)

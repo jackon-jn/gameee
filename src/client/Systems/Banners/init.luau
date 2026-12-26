@@ -150,7 +150,12 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 	card.Position = UDim2.fromOffset(0, -14)
 	card.GroupTransparency = 1
 	Theme.corner(card)
-	Theme.stroke(card, Theme.GOLD, if big then 2 else 1, if big then 0 else 0.25)
+	Theme.stroke(
+		card,
+		if big then Theme.GOLD else Theme.EDGE,
+		if big then 2 else 1,
+		if big then 0 else Theme.EDGE_ALPHA
+	)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)

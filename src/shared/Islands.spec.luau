@@ -47,6 +47,7 @@ return function()
 	local low, high = Islands.worldBounds()
 	assert(low == V2(SeaLayout.WEST, -WorldLayout.HALF), "the low corner")
 	assert(high == V2(SeaLayout.EAST, SeaLayout.SOUTH), "the high corner")
+	assert(Islands.beyondHome() == 0, "no island reaches past Aevrathos: the world map looks as before")
 
 	-- a new island is one more row: a round one far to the east
 	table.insert(Islands.LIST, {
@@ -66,6 +67,7 @@ return function()
 		near(Islands.shore(3500, 0), 300, "the first island keeps its coast")
 		local _, far = Islands.worldBounds()
 		assert(far.X == 11000, "the world reaches round it")
+		near(Islands.beyondHome(), 11000 - SeaLayout.EAST, "the world map reaches it")
 	end)
 	table.remove(Islands.LIST)
 	assert(ok, err)

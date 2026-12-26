@@ -133,4 +133,18 @@ function Islands.worldBounds(): (Vector2, Vector2)
 	return V2(minX, minZ), V2(maxX, maxZ)
 end
 
+-- Studs any open island reaches past the home island's rectangle, its own sea included. The world map's sheet shows
+-- the home island, so this is what the map's view has to add.
+function Islands.beyondHome(): number
+	local low, high = Islands.worldBounds()
+	local past = 0
+	for _, island in Islands.LIST do
+		if island.id == "MythIsland" then
+			local min, max = island.bounds.min, island.bounds.max
+			past = math.max(0, min.X - low.X, min.Z - low.Y, high.X - max.X, high.Y - max.Z)
+		end
+	end
+	return past
+end
+
 return Islands
