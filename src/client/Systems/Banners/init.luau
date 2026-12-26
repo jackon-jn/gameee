@@ -11,13 +11,13 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OmenConfig = require(ReplicatedStorage.Shared.OmenConfig)
+local ToastRule = require(ReplicatedStorage.Shared.ToastRule)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Banners = {}
 
-local MAX_TOASTS = 3
 local TOAST_SECONDS = 4.5
 local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
 -- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
@@ -35,7 +35,9 @@ Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line t
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
-local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
+local queue: { () -> () } = {} -- toasts that wait for their turn (ToastRule), oldest first
+local releasing = false -- one loop empties the queue
+local narrated = false -- the narrator's first line has gone up and come down
 local chapterGroup: CanvasGroup? = nil
 local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
 local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the badge is built
@@ -97,10 +99,6 @@ local function dismiss(slot: Frame)
 	local index = table.find(active, slot)
 	if index then
 		table.remove(active, index)
-		local nextToast = table.remove(queue, 1)
-		if nextToast then
-			task.delay(FADE, nextToast)
-		end
 	end
 	local card = slot:FindFirstChildOfClass("CanvasGroup")
 	if not card then
@@ -121,26 +119,31 @@ end
 
 local toastCount = 0
 
--- `big` makes a taller, gold-edged toast for rare events.
-function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
-	local player = Players.LocalPlayer
-	-- shown when the camera shot is over, not lost under it, and on the first arrival after the narrator's opening line
-	local first = player:GetAttribute("FirstArrival") and player:GetAttribute("ProseUp")
-	if player:GetAttribute("Cinematic") or first then
-		player:GetAttributeChangedSignal(if first then "ProseUp" else "Cinematic"):Once(function()
-			Banners.toast(title, body, color, big)
-		end)
-		return
+local function held(): boolean
+	return ToastRule.held(Players.LocalPlayer, narrated)
+end
+
+local function release()
+	releasing = true
+	local last = 0
+	while #queue > 0 do
+		if not held() then
+			local _, list = ensureGui()
+			local up = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
+			if ToastRule.nextMay(up, onPhone(), os.clock() - last) then
+				last = os.clock()
+				task.spawn(table.remove(queue, 1) :: () -> ())
+			end
+		end
+		task.wait(0.1)
 	end
+	releasing = false
+end
+
+local function show(title: string, body: string?, color: Color3?, big: boolean?)
 	local _, list = ensureGui()
 	local phone = onPhone()
-	if phone and #active > 0 then
-		table.insert(queue, function()
-			Banners.toast(title, body, color, big)
-		end)
-		return
-	end
-	while #active >= MAX_TOASTS do
+	while #active >= ToastRule.MAX do
 		dismiss(active[1])
 	end
 	toastCount += 1
@@ -195,6 +198,20 @@ function Banners.toast(title: string, body: string?, color: Color3?, big: boolea
 			dismiss(slot)
 		end
 	end)
+end
+
+-- `big` makes a taller, gold-edged toast for rare events.
+function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
+	if not releasing and not held() and not (onPhone() and #active > 0) then
+		show(title, body, color, big)
+		return
+	end
+	table.insert(queue, function()
+		show(title, body, color, big)
+	end)
+	if not releasing then
+		task.spawn(release)
+	end
 end
 
 -- A chapter banner: a dark glass ribbon across the upper third, faded at both ends, one at a time.
@@ -404,8 +421,8 @@ function Banners.start()
 	end
 	started = true
 	local startedAt = os.clock()
-	local function quiet(): boolean
-		return os.clock() - startedAt < QUIET_SECONDS
+	local function quiet(): boolean -- announceNow tells what came under the title screen
+		return not Players.LocalPlayer:GetAttribute("IntroDone") or os.clock() - startedAt < QUIET_SECONDS
 	end
 
 	buildChip()
@@ -427,10 +444,16 @@ function Banners.start()
 	workspace:GetAttributeChangedSignal("NextWeather"):Connect(function()
 		local id = workspace:GetAttribute("NextWeather")
 		local info = if type(id) == "string" then WorldClock.WEATHER[id] else nil
-		if not info or not info.rare or quiet() then
+		if not info or not info.rare or os.clock() - startedAt < QUIET_SECONDS then
 			return
 		end
 		task.defer(function() -- NextWeatherAt may be written just after NextWeather
+			while held() do -- the time left is told when the toast shows
+				task.wait(0.5)
+			end
+			if workspace:GetAttribute("NextWeather") ~= id then -- it has begun meanwhile, and that has its own toast
+				return
+			end
 			local at = workspace:GetAttribute("NextWeatherAt")
 			local left = if type(at) == "number" then formatCountdown(at - workspace:GetServerTimeNow()) else "soon"
 			Banners.toast(`A {info.name} is coming`, `in {left}`, Theme.GOLD, true)
@@ -439,6 +462,10 @@ function Banners.start()
 
 	-- Once the intro ends, say what the world is like right now (once).
 	local player = Players.LocalPlayer
+	local lineUp = false
+	player:GetAttributeChangedSignal("ProseUp"):Connect(function() -- first up, then down
+		narrated, lineUp = lineUp, true
+	end)
 	local function announceNow()
 		local cycleStart = workspace:GetAttribute("CycleStart")
 		if type(cycleStart) == "number" then
