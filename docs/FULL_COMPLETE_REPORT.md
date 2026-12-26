@@ -2,8 +2,8 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head da16cc57. Draft PR #306 (integration to `main`) is open for the owner.
-- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys); CI green. PENDING: final run of all five checks on the final head.
+- Integration branch: `feat/aevrathos-full-complete`, head 3763636e. Draft PR #306 (integration to `main`) is open for the owner.
+- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys; rerun for this report); CI green. PENDING: final run of all five checks on the final head.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
 Proof classes: **PLAYED** (normal play in Studio), **HARNESS** (staged or simulated), **READ** (code read only), **NOT CHECKED**. Most Studio results come from builder sessions; the lead did not rerun them.
@@ -54,6 +54,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Sleeping bosses | Golem 4 steps/s; others poll every 0.5 s | #266 | HARNESS (saving at normal server speed not measured) |
 | Far World Tree copy | Tapered trunk, limbs and round crowns in place of stacked boxes | #324 (open) | NOT CHECKED (computed drawing only) |
 | Far Book Tower outline | One tapered outline in the sky's haze. At dusk its top is still a flat gold block | #305 | HARNESS (PC, pictures) |
+| Eclipse repaint skips a grass slot an older map lacks | No error on each eclipse step | #326 | NOT CHECKED (the five checks only) |
 
 ### W4: UI
 
@@ -76,7 +77,8 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Three-layer view | Grass, bridge, wall and gate; tower top not in frame | #247 | HARNESS (art review of pictures: pass) |
 | Surf line moved north of the lake | 615 samples, no water or solid | #247 | HARNESS |
 | Arrival walk production | 321 to 1,019 parts | #312 (through #247) | NOT CHECKED (Blender pictures only) |
-| Capital district | Lights, sound points, paving | #249 (open, being finished) | READ |
+| Capital district | Forge and tavern-door sounds (one bell only, on the clock tower: the second one was removed), wet paving, leaded windows | #249 (open until the map window) | READ |
+| Capital and plateau polish | Lanterns, gate ivy, stalls, hill plants, plateau rocks, East Lookout | #327 (open until the map window) | NOT CHECKED (StyLua and Selene on the builders) |
 | MeshPart placeholder table | Table and villages table | #214, #213, #247 | NOT CHECKED |
 
 ### W6: Four villages
@@ -85,6 +87,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 |---|---|---|---|
 | Pinehollow, Ashford, Millbrook | Built; art review pass | #247 | HARNESS |
 | Riverbend | Dry pond fixed; art review pass on the later build | #316, #247 | HARNESS |
+| Riverbend polish | Three house outlines, two of each. Pond level fixed (`Terrain:FillCylinder` fills to the brim: water stood at 44, now 42). A fall of streaks and foam, a lamp per deck. 697 parts, about 8,130 triangles. The middle of the pond is still hardly darker from above | #325 | HARNESS (small local place, not the full map) |
 | Village production and finishes | Details and lights | #308, #312, #316 (through #247) | NOT CHECKED (estimates) |
 | Walk tests | 10/12, 11/12, 10/12, 11/13 points | #247 | HARNESS |
 
@@ -139,7 +142,7 @@ Before (`main`, full map copy, PC 1128x548, 16.5 h, clear). The three quality ti
 | west meadow | about 585k | PENDING: draws | PENDING: FPS | PENDING: memory |
 | Noctis road | 497-508k | PENDING: draws | PENDING: FPS | PENDING: memory |
 
-After the full map rebuild (16.5 h, PC). **May still change: a last cut is being measured.** Triangles / draw calls:
+After the full map rebuild, on the new map (16.5 h, PC, after the cut step). PENDING: final numbers, if a later run changes them. Triangles / draw calls:
 
 | Point | Low before rebuild | Low after | High before rebuild | High after |
 |---|---|---|---|---|
@@ -150,13 +153,16 @@ After the full map rebuild (16.5 h, PC). **May still change: a last cut is being
 | west meadow | PENDING | PENDING | PENDING | PENDING |
 | Noctis road | PENDING | PENDING | PENDING | PENDING |
 
-- Phone target: 500,000 triangles. On Low the hill (538k) and the square (611k) are over it. The hill on Low rose by 166k in the rebuild; cause not proven.
+- Phone target: 500,000 triangles. **On Low the hill (538k; 552k from a second camera) and the square (611k) are over it.**
+- Why: the caps planned for the hill were computed to give about 468k and the measured number is higher. The hill on Low also rose by 166k in the rebuild, cause not proven. Plants are not the reason (without them 552k became 546k). No split was measured for the square. The next cut would be lighter house meshes, which need an upload; removing houses would leave the capital bare.
 - PENDING: FPS and memory after, at every point.
 - PENDING: Balanced on PC, after.
 - PENDING: Low, Balanced and High on a phone, after.
 - Single changes, measured before the rebuild on other camera points: hiding far trees 899k to 742k (#317); grass blades off 928k to 603k (#320).
 - #323 (hide more small parts) was closed: it saved nothing (Low 552k with it, 553k without).
-- No house is removed: lighter house meshes would need an upload.
+- The pines that became one oak model (`tools/world/swap_pines.luau`) stay: fewer tree styles on the hill, not the cause of the Low number.
+- Taken on the OLD map, so not evidence for the new one: the Studio check of #290, the first capital table (withdrawn), and the night readings at 18.4 h and 20 h.
+- The rebuild's step 18 ends with a strict FAIL (188 marked props gone between marking and applying). By design: steps 16 and 17 clear the frontier watch and the old plateau folder.
 
 ### UI recount (same tool, `main` 53c2e35 and 2677d4d6)
 
@@ -173,7 +179,7 @@ After the full map rebuild (16.5 h, PC). **May still change: a last cut is being
 
 ## 3. Pictures
 
-All under `C:\dev\gameee-testplace\shots\`.
+All under `C:\dev\gameee-testplace\shots\`. All folders in this table are **from before the final run**.
 
 | Folder or file | Shows |
 |---|---|
@@ -206,7 +212,17 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **PRs:** #243, #247, #261, #290 and #305 are merged. Still open: #249 (being finished), #324 (needs a game picture), and the [omivie] drafts #208, #220, #224, #225, #248, #251, #307, which stay unmerged on purpose. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
+5. **PRs:** #243, #247, #261, #290 and #305 are merged. The [omivie] drafts #208, #220, #224, #225, #248, #251 and #307 stay unmerged on purpose. The newest ones are in the table below. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
+
+| PR | State | Note |
+|---|---|---|
+| #325 | merged | Riverbend polish |
+| #326 | merged | eclipse on an older map |
+| #327 | open until the map window | capital and plateau polish |
+| #249 | open until the map window | district sounds, wet paving, leaded windows |
+| #324 | open, needs a game picture | World Tree far copy |
+| PENDING: number | PENDING | dusk and Noctis light (p1-sky) |
+
 6. **Release steps:** run the world scripts in order (`LIVE-SYNC.md`, part 2; the full order has not been run in one go). Delete old live scripts by hand (part 1a). Then **restart all servers**: the save step 5 to 6 (#272) makes old servers reject new saves.
 7. **Uploads:** cloud sets in `C:\dev\references\uploads\clouds\<golden|night|storm>\dome_1..8.png`, ids in order into `CloudAtmosphereConfig.TEXTURES.sets.<name>[1..8]`.
 8. **Settings switch:** EditableMesh / EditableImage access (Experience Settings, Security).
@@ -267,6 +283,14 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 - Suggestion: move warden homes to flat ground (Thornmaw -1150, -900; Ashen Warden 50, -1900).
 - Long walks back after death (up to about 1,300 studs to Thornmaw and golem).
 - Cost of the 0.2 s water check near players is not measured.
+- Pinehollow's black walls behind the village are the volcano region's own basalt cliffs. Kept: the volcano keeps its own colours.
+- The upper sky is a deeper blue than the target.
+- The far Book Tower on phones is a flat gold block at dusk (seen on PC pictures; no phone check).
+- A narrator zone line can come late: lines are told one at a time and wait during combat or with the Bag or map open.
+- Mesa edges are left: they need a WorldTerrain rebuild.
+- The surf slope north of the arrival path stays plain grass, so surfing works on it.
+- The cart's apples stay scenery: no tag gives an apple from builder data alone, and there is no apple item.
+- No rematch marker at the boss doors.
 - A cast while running may rate differently on server and client. A player can avoid drowning by not reporting the intro done (no gain over others).
 - A player put on the admin list later keeps the old ranking row.
 - `tools/world` shows about 50 luau-lsp messages; the checks cover `src/` only.
