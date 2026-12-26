@@ -2,7 +2,7 @@
 
 Draft. Every missing number is marked `PENDING:`.
 
-- Integration branch: `feat/aevrathos-full-complete`, head 91997ec8 (#314). Draft PR #306 (integration to `main`) is open for the owner.
+- Integration branch: `feat/aevrathos-full-complete`, head e5f30693 (#318). Draft PR #306 (integration to `main`) is open for the owner.
 - Checks at that head: 116/116 specs, contract 147 remotes / 25 save keys. PENDING: final run of all five checks on the final head.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
@@ -10,7 +10,7 @@ Proof classes: **PLAYED** (normal play in Studio), **HARNESS** (staged or simula
 
 ## 1. Finished work
 
-"Open" means not merged, so it is not in the integration branch. Merged PRs the notes do not tie to one item: #202, #204, #206, #209, #210, #212 to #214, #216, #222, #223, #226, #227, #259, #272, #275, #276.
+"Open" means not merged, so it is not in the integration branch. #308, #312 and #316 are merged into the villages branch (#247), not into integration. Merged PRs not tied to one item: #202, #204, #206.
 
 ### W1: Admin
 
@@ -19,7 +19,7 @@ Proof classes: **PLAYED** (normal play in Studio), **HARNESS** (staged or simula
 | Admin list, server check on every command | Two ids; 23 valid commands work, 115 invalid ones do nothing, others get no reply | #211 | HARNESS (2 test clients) |
 | `WeaponLab.Pick` closed | Admin only, not deleted; also `DevTools.Clock` and `.Weapon` | #207 | HARNESS |
 | Panel, goto (37 places), fly, noclip, speed | Works on PC and phone size; buttons at least 44 px | #211, #279, #283, #284 | PLAYED (one client; 3 of 6 tabs seen by eye) |
-| Give weapon, item, gold; force weather, time, boss | Admin commands | #211 | HARNESS |
+| Give weapon, item, gold; force weather, time, boss | Admin commands; forced hour, weather, eclipse | #211, #205 | HARNESS |
 | Blink folded in | Not in the integration branch | #208 (open, omivie) | NOT CHECKED |
 
 Not checked: the two real admin ids on a live server.
@@ -28,12 +28,12 @@ Not checked: the two real admin ids on a live server.
 
 | Item | Built | PR | Proof |
 |---|---|---|---|
-| 286 unclear sounds replaced (229 footsteps), credits | Replaced; `docs/CREDITS.md` updated | not named in notes | HARNESS (ids load) |
-| Buses, cross-fade, underwater filter | `AudioMix.BUSES`; music 60 % in storm and eclipse | #299 | HARNESS (window before #299; #299 itself NOT CHECKED) |
+| 286 unclear sounds (229 are footsteps) | The other 57 (286 minus 229) replaced and merged; credits updated. The 229 footsteps are ready in #220, **not merged** | #209, #217; #220 (open, omivie) | HARNESS (ids load) |
+| Buses, cross-fade, underwater filter | `AudioMix.BUSES`; capital bell; music 60 % in storm and eclipse | #209, #299 | HARNESS (window before #299; #299 itself NOT CHECKED) |
 | Drizzle, windmill, blizzard | New ids; drizzle replaced again | #299, #303, #314 | HARNESS (ids load) |
 | Second candidates (footsteps, sword, hit) | In the listening script | #217 | NOT CHECKED |
 | One-click listening script | In the body of #217 | #217 | NOT CHECKED |
-| Footstep fixes, weapon-pack sounds | Separate PRs | #220, #307 (open, omivie) | NOT CHECKED |
+| Footsteps; weapon-pack sounds (159 ids, every id loads) | Separate PRs | #220, #307 (open, omivie) | NOT CHECKED |
 | Bell and windmill loops | One bell, one windmill | #247 (open) | NOT CHECKED |
 
 Nobody has heard any sound. All volumes are computed. The weapon packs from #193 brought sounds with no licence text; #307 replaces them.
@@ -42,12 +42,14 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 
 | Item | Built | PR | Proof |
 |---|---|---|---|
-| Same weather on all servers | Unix time, about 38 %, never twice in a row; eclipse every 90 to 120 min | not named in notes | NOT CHECKED |
+| Same weather on all servers | Unix time, about 38 %, never twice in a row; eclipse every 90 to 120 min; one time of day for all | #216, #259 | NOT CHECKED |
 | Cloud sets (golden, night, storm) | Structure only, empty | #297 | NOT CHECKED |
-| Night and rain readability | Night floor; eclipse ground colour | #271, #269 (open), #290 (open into the villages branch) | READ |
+| Night and rain readability | Night floor; eclipse ground colour | #269, #271; #290 (open into the villages branch) | READ |
 | Surf, dash, zipline, fall damage | Dash landing safe | #246, #252 | HARNESS (dash landing) |
 | Zipline or ragdoll blocks dash | Refused | #297 | READ |
-| Low / Balanced / High, PC and phone | Saved per device kind; less grass | #264 | NOT CHECKED |
+| Low / Balanced / High, PC and phone | Saved per device kind; the grass switch of #264 has no effect (game scripts cannot write `Terrain.Decoration`). A blade-free terrain slot is coming: hill 928k to 603k on Low | #223, #226, #210, #264 | NOT CHECKED |
+| Far trees hidden on Low (and Balanced on touch) | Gone at 500 studs; hill 899k to 742k | #317 | HARNESS (test window, Low set by attribute) |
+| Surf sword over long grass | Rides 1.2 studs higher | #318 | NOT CHECKED |
 | Far players skip pose math | 0.108 to 0.069 ms per player (Ultra) | #260 | HARNESS (2 clients, Performance range only) |
 | Sleeping bosses | Golem 4 steps/s; others poll every 0.5 s | #266 | HARNESS (saving at normal server speed not measured) |
 | Far Book Tower outline | Draft | #305 (open) | READ |
@@ -60,6 +62,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Title, creation, minimap, dialogue at phone size | Pass at 667x375 | several | HARNESS (device simulator) |
 | HUD hiding, map and NPC pins | One hider; new pins and markers | #215, #281 | #215 HARNESS; #281 NOT CHECKED |
 | Book and ranking tabs | Old lines dropped | #285 | NOT CHECKED |
+| Menu title, bag lock, minimap pictures, prices by name, "Rain" wording, T everywhere, boss page | Built | #212, #222, #227, #233, #275, #256, #268 | NOT CHECKED (per item) |
 | Held paper on top, fewer gold lines, overlaps | Fixed | #293, #298 and later fixes | READ |
 | Banner over minimap caption at 872x547 | Fixed | #310 | HARNESS (spec, 6 sizes) |
 | Camera and prompt fixes, shared card flag | Fixed | #313 | READ |
@@ -73,7 +76,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Surf line moved north of the lake | 615 samples, no water or solid | #247 (open) | HARNESS |
 | Arrival walk production | 321 to 1,019 parts | #312 (merged into the villages branch) | NOT CHECKED (Blender pictures only) |
 | Capital district | Lights, sound points, paving | #249 (open) | READ |
-| MeshPart placeholder table | In the villages PR | #247 (open) | NOT CHECKED |
+| MeshPart placeholder table | Table and villages table | #214, #213, #247 (open) | NOT CHECKED |
 
 ### W6: Four villages
 
@@ -81,7 +84,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 |---|---|---|---|
 | Pinehollow, Ashford, Millbrook | Built; art review pass | #247 (open) | HARNESS |
 | Riverbend | Art review fail (dry pond); later fix not built | #247 (open) | READ (fix) |
-| Village production and finishes | Details and lights | #308 (merged into the villages branch), #247 | NOT CHECKED (estimates) |
+| Village production and finishes | Details and lights | #308, #312, #316 (merged into the villages branch), #247 | NOT CHECKED (estimates) |
 | Walk tests | 10/12, 11/12, 10/12, 11/13 points | #247 (open) | HARNESS |
 
 ### W7: NPCs
@@ -107,6 +110,8 @@ Not checked: walled-in guard, reset or rejoin while kneeling, the four peoples s
 | Loop: bounty, rally, record, ranking | Hunts and ranking tab | #230, #232, #250, #255, #266, #274, #277, #278, #280, #287, #292 | HARNESS |
 | Sea colour, chapter 6 (`seal:cyber`) | Built | #274, #298 | HARNESS (teleport) |
 | Exploration save, map bounds before Islands | Spec bounds fixed | #298 | NOT CHECKED |
+| New save fields | One step, 5 to 6 | #272 | NOT CHECKED |
+| Night-hunter hint on the Town Bulletin | Mirefang, southern marsh | #318 | NOT CHECKED |
 | Sea, fishing rating, mining | Server rating, eclipse fish | #228, #270 | #228 HARNESS; #270 eclipse fish NOT CHECKED |
 | Sandstone plateau with the chapter 6 place | Opens in Week 1 through this PR | #243, #261 (open) | HARNESS (old head); latest changes NOT CHECKED. Art review: fail (palms missing) |
 
@@ -133,11 +138,12 @@ Before (`main`, full map copy, PC 1128x548, 16.5 h, clear). The three quality ti
 | west meadow | about 585k | PENDING: draws | PENDING: FPS | PENDING: memory |
 | Noctis road | 497-508k | PENDING: draws | PENDING: FPS | PENDING: memory |
 
-After (rebuilt map, Performance, grass off, 20 s still). Camera points differ a little from "before".
+After (first build of the rebuilt map, older rules; Performance, 20 s still). Camera points differ a little from "before". Grass was switched off through the test tool, which a game script cannot do, so every number here is too good.
 
 | Point | Triangles | Draws | FPS | Memory |
 |---|---|---|---|---|
-| hill | 748,747 | 721 | PENDING: FPS | PENDING: memory |
+| hill (first build, older rules) | 748,747 | 721 | PENDING: FPS | PENDING: memory |
+| hill (next map build) | PENDING: triangles | PENDING: draws | PENDING: FPS | PENDING: memory |
 | gate street | 180,255 | 357 | PENDING: FPS | PENDING: memory |
 | square | 633,601 | 710 | PENDING: FPS | PENDING: memory |
 | Ashford east | 129,255 | 279 | PENDING: FPS | PENDING: memory |
@@ -198,7 +204,7 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **Merge the open PRs** you want: #243, #247 (with #290), #249, #261, #267, #269, #271, #305. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
+5. **Merge the open PRs** you want: #243, #247 (with #290), #249, #261, #305. Then compare the live place again (PENDING: live compare after #247, #243 and #249).
 6. **Release steps:** run the world scripts in order (`LIVE-SYNC.md`, part 2; the full order has not been run in one go). Delete old live scripts by hand (part 1a). Then **restart all servers**: the save step 5 to 6 (#272) makes old servers reject new saves.
 7. **Uploads:** cloud sets in `C:\dev\references\uploads\clouds\<golden|night|storm>\dome_1..8.png`, ids in order into `CloudAtmosphereConfig.TEXTURES.sets.<name>[1..8]`.
 8. **Settings switch:** EditableMesh / EditableImage access (Experience Settings, Security).
@@ -263,5 +269,4 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 - A player put on the admin list later keeps the old ranking row.
 - `tools/world` shows about 50 luau-lsp messages; the checks cover `src/` only.
 - `docs/anims/soulsword.md` describes old sounds. `PixelArt.draw` has no caller after #251.
-- Merge order test: open branches merged cleanly except #271 (`docs/MVP-SPEC.md`).
 - The local `meadow` branch (#185) is not merged; its unsaved files were not touched.
