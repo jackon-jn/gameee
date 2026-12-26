@@ -58,6 +58,7 @@ local CROWN_BLOBS = { { 0, 0.2, 0.62, 0.8 }, { 0.38, 0.2, 0.62, 0.8 }, { 0.18, -
 local LEAF_HAZE = 0.4 -- with the sun low, share of the haze colour in a tree's real Neon leaves
 local LEAF_DIM = 0.25 -- ...and then this share towards black
 local LEAF_NOON_DIM = 0.35 -- the share towards black by day (9 to 15 h): bright Neon blooms white
+local LEAF_SCAN_SECONDS = 3 -- how often a tree is searched for leaf meshes that arrived since
 local CIRCLE = "rbxasset://textures/whiteCircle.png" -- ships with the engine; stretched into an ellipse
 
 -- Transparent before the middle, opaque after it: with the gradient turned across the frame's diagonal, the frame
@@ -104,6 +105,8 @@ type Impostor = {
 	tree: boolean, -- its taper is a trunk, shaped from the parts that have no frame of their own
 	model: Model,
 	leaves: { [MeshPart]: Color3 }, -- a tree's real Neon meshes and their own colours
+	nextScan: number, -- os.clock of the next search for more of them
+	toned: { low: number, dim: number, haze: Color3 }?, -- what the leaves and crowns were last painted with
 	peaked: boolean, -- its pieces are peaks, layered by distance from the camera
 	hill: Slope,
 	snow: Slope,
@@ -534,6 +537,7 @@ local function add(model: Instance)
 		tree = tree,
 		model = model,
 		leaves = {},
+		nextScan = 0,
 		peaked = peaked,
 		hill = newSlope(gui, 1),
 		snow = newSlope(gui, 2),
@@ -603,6 +607,51 @@ function Skyline.start()
 	end)
 end
 
+local function moved(a: Color3, b: Color3): boolean
+	return math.max(math.abs(a.R - b.R), math.abs(a.G - b.G), math.abs(a.B - b.B)) > LIGHT_STEP
+end
+
+-- A tree's real Neon leaves and its copy's crowns, toned by the sun's height and the haze.
+local function toneTree(impostor: Impostor, haze: Color3, low: number, leafDim: number)
+	-- searched again now and then: the leaf meshes replicate, and turn Neon, after the tagged model
+	if os.clock() >= impostor.nextScan then
+		impostor.nextScan = os.clock() + LEAF_SCAN_SECONDS
+		local source = impostor.model:FindFirstChild("Impostor")
+		for _, part in impostor.model:GetDescendants() do
+			if
+				part:IsA("MeshPart")
+				and part.Material == Enum.Material.Neon
+				and not impostor.leaves[part]
+				and not (source and part:IsDescendantOf(source))
+			then
+				impostor.leaves[part] = part.Color
+				impostor.toned = nil -- paint the newcomer
+			end
+		end
+	end
+	local last = impostor.toned
+	if
+		last
+		and math.abs(low - last.low) <= LIGHT_STEP
+		and math.abs(leafDim - last.dim) <= LIGHT_STEP
+		and not moved(haze, last.haze)
+	then
+		return
+	end
+	impostor.toned = { low = low, dim = leafDim, haze = haze }
+	for part, colour in impostor.leaves do
+		part.Color = colour:Lerp(haze, LEAF_HAZE * low):Lerp(Color3.new(), leafDim)
+	end
+	for _, piece in impostor.pieces do
+		if #piece.frames == 3 then
+			for index, frame in piece.frames do
+				local gold = if index == #piece.frames then CROWN_LIGHT else CROWN_DARK
+				paint(frame, gold:Lerp(haze, LEAF_HAZE * low):Lerp(Color3.new(), LEAF_DIM * low))
+			end
+		end
+	end
+end
+
 -- Called at Ambience's lighting rate with the camera position and the current outdoor ambient.
 function Skyline.update(eye: Vector3, light: Color3)
 	local sun = Lighting:GetSunDirection()
@@ -614,19 +663,7 @@ function Skyline.update(eye: Vector3, light: Color3)
 	local leafDim = math.max(LEAF_DIM * low, LEAF_NOON_DIM * noon)
 	for _, impostor in impostors do
 		if atmosphere and impostor.tree then
-			-- looked up each time: the leaf meshes replicate, and turn Neon, after the tagged model
-			local source = impostor.model:FindFirstChild("Impostor")
-			for _, part in impostor.model:GetDescendants() do
-				if
-					part:IsA("MeshPart")
-					and part.Material == Enum.Material.Neon
-					and not (source and part:IsDescendantOf(source))
-				then
-					local colour = impostor.leaves[part] or part.Color
-					impostor.leaves[part] = colour
-					part.Color = colour:Lerp(atmosphere.Color, LEAF_HAZE * low):Lerp(Color3.new(), leafDim)
-				end
-			end
+			toneTree(impostor, atmosphere.Color, low, leafDim)
 		end
 		local offset = impostor.centre - eye
 		local distance = offset.Magnitude
@@ -644,32 +681,16 @@ function Skyline.update(eye: Vector3, light: Color3)
 				reshape(impostor, eye, distance)
 			end
 			local lastLight = impostor.lastLight
-			if
-				not lastLight
-				or math.max(
-						math.abs(light.R - lastLight.R),
-						math.abs(light.G - lastLight.G),
-						math.abs(light.B - lastLight.B)
-					)
-					> LIGHT_STEP
-			then
+			if not lastLight or moved(light, lastLight) then
 				impostor.lastLight = light
 				local sunRight = sun:Dot(impostor.right) > 0
 				local day = math.clamp((sun.Y - 0.15) / 0.25, 0, 1) -- 0 with the sun low, 1 well up
 				for _, piece in impostor.pieces do
 					local part = piece.part
-					if #piece.frames == 3 then
-						for index, frame in piece.frames do
-							local gold = if index == #piece.frames then CROWN_LIGHT else CROWN_DARK
-							if atmosphere then
-								gold = gold:Lerp(atmosphere.Color, LEAF_HAZE * low):Lerp(Color3.new(), LEAF_DIM * low)
-							end
-							paint(frame, gold)
-						end
-					elseif #piece.frames == 2 then
+					if #piece.frames == 2 then
 						paint(piece.frames[1], shade(part.Color, light, if sunRight then SHADOWED else LIT))
 						paint(piece.frames[2], shade(part.Color, light, if sunRight then LIT else SHADOWED))
-					elseif piece.frames[1] then
+					elseif #piece.frames == 1 then
 						-- Neon glows at its own colour whatever the light, so the gold and cyan accents read at dusk; by day
 						-- that is a flat block, so it sinks halfway into the haze
 						if part.Material ~= Enum.Material.Neon then
