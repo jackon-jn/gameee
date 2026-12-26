@@ -3,7 +3,7 @@
 Draft. Every missing number is marked `PENDING:`.
 
 - Integration branch: `feat/aevrathos-full-complete`, head af18cac0. Draft PR #306 (integration to `main`) is open for the owner.
-- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys). `main` has nothing the branch lacks (checked 27 Dec). PENDING: final head, and the run of all five checks on it.
+- Checks at that head: all five pass (117/117 specs, contract 147 remotes / 25 save keys), CI green. `main` has nothing the branch lacks (checked 27 Dec). PENDING: final head, and the run of all five checks on it.
 - The place was not published. Nothing from this branch was synced into Gameeee. Nothing was force-pushed.
 
 Proof classes: **PLAYED** (normal play in Studio), **HARNESS** (staged or simulated), **READ** (code read only), **NOT CHECKED**. Most Studio results come from builder sessions; the lead did not rerun them.
@@ -53,7 +53,7 @@ Nobody has heard any sound. All volumes are computed. The weapon packs from #193
 | Surf sword over long grass | Rides 1.2 studs higher | #318 | NOT CHECKED |
 | Far players skip pose math | 0.108 to 0.069 ms per player (Ultra) | #260 | HARNESS (2 clients, Performance range only) |
 | Sleeping bosses | Golem 4 steps/s; others poll every 0.5 s | #266 | HARNESS (saving at normal server speed not measured) |
-| Far World Tree copy | Tapered trunk and three-lobe crowns in place of stacked boxes; the real tree's crowns no longer burn white at noon; three-frame crowns change with the light again. Left: the real tree's front crowns merge into one bright mass at 13 h, the copy turns mauve-brown at 16 h. It failed the first art gate as #324 left it | #324, #332, #333 | #332 HARNESS (builders' test copy, PC; no phone); #333 NOT CHECKED (not run in Studio). Pictures from before #332: `p1-capital\polish\f_worldtree_*.jpg` |
+| Far World Tree copy | Tapered trunk and three-lobe crowns in place of stacked boxes; the real tree's crowns no longer burn white at noon; three-frame crowns change with the light again; crowns up close keep their own material and colour (#336). Left: the real tree's front crowns merge into one bright mass at 13 h, the copy turns mauve-brown at 16 h. It failed the first art gate as #324 left it | #324, #332, #333, #336 | #332 HARNESS (builders' test copy, PC; no phone); #333 and #336 NOT CHECKED (not run in Studio). Pictures from before #332: `p1-capital\polish\f_worldtree_*.jpg` |
 | Far Book Tower outline | One tapered outline in the sky's haze. At dusk its top is still a flat gold block | #305 | HARNESS (PC, pictures) |
 | Eclipse repaint skips a grass slot an older map lacks | No error on each eclipse step | #326 | NOT CHECKED (the five checks only) |
 
@@ -126,7 +126,7 @@ Not checked: walled-in guard, reset or rejoin while kneeling, the four peoples s
 | New save fields | One step, 5 to 6 | #272 | NOT CHECKED |
 | Night-hunter hint on the Town Bulletin | Mirefang, southern marsh | #318 | NOT CHECKED |
 | Sea, fishing rating, mining | Server rating, eclipse fish | #228, #270 | #228 HARNESS; #270 eclipse fish NOT CHECKED |
-| Sandstone plateau with the chapter 6 place | Opens in Week 1; palms added; its own day light; art review pass | #243, #261 | HARNESS (art review); #261 light READ |
+| Sandstone plateau with the chapter 6 place | Opens in Week 1; palms added; its own day light; art review pass | #243, #261 | HARNESS (art review; #261's light: the builder's look on PC at 13 h) |
 
 ## 2. Test numbers
 
@@ -232,7 +232,7 @@ PENDING: final pictures (5 moods, hill and street, PC and 844x390). PENDING: fin
 
 Also tell omivie: PRs of this pass changed their files (settings #226 and #210, WeaponLab #207, Pvp, FallDamage, PvpNotice in #202 and #203, CharacterAnims #260). For omivie, not changed: lab weapon buttons still show to everybody, old `DevTools` calls, raw remotes in `Fireball.client`, gold lines, two screens not hidden by the HUD hider, a camera move without a type check in `FireballFx/Feel.luau`.
 
-5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #338 are merged (#331 art-gate plateau fixes, #332 and #333 sky, #334 listening marks, #335 invite order, #336 and #337 seventh review, #338 eighth review). Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose. Each of the seven merges cleanly into the branch alone (tried at e963c36f). Merged one after another, only #251 conflicts, in the text of `docs/CREDITS.md` and `docs/MVP-SPEC.md`: keep both sides. The other six together pass all five checks; they were not run in Studio together.
+5. **PRs:** #243, #247, #249, #261, #290, #305 and #324 to #338 are merged (#331 art-gate plateau fixes, #332 and #333 sky, #334 listening marks, #335 invite order, #336 and #337 seventh review, #338 eighth review). Still open: the [omivie] drafts #208, #220, #224, #225, #248, #251 and #307, which stay unmerged on purpose. Each of the seven merges cleanly into the branch alone (tried again at af18cac0). Merged one after another (tried at e963c36f), only #251 conflicts, in the text of `docs/CREDITS.md` and `docs/MVP-SPEC.md`: keep both sides. The other six together pass all five checks; they were not run in Studio together.
 
     **Issues:** merging #306 closes #197, #198, #199, #218, #219 and #238. #195 stays open until #208 removes the old Blink scripts, #196 until #220 replaces the footsteps.
 
@@ -325,3 +325,4 @@ Also tell omivie: PRs of this pass changed their files (settings #226 and #210, 
 - `tools/world` shows about 50 luau-lsp messages; the checks cover `src/` only.
 - `docs/anims/soulsword.md` describes old sounds. `PixelArt.draw` has no caller after #251.
 - The local `meadow` branch (#185) is not merged; its unsaved files were not touched.
+- Open issues this work touches but does not close: #148 (phone budget: the triangle target is still missed, see the numbers above), #177 (sound replacement, part 1) and #185 (capital and meadow, phase 1). The owner decides what is left of each.
