@@ -1293,7 +1293,7 @@ Cast at any water, hook the bite, win a short hold-and-release game, keep the fi
 
 ### Numbers and where they live
 
-- `Shared.FishData`: 29 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather, weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 750. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. The spec holds fishing between 500 and 1,500 gold an hour in every water and weather, at 286 catches an hour (a careful player without a break): below a mini-boss, since fishing has no world timer.
+- `Shared.FishData`: 32 species with rarity (the five Forge rarities plus Mythic), waters, day or night, weather (or the eclipse), weight range in grams and `value` (gold for one of average weight). The price is in line with the weight, at least 1 and at most 750. A rarity is rolled first (600, 250, 100, 40, 9, 1), then a species of that rarity that bites now. While it rains or storms, Rare and better are 10% likelier than usual; in fog or under falling stars, 15% (`WEATHER_BONUS`). Three species bite only in the eclipse (the server-wide one, a golem's or event boss's last phase, or an admin's; "World event"): Black Sun Bream (Rare, fresh water), Umbra Ribbonfish (Epic, sea) and Corona Angler (Legendary, deep). The spec holds fishing between 500 and 1,500 gold an hour in every water and weather, at 286 catches an hour (a careful player without a break): below a mini-boss, since fishing has no world timer.
 - `Shared.FishingConfig`: distances, timings, `waterAt(position, depth)` (Pond, River, Lake, Sea, and Deep from 60 studs of water) and `RECIPES`.
 - `Shared.FishingSim`: the reel game, 30 ticks a second, whole numbers only. The client plays it and the server replays it from the same seed.
 
@@ -1337,6 +1337,7 @@ All colours from `Theme`; nothing overlaps the hotbar or the touch buttons at ph
 - Landed card: name, rarity, weight, price, and "New" or "Best".
 - Fishmonger: the creel sorted by price, a Sell button on each row and one "Sell all" that says what it keeps. Cooking fire: each recipe, what it does, which fish it would use, and Cook.
 - The Bag lists the creel's count and total worth.
+- A landed fish is held up in the left hand for 2 s, seen by everyone: the server sets the character attribute `HeldFish` (species id), and each client draws five small parts in the rarity's colour and raises that arm (`Fishing/Held`).
 
 ## Environment by layer, and the sea by depth (#90, 2026-12-22, client only)
 
@@ -1602,6 +1603,7 @@ Break ore and trees with a tool, pick herbs that may be poison, and forge better
 | Glowcap | Rotcap | caves | domed cap, spores rise / sunken cap, spores fall |
 
 - Poison: about 35% of maximum health over 15 seconds (it takes 50%, and Roblox's own healing gives 15% back) and 20% slower. It stops at 1 health, so it never kills by itself. A Healing Draught ends it. Losing health to it counts as damage for travel, so waystones and Return wait until it is over. The slow and a drink's speed share the attribute `SpeedBuff`, so the later one wins.
+- The last blow on an ore rock breaks it into 4 to 6 chunks of its colour that drop, roll and fade within 1.5 s: client only, no collisions, at most 12 alive, none on the Performance quality tier (dust only). Trees are unchanged.
 - Hourly cap: gathered goods worth `MAX_GOLD_AN_HOUR` (1,500, the same as fishing) in a rolling hour, per player, for ore, wood and herbs together. Trees are endless, so the supply cannot be the limit. Over the cap a node still breaks but gives nothing, a herb stays standing, and the toast says when there is room again. The last find before the cap may go past it. Kept by UserId in server memory, like the forge's: another server starts at zero.
 
 ### Tags and attributes
