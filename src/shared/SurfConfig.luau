@@ -35,6 +35,7 @@ SurfConfig.SWORD = {
 	FALL_LINE_TURN = 0.5, -- radians per second the heading drifts downhill without input
 	STOP_SPEED = 4, -- below this for STOP_SECONDS the rider steps off
 	STOP_SECONDS = 1,
+	GRASS_LIFT = 1.2, -- studs higher over grass, so the long blades don't hide the sword
 	GROUND_REACH = 6, -- studs under the board within which the ground still holds it; farther is air
 	FOV_ADD = 14,
 	CRASH_SPEED = 40, -- studs per second into a wall: at or above this the rider crashes, below it the board stops

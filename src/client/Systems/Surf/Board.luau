@@ -61,6 +61,7 @@ type Entry = {
 }
 
 local Board = {}
+Board.GRASSY = GRASSY
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local entries: { [Player]: Entry } = {}
