@@ -704,15 +704,15 @@ function Ambience.start()
 			terrain:SetMaterialColor(Enum.Material.Grass, color)
 			-- Quality may hold these two slots on LeafyGrass (no blades): each keeps the material it has now.
 			-- Grass's colour reaches neither the default slot then, nor the arrival view's lime slot at all.
-			local slot = VisualDirection.DEFAULT_GRASS_SLOT
-			terrain:SetMaterialSlot(slot, terrain:GetMaterialSlot(slot), "", color)
-			local lime = VisualDirection.ARRIVAL_GRASS_SLOT
-			terrain:SetMaterialSlot(
-				lime,
-				terrain:GetMaterialSlot(lime),
-				"",
-				VisualDirection.ARRIVAL_GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
-			)
+			local lime = VisualDirection.ARRIVAL_GRASS:Lerp(VisualDirection.ECLIPSE_GRASS, paint)
+			for slot, tint in
+				{ [VisualDirection.DEFAULT_GRASS_SLOT] = color, [VisualDirection.ARRIVAL_GRASS_SLOT] = lime }
+			do
+				local material = terrain:GetMaterialSlot(slot)
+				if material then -- a map built before the slot has none, and writing nil throws
+					terrain:SetMaterialSlot(slot, material, "", tint)
+				end
+			end
 		end
 		if eclipsed then
 			look = Moods.eclipse(look, eclipseWeight)
