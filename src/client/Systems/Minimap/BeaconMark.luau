@@ -1,7 +1,8 @@
 --!strict
 -- The tracked spot's marker over the world: icon, distance in metres and the pin's note. Off screen it waits on an
--- oval round the middle of the view (clear of the HUD in the corners) with an arrow the way to turn. It is a low HUD
--- screen, so it fades away with the rest while a map is held.
+-- oval round the middle of the view (clear of the HUD in the corners; on touch beside the character,
+-- CombatUIConfig.beaconSpot) with an arrow the way to turn. It is a low HUD screen, so it fades away with the rest while
+-- a map is held.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -14,7 +15,6 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 local ORDER = 1
 local ABOVE = 7 -- studs over the ground
 local HIDE_WITHIN = 10 -- studs along the ground: standing on it, the marker would only be in the way
-local OVAL = Vector2.new(0.22, 0.18) -- half axes as shares of the view: right of the minimap, above the health bar
 
 export type Look = { glyph: string, color: Color3, note: string }
 
@@ -102,17 +102,18 @@ function BeaconMark.show(at: Vector3, look: Look)
 			local side = camera.CFrame:PointToObjectSpace(target)
 			from = Vector2.new(side.X, math.max(-side.Y, 0) + math.abs(side.Z)) -- behind: low in the view, to its side
 		end
-		local reach = (from / (view * OVAL)).Magnitude
+		local reach = (from / (view * CombatUIConfig.BEACON.oval)).Magnitude
 		local way = if from.Magnitude > 0 then from.Unit else nil
-		if way and (point.Z < 0 or reach > 1) then
+		local off = point.Z < 0 or reach > 1
+		if way and off then
 			from /= reach
 		end
 		local held = from
 		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
 			local half = math.max(distance.AbsoluteSize.X, note.AbsoluteSize.X) / 2
-			held = from:Min(CombatUIConfig.beaconLimit(view, half, foot))
+			held = CombatUIConfig.beaconSpot(view, from, off, half, foot)
 		end
-		local outside = point.Z < 0 or reach > 1 or held ~= from
+		local outside = off or held ~= from
 		from = held
 		arrow.Visible = outside
 		if outside and way then

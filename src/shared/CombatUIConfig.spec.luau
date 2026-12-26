@@ -54,17 +54,63 @@ return function()
 	local docked, columns = CombatUIConfig.barFit(300, bar.slot)
 	assert(columns == 3, "a bar docked in 300 px takes a second row, not slots too small to touch")
 	assert(columns * docked + (columns - 1) * bar.gap <= 300, "the docked bar runs out of its room")
-	-- the beacon's words, at the limit of where its marker may stand, touch no skill, potion or Tools button
+	-- The beacon's ring, arrow and words, whichever way its spot is, touch no skill, potion or Tools button, nor the box
+	-- round the character, nor the quest card's strip.
+	local beacon = CombatUIConfig.BEACON
 	for _, view in { Vector2.new(667, 375), Vector2.new(749, 388), Vector2.new(844, 390), Vector2.new(932, 430) } do
-		for _, words in { Vector2.new(27, 40), Vector2.new(60, 57) } do -- "1234 m", and a pin's note under it
-			local ends = view / 2 + CombatUIConfig.beaconLimit(view, words.X, words.Y) + words
-			for i = 1, 4 do
-				local left = view.X - CombatUIConfig.arc(i, false).right - size / 2
-				assert(ends.X <= left, `the beacon's words run into skill {i} at {view}`)
-			end
-			assert(ends.Y <= view.Y - bar.touchBottom - size, `the beacon's words run into the potions at {view}`)
+		local middle = view / 2
+		local taken: { [string]: { Vector2 } } = { -- the low and the high corner of each
+			["the character"] = { middle - beacon.clear, middle + beacon.clear },
+			["the quest card"] = { Vector2.zero, Vector2.new(view.X, beacon.card) },
+			["Tools and the potions"] = {
+				Vector2.new(middle.X - 1.5 * size - bar.gap, view.Y - bar.touchBottom - size),
+				Vector2.new(middle.X + 1.5 * size + bar.gap, view.Y - bar.touchBottom),
+			},
+		}
+		for i = 1, 4 do
+			local at = CombatUIConfig.arc(i, false)
+			local centre = Vector2.new(view.X - at.right, view.Y - at.bottom)
+			taken[`skill {i}`] = { centre - Vector2.one * size / 2, centre + Vector2.one * size / 2 }
 		end
+		-- "1234 m", then with a short and with the longest note under it
+		for _, words in { Vector2.new(27, 40), Vector2.new(60, 57), Vector2.new(90, 57) } do
+			local function clear(from: Vector2, off: boolean, what: string)
+				local at = middle + CombatUIConfig.beaconSpot(view, from, off, words.X, words.Y)
+				local arrow = at + from.Unit * 30 -- as BeaconMark draws it, 18 px
+				local pieces = {
+					{ at - Vector2.one * beacon.ring, at + Vector2.one * beacon.ring },
+					{ arrow - Vector2.one * 9, arrow + Vector2.one * 9 },
+					{ at + Vector2.new(-words.X, beacon.ring), at + words },
+				}
+				for name, box in taken do
+					for i, piece in pieces do
+						local over = piece[1]:Max(box[1])
+						local to = piece[2]:Min(box[2])
+						assert(over.X >= to.X or over.Y >= to.Y, `beacon piece {i} is on {name}, {what}, at {view}`)
+					end
+				end
+				assert(at.X - words.X >= 0, `the beacon's words leave the screen, {what}, at {view}`)
+			end
+			for degrees = 0, 355, 5 do
+				local way = Vector2.new(math.cos(math.rad(degrees)), math.sin(math.rad(degrees)))
+				clear(view * beacon.oval * way, true, `spot out of sight, {degrees} degrees`)
+			end
+			clear(Vector2.new(0, 60), false, "spot low in sight, behind the potions")
+		end
+		local ahead = CombatUIConfig.beaconSpot(view, Vector2.new(-3, -60), true, 27, 40)
+		assert(
+			ahead == CombatUIConfig.beaconSpot(view, Vector2.new(3, -60), true, 27, 40),
+			"it jumps sides on a straight run"
+		)
+		local inSight = Vector2.new(10, -40)
+		assert(
+			CombatUIConfig.beaconSpot(view, inSight, false, 27, 40) == inSight,
+			"a spot in sight has its marker on it"
+		)
 	end
+	local tablet = Vector2.new(1024, 768)
+	local low = tablet * beacon.oval * Vector2.yAxis
+	assert(CombatUIConfig.beaconSpot(tablet, low, true, 27, 40) == low, "a tablet has room under the character")
 	-- the arc's top stays under the 58 px top bar on the lowest phone
 	assert(CombatUIConfig.arc(4, false).bottom + size / 2 <= 375 - 58, "the arc runs into the top bar")
 	local full = CombatUIConfig.bottomRow(1280)

@@ -102,11 +102,35 @@ function CombatUIConfig.lineTop(touch: boolean): number
 	return CombatUIConfig.stackTop(touch) + (if touch then bar.touchSlot else bar.tool) + bar.gap
 end
 
--- How far right of and under the middle of a touch screen the tracked spot's marker may stand (client BeaconMark): its
--- words, `half` px to each side of it and `foot` px under it, keep off the skill arc and the potions.
-function CombatUIConfig.beaconLimit(view: Vector2, half: number, foot: number): Vector2
-	local reach = CombatUIConfig.touchReach(math.min(view.X, view.Y) > 500)
-	return Vector2.new(view.X / 2 - reach - half, view.Y / 2 - CombatUIConfig.stackTop(true) - foot)
+-- The tracked spot's marker (client BeaconMark). Off screen it waits on an oval round the middle of the view, `oval`
+-- shares of it wide and high. `ring` and `arrow` are how many px they reach from its centre. On touch it keeps out of a
+-- box round the character, `clear` px each way from the middle, and under the quest card, which ends `card` px down.
+CombatUIConfig.BEACON =
+	{ oval = Vector2.new(0.22, 0.18), ring = 20, arrow = 39, clear = Vector2.new(60, 80), card = 132 }
+
+-- Where that marker stands on a touch screen, from the middle of it. Its words are `half` px to each side of it and end
+-- `foot` px under it. It stands on its spot, `from`, unless that is out of sight (`off`: `from` is on the oval) or the
+-- words would touch the skills or the potions: then beside the character, over the height of the potions.
+function CombatUIConfig.beaconSpot(view: Vector2, from: Vector2, off: boolean, half: number, foot: number): Vector2
+	local mark, bar = CombatUIConfig.BEACON, CombatUIConfig.HOTBAR
+	local skills = view.X / 2 - CombatUIConfig.touchReach(math.min(view.X, view.Y) > 500)
+	local potions = view.Y / 2 - CombatUIConfig.stackTop(true)
+	local words, wide = math.max(mark.ring, half), math.max(mark.arrow, half)
+	if not off and from.X + words <= skills and from.Y + foot <= potions then
+		return from
+	end
+	local y = math.min(math.max(from.Y, mark.card + mark.arrow - view.Y / 2), potions - foot)
+	if y - mark.arrow >= mark.clear.Y or y + foot <= -mark.clear.Y then -- a tablet: over or under the box
+		return Vector2.new(math.min(from.X, skills - wide), y)
+	end
+	-- Right of the character only for a spot well to the right, and where the words fit before the skills. One straight
+	-- ahead or behind stays left, so the marker does not jump from side to side while the player runs at it.
+	local near, far = mark.clear.X + words, skills - wide
+	if from.X > mark.clear.X and near <= far then
+		return Vector2.new(math.clamp(from.X, near, far), y)
+	end
+	local row = 1.5 * CombatUIConfig.SIZES.touch + bar.gap -- half of Tools and the two potions
+	return Vector2.new(math.min(from.X, -row - bar.gap - wide), y)
 end
 
 -- The width of a centred parchment line with a mouse or gamepad, at most `most`: clear of the skill cluster (`reach` px
