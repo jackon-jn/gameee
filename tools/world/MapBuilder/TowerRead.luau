@@ -1,8 +1,9 @@
 --!strict
 -- Makes the Book Tower read from afar: paints the kit meshes of Map.SpawnHub.LandmarkGreybox.TowerGreybox in smooth
 -- tones that pale upward (no triangles added), and adds a dark plinth with fins under the buttresses, pale band rings,
--- windows that light at night, a collar of cloud and four stair lamps. Also gives its flat far copy
--- (client Ambience/Skyline.luau) the same base, bands, roof and cloud. Run it after landmark_dress and HubBookTower.
+-- windows that light at night, a collar of cloud and four stair lamps. Also gives its flat far copy (client
+-- Ambience/Skyline.luau) the same bands and collar, and the shaft that goes on above it into the cloud crown, so the
+-- tower keeps its shape when the engine swaps one for the other. Run it after landmark_dress and HubBookTower.
 -- Heights are world studs, as the kit meshes stand; a bearing is degrees round the tower from its front (+Z) to +X,
 -- so the arrival hill lies at about -75.
 local CapitalParts = require(script.Parent.CapitalParts)
@@ -87,15 +88,19 @@ local CLOUD_SCALE = V3(1.3, 2.1, 1.3)
 local CLOUD_Y = 1690
 local CLOUD_TONE = C(236, 236, 244)
 
--- The far copy's own parts: invisible, drawn only by Skyline.luau. The tones are stronger than the real ones, as the
--- copy is mixed with the sky's haze, and its bands are the dark lines under the rings: pale ones vanish in the haze.
--- `SkylineOwn` is the layer a part is drawn on.
-local FAR_BANDS = { { y = 690, r = 109 }, { y = 936, r = 103 }, { y = 1238, r = 97 } }
+-- The far copy's own parts: invisible, drawn only by Skyline.luau. Its hidden greybox ends with the drum at 1750, but
+-- the real shaft goes on (tower_rise's six copies, 186 wide) until the cloud crown swallows it, whose own copy starts
+-- at 4336. Several pieces, because each is drawn as wide as it looks at its middle, and the shaft narrows upward.
+local FAR_SHAFT = { foot = 1740, top = 4380, r = 93, pieces = 6 }
+-- The collar as it stands: 548 across, 1635 to 1764 high. Bearing, distance from the axis, height, width, thickness.
 local FAR_CLOUD: { { number } } = {
-	{ -95, 118, 1690, 190, 100 },
-	{ -20, 120, 1740, 200, 110 },
-	{ 70, 124, 1684, 190, 96 },
-	{ 180, 60, 1700, 230, 120 },
+	{ -90, 164, 1699, 220, 126 },
+	{ -30, 162, 1689, 214, 106 },
+	{ 30, 164, 1702, 220, 118 },
+	{ 90, 164, 1692, 220, 112 },
+	{ 150, 162, 1700, 222, 124 },
+	{ 210, 163, 1690, 216, 108 },
+	{ 0, 0, 1695, 260, 100 }, -- the middle, which would show as a hole from below
 }
 
 return function(Kit: any): string
@@ -104,7 +109,7 @@ return function(Kit: any): string
 	local P = require(script.Parent.HubParts)
 	local hub = Kit.area("SpawnHub", "jackon-jn")
 	local tower: Instance = hub.LandmarkGreybox.TowerGreybox
-	local impostor = tower:FindFirstChild("Impostor") :: Instance
+	local impostor: any = tower:FindFirstChild("Impostor")
 	for _, home in { tower, impostor } do
 		local old = home:FindFirstChild("TowerRead")
 		if old then
@@ -160,9 +165,9 @@ return function(Kit: any): string
 		CapitalParts.paint(Kit, Kit.wedge(model, "FinCorbel", V3(22, 26, 9), cf, PLINTH.look, false), PLINTH)
 	end
 
-	-- the lobby wall's 192 gold trim boxes now lie hidden behind the plinth
+	-- the lobby wall's 192 gold trim boxes now lie hidden behind the plinth; the collar replaces the old cloud discs
 	for _, part in hub.BookTowerEntrance:GetChildren() do
-		if part.Name == "WallBandLow" or part.Name == "WallBandHigh" then
+		if part.Name == "WallBandLow" or part.Name == "WallBandHigh" or part.Name == "CloudBank" then
 			part:Destroy()
 		end
 	end
@@ -207,7 +212,7 @@ return function(Kit: any): string
 
 	-- 6. the far copy
 	local far = Kit.folder(impostor, "TowerRead")
-	local function own(part: BasePart, layer: number, colour: Color3)
+	local function own(part: BasePart, layer: number, colour: Color3) -- `layer`: a higher one is drawn over a lower
 		part.Material = Enum.Material.SmoothPlastic
 		part.MaterialVariant = ""
 		part.Color = colour
@@ -216,22 +221,20 @@ return function(Kit: any): string
 		part:SetAttribute("Transparency", 0)
 		part:SetAttribute("SkylineOwn", layer)
 	end
-	for _, band in FAR_BANDS do
-		local at = V3(axis.X, band.y, axis.Z)
-		own(Kit.column(far, "FarBand", at, 26, band.r * 2, "CreamPlaster", false), 4, C(96, 92, 104))
+	local stone = MIDDLE.tone -- a shade under the real HIGH, which the dark lancets dull from afar
+	impostor.UpperDrum.Color = stone -- Skyline paints the whole outline in this part's tone
+	for _, name in { "MidRing", "GalleryDeck", "GalleryRoof" } do -- greybox discs that stand out from the shaft
+		own(impostor:FindFirstChild(name, true) :: BasePart, 4, BAND.tone)
 	end
-	-- as wide at its eaves as the drum, so the real tower, which goes on up here, hides it where the engine draws it
-	local roof = Kit.box(
-		far,
-		"FarRoof",
-		V3(axis.X - 60, 1750, axis.Z - 60),
-		V3(axis.X + 60, 2110, axis.Z + 60),
-		"SlateRoof",
-		false
-	)
-	own(roof, 4, C(62, 76, 112))
-	roof:SetAttribute("Peak", 1)
-	roof:SetAttribute("PeakSpread", 0.23)
+	for _, band in BANDS do
+		local at = V3(axis.X, band.y - 5, axis.Z)
+		own(Kit.column(far, "FarBand", at, 10, band.r * 2, BAND.look, false), 4, BAND.tone)
+	end
+	local piece = (FAR_SHAFT.top - FAR_SHAFT.foot) / FAR_SHAFT.pieces
+	for i = 0, FAR_SHAFT.pieces - 1 do
+		local at = V3(axis.X, FAR_SHAFT.foot + i * piece, axis.Z)
+		own(Kit.column(far, "FarShaft", at, piece, FAR_SHAFT.r * 2, HIGH.look, false), 4, stone)
+	end
 	for _, plan in FAR_CLOUD do
 		local puff: Part = Kit.part(
 			far,

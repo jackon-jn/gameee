@@ -12,8 +12,8 @@
 -- shows a copy only while its model is in view, and its hill only while the hill's outline is. The landmark that
 -- carries a floating one (the Book Tower, under its cloud) is one tapered outline with a darker foot, tinted with the
 -- sky's haze, instead of a Frame per part; only its Neon accents and the parts with a SkylineOwn attribute (its bands,
--- roof and cloud collar; the number is their ZIndex) keep their own. A tree (its Impostor holds LobeClump parts) gets the
--- same treatment for its wood: trunk and roots are one outline tapering in four steps with a wedge at each side of
+-- upper shaft and cloud collar; the number is their ZIndex) keep their own. A tree (its Impostor holds LobeClump
+-- parts) gets the same treatment for its wood: trunk and roots are one outline tapering in four steps with a wedge at each side of
 -- the foot, each limb a thin bar from it, and each leaf lobe three overlapping ellipses in two golds (light above,
 -- darker below). The engine hazes all of it, so a tree's copy is brighter and less tinted than a tower's. With the sun
 -- low a tree's real Neon leaf meshes are toned towards the haze too, or they glow brighter than the sky; high in the
@@ -79,7 +79,9 @@ type Piece = {
 	spread: number, -- a peak's flank run per unit down
 	own: boolean, -- a tapered copy's part with a SkylineOwn attribute: no part of the outline's shape or bounds
 	band: boolean, -- a tapered copy's flat upright disc: a bar as thick as its rim
-	round: boolean, -- a ball or sphere mesh: framed by its ellipse's box, drawn with fully rounded corners (a stadium)
+	-- a ball or sphere mesh: framed by its ellipse's box, drawn with fully rounded corners (a stadium); or a tapered
+	-- copy's upright drum, whose box of corners would be up to 1.4x too wide, seen from a diagonal
+	round: boolean,
 }
 
 -- A trapezoid: a middle rectangle with a flank on each side.
@@ -526,6 +528,8 @@ local function add(model: Instance)
 					frame.BackgroundTransparency = transparency
 				end
 			end
+			local drum = tapered and part:IsA("Part") and part.Shape == Enum.PartType.Cylinder
+			local band = drum and part.Size.X < part.Size.Y / 4
 			local spread = part:GetAttribute("PeakSpread")
 			table.insert(pieces, {
 				part = part,
@@ -533,11 +537,8 @@ local function add(model: Instance)
 				layer = layer :: number,
 				spread = if type(spread) == "number" then spread else PEAK_SPREAD,
 				own = ownLayer ~= nil,
-				band = tapered
-					and part:IsA("Part")
-					and part.Shape == Enum.PartType.Cylinder
-					and part.Size.X < part.Size.Y / 4,
-				round = round,
+				band = band,
+				round = round or drum and not band,
 			})
 		end
 	end

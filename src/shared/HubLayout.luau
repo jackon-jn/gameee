@@ -96,8 +96,6 @@ H.BOOK_TOWER = {
 	c = V2(0, -260),
 	baseR = 90,
 	topY = 1240,
-	cloudY = { 420, 560 }, -- CloudBank layers hide everything above 420
-	cloudR = { 140, 320 },
 	stairs = { x0 = -24, x1 = 24, z0 = -138, z1 = -172, topY = 16 }, -- 48 wide, Y 0 at z0 up to 16 at z1
 	portal = { at = V2(0, -173), w = 32, h = 45, sillY = 16 }, -- gold arch portal into the lobby
 	lobby = { floorY = 16, r = 78, height = 60 },
