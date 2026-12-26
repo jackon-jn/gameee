@@ -38,6 +38,42 @@ function Sounds.duck(seconds: number)
 	duckEnd = math.max(duckEnd, os.clock() + seconds)
 end
 
+-- Every 2D sound but the interface's ends in one equalizer, muffled under water like the 3D chain (Soundscape/Space).
+local flat: AudioEqualizer? = nil
+
+local function flatFilter(): AudioEqualizer
+	if flat then
+		return flat
+	end
+	local eq = Instance.new("AudioEqualizer")
+	eq.Name = "Underwater2D"
+	eq.MidRange = NumberRange.new(400, 4000)
+	eq.Bypass = true
+	local output = Instance.new("AudioDeviceOutput")
+	output.Parent = eq
+	local wire = Instance.new("Wire")
+	wire.SourceInstance, wire.TargetInstance = eq, output
+	wire.Parent = eq
+	eq.Parent = SoundService
+	flat = eq
+	return eq
+end
+
+-- Sends a 2D player to the speakers through that filter. The wire goes with the player.
+function Sounds.wire(player: AudioPlayer)
+	local wire = Instance.new("Wire")
+	wire.SourceInstance, wire.TargetInstance = player, flatFilter()
+	wire.Parent = player
+end
+
+-- `share` 0 dry to 1 under water.
+function Sounds.muffle(share: number)
+	local eq = flatFilter()
+	local under = AudioMix.SPACES.Water
+	eq.LowGain, eq.MidGain, eq.HighGain = under.low * share, under.mid * share, under.high * share
+	eq.Bypass = share < 0.01
+end
+
 -- Multiplier for looping ambience and beds: Master times the current duck. Callers also apply their own bus gain.
 function Sounds.ambienceGain(): number
 	stepDuck()
@@ -127,6 +163,7 @@ function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, r
 	player.Parent = holder
 
 	local target: Instance
+	local shared = false -- the filter outlives this sound
 	if emitterParent ~= nil then
 		local emitter = Instance.new("AudioEmitter")
 		if range then
@@ -134,10 +171,13 @@ function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, r
 		end
 		emitter.Parent = emitterParent
 		target = emitter
-	else
+	elseif busName == "Ui" then
 		local output = Instance.new("AudioDeviceOutput")
 		output.Parent = holder
 		target = output
+	else
+		target = flatFilter()
+		shared = true
 	end
 	local wire = Instance.new("Wire")
 	wire.SourceInstance = player
@@ -158,7 +198,9 @@ function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, r
 	player.Ended:Once(cleanup)
 	Debris:AddItem(player, FALLBACK_SECONDS)
 	Debris:AddItem(wire, FALLBACK_SECONDS)
-	Debris:AddItem(target, FALLBACK_SECONDS)
+	if not shared then
+		Debris:AddItem(target, FALLBACK_SECONDS)
+	end
 	if ownsHolder then
 		Debris:AddItem(holder, FALLBACK_SECONDS)
 	end
