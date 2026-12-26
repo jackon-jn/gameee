@@ -31,6 +31,7 @@ return function()
 			assert(inRange(n.weight, 0.1, 1) and inRange(n.saturation, -0.5, 0.5), id .. " night weight/saturation")
 			assert(inRange(n.haze, 0, 10) and inRange(n.density, 0, 1), id .. " night haze/density")
 			assert(inRange(n.brightnessMul, 0.5, 2), id .. " night brightnessMul")
+			assert(inRange(n.exposureAdd, 0, 1), id .. " night exposureAdd never darkens")
 			assert(inRange(n.cover, 0, 1) and inRange(n.cloudDensity, 0, 1), id .. " night clouds")
 			assert(n.ambient.B > n.ambient.R and n.outdoor.B > n.outdoor.R, id .. " night shade is cool")
 		end

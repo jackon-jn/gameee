@@ -40,6 +40,7 @@ export type NightMood = {
 	cover: number,
 	cloudDensity: number,
 	cloudColor: Color3,
+	exposureAdd: number, -- the day's offset does not carry into the night, so the night names its own
 }
 export type Fx = { texture: string, color: Color3, rate: number, speed: number, size: number, drift: number }
 export type Bed = { sound: string, volume: number, dayOnly: boolean } -- sound is a key of client Sounds.IDS
@@ -159,6 +160,7 @@ Kingdoms.BY_ID = {
 				cover = 0.2,
 				cloudDensity = 0.35,
 				cloudColor = c(52, 50, 90),
+				exposureAdd = 0.17,
 			},
 		},
 		fx = { texture = SPARK, color = c(160, 150, 240), rate = 14, speed = 0.7, size = 0.3, drift = 0.3 },
