@@ -1878,6 +1878,15 @@ Owner: jackon-jn; the lines in combat that read it: omivie. Four branches (parry
 - `Systems/SkillTree`: `SkillTree.has(player, id)` is all that combat needs. Player attributes for the screen: `SkillNodes` (taken ids, comma separated; nil until the save is loaded), `SkillResetFree`, `InFight` (true for 8 s after any blow given or taken).
 - A reset gives every point back. The first is free, each one after it costs 100 gold, taken with `Inventory.spendGold` in the same step that empties the tree, with no wait in between.
 
+### Combat
+
+`Systems/SkillTree/Effects` applies every rune on the server with the numbers of `POWER`. Combat only offers the places to listen:
+
+- `Harm.onParry(fn)`: after every parry, with the damage it stopped. `Harm.parryWindow(target)`: extra seconds of parry window (Patient Hand). `Status.onReaction(target, by, older)`: after two ailments met.
+- **Dodge.** A dash is the client's own move, so the server knows one by its speed along the ground (90% of `DASH_SPEED`; the fastest boosted sprint stays under it). Riding, surfing, a stun and a push do not count. A weapon or ability blow up to 0.1 s after the last fast frame (0.25 s with Long Step) is dodged, once in 3 s; the other dodge runes act on such a blow.
+- **Mirror** throws the blow back as a tick, so it cannot be parried back and Slow Poison does not raise it over its cap.
+- Player attribute `StaminaGiven`: a total the server counts up. Stamina lives on the client, so `Movement` adds what is new of it, up to `STAMINA_MAX`.
+
 ### Client
 
 - `Systems/SkillTree` draws the **Runes** ribbon of the Memory Book: a night sky with a constellation per branch. A small dot = no line leads there yet, a dark disc with a light rim = can be reached, a gold star with rays = taken. Pressing a rune shows its text and why it cannot be taken; **Take** takes it; **Reset** asks "Sure?" and needs a second press within 3 s. A new point shows a toast.
