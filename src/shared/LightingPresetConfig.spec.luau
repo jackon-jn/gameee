@@ -72,6 +72,17 @@ return function()
 	local wet = LightingPresetConfig.WET_NIGHT_FLOOR
 	assert(wet.B > wet.R and wet.G >= blue.G, "a wet night is blue-grey and no darker than a clear one")
 	assert(LightingPresetConfig.WET_NIGHT_EXPOSURE >= LightingPresetConfig.DUSK_EXPOSURE, "a wet night stays readable")
+	local floorFor = LightingPresetConfig.nightFloor
+	local openColour, openExposure = floorFor(18.5, 1, 0)
+	assert(openColour == wet and openExposure == LightingPresetConfig.WET_NIGHT_EXPOSURE, "rain lifts the open land")
+	openColour, openExposure = floorFor(19.5, 0, 0)
+	assert(openColour == LightingPresetConfig.DUSK_FLOOR, "dusk lifts the open land")
+	assert(openExposure == LightingPresetConfig.DUSK_EXPOSURE, "dusk exposure in the open")
+	for _, case in { { 18.5, 1 }, { 19.5, 0 }, { 0, 1 } } do
+		local colour, exposure = floorFor(case[1], case[2], 1)
+		assert(colour == blue, "a lantern town keeps its own dusk and rain")
+		assert(exposure == LightingPresetConfig.NIGHT_EXPOSURE, "and its own exposure")
+	end
 	local zones = {}
 	for _, zone in WorldLayout.ZONES do
 		zones[zone.id] = true

@@ -58,7 +58,7 @@ local HIDE_SECONDS = 1.2 -- fade to black and back, around the jump from the gol
 local ZONE_BLEND_SECONDS = 4 -- a region's mood
 local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
 -- the tome menu's character stage: always the same clear moonlit night, whatever the world's hour and weather
-local STAGE = { clock = 18.8, ambient = Color3.fromRGB(46, 54, 74), density = 0.42, haze = 2 }
+local STAGE = { clock = 18.8, ambient = Color3.fromRGB(46, 54, 74), density = 0.42, haze = 2, exposure = 0.3 }
 local SPARKLE_TEXTURE = "rbxasset://textures/particles/sparkles_main.dds"
 local UPDATE_SECONDS = 0.1 -- lighting writes at 10 Hz; a 20-minute day moves too slowly to see the steps
 local DUSK, DAWN = 18.5, 6
@@ -743,12 +743,8 @@ function Ambience.start()
 
 		-- the eclipse has its own red floor below
 		local nightFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * (1 - eclipseWeight)
-		local dusk = LightingPresetConfig.duskFloorShare(clockTime)
-		local nightFloor = LightingPresetConfig.NIGHT_FLOOR:Lerp(LightingPresetConfig.DUSK_FLOOR, dusk)
-		local floor = FLOOR:Lerp(nightFloor:Lerp(LightingPresetConfig.WET_NIGHT_FLOOR, wet), nightFill)
-		local minExposure = LightingPresetConfig.NIGHT_EXPOSURE
-			+ (LightingPresetConfig.DUSK_EXPOSURE - LightingPresetConfig.NIGHT_EXPOSURE) * dusk
-		minExposure += (LightingPresetConfig.WET_NIGHT_EXPOSURE - minExposure) * wet
+		local nightColour, minExposure = LightingPresetConfig.nightFloor(clockTime, wet, townWeight * calm)
+		local floor = FLOOR:Lerp(nightColour, nightFill)
 		local eclipseFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * eclipseWeight
 		floor = floor:Lerp(LightingPresetConfig.ECLIPSE_NIGHT_FLOOR, eclipseFill)
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient, floor), skyFill)
@@ -767,7 +763,6 @@ function Ambience.start()
 		local air = atmosphere :: any -- luau-lsp's API dump has no StartDistance yet
 		air.StartDistance = VisualDirection.HAZE_START * math.clamp((0.4 - look.density) / 0.12, 0, 1)
 		atmosphere.Color = look.atmoColor
-		Skyline.update(camera.CFrame.Position, look.outdoor)
 		atmosphere.Decay = look.decay
 		atmosphere.Glare = look.glare
 		local eraTint = math.clamp(eraRate / 0.5, 0, 1) * WorldEraConfig.TINT_AT_MAX
@@ -803,9 +798,12 @@ function Ambience.start()
 			Lighting.Ambient = STAGE.ambient
 			Lighting.OutdoorAmbient = STAGE.ambient
 			Lighting.Brightness = look.brightness
+			Lighting.ExposureCompensation = STAGE.exposure
 			atmosphere.Density = STAGE.density
 			atmosphere.Haze = STAGE.haze
 		end
+		-- after the study and the stage, so the far copies are lit like the real models
+		Skyline.update(camera.CFrame.Position, Lighting.OutdoorAmbient)
 		Lighting.EnvironmentDiffuseScale = if indoors then 0.2 else VisualDirection.ENV_DIFFUSE * skyFill
 		local reach = if indoors then 0 else open
 		Weather.step(dt, camera, rain * reach, weights.Storm * reach, snow, particleScale)

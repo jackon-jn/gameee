@@ -163,6 +163,20 @@ function LightingPresetConfig.duskFloorShare(clock: number): number
 	return math.clamp(math.min((clock - 17.6) / 0.5, (20 - clock) / 0.5), 0, 1)
 end
 
+-- The floor under Ambient / OutdoorAmbient and the least exposure for a night or dusk in the open. `wet` is how much
+-- rain, storm or fog shows, `town` how much of the lantern town's own look is mixed in: its night, rain and dusk looks
+-- are tuned on their own, so the dusk and wet lifts fade out there and only the plain night floor stays under them.
+function LightingPresetConfig.nightFloor(clock: number, wet: number, town: number): (Color3, number)
+	local dusk = LightingPresetConfig.duskFloorShare(clock) * (1 - town)
+	local rain = wet * (1 - town)
+	local colour = LightingPresetConfig.NIGHT_FLOOR
+		:Lerp(LightingPresetConfig.DUSK_FLOOR, dusk)
+		:Lerp(LightingPresetConfig.WET_NIGHT_FLOOR, rain)
+	local exposure = LightingPresetConfig.NIGHT_EXPOSURE
+		+ (LightingPresetConfig.DUSK_EXPOSURE - LightingPresetConfig.NIGHT_EXPOSURE) * dusk
+	return colour, exposure + (LightingPresetConfig.WET_NIGHT_EXPOSURE - exposure) * rain
+end
+
 -- Zones (WorldLayout.ZONES ids) that get the capital's lantern-lit night instead of the horror night outside.
 LightingPresetConfig.LANTERN_TOWNS =
 	{ Hub = true, Millbrook = true, Riverbend = true, Pinehollow = true, Ashford = true }
