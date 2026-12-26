@@ -62,7 +62,7 @@ local function row(list: Instance, order: number, height: number): Frame
 	frame.BackgroundTransparency = 0.35
 	frame.BorderSizePixel = 0
 	Theme.corner(frame)
-	Theme.stroke(frame, Theme.GOLD, 1, 0.7)
+	Theme.stroke(frame, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	frame.Parent = list
 	return frame
 end

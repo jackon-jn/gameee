@@ -194,21 +194,6 @@ function Theme.paper(parent: Instance, name: string): Frame
 	return frame
 end
 
--- A second gold line, 4 px inside the frame's edge. It is a stroke and not a frame, so it is safe
--- on a panel that lays its children out. Call it after Theme.stroke, which restyles a frame's first stroke.
-function Theme.innerBorder(frame: GuiObject): UIStroke
-	local inner = Instance.new("UIStroke")
-	inner.Name = "InnerBorder"
-	inner.Color = Theme.GOLD
-	inner.Thickness = 1
-	inner.Transparency = 0.7
-	inner.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	inner.BorderOffset = UDim.new(0, -4)
-	inner.ZIndex = 2
-	inner.Parent = frame
-	return inner
-end
-
 -- A small gold diamond centred on a point of the parent's edge (scale). Not for a parent with a UIPadding or a list layout.
 function Theme.gem(parent: GuiObject, x: number, y: number, size: number)
 	local gem = Instance.new("Frame")
@@ -366,7 +351,7 @@ function Theme.brown(frame: GuiObject)
 	frame.BackgroundColor3 = Theme.BROWN
 	frame.BackgroundTransparency = Theme.BROWN_ALPHA
 	frame.BorderSizePixel = 0
-	Theme.stroke(frame, Theme.GOLD, 1, 0.25)
+	Theme.stroke(frame, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 end
 
 -- A glass strip with a gold bar down its left edge and no border, for the quest cards on the HUD.

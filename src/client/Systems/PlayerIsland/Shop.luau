@@ -63,7 +63,7 @@ local function numberBox(parent: Instance, placeholder: string, order: number, w
 	box.TextSize = 14
 	box.ClearTextOnFocus = false
 	Theme.corner(box)
-	Theme.stroke(box, Theme.GOLD, 1, 0.4)
+	Theme.stroke(box, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	box.Parent = parent
 	return box
 end
@@ -120,7 +120,12 @@ local function render(ownerId: number, rows: { any })
 		for id, pick in picks do
 			local on = id == picked
 			pick.TextColor3 = if on then Theme.GOLD else Theme.PARCHMENT
-			Theme.stroke(pick, Theme.GOLD, if on then 2 else 1, if on then 0 else 0.35)
+			Theme.stroke(
+				pick,
+				if on then Theme.GOLD else Theme.EDGE,
+				if on then 2 else 1,
+				if on then 0 else Theme.EDGE_ALPHA
+			)
 		end
 	end
 	for id, count in owned do

@@ -76,7 +76,7 @@ local function plate(model: Model, root: BasePart, name: string): (BillboardGui,
 	strip.BackgroundTransparency = Theme.INK_ALPHA
 	strip.Parent = gui
 	Theme.corner(strip)
-	Theme.stroke(strip, Theme.GOLD, 1, 0.4)
+	Theme.stroke(strip, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	local title = Theme.label(strip, name, { title = true, size = Theme.TEXT_SMALL })
 	title.Size = UDim2.new(1, -60, 0, 20)
 	title.Position = UDim2.fromOffset(8, 2)
