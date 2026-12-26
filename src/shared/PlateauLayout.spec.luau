@@ -79,7 +79,7 @@ return function()
 	end
 
 	-- no straight step at the two ends of its box: 4 studs apart the ground differs by no more than a slope
-	for _, edge in { 1950, 3500 } do
+	for _, edge in { 1870, 1950, 3500, 3580 } do
 		for z = -1700, 1700, 4 do
 			local west = (Plateau.apply(edge - 2, z, 41.5))
 			local east = (Plateau.apply(edge + 2, z, 41.5))

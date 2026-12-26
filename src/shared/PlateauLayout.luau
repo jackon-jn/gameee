@@ -91,7 +91,7 @@ P.LANDMARKS = {
 P.SEA_STACKS = {
 	{ at = V2(3640, 70), width = 40, over = 45 },
 	{ at = V2(3765, 240), width = 30, over = 12 },
-	{ at = V2(3525, 305), width = 34, over = -28 },
+	{ at = V2(3540, 262), width = 34, over = -22 },
 }
 
 local function smooth(a: number, b: number, x: number): number

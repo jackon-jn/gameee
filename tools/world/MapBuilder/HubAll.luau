@@ -17,7 +17,8 @@ local ORDER = {
 	"HubLamps",
 	"HubTerraces",
 	"HubKitDress",
-	"CapitalStreet", -- last: it clears its lots of what the others put there
+	"CapitalStreet", -- after the builders above: it clears its lots of what they put there
+	"HillPlants", -- last: recolours plants the others (and OpenWorld) planted
 }
 
 return function(Kit: any): string

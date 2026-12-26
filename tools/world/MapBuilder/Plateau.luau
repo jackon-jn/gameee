@@ -74,6 +74,14 @@ local WORN = { 1, 0.9, 1.05, 0.86, 0.96 } -- how far each course has weathered b
 return function(Kit: any): string
 	local P = Kit.shared("PlateauLayout")
 	local area = Kit.area("SandstonePlateau", "jackon-jn")
+	-- the meshes used below, checked before anything is cleared, moved or painted
+	local kit =
+		assert(game:GetService("ServerStorage"):FindFirstChild("GameeeKit"), "Plateau: no ServerStorage.GameeeKit")
+	for _, name in { "GrassTuft_B", "Boulder_B" } do
+		assert(kit:FindFirstChild(name), `Plateau: no kit model {name}`)
+	end
+	local rockModel = assert(kit:FindFirstChild("Boulder_C"), "Plateau: no kit model Boulder_C")
+	local boulder = assert(rockModel:FindFirstChildWhichIsA("MeshPart", true), "Plateau: Boulder_C has no mesh")
 	area:ClearAllChildren()
 
 	local params = RaycastParams.new()
@@ -282,12 +290,6 @@ return function(Kit: any): string
 	if tease then
 		retire("cyber tease and spire", tease)
 	end
-	local gone = {}
-	for key, n in tally do
-		table.insert(gone, `{key} x{n}`)
-	end
-	table.sort(gone)
-
 	-- the road from Ashford to the river bed, painted over the grass
 	local from, to = P.ROAD_FROM, Vector2.new(P.WADI[1].X, P.WADI[1].Z)
 	for s = 0, (to - from).Magnitude, 6 do
@@ -559,7 +561,6 @@ return function(Kit: any): string
 	end
 
 	-- the bank's edge: dry tufts and small stones in uneven clumps over the line where green meets sand
-	local kit = assert(ServerStorage:FindFirstChild("FoliageKit"), "Plateau: no ServerStorage.FoliageKit")
 	local rng = Random.new(29)
 	local function scatter(name: string, angle: number, tall: number, color: Color3)
 		local dir = Vector2.new(math.cos(angle), math.sin(angle))
@@ -569,7 +570,7 @@ return function(Kit: any): string
 		end
 		d += rng:NextNumber(-2, 3)
 		local x, z = o.X + dir.X * d, o.Y + dir.Y * d
-		local model = assert(kit:FindFirstChild(name), `Plateau: no kit model {name}`):Clone() :: Model
+		local model = (kit:FindFirstChild(name) :: Model):Clone()
 		model:ScaleTo(model:GetScale() * tall / model:GetExtentsSize().Y)
 		model:PivotTo(CFrame.new(x, ground(x, z) - 0.2, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0))
 		for _, p in model:GetDescendants() do
@@ -663,49 +664,51 @@ return function(Kit: any): string
 	local salt = at.SaltPan
 	stand("SaltPan", salt.X, salt.Y, Vector3.new(64, 3, 46), 0.5).Color = Color3.fromRGB(235, 232, 225)
 	local east = at.EastLookout
-	-- a pointed rock that tapers: four corner wedges meet at one peak, each at its own height and reach (Seascape's crag)
-	local function crag(name: string, root: CFrame, width: number, tall: number, color: Color3)
-		for side, shape in { { 1, 1 }, { 0.72, 1.25 }, { 0.86, 0.85 }, { 0.6, 1.1 } } do
-			local high, reach = tall * shape[1], width / 2 * shape[2]
-			local p = Instance.new("CornerWedgePart")
-			p.Name, p.Size, p.Anchored = name, Vector3.new(reach, high, reach), true
-			p.CFrame = root
-				* CFrame.Angles(0, (side - 1) * math.pi / 2, 0)
-				* CFrame.new(-reach / 2, high / 2, reach / 2)
-			p.Color, p.Material, p.Parent = color, Enum.Material.Sandstone, holder
-			count += 1
-		end
+	-- a sandstone rock: Boulder_C's mesh stretched to size, so a stack of them has no square face
+	local function crag(name: string, size: Vector3, cf: CFrame, color: Color3)
+		local p = boulder:Clone()
+		p.Name, p.Size, p.CFrame, p.Anchored = name, size, cf, true
+		p.Color, p.Material, p.Parent = color, Enum.Material.Sandstone, holder
+		count += 1
 	end
 	-- aside, so the view east over the sea stays open
 	local beside = Vector2.new(east.X + 6, east.Y + 22)
-	crag("LookoutStone", CFrame.new(beside.X, ground(beside.X, beside.Y) - 2, beside.Y), 10, 18, BANDS[3])
-	-- "stand here": a worn round paving with its kerb toward the sea
-	local top = ground(east.X, east.Y)
-	local disc = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, 0, math.pi / 2)
-	box("LookoutPaving", Vector3.new(1, 18, 18), disc, CARVED).Shape = Enum.PartType.Cylinder
+	local side = CFrame.new(beside.X, ground(beside.X, beside.Y), beside.Y)
+	crag("LookoutStone", Vector3.new(9, 15, 8), side * CFrame.new(0, 5, 0) * CFrame.Angles(0, 0.7, 0.08), BANDS[3])
+	crag("LookoutStone", Vector3.new(6, 9, 7), side * CFrame.new(3, 2, -3) * CFrame.Angles(0.1, 2.4, -0.1), BANDS[4])
+	-- "stand here": a low stone drum out of the sloping sand, level with the ground just behind it, kerb to the sea
+	local top = ground(east.X - 5, east.Y)
+	local disc = CFrame.new(east.X, top - 3, east.Y) * CFrame.Angles(0, 0, math.pi / 2)
+	local paving = box("LookoutPaving", Vector3.new(6, 18, 18), disc, CARVED)
+	paving.Shape, paving.Material = Enum.PartType.Cylinder, Enum.Material.Sandstone
 	for i = -2, 2 do
 		local turn = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, i * 0.34, 0)
-		box("LookoutLip", Vector3.new(2, 1.6, 3.3), turn * CFrame.new(9, 1, 0), BANDS[3])
+		local lip = box("LookoutLip", Vector3.new(2, 1.6, 3.3), turn * CFrame.new(8, 0.8, 0), BANDS[3])
+		lip.Material = Enum.Material.Sandstone
 	end
-	-- what the lookout looks at: sea stacks. A wide broken skirt, then two shafts of unlike height with slanted tops
+	-- what the lookout looks at: sea stacks. Each is rocks standing in one another, wide at the foot, with a broken
+	-- double top. A rock: {bottom, height as shares of the stack; width, dx, dz as shares of its width; band}
+	local ROCKS = {
+		{ 0, 0.3, 1.5, 0, 0, 4 },
+		{ 0.05, 0.45, 1, 0.1, -0.05, 3 },
+		{ 0.3, 0.4, 0.72, -0.05, 0.05, 2 },
+		{ 0.55, 0.35, 0.6, 0.08, 0, 3 },
+		{ 0.7, 0.3, 0.34, -0.14, 0.08, 5 },
+		{ 0.72, 0.2, 0.3, 0.2, -0.1, 2 },
+	}
 	for i, spot in P.SEA_STACKS do
 		slot("SeaStack", spot.at.X, spot.at.Y, i * 1.9)
-		local base = ground(spot.at.X, spot.at.Y) - 4
+		local base = ground(spot.at.X, spot.at.Y) - 6
 		local high, width = top + 5 + spot.over - base, spot.width
-		local seat = CFrame.new(spot.at.X, base, spot.at.Y) * CFrame.Angles(0, i * 1.9, 0)
-		crag("StackSkirt", seat, width * 1.6, high * 0.6, BANDS[3])
-		for j, shaft in { { 0, 0, 0.62, 1 }, { 0.26, -0.18, 0.44, 0.76 } } do
-			local wide = width * shaft[3]
-			local cap = wide * 0.9
-			local tall = high * shaft[4] - cap
-			local lean = CFrame.Angles(0.03 * j, j * 0.8, (j * 2 - 3) * 0.04)
-			local cf = seat * CFrame.new(width * shaft[1], 0, width * shaft[2]) * lean * CFrame.new(0, tall / 2, 0)
-			local color = BANDS[if j == 1 then 2 else 4]
-			stone("StackShaft", Vector3.new(wide, tall, wide), cf, color)
-			wedge("StackShaft", Vector3.new(wide, cap, wide), cf * CFrame.new(0, (tall + cap) / 2, 0), color)
-			-- a course line, at a different height on each shaft
-			local line = cf * CFrame.new(0, tall * (0.5 - j * 0.14), 0)
-			stone("CarvedLine", Vector3.new(wide + 0.8, 2, wide + 0.8), line, CARVED)
+		local turns = Random.new(40 + i)
+		for _, r in ROCKS do
+			local size = Vector3.new(r[3], 0, r[3] * turns:NextNumber(0.75, 0.95)) * width
+				+ Vector3.yAxis * high * r[2] * 1.15
+			local rockAt =
+				Vector3.new(spot.at.X + width * r[4], base + high * (r[1] + r[2] / 2), spot.at.Y + width * r[5])
+			local lean =
+				CFrame.Angles(turns:NextNumber(-0.08, 0.08), turns:NextNumber(0, 6.28), turns:NextNumber(-0.08, 0.08))
+			crag("SeaStack", size, CFrame.new(rockAt) * lean, BANDS[r[6]])
 		end
 		holder = area
 	end
@@ -718,7 +721,7 @@ return function(Kit: any): string
 				local cf, size = plant:GetBoundingBox()
 				local ahead, aside = cf.X - east.X, math.abs(cf.Z - east.Y)
 				if ahead > 0 and ahead < 160 and aside < 20 + ahead * 0.5 and cf.Y + size.Y / 2 > top - 24 then
-					plant:Destroy()
+					retire("crown in the lookout view", plant)
 				end
 			end
 		end
@@ -771,6 +774,12 @@ return function(Kit: any): string
 	Kit.tag(rim, "Readable", { Page = "PlateauCistern" })
 	local mark = stand("GateMark", g.X + 6, g.Y + 7, Vector3.new(3, 6, 2), 0.9)
 	Kit.tag(mark, "Readable", { Page = "PlateauGate" })
+
+	local gone = {}
+	for key, times in tally do
+		table.insert(gone, `{key} x{times}`)
+	end
+	table.sort(gone)
 
 	return `{count} parts; moved to ServerStorage.PlateauArchive: {table.concat(gone, ", ")}`
 end
