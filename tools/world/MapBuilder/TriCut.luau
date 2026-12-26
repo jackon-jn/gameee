@@ -41,6 +41,8 @@ local SIGHT_HALF = 30 -- and either side of the sight line from the hill to the 
 local WALK_HALF = 60 -- dressing this close to the walk from the gate to the square stays
 local SMALL, REPEATED = 12, 4 -- a prop this small (studs), standing this often in one folder, is dressing
 local DENSE = { "WestDistrict", "SpawnGrove", "CapitalStreet" }
+local COSMETIC = { WindSway = true, Slim = true, FarCull = true, FarCullPlants = true } -- tags that only dress a prop
+local NEAR_EYE = 40 -- studs outside a greybox piece's box where someone walking past looks from
 
 local function within(at: Vector2, low: Vector2, high: Vector2): boolean
 	return at.X > low.X and at.X < high.X and at.Y > low.Y and at.Y < high.Y
@@ -121,25 +123,25 @@ local function units(root: Instance, into: { Model }?): { Model }
 	return list
 end
 
--- Anything a player can use or a script looks for, lights, and creatures are never moved.
-local function inUse(model: Model): boolean
+-- Why a model must stay, or nil: it can be used, a script looks for it, it is a light or a creature. `cosmetic`
+-- lets the tags that only dress a prop pass.
+local function inUse(model: Model, cosmetic: boolean): string?
 	if model.Name:match("Creature") or model.Name:match("Stag") or model.Name:match("Ledger") then
-		return true
+		return "name"
 	end
 	local all = model:GetDescendants()
 	table.insert(all, model)
 	for _, d in all do
-		if
-			#CollectionService:GetTags(d) > 0
-			or d:IsA("ProximityPrompt")
-			or d:IsA("Humanoid")
-			or d:IsA("Light")
-			or d:IsA("ParticleEmitter")
-		then
-			return true
+		for _, tag in CollectionService:GetTags(d) do
+			if not (cosmetic and COSMETIC[tag]) then
+				return tag
+			end
+		end
+		if d:IsA("ProximityPrompt") or d:IsA("Humanoid") or d:IsA("Light") or d:IsA("ParticleEmitter") then
+			return d.ClassName
 		end
 	end
-	return false
+	return nil
 end
 
 -- Far trees, thinned behind a front row: per degree of the view from the hill the nearest one and the one that
@@ -183,20 +185,32 @@ local function farTrees(list: { Model }, hill: Vector2, may: (Model) -> boolean)
 	return out
 end
 
--- No ray from any of the eyes reaches its middle or a corner of its box. See-through parts do not hide it.
-local function unseen(model: Model, eyes: { Vector3 }): boolean
+-- No ray from any of the far eyes, nor from eight eyes on the ground round the piece, reaches its middle or a corner
+-- of its box. See-through parts and the pieces already chosen (`gone`) do not hide it.
+local function unseen(model: Model, far: { Vector3 }, ground: (number, number) -> Vector3, gone: { Model }): boolean
 	local cf, size = model:GetBoundingBox()
 	local points = { cf.Position }
+	local halfX, halfZ = 0, 0
 	for _, x in { -0.5, 0.5 } do
 		for _, y in { -0.5, 0.5 } do
 			for _, z in { -0.5, 0.5 } do
-				table.insert(points, cf:PointToWorldSpace(size * Vector3.new(x, y, z)))
+				local point = cf:PointToWorldSpace(size * Vector3.new(x, y, z))
+				table.insert(points, point)
+				halfX = math.max(halfX, math.abs(point.X - cf.X))
+				halfZ = math.max(halfZ, math.abs(point.Z - cf.Z))
 			end
 		end
 	end
+	local eyes = table.clone(far)
+	for i = 0, 7 do
+		local angle = i * math.pi / 4
+		-- out to the box's side or corner in that direction, then NEAR_EYE further
+		local x, z = math.round(math.cos(angle)), math.round(math.sin(angle))
+		table.insert(eyes, ground(cf.X + x * (halfX + NEAR_EYE), cf.Z + z * (halfZ + NEAR_EYE)))
+	end
 	for _, eye in eyes do
 		for _, point in points do
-			local skip: { Instance } = { model }
+			local skip: { Instance } = { model, table.unpack(gone) }
 			while true do
 				local params = RaycastParams.new()
 				params.FilterDescendantsInstances = skip
@@ -262,12 +276,22 @@ local function cut(Kit: any, map: Instance, dry: boolean): string
 		end
 		return nil
 	end
-	local function may(model: Model): boolean
+	local refused: { [string]: number } = {} -- "folder reason" -> models kept that would otherwise have gone
+	local function may(model: Model, folder: string, cosmetic: boolean): boolean
 		local at = flat(model:GetPivot().Position)
-		return (at - hill).Magnitude > KEEP_SPOT
-			and (at - square).Magnitude > KEEP_SPOT
-			and toSegment(at, hill, CLOCK_TOWER) > SIGHT_HALF
-			and not inUse(model)
+		if
+			(at - hill).Magnitude <= KEEP_SPOT
+			or (at - square).Magnitude <= KEEP_SPOT
+			or toSegment(at, hill, CLOCK_TOWER) <= SIGHT_HALF
+		then
+			return false
+		end
+		local why = inUse(model, cosmetic)
+		if why then
+			local key = `{folder} {why}`
+			refused[key] = (refused[key] or 0) + 1
+		end
+		return why == nil
 	end
 	local report: { string } = {}
 	local function take(label: string, models: { Model })
@@ -288,7 +312,12 @@ local function cut(Kit: any, map: Instance, dry: boolean): string
 	for _, name in { "FoliageClusters", "KitDress" } do
 		local folder = owned("OpenWorld", name)
 		if folder then
-			take(`{name} far trees`, farTrees(units(folder), hill, may))
+			take(
+				`{name} far trees`,
+				farTrees(units(folder), hill, function(model)
+					return may(model, name, true)
+				end)
+			)
 		end
 	end
 
@@ -305,7 +334,7 @@ local function cut(Kit: any, map: Instance, dry: boolean): string
 		local eyes = { HILL_EYE, eye(-420, 0), eye(-290, 0), Vector3.new(0, 52, 130) }
 		local hidden = {}
 		for _, model in units(greybox) do
-			if may(model) and unseen(model, eyes) then
+			if may(model, "LandmarkGreybox", false) and unseen(model, eyes, eye, hidden) then
 				table.insert(hidden, model)
 			end
 		end
@@ -330,7 +359,7 @@ local function cut(Kit: any, map: Instance, dry: boolean): string
 					and math.floor(at.X + at.Y) % 2 == 0
 					and toSegment(at, hill, Vector2.zero) > WALK_HALF
 					and toSegment(at, Vector2.zero, square) > WALK_HALF
-					and may(model)
+					and may(model, name, true)
 				then
 					table.insert(dressing, model)
 				end
@@ -342,6 +371,9 @@ local function cut(Kit: any, map: Instance, dry: boolean): string
 	local terraces = owned("SpawnHub", "Terraces")
 	if terraces then
 		table.insert(report, `Terraces {plainTerraces(terraces, archive, dry)} kit walls and fences`)
+	end
+	for key, count in refused do
+		table.insert(report, `kept {key} x{count}`)
 	end
 	return `TriCut cut{if dry then " (dry)" else ""}: {table.concat(report, "; ")}`
 end
@@ -434,7 +466,7 @@ return function(Kit: any, mode: string?, how: string?): string
 			local archive = Kit.folder(Kit.folder(game:GetService("ServerStorage"), "MapArchive"), "TriCut")
 			local hill: Vector2 = Kit.shared("HubLayout").HILL.at
 			local trees = farTrees(units(clusters), hill, function(model)
-				return not inUse(model)
+				return inUse(model, true) == nil
 			end)
 			for _, model in trees do
 				archiveModel(model, archive)
