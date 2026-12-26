@@ -1209,11 +1209,11 @@ local function buildCard(small: boolean)
 	end
 	local head = Instance.new("Frame")
 	head.BackgroundTransparency = 1
-	head.Size = UDim2.new(1, 0, 0, 44) -- as tall as its close seal
+	head.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT) -- as tall as its close seal
 	row(head, 1)
 	cardTitle = Theme.label(head, "", { size = 22, title = true, color = Theme.PARCHMENT })
-	cardTitle.Size = UDim2.new(1, -44, 1, 0)
-	local shut = Theme.sealButton(head)
+	cardTitle.Size = UDim2.new(1, -PhoneLayout.HIT, 1, 0)
+	local shut = Theme.sealButton(head, PhoneLayout.HIT)
 	shut.AnchorPoint = Vector2.new(1, 0.5)
 	shut.Position = UDim2.fromScale(1, 0.5)
 	shut.Activated:Connect(function()
@@ -1246,7 +1246,7 @@ local function buildCard(small: boolean)
 	local function choiceRow(key: string, order: number): (Frame, (value: number, face: Color3) -> TextButton)
 		local frame = Instance.new("Frame")
 		frame.BackgroundTransparency = 1
-		frame.Size = UDim2.new(1, 0, 0, 44)
+		frame.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT)
 		local flow = Instance.new("UIListLayout")
 		flow.FillDirection = Enum.FillDirection.Horizontal
 		flow.HorizontalFlex = Enum.UIFlexAlignment.SpaceBetween
@@ -1257,7 +1257,7 @@ local function buildCard(small: boolean)
 		return frame,
 			function(value: number, face: Color3): TextButton
 				local button = Instance.new("TextButton")
-				button.Size = UDim2.fromOffset(44, 44)
+				button.Size = UDim2.fromOffset(PhoneLayout.HIT, PhoneLayout.HIT)
 				button.Text = ""
 				button.BackgroundColor3 = face
 				button.LayoutOrder = value
@@ -1295,7 +1295,7 @@ local function buildCard(small: boolean)
 
 	noteBox = Instance.new("TextBox")
 	noteBox.Name = "Note"
-	noteBox.Size = UDim2.new(1, 0, 0, 44)
+	noteBox.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT)
 	noteBox.BackgroundColor3 = Theme.PAPER
 	noteBox.FontFace = Theme.BODY_FONT
 	noteBox.PlaceholderText = "Write a note"
@@ -1326,7 +1326,7 @@ local function buildCard(small: boolean)
 	end)
 
 	goButton = Theme.button(nil :: any, "Fast Travel", 16)
-	goButton.Size = UDim2.new(1, 0, 0, 44)
+	goButton.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT)
 	goButton.TextColor3 = Theme.INK
 	goButton.TextStrokeTransparency = 1 -- a dark outline smears dark text on gold
 	row(goButton, 8)
@@ -1338,7 +1338,7 @@ local function buildCard(small: boolean)
 	end)
 	local foot = Instance.new("Frame")
 	foot.BackgroundTransparency = 1
-	foot.Size = UDim2.new(1, 0, 0, 44)
+	foot.Size = UDim2.new(1, 0, 0, PhoneLayout.HIT)
 	row(foot, 9)
 	trackButton = Theme.button(foot, "Track", 16)
 	trackButton.Activated:Connect(function()
