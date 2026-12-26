@@ -105,7 +105,10 @@ Harm.onDealt(function(attacker, target, _, kind)
 	end
 	local humanoid = target:FindFirstChildOfClass("Humanoid")
 	local known = burningSince[target]
-	local burn = if known and now - known.last <= 1.2 then known else { from = now, last = now }
+	local burn: { from: number, last: number } = { from = now, last = now }
+	if known and now - known.last <= 1.2 then
+		burn = known
+	end
 	burningSince[target] = burn
 	burn.last = now
 	local dead = humanoid ~= nil and humanoid.Health <= 0
