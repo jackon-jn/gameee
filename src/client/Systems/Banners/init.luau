@@ -35,9 +35,7 @@ Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line t
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
-local queue: { () -> () } = {} -- toasts that wait for their turn (ToastRule), oldest first
-local releasing = false -- one loop empties the queue
-local narrated = false -- the narrator's first line has gone up and come down
+local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
 local chapterGroup: CanvasGroup? = nil
 local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
 local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the badge is built
@@ -118,11 +116,15 @@ local function dismiss(slot: Frame)
 end
 
 local toastCount = 0
+local releasing = false -- one loop empties the queue
+local narrated = false -- the narrator's first line has gone up and come down
+local show: (title: string, body: string?, color: Color3?, big: boolean?) -> ()
 
 local function held(): boolean
 	return ToastRule.held(Players.LocalPlayer, narrated)
 end
 
+-- Shows what waits in `queue`, oldest first: on every screen what ToastRule held back, on a phone each toast in turn.
 local function release()
 	releasing = true
 	local last = 0
@@ -140,7 +142,21 @@ local function release()
 	releasing = false
 end
 
-local function show(title: string, body: string?, color: Color3?, big: boolean?)
+-- `big` makes a taller, gold-edged toast for rare events.
+function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
+	if not releasing and not held() and not (onPhone() and #active > 0) then
+		show(title, body, color, big)
+		return
+	end
+	table.insert(queue, function()
+		show(title, body, color, big)
+	end)
+	if not releasing then
+		task.spawn(release)
+	end
+end
+
+function show(title: string, body: string?, color: Color3?, big: boolean?)
 	local _, list = ensureGui()
 	local phone = onPhone()
 	while #active >= ToastRule.MAX do
@@ -198,20 +214,6 @@ local function show(title: string, body: string?, color: Color3?, big: boolean?)
 			dismiss(slot)
 		end
 	end)
-end
-
--- `big` makes a taller, gold-edged toast for rare events.
-function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
-	if not releasing and not held() and not (onPhone() and #active > 0) then
-		show(title, body, color, big)
-		return
-	end
-	table.insert(queue, function()
-		show(title, body, color, big)
-	end)
-	if not releasing then
-		task.spawn(release)
-	end
 end
 
 -- A chapter banner: a dark glass ribbon across the upper third, faded at both ends, one at a time.
