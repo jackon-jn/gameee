@@ -27,7 +27,7 @@ EffectBudget.RATES = {
 } :: { [string]: Pair }
 EffectBudget.LIFE = { Gale = 0.5, Embers = 4, SkyDust = 7, RedMist = 10, Vent = 5 } :: { [string]: number }
 
--- Soft light beams at once.
+-- Soft light shafts at once (client LightShaft draws each with two beams).
 EffectBudget.BEAMS = {
 	Eclipse = { pc = 7, phone = 3 }, -- the black sun's rays
 	Water = { pc = 6, phone = 3 }, -- daylight in the sea

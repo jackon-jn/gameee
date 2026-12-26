@@ -17,6 +17,7 @@ local EclipseRays = {}
 
 -- `radius`: the disc's, in studs. Returns the function that shows them: how much (0..1) and WeatherConfig.particleScale.
 function EclipseRays.build(disc: BasePart, radius: number): (number, number) -> ()
+	LightShaft.warm() -- here because this runs once, as the client starts
 	local rays: { LightShaft.Shaft } = {}
 	for _ = 1, EffectBudget.BEAMS.Eclipse.pc do
 		table.insert(rays, LightShaft.shaft(disc, COLOR, 1))

@@ -27,8 +27,12 @@ return function()
 	end
 	for name, pair in EffectBudget.BEAMS do
 		assert(EffectBudget.beams(name, phone) == pair.phone and EffectBudget.beams(name, pc) == pair.pc, name)
-		assert(pair.phone <= EffectBudget.CAPS.beams.phone and pair.pc <= EffectBudget.CAPS.beams.pc, name)
 	end
+	-- the worst moment for beams: the eclipse, daylight in the sea (never both seen, summed on a PC anyway), the world
+	-- event's beacon (a shaft and a ring: 3) and the three landmarks a fresh waystone reveals (3 each)
+	local beacons, eclipse, water = 3 + 3 * 3, EffectBudget.BEAMS.Eclipse, EffectBudget.BEAMS.Water
+	assert(2 * math.max(eclipse.phone, water.phone) + beacons <= EffectBudget.CAPS.beams.phone, "beams on a phone")
+	assert(2 * (eclipse.pc + water.pc) + beacons <= EffectBudget.CAPS.beams.pc, "beams on a PC")
 	assert(
 		EffectBudget.under(10, 4, phone) == 6 and EffectBudget.under(10, 4, pc) == 10,
 		"a phone pays for the new layer"

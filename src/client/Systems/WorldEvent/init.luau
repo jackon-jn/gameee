@@ -3,7 +3,8 @@
 -- EventSite, EventBoss, EventAt and EventFire. It shows a toast when a beacon is lit (with the time until the boss
 -- comes), when the boss comes, when its fire first goes out and when the fight ends. It marks the site on the minimap
 -- unless the player tracks a spot of their own.
--- It draws a flame-toned column over the site, built here so it shows from anywhere without streaming. Over the boss it
+-- It draws a flame-toned shaft of light over the site with a ring at its foot, built here so it shows from anywhere
+-- without streaming. Over the boss it
 -- shows a small plate with its health and the time left. Under the minimap's texts and the menu row a beacon line
 -- counts down to the boss while the beacon burns, then the time left in the fight. While the boss has put the site's
 -- fire out, a flag hangs over that fire and, near it, the beacon line asks to relight it. During the server-wide eclipse
@@ -18,6 +19,7 @@ local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local LightShaft = require(script.Parent.Parent.LightShaft)
 local MapArt = require(script.Parent.Parent.MapArt)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -156,13 +158,14 @@ end
 local WorldEvent = {}
 
 function WorldEvent.start()
-	local column: Part? = nil
+	local column: { host: Part, shaft: LightShaft.Shaft, ring: LightShaft.Shaft, grounded: boolean, nextLook: number }? =
+		nil
 	local columnSite: WorldLayout.Site? = nil
 	local ours: Vector2? = nil -- where we put the minimap beacon (nil: the player tracks a spot of their own)
 
 	local function clear()
 		if column then
-			column:Destroy()
+			column.host:Destroy()
 		end
 		column, columnSite = nil, nil
 		-- only while it still stands where we put it: the player may have moved it since
@@ -178,20 +181,15 @@ function WorldEvent.start()
 			return
 		end
 		clear()
-		local p = Instance.new("Part")
-		p.Name = "EventBeacon"
-		p.Anchored = true
-		p.CanCollide = false
-		p.CanQuery = false
-		p.CanTouch = false
-		p.CastShadow = false
-		p.Material = Enum.Material.Neon
-		p.Color = LOOK.color
-		p.Size = Vector3.new(LOOK.width, LOOK.height, LOOK.width)
-		p.CFrame = CFrame.new(site.at.X, LOOK.height / 2 - 100, site.at.Y)
-		p.Transparency = 1
-		p.Parent = workspace
-		column, columnSite = p, site
+		local host = LightShaft.host("EventBeacon", workspace)
+		column = {
+			host = host,
+			shaft = LightShaft.shaft(host, LOOK.color, 0.5),
+			ring = LightShaft.ring(host, LOOK.color, 0.5),
+			grounded = false, -- the ring waits until the ground there has streamed in
+			nextLook = 0,
+		}
+		columnSite = site
 		if Minimap.beacon() == nil then
 			ours = site.at
 			Minimap.setBeacon(site.at.X, site.at.Y)
@@ -363,11 +361,26 @@ function WorldEvent.start()
 		local here = camera.CFrame.Position
 		local flat = Vector2.new(here.X - columnSite.at.X, here.Z - columnSite.at.Y).Magnitude
 		local seen = math.clamp((flat - LOOK.fadeTo) / (LOOK.fadeFrom - LOOK.fadeTo), 0, 1)
-		column.Transparency = 1 - (1 - LOOK.farTransparency) * seen
+		local shaft, ring = column.shaft, column.ring
 		local width = math.max(LOOK.width, flat * LOOK.widthPerStud)
-		if math.abs(width - column.Size.X) > 1 then
-			column.Size = Vector3.new(width, LOOK.height, width)
+		if math.abs(width - shaft.width) > 1 then
+			local foot = Vector3.new(columnSite.at.X, -100, columnSite.at.Y)
+			LightShaft.place(shaft, foot, foot + Vector3.new(0, LOOK.height, 0), width, width / 2)
 		end
+		if not column.grounded and flat < LOOK.fadeFrom and os.clock() >= column.nextLook then
+			column.nextLook = os.clock() + 1
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Include
+			params.FilterDescendantsInstances = { workspace.Terrain }
+			local sky = Vector3.new(columnSite.at.X, LOOK.height, columnSite.at.Y)
+			local hit = workspace:Raycast(sky, Vector3.new(0, -LOOK.height - 100, 0), params)
+			if hit then
+				column.grounded = true
+				LightShaft.placeRing(ring, hit.Position + Vector3.new(0, 1, 0), LOOK.ring)
+			end
+		end
+		LightShaft.show(shaft, (1 - LOOK.farTransparency) * seen)
+		LightShaft.show(ring, if column.grounded then (1 - LOOK.farTransparency) * seen else 0)
 	end)
 end
 

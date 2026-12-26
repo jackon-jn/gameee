@@ -2,13 +2,25 @@
 -- Light drawn with beams instead of Neon parts: a shaft (a soft strip, clear at both sides and both ends) and a flat
 -- ring on the ground. Positions are in the host part's own space; `host` stands at the world's origin unless moved.
 -- Destroying the host removes everything on it.
+local RunService = game:GetService("RunService")
+
 local LightShaft = {}
 
-export type Shaft = { from: Attachment, to: Attachment, beam: Beam, flat: boolean, shown: number }
+export type Shaft = {
+	from: Attachment,
+	knee: Attachment?, -- a shaft's brightest point; a ring has none
+	to: Attachment,
+	beams: { Beam },
+	width: number,
+	shown: number,
+}
 
-local STRIP = "rbxassetid://79892533546000" -- the soft strip of the leash and the trails
+local STRIP = "rbxassetid://79892533546000" -- the soft strip of the leash and the trails; its two ends match
 local RING = "rbxassetid://116604875426361" -- the thin drawn ring of the impacts
 local RING_REACH = 0.41 -- the drawn ring's radius, as a share of its picture's side
+local KNEE = 0.15 -- how far along a shaft it is brightest
+local CLEAR = 0.99 -- a large beam is not drawn at all when its transparency ends at 1
+local WARM_SECONDS = 10
 
 function LightShaft.host(name: string, parent: Instance?): Part
 	local part = Instance.new("Part")
@@ -22,33 +34,47 @@ function LightShaft.host(name: string, parent: Instance?): Part
 	return part
 end
 
-local function add(host: BasePart, texture: string, color: Color3, emission: number, flat: boolean): Shaft
-	local from, to = Instance.new("Attachment"), Instance.new("Attachment")
-	from.Parent, to.Parent = host, host
-	local beam = Instance.new("Beam")
-	beam.Attachment0, beam.Attachment1 = from, to
-	beam.Texture, beam.TextureMode, beam.TextureLength, beam.TextureSpeed = texture, Enum.TextureMode.Stretch, 1, 0
-	beam.Color = ColorSequence.new(color)
-	beam.LightEmission, beam.LightInfluence = emission, 0
-	beam.FaceCamera = not flat
-	beam.Segments = if flat then 1 else 16 -- the fade at the ends is worked out per segment
-	beam.Enabled = false
-	beam.Parent = host
-	return { from = from, to = to, beam = beam, flat = flat, shown = 0 }
+local function point(host: BasePart): Attachment
+	local attachment = Instance.new("Attachment")
+	attachment.Parent = host
+	return attachment
+end
+
+local function beam(from: Attachment, to: Attachment, texture: string, color: Color3, emission: number): Beam
+	local b = Instance.new("Beam")
+	b.Attachment0, b.Attachment1 = from, to
+	b.Texture, b.TextureMode, b.TextureLength, b.TextureSpeed = texture, Enum.TextureMode.Stretch, 1, 0
+	b.Color = ColorSequence.new(color)
+	b.LightEmission, b.LightInfluence = emission, 0
+	b.FaceCamera = true
+	b.Segments = 6
+	b.Enabled = false
+	b.Parent = from.Parent
+	return b
 end
 
 -- `emission` 1 adds light, for the dark and the deep; about 0.5 keeps the colour in front of a bright sky.
+-- Two beams that meet at the brightest point: a far beam loses segments, and one beam would then fade away whole.
 function LightShaft.shaft(host: BasePart, color: Color3, emission: number): Shaft
-	return add(host, STRIP, color, emission, false)
+	local from, knee, to = point(host), point(host), point(host)
+	local beams = { beam(from, knee, STRIP, color, emission), beam(knee, to, STRIP, color, emission) }
+	return { from = from, knee = knee, to = to, beams = beams, width = 0, shown = 0 }
 end
 
 function LightShaft.ring(host: BasePart, color: Color3, emission: number): Shaft
-	return add(host, RING, color, emission, true)
+	local from, to = point(host), point(host)
+	local flat = beam(from, to, RING, color, emission)
+	flat.FaceCamera, flat.Segments = false, 1
+	return { from = from, to = to, beams = { flat }, width = 0, shown = 0 }
 end
 
 function LightShaft.place(shaft: Shaft, from: Vector3, to: Vector3, width: number, farWidth: number)
-	shaft.from.Position, shaft.to.Position = from, to
-	shaft.beam.Width0, shaft.beam.Width1 = width, farWidth
+	local knee = assert(shaft.knee, "a ring is placed with placeRing")
+	local middle = width + (farWidth - width) * KNEE
+	shaft.from.Position, knee.Position, shaft.to.Position = from, from:Lerp(to, KNEE), to
+	shaft.beams[1].Width0, shaft.beams[1].Width1 = width, middle
+	shaft.beams[2].Width0, shaft.beams[2].Width1 = middle, farWidth
+	shaft.width = width
 end
 
 -- A flat ring round `at` (one beam holds the whole picture: it runs along X and its width along Z).
@@ -57,25 +83,56 @@ function LightShaft.placeRing(ring: Shaft, at: Vector3, radius: number)
 	local along = Vector3.xAxis * side / 2
 	ring.from.CFrame = CFrame.fromMatrix(at - along, Vector3.xAxis, Vector3.zAxis)
 	ring.to.CFrame = CFrame.fromMatrix(at + along, Vector3.xAxis, Vector3.zAxis)
-	ring.beam.Width0, ring.beam.Width1 = side, side
+	ring.beams[1].Width0, ring.beams[1].Width1 = side, side
+	ring.width = side
 end
 
--- 0 is gone, 1 is solid. A shaft is strongest a little way in from `from` and thins out toward `to`.
+-- 0 is gone, 1 is solid.
 function LightShaft.show(shaft: Shaft, strength: number)
 	local shown = math.round(math.clamp(strength, 0, 1) * 100) / 100 -- in steps, so a slow fade is not a write a frame
 	if shown == shaft.shown then
 		return
 	end
 	shaft.shown = shown
-	shaft.beam.Enabled = shown > 0
-	shaft.beam.Transparency = if shaft.flat
-		then NumberSequence.new(1 - shown)
-		else NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 1),
-			NumberSequenceKeypoint.new(0.12, 1 - shown),
-			NumberSequenceKeypoint.new(0.5, 1 - shown * 0.7),
-			NumberSequenceKeypoint.new(1, 1),
-		})
+	for i, b in shaft.beams do
+		b.Enabled = shown > 0
+		b.Transparency = if not shaft.knee
+			then NumberSequence.new(1 - shown)
+			elseif i == 1 then NumberSequence.new(CLEAR, 1 - shown)
+			else NumberSequence.new(1 - shown, CLEAR)
+	end
+end
+
+-- From what it shows now to `strength` over `seconds`; ends early if the shaft is destroyed.
+function LightShaft.fade(shaft: Shaft, strength: number, seconds: number)
+	local from, began = shaft.shown, os.clock()
+	task.spawn(function()
+		local done = 0
+		while done < 1 and shaft.beams[1].Parent do
+			done = math.min(1, (os.clock() - began) / seconds)
+			LightShaft.show(shaft, from + (strength - from) * done)
+			RunService.Heartbeat:Wait()
+		end
+	end)
+end
+
+-- Draws both pictures once, as good as invisible, before the eye: until a beam's picture has been drawn it is a solid
+-- slab (as FireballFx.Kit does for its trail).
+function LightShaft.warm()
+	local host = LightShaft.host("LightShaftWarm", workspace)
+	for i, texture in { STRIP, RING } do
+		local from, to = point(host), point(host)
+		from.Position, to.Position = Vector3.new(-0.5, i, 0), Vector3.new(0.5, i, 0)
+		local b = beam(from, to, texture, Color3.new(1, 1, 1), 0)
+		b.Transparency, b.Enabled = NumberSequence.new(0.98), true
+	end
+	local drawing = RunService.PreRender:Connect(function()
+		host.CFrame = workspace.CurrentCamera.CFrame * CFrame.new(0, -1.5, -6)
+	end)
+	task.delay(WARM_SECONDS, function()
+		drawing:Disconnect()
+		host:Destroy()
+	end)
 end
 
 return LightShaft

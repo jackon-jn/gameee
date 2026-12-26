@@ -13,6 +13,7 @@ local UserInputService = game:GetService("UserInputService")
 local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local LightShaft = require(script.Parent.Parent.LightShaft)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -31,19 +32,19 @@ local VistaReveal = {}
 local active: { [string]: number } = {} -- revealed WaystoneId -> os.clock() when its window ends
 
 local function show(part: BasePart, seconds: number)
-	local pillar = Instance.new("Part")
-	pillar.Name = "VistaPillar"
-	pillar.Anchored = true
-	pillar.CanCollide = false
-	pillar.CanTouch = false
-	pillar.CanQuery = false
-	pillar.CastShadow = false
-	pillar.Material = Enum.Material.Neon
-	pillar.Color = Theme.GOLD
-	pillar.Transparency = 1
-	pillar.Size = Vector3.new(3, PILLAR_HEIGHT, 3)
-	pillar.Position = part.Position + Vector3.new(0, PILLAR_HEIGHT / 2, 0)
-	pillar.Parent = workspace
+	local pillar = LightShaft.host("VistaPillar", workspace)
+	local shaft = LightShaft.shaft(pillar, Theme.GOLD, 0.5)
+	local ring = LightShaft.ring(pillar, Theme.GOLD, 0.5)
+	local foot = part.Position
+	local camera = workspace.CurrentCamera
+	local away = if camera then (camera.CFrame.Position - foot).Magnitude else 0
+	local width = math.max(10, away * 0.02) -- wider from afar, so its soft core still shows on a phone at 1,500 studs
+	LightShaft.place(shaft, foot, foot + Vector3.new(0, PILLAR_HEIGHT, 0), width, width / 2)
+	local params = RaycastParams.new()
+	params.FilterType = Enum.RaycastFilterType.Include
+	params.FilterDescendantsInstances = { workspace.Terrain }
+	local ground = workspace:Raycast(foot + Vector3.new(0, 20, 0), Vector3.new(0, -400, 0), params)
+	LightShaft.placeRing(ring, (if ground then ground.Position else foot) + Vector3.new(0, 1, 0), 20)
 
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "VistaLabel"
@@ -72,15 +73,16 @@ local function show(part: BasePart, seconds: number)
 	hint.TextTransparency = 1
 	hint.TextStrokeTransparency = 1
 
-	local function fade(pillarTo: number, textTo: number)
+	local function fade(light: number, textTo: number)
 		local info = TweenInfo.new(FADE)
-		TweenService:Create(pillar, info, { Transparency = pillarTo }):Play()
+		LightShaft.fade(shaft, light, FADE)
+		LightShaft.fade(ring, light, FADE)
 		TweenService:Create(name, info, { TextTransparency = textTo }):Play()
 		TweenService:Create(hint, info, { TextTransparency = textTo }):Play()
 	end
-	fade(0.45, 0)
+	fade(0.6, 0)
 	task.delay(math.max(seconds - FADE, 0), function()
-		fade(1, 1)
+		fade(0, 1)
 		task.wait(FADE)
 		pillar:Destroy()
 		gui:Destroy()
