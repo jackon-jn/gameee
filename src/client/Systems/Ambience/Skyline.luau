@@ -15,7 +15,8 @@
 -- same treatment for its wood: trunk and roots are one outline tapering in four steps with a wedge at each side of
 -- the foot, each limb a thin bar from it, and each leaf lobe three overlapping ellipses in two golds (light above,
 -- darker below). The engine hazes all of it, so a tree's copy is brighter and less tinted than a tower's. With the sun
--- low a tree's real Neon leaf meshes are toned towards the haze too, or they glow brighter than the sky.
+-- low a tree's real Neon leaf meshes are toned towards the haze too, or they glow brighter than the sky; high in the
+-- sky they are only darkened, or their bloom washes the gold out to white.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 
@@ -56,6 +57,7 @@ local CROWN_DARK = Color3.fromRGB(185, 135, 0)
 local CROWN_BLOBS = { { 0, 0.2, 0.62, 0.8 }, { 0.38, 0.2, 0.62, 0.8 }, { 0.18, -0.35, 0.64, 1 } }
 local LEAF_HAZE = 0.4 -- with the sun low, share of the haze colour in a tree's real Neon leaves
 local LEAF_DIM = 0.25 -- ...and then this share towards black
+local LEAF_NOON_DIM = 0.35 -- the share towards black by day (9 to 15 h): bright Neon blooms white
 local CIRCLE = "rbxasset://textures/whiteCircle.png" -- ships with the engine; stretched into an ellipse
 
 -- Transparent before the middle, opaque after it: with the gradient turned across the frame's diagonal, the frame
@@ -100,6 +102,7 @@ type Impostor = {
 	pieces: { Piece },
 	taper: Taper?,
 	tree: boolean, -- its taper is a trunk, shaped from the parts that have no frame of their own
+	model: Model,
 	leaves: { [MeshPart]: Color3 }, -- a tree's real Neon meshes and their own colours
 	peaked: boolean, -- its pieces are peaks, layered by distance from the camera
 	hill: Slope,
@@ -507,18 +510,6 @@ local function add(model: Instance)
 			})
 		end
 	end
-	local leaves = {}
-	if tree then
-		for _, part in model:GetDescendants() do
-			if
-				part:IsA("MeshPart")
-				and part.Material == Enum.Material.Neon
-				and not part:IsDescendantOf(source :: Instance)
-			then
-				leaves[part] = part.Color
-			end
-		end
-	end
 	local taper: Taper?
 	if tapered or tree then
 		local slopes = {}
@@ -541,7 +532,8 @@ local function add(model: Instance)
 		pieces = pieces,
 		taper = taper,
 		tree = tree,
-		leaves = leaves,
+		model = model,
+		leaves = {},
 		peaked = peaked,
 		hill = newSlope(gui, 1),
 		snow = newSlope(gui, 2),
@@ -617,10 +609,23 @@ function Skyline.update(eye: Vector3, light: Color3)
 	local atmosphere = Lighting:FindFirstChildOfClass("Atmosphere")
 	-- 0 by day and with the sun down (the night glow stays), up to 1 while it sits low over the horizon
 	local low = math.clamp((0.6 - sun.Y) / 0.25, 0, 1) * math.clamp(sun.Y / 0.1, 0, 1)
+	-- the real leaves only: 0 at 16 h, 1 from about 15 h back to the morning
+	local noon = math.clamp((sun.Y - 0.5) / 0.2, 0, 1)
+	local leafDim = math.max(LEAF_DIM * low, LEAF_NOON_DIM * noon)
 	for _, impostor in impostors do
-		if atmosphere then
-			for part, colour in impostor.leaves do
-				part.Color = colour:Lerp(atmosphere.Color, LEAF_HAZE * low):Lerp(Color3.new(), LEAF_DIM * low)
+		if atmosphere and impostor.tree then
+			-- looked up each time: the leaf meshes replicate, and turn Neon, after the tagged model
+			local source = impostor.model:FindFirstChild("Impostor")
+			for _, part in impostor.model:GetDescendants() do
+				if
+					part:IsA("MeshPart")
+					and part.Material == Enum.Material.Neon
+					and not (source and part:IsDescendantOf(source))
+				then
+					local colour = impostor.leaves[part] or part.Color
+					impostor.leaves[part] = colour
+					part.Color = colour:Lerp(atmosphere.Color, LEAF_HAZE * low):Lerp(Color3.new(), leafDim)
+				end
 			end
 		end
 		local offset = impostor.centre - eye

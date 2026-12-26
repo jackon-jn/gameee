@@ -69,6 +69,9 @@ return function()
 	)
 	local blue = LightingPresetConfig.NIGHT_FLOOR
 	assert(blue.B > blue.G and blue.G > blue.R and blue.G > 0.4, "the night floor is blue and readable")
+	local wet = LightingPresetConfig.WET_NIGHT_FLOOR
+	assert(wet.B > wet.R and wet.G >= blue.G, "a wet night is blue-grey and no darker than a clear one")
+	assert(LightingPresetConfig.WET_NIGHT_EXPOSURE >= LightingPresetConfig.DUSK_EXPOSURE, "a wet night stays readable")
 	local zones = {}
 	for _, zone in WorldLayout.ZONES do
 		zones[zone.id] = true

@@ -741,13 +741,14 @@ function Ambience.start()
 		local skyFill = caveFill * waterFill
 		local open = openAir(camPos)
 
-		local floor = FLOOR:Lerp(VisualDirection.WET_NIGHT_FLOOR, Moods.nightAt(clockTime) * wet * ground)
-		-- a wet night keeps its own floor above, and the eclipse its own red one below
-		local nightFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * (1 - wet) * (1 - eclipseWeight)
+		-- the eclipse has its own red floor below
+		local nightFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * (1 - eclipseWeight)
 		local dusk = LightingPresetConfig.duskFloorShare(clockTime)
-		floor = floor:Lerp(LightingPresetConfig.NIGHT_FLOOR:Lerp(LightingPresetConfig.DUSK_FLOOR, dusk), nightFill)
+		local nightFloor = LightingPresetConfig.NIGHT_FLOOR:Lerp(LightingPresetConfig.DUSK_FLOOR, dusk)
+		local floor = FLOOR:Lerp(nightFloor:Lerp(LightingPresetConfig.WET_NIGHT_FLOOR, wet), nightFill)
 		local minExposure = LightingPresetConfig.NIGHT_EXPOSURE
 			+ (LightingPresetConfig.DUSK_EXPOSURE - LightingPresetConfig.NIGHT_EXPOSURE) * dusk
+		minExposure += (LightingPresetConfig.WET_NIGHT_EXPOSURE - minExposure) * wet
 		local eclipseFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * eclipseWeight
 		floor = floor:Lerp(LightingPresetConfig.ECLIPSE_NIGHT_FLOOR, eclipseFill)
 		Lighting.Ambient = look.ambient:Lerp(floorColor(look.ambient, floor), skyFill)
