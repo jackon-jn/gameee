@@ -138,7 +138,6 @@ return function(Kit: any): string
 	local STEM: Finish = { look = "Cloth", tones = { rgb(128, 150, 74), rgb(160, 164, 88), rgb(104, 132, 66) } }
 	local STONE: Finish = { look = "HRock", tones = { rgb(176, 164, 140) } }
 	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
-	local FALL: Finish = { look = "Glass", tones = { rgb(206, 236, 244) } }
 	local FOAM: Finish = { look = "Cloth", tones = { rgb(232, 243, 244) } }
 	local PAINTS: { Finish } = {
 		{ look = "WoodPlanks", tones = { rgb(178, 82, 58) } },
@@ -460,8 +459,26 @@ return function(Kit: any): string
 		local at = Vector3.new(d.at.X, d.surface + bottom + height / 2, d.at.Y)
 		workspace.Terrain:FillCylinder(CFrame.new(at), height, radius, material)
 	end
+	-- FillCylinder fills every voxel it touches to the brim. So the shore stops at the last full layer, and the layer the
+	-- surface runs through gets its share of water here: otherwise both stand up to 4 studs over the land.
+	local function settle(d: Dig)
+		local floor = d.surface // 4 * 4
+		local region = Region3.new(
+			Vector3.new((d.at.X - d.radius) // 4 * 4, floor, (d.at.Y - d.radius) // 4 * 4),
+			Vector3.new(math.ceil((d.at.X + d.radius) / 4) * 4, floor + 4, math.ceil((d.at.Y + d.radius) / 4) * 4)
+		)
+		local materials, shares = workspace.Terrain:ReadVoxels(region, 4)
+		for x = 1, materials.Size.X do
+			for z = 1, materials.Size.Z do
+				if materials[x][1][z] == M.Water then
+					shares[x][1][z] = (d.surface - floor) / 4
+				end
+			end
+		end
+		workspace.Terrain:WriteVoxels(region, 4, materials, shares)
+	end
 	for _, d in digs do
-		fill(d, d.radius + d.bank, -d.depth - 4, d.depth + 4, d.shore)
+		fill(d, d.radius + d.bank, -d.depth - 4, d.depth + 4 - d.surface % 4, d.shore)
 	end
 	for _, d in digs do
 		fill(d, math.max(d.radius - 3, 2), -d.depth - 4, 4, if d.depth > DEPTH then M.Slate else M.Mud)
@@ -471,6 +488,9 @@ return function(Kit: any): string
 	end
 	for _, d in digs do
 		fill(d, d.radius, -d.depth, d.depth, M.Water)
+	end
+	for _, d in digs do
+		settle(d)
 	end
 
 	-- Rocks: offsets x, z, radius and the middle's height over the water. The spring stands at the head of the west arm,
@@ -495,21 +515,28 @@ return function(Kit: any): string
 	for n = #reaches - 3, #reaches do
 		fill(reaches[n], reaches[n].radius, -DEPTH, DEPTH + 4, M.Air)
 		fill(reaches[n], reaches[n].radius, -DEPTH, DEPTH, M.Water)
+		settle(reaches[n])
 	end
-	-- The fall: two thin sheets that leave the rock under a small stone and hang a stud clear of it, and the water that
-	-- runs down the wide one. No glow in either emitter, so both go dark with the night.
-	rock(-77.5, -109.5, 4.5, 11)
-	local function onFall(x: number, y: number): Vector3
-		return Vector3.new(centre.X + x, water + y, centre.Y - 104.6 + (11.2 - y) * 0.27)
-	end
-	local lip, foot = onFall(-77.2, 11.2), onFall(-77.2, -0.5)
-	local sheet = box(Vector3.new(2.4, 0.3, (foot - lip).Magnitude), CFrame.lookAt((lip + foot) / 2, foot), FALL, false)
-	sheet.Transparency = 0.55
-	beam(onFall(-79.5, 8.6), onFall(-79.5, -0.5), 0.3, FALL, false).Transparency = 0.6
+	-- The fall: streaks and foam only, since a sheet of any thickness showed its edges. No glow in either emitter, so both
+	-- go dark with the night. It drops in a niche three voxels wide and deep: Studio swells the stones by up to a voxel.
+	rock(-77.5, -110, 6, 12)
+	local bed = (water // 4 - 1) * 4
+	local niche = Vector3.new(centre.X - 77, bed, centre.Y - 103)
+	workspace.Terrain:FillBlock(CFrame.new(niche + Vector3.yAxis * 10), Vector3.new(12, 20, 12), M.Air)
+	workspace.Terrain:FillBlock(
+		CFrame.new(niche + Vector3.yAxis * (water - bed) / 2),
+		Vector3.new(12, water - bed, 12),
+		M.Water
+	)
+	local lip = Vector3.new(centre.X - 77.4, water + 11.2, centre.Y - 104.6)
+	local foot = lip + Vector3.new(0, -11.7, 3.2)
+	local fall = box(Vector3.new(3.4, 0.3, (foot - lip).Magnitude), CFrame.lookAt((lip + foot) / 2, foot), FOAM, false)
+	fall.Name = "Fall"
+	fall.Transparency = 1 -- only carries the streaks
 	local streaks = Instance.new("ParticleEmitter")
 	streaks.Name = "Streaks"
 	streaks.Texture = "rbxasset://textures/whiteCircle.png"
-	streaks.EmissionDirection = Enum.NormalId.Back -- in from the sheet's top edge
+	streaks.EmissionDirection = Enum.NormalId.Back -- in from the carrier's top edge
 	streaks.ShapeStyle = Enum.ParticleEmitterShapeStyle.Surface
 	streaks.ShapeInOut = Enum.ParticleEmitterShapeInOut.Inward
 	streaks.Speed = NumberRange.new(4, 7)
@@ -517,14 +544,14 @@ return function(Kit: any): string
 	streaks.Lifetime = NumberRange.new(0.58, 0.64) -- the drop takes 0.65 s
 	streaks.Rate = 25
 	streaks.Orientation = Enum.ParticleOrientation.VelocityParallel
-	streaks.Size = NumberSequence.new(0.5, 0.8)
+	streaks.Size = NumberSequence.new(0.7, 1.1)
 	streaks.Squash = NumberSequence.new(-2) -- a dot drawn out along its motion
 	streaks.Transparency = NumberSequence.new(0.35, 0.7)
 	streaks.Color = ColorSequence.new(rgb(232, 246, 250))
 	streaks.LightEmission = 0.1
 	streaks.LightInfluence = 1
 	streaks.ZOffset = 0.3
-	streaks.Parent = sheet
+	streaks.Parent = fall
 	for i, f in { { -78.8, -100.2, 5.5 }, { -75.6, -100.6, 4 } } do
 		local at = centre + Vector2.new(f[1], f[2])
 		local foam = paint(Kit.disc(folder, "Foam", at, water + 0.1 * i, f[3], 0.3, FOAM.look, false), FOAM)
