@@ -38,10 +38,28 @@ return function()
 
 	-- skiffs float at their moorings and stay in the sea
 	for i, mooring in SwimConfig.MOORINGS do
-		local floor = SeaLayout.groundAt(mooring.at.X, mooring.at.Y)
-		assert(SeaLayout.SEA_Y - floor > SwimConfig.BOAT_DRAFT, `mooring {i} is too shallow ({floor})`)
+		if mooring.at.Y > SeaLayout.HALF - 200 then -- groundAt knows only the Southern Sea
+			local floor = SeaLayout.groundAt(mooring.at.X, mooring.at.Y)
+			assert(SeaLayout.SEA_Y - floor > SwimConfig.BOAT_DRAFT, `mooring {i} is too shallow ({floor})`)
+		end
 		assert(SwimConfig.sails(mooring.at.X, mooring.at.Y), `mooring {i} is out of bounds`)
 	end
+	-- the west coast is a lane with a skiff at both ends of its route; its edge, its ends and the shore are out
+	local lane, west = SwimConfig.WEST_LANE, 0
+	for _, mooring in SwimConfig.MOORINGS do
+		west += if mooring.at.X < lane.east and mooring.at.Y < lane.south then 1 else 0
+	end
+	assert(west == 2, "a skiff at the Ember Landing and one at the Mossmouth")
+	for z = lane.north + 1, lane.south - 1, 50 do
+		assert(SwimConfig.sails(lane.east - 1, z), `the west lane is broken at {z}`)
+		assert(not SwimConfig.sails(SeaLayout.WEST + SwimConfig.BOAT_EDGE, z), `the west edge is open at {z}`)
+	end
+	assert(not SwimConfig.sails(lane.east - 1, lane.north), "the lane ends in the north")
+	assert(not SwimConfig.sails(lane.east - 1, lane.south), "the lane ends before the sandbar")
+	assert(
+		not SwimConfig.sails(lane.east, 0) and not SwimConfig.sails(SeaLayout.EAST - 100, 0),
+		"land and the east are out"
+	)
 	assert(not SwimConfig.sails(0, 0) and not SwimConfig.sails(0, SeaLayout.SOUTH), "land and the edge are out")
 	for t = 0, 20 do
 		local rise = SwimConfig.wave(t, 100 * t, 50 * t)

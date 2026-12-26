@@ -264,7 +264,7 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 			})
 		end
 	end
-	S.spot("Mooring", "Skiff mooring", 5, top - 1.5, -66, 2, 3, 2)
+	S.spot("Mooring", "Skiff mooring", 4.5, top - 1.5, -71, 2, 3, 2) -- the skiff itself: SwimConfig.MOORINGS
 	S.spot("LandingChest", "SeaChest", 3, top - 1.5, -78, 4, 3, 3)
 	S.spot("HarbourLog", "Readable", -9, top, 1, 4, 5, 1.6)
 	S.spot("LandingSign", "Signpost", 10, top, 20, 5, 7, 1.6)

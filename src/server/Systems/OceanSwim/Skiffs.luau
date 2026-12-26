@@ -1,5 +1,5 @@
 --!strict
--- The three skiffs on the south sea: built here from parts, anchored while nobody steers, given to the driver's client
+-- The skiffs (SwimConfig.MOORINGS): built here from parts, anchored while nobody steers, given to the driver's client
 -- while someone does, and brought back to their mooring when left alone, turned over or taken out of the sea.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
