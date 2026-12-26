@@ -202,7 +202,7 @@ local function onHeartbeat(dt: number)
 	local wasExhausted = exhausted
 	exhausted = Config.exhausted(exhausted, stamina)
 	if exhausted and not wasExhausted then
-		Sounds.play("HeartBeat")
+		Sounds.play("HeartBeat", nil, 0.4)
 	end
 	player:SetAttribute("Exhausted", exhausted) -- read by the stamina bar; Sprinting by CameraFeel
 	player:SetAttribute("Sprinting", sprinting and not held)

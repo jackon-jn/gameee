@@ -96,7 +96,15 @@ end
 -- `range` (3D only): a linear rolloff to silence at that many studs, for far sounds the default inverse-square curve
 -- would mute. A 3D sound with a range that starts farther away than that is not started.
 -- `speed` is the playback speed (pitch), 1 by default.
-function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, range: number?, speed: number?)
+-- `skip` starts that many seconds into the clip.
+function Sounds.play(
+	name: string,
+	at: (BasePart | Vector3)?,
+	volume: number?,
+	range: number?,
+	speed: number?,
+	skip: number?
+)
 	local id = Sounds.IDS[name]
 	if id == nil or id == "" then
 		return
@@ -203,6 +211,9 @@ function Sounds.play(name: string, at: (BasePart | Vector3)?, volume: number?, r
 	end
 	if ownsHolder then
 		Debris:AddItem(holder, FALLBACK_SECONDS)
+	end
+	if skip then
+		player.TimePosition = skip -- past a quiet lead-in
 	end
 	player:Play()
 end
