@@ -355,7 +355,6 @@ Used by asset id inside Roblox; no audio file is copied into this repo. Every id
 | 9113764330 | Chains And Metal Impacts 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Constellation |
 | 9113818802 | Cloth Flap 9 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
 | 9113820125 | Cloth Flap 19 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
-| 9113840530 | Cloth Whooshes Pass Bys Light And Air Wind 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
 | 9113966908 | Crash Wood Glass 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Kit |
 | 9113973119 | Creature Growls Lion 7 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DemonHands |
 | 9113979007 | Creature Mix Big Flying Insects 12 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
@@ -369,7 +368,6 @@ Used by asset id inside Roblox; no audio file is copied into this repo. Every id
 | 9114128509 | Donkey Footsteps 7 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Constellation |
 | 9114156829 | Doppler Whooshes Crackly Airy Bursts 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | VoidGate |
 | 9114159710 | Doppler Whooshes Crackly Airy Bursts 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Inkdragon |
-| 9114164475 | Dowel Swishes Thin Singles Many Versions 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | VoidGate |
 | 9114224354 | Earthquake Explosion 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | FateCards |
 | 9114224721 | Earthquake Explosion 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MagmaHeart |
 | 9114348888 | Envelope Slam Down 16 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | FateCards |
@@ -398,14 +396,11 @@ Used by asset id inside Roblox; no audio file is copied into this repo. Every id
 | 9116618956 | Metal Drops Dirt 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Constellation |
 | 9116676206 | Metal Impact Railroad Hammer 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Constellation |
 | 9116731390 | Metallic Drop 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | FateCards |
-| 9116731688 | Metallic Drop 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DarkStar |
-| 9116731694 | Metallic Drop 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Constellation |
 | 9117293487 | Phasey Rip 9 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Dawnbreaker |
 | 9117323019 | Piano Strings Attack 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | HeavensHarp |
 | 9117323076 | Piano Strings Attack 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | HeavensHarp |
 | 9117324437 | Piano Strings Dinging Impacts 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | HeavensHarp |
 | 9117970227 | Punch Kit Beefy Hit 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DemonHands |
-| 9117982781 | Pyro Explosion 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DarkStar |
 | 9118000761 | Racquetball Racquet Swishes High Pitch 13 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Inkdragon |
 | 9118138008 | Relay Clicks 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | FateCards |
 | 9118158113 | Reversed Whoosh Backwards Hissing Burst 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DarkStar |
@@ -414,7 +409,6 @@ Used by asset id inside Roblox; no audio file is copied into this repo. Every id
 | 9118159097 | Reverse Suck 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | VoidGate |
 | 9118587494 | Rock Drop On Concrete Drops Breaks 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MagmaHeart |
 | 9118587973 | Rock Drop On Concrete Drops Breaks 6 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MagmaHeart |
-| 9118588165 | Rock Drop On Concrete Drops Breaks 10 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MagmaHeart |
 | 9118608146 | Rock Hits Rock On Rock Various Versions 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DemonHands |
 | 9118613208 | Rock Impact 11 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MagmaHeart |
 | 9118613699 | Rock Impact 19 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | FateCards |
@@ -451,7 +445,6 @@ Used by asset id inside Roblox; no audio file is copied into this repo. Every id
 | 9119816531 | Synth Power Up Multi Tone Wind Ups Rise 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DemonHands |
 | 9119816546 | Synth Power Up Multi Tone Wind Ups Rise 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | FateCards |
 | 9119816710 | Synth Power Up Multi Tone Wind Ups Rise 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Dawnbreaker |
-| 9119845261 | Synth Tone Constant Big Pulsing Low Pitch 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Constellation |
 | 9119913337 | Taillight Break 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Dawnbreaker |
 | 9120017499 | Thunder Distant Boom Thud Rapid Hits 9 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DarkStar |
 | 9120057087 | Time Warp Searing Build Up Boomy Explosion 5 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MagmaHeart |
@@ -470,7 +463,6 @@ Used by asset id inside Roblox; no audio file is copied into this repo. Every id
 | 9120742710 | Whoosh Thick Quick Multiple Variations 3 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | VoidGate |
 | 9120742903 | Whoosh Thick Quick Multiple Variations 4 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DarkStar |
 | 9120748924 | Wind Burst Alien Vortex Blasts 2 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
-| 9120749129 | Wind Burst Alien Vortex Blasts 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
 | 9120749311 | Wind Burst Alien Vortex Blasts 8 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
 | 9120749463 | Wind Burst Alien Vortex Blasts 11 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
 | 9120769331 | Wind Whoosh Sonic Boom Low End Impact 1 (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | DarkStar |
@@ -483,7 +475,6 @@ Used by asset id inside Roblox; no audio file is copied into this repo. Every id
 | 9125404340 | Boom Impact Deep Distant Thumping Hits Boomi (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Inkdragon |
 | 9125404363 | Boom Impact Deep Distant Thumping Hits Boomi (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
 | 9125442175 | Cloth Whooshes Fast Whooshes Rumbling Pass B (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | HeavensHarp |
-| 9125495498 | Dowel Swish Bamboo Thick Midrange Leg Kicks  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | VoidGate |
 | 9125495506 | Dowel Swish Bamboo Thick Midrange Leg Kicks  (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | MothQueen |
 | 9125532896 | Electronic Bys Fast Humming Whooshes Flutter (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Inkdragon |
 | 9125777312 | Pool Dive Into Swimming Pool With Water Laps (SFX) | ProSoundEffects | Pro Sound Effects, inside Roblox only | 2026-12-26 | Inkdragon |

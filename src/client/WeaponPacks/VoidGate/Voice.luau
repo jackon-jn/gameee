@@ -42,8 +42,8 @@ Kit.SOUNDS.voidgate_shut = {
 -- the blade, out of the far door
 Kit.SOUNDS.voidgate_far = {
 	{ 9120742710, 0.28, 1, 1.08, 0.63, 0 },
-	{ 9125495498, 0.72, 0.96, 1.04, 1.2, 0 },
-	{ 9114164475, 0.24, 0.96, 1.04, 1.3, 0 },
+	{ 9126228629, 0.72, 0.96, 1.04, 1.2, 0 },
+	{ 9119468359, 0.24, 0.96, 1.04, 1.3, 0 },
 }
 Kit.SOUNDS.voidgate_hit = {
 	{ 9119749037, 0.2, 0.94, 1.02, 0.45, 0 },
@@ -55,7 +55,7 @@ Kit.SOUNDS.voidgate_deep = {
 	{ 1837830084, 0.26, 0.96, 1.04, 1.4, 0 },
 }
 -- the ring of open doors
-Kit.SOUNDS.voidgate_hold = { { 9119806923, 0.7, 0.96, 1, 5, 0 } }
+Kit.SOUNDS.voidgate_hold = { { 9119806923, 0.7, 0.96, 1, 12, 7 } } -- fades in: nothing before 6.7 s
 -- all doors shut at once
 Kit.SOUNDS.voidgate_blow = { { 3149249837, 0.26, 0.97, 1.02, 4.6, 0 } }
 Kit.SOUNDS.voidgate_tail = { { 9118661726, 0.35, 0.9, 1, 2, 0 } }

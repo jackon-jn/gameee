@@ -34,7 +34,7 @@ Kit.SOUNDS.mothqueen_hit = {
 	{ 9120749311, 0.43, 0.92, 0.98, 0.5, 0 },
 }
 Kit.SOUNDS.mothqueen_deep = { { 9125404363, 0.3, 0.98, 1.04, 0.68, 0 } } -- the weight of a heavy blow
-Kit.SOUNDS.mothqueen_dust = { { 9113840530, 1, 1, 1.1, 0.9, 0 } } -- a soft puff
+Kit.SOUNDS.mothqueen_dust = { { 9119226670, 1, 1, 1.1, 0.9, 0 } } -- a soft puff
 Kit.SOUNDS.mothqueen_puff = { { 9120749463, 0.45, 0.96, 1.02, 0.9, 0 } }
 Kit.SOUNDS.mothqueen_swarm = { { 9114876115, 3.2, 1, 1.04, 2.37, 0.12 } } -- grows for 1.1 s
 Kit.SOUNDS.mothqueen_flutter = { { 9113444620, 1.7, 1, 1.05, 2.1, 0.3 } }
@@ -42,7 +42,7 @@ Kit.SOUNDS.mothqueen_scatter = { { 9113979007, 2, 0.97, 1.03, 1.37, 0.12 } } -- 
 Kit.SOUNDS.mothqueen_unfold = { { 9113444620, 0.5, 0.94, 0.98, 1.03, 0 } } -- large wings open, loudest 0.26 s in
 Kit.SOUNDS.mothqueen_beat = { { 9113444618, 0.46, 0.98, 1, 0.99, 0 } } -- the deep beat, loudest 0.16 s in
 Kit.SOUNDS.mothqueen_blow = { { 9114589343, 0.38, 0.98, 1.02, 1.4, 0 } }
-Kit.SOUNDS.mothqueen_gust = { { 9120749129, 0.36, 0.98, 1.02, 2.4, 0 } }
+Kit.SOUNDS.mothqueen_gust = { { 9120749306, 0.36, 0.98, 1.02, 2.4, 0 } }
 Kit.SOUNDS.mothqueen_cloth = {
 	{ 9113820125, 0.8, 0.95, 1.05, 0.4, 0.03 },
 	{ 9113818802, 0.9, 0.95, 1.05, 0.4, 0.03 },
