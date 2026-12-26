@@ -383,11 +383,11 @@ local LIST: { { any } } = {
 		},
 	},
 	{
-		"Blizzard (candidate)",
+		"Blizzard",
 		0.6,
 		{
 			{ 9113286969, "Barstow Wind Light Blustery Low Howl 2 (SFX)", false },
-			{ 9113287001, "Barstow Wind Light Blustery Low Howl 3 (SFX)", false },
+			{ 9113287001, "Barstow Wind Light Blustery Low Howl 3 (SFX)", true },
 			{ 9114057104, "Desert Wind Whistley Light Gusts 1 (SFX)", false },
 		},
 	},

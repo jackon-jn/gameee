@@ -51,7 +51,7 @@ AudioMix.IDS = {
 	-- weather and realm beds (Soundscape)
 	RainLoop = "rbxassetid://9112794090", -- the downpour of a storm
 	DrizzleLoop = "rbxassetid://9112852671", -- ProSoundEffects "Rain Continuous Drizzle 2", 36 s
-	BlizzardLoop = "rbxassetid://9113286969", -- ProSoundEffects "Barstow Wind Light Blustery Low Howl 2", 37 s
+	BlizzardLoop = "rbxassetid://9113287001", -- ProSoundEffects "Barstow Wind Light Blustery Low Howl 3", 27 s
 	HalcyonLoop = "rbxassetid://9125603749", -- ProSoundEffects "Heavenly Presence Eerie Melodic Tones Mystic", 71.1 s, RMS 0.063
 	EmberLoop = "rbxassetid://9112823199", -- ProSoundEffects "Lava Rumble 2", 53.7 s, RMS 0.106
 	CaveLoop = "rbxassetid://9112795463", -- ProSoundEffects "Hollow Rumble 1 (SFX)", 106.3 s, RMS 0.071
