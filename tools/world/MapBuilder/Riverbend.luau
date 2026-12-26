@@ -1,13 +1,14 @@
 --!strict
--- Riverbend, the beastfolk fishing village (docs/spec/PHASE1.md): driftwood stilt houses under long low roofs of reed
--- and hide with crossed poles, plank walks, jetties, painted boats, drying nets and fish, one tall mast and a boat
--- lookout, so the outline alone reads at 300 studs. At night lamps line the walks and the windows are lit. Parts only:
--- each *Slot model waits for its mesh. Run MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and digs
--- the shallow terrain pond south of the village and the two arms of water that carry it round under the houses, with a
--- sand shore; it touches nothing else. Run it again after a terrain rebuild, which removes the water.
+-- Riverbend, the beastfolk fishing village (docs/spec/PHASE1.md): stilt houses of three kinds (long and low with a side
+-- roof, two floors under a steep roof, a hut under an upturned boat), plank walks, jetties, painted boats, drying nets
+-- and fish, one tall mast and a boat lookout, so the outline alone reads at 300 studs. At night lamps line the walks,
+-- every deck has its own and the windows are lit. Parts only: each *Slot model waits for its mesh. Run
+-- MapBuilder("Riverbend"); it rebuilds Workspace.Map.Riverbend.Grey and digs the terrain pond south of the village: a
+-- spring in the rocks feeds the west arm, the water goes round under the houses, deepens to a dark middle and leaves by
+-- the east arm under a rock shelf. It touches nothing else. Run it again after a terrain rebuild, which removes the water.
 local P = require(script.Parent.HubParts)
 
-type Dig = { at: Vector2, radius: number, surface: number }
+type Dig = { at: Vector2, radius: number, surface: number, depth: number, bank: number, shore: Enum.Material }
 type Pool = { mid: Vector3, side: Vector3, surface: number }
 
 return function(Kit: any): string
@@ -22,7 +23,7 @@ return function(Kit: any): string
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	-- shortcut: the pond takes its water level from the village centre; a slope there needs a level shelf first.
-	local POND, RADIUS, DEPTH, BANK = Vector2.new(0, 122), 80, 4, 5
+	local POND, RADIUS, DEPTH = Vector2.new(0, 122), 80, 4
 	-- The standing height at an offset from the village centre (x east, z south): the water's surface over the pond.
 	local level: number? = nil
 	local function ground(x: number, z: number): Vector3
@@ -37,16 +38,51 @@ return function(Kit: any): string
 	local water = ground(0, 0).Y
 	level = water
 
-	-- Every round of water, collected first (heights are read before anything is dug) and dug in one go below.
-	local digs: { Dig } = { { at = centre + POND, radius = RADIUS, surface = water } }
+	-- Every round of water, collected first (heights are read before anything is dug) and dug in one go below. The shore
+	-- material reaches `bank` studs past the water, so grass, sand, mud and rock take turns along the rim.
+	local M = Enum.Material
+	local digs: { Dig } = {}
+	local function dig(
+		x: number,
+		z: number,
+		radius: number,
+		surface: number,
+		depth: number,
+		bank: number,
+		shore: Enum.Material
+	): Dig
+		local round: Dig = {
+			at = centre + Vector2.new(x, z),
+			radius = radius,
+			surface = surface,
+			depth = depth,
+			bank = bank,
+			shore = shore,
+		}
+		table.insert(digs, round)
+		return round
+	end
+	dig(POND.X, POND.Y, RADIUS, water, DEPTH, 1, M.Grass)
+	-- the middle drops in two steps to a dark bed; the ground under the village is only 20 studs thick
+	dig(-8, 158, 42, water, 9, 2, M.Mud)
+	dig(-12, 166, 28, water, 14, 2, M.Slate)
 	-- bays round the south half, so the shore is no drawn circle (the north half runs under the houses)
+	local BAYS: { { bank: number, shore: Enum.Material } } = {
+		{ bank = 9, shore = M.Sand },
+		{ bank = 1, shore = M.Grass },
+		{ bank = 4, shore = M.Rock },
+		{ bank = 1, shore = M.Grass },
+		{ bank = 7, shore = M.Mud },
+	}
 	for k = 0, 8 do
 		local a = math.rad(k * 22.5 + (k * 37) % 13)
-		local mid = centre + POND + Vector2.new(math.cos(a), math.sin(a)) * (RADIUS - 6 + (k * 29) % 11)
-		table.insert(digs, { at = mid, radius = 10 + (k * 7) % 12, surface = water })
+		local mid = POND + Vector2.new(math.cos(a), math.sin(a)) * (RADIUS - 6 + (k * 29) % 11)
+		local bay = BAYS[1 + k % #BAYS]
+		dig(mid.X, mid.Y, 10 + (k * 7) % 12, water, DEPTH, bay.bank, bay.shore)
 	end
-	-- Two arms of the pond along the house lines, each ending in a thin tip: offsets x, z, half width. They keep off
-	-- the doors, stalls, meeting place, work and guard spots.
+	-- Two arms along the house lines: the stream comes in down the west one from a spring in the rocks, and leaves by the
+	-- east one under a rock shelf. Offsets x, z, half width; they keep off the doors, stalls, meeting place, work and
+	-- guard spots.
 	local ARMS = {
 		{
 			{ -58, 58, 11 },
@@ -56,7 +92,7 @@ return function(Kit: any): string
 			{ -86, -28, 11 },
 			{ -81, -53, 12 },
 			{ -84, -80, 6 },
-			{ -79, -96, 3 },
+			{ -79, -97, 6 },
 		},
 		{
 			{ 52, 56, 10 },
@@ -67,7 +103,7 @@ return function(Kit: any): string
 			{ 91, -44, 9 },
 			{ 77, -73, 11 },
 			{ 84, -92, 5 },
-			{ 88, -104, 3 },
+			{ 90, -118, 4 },
 		},
 	}
 	local reaches: { Dig } = {}
@@ -78,13 +114,10 @@ return function(Kit: any): string
 			local steps = math.ceil((to - from).Magnitude / 4)
 			for n = 0, steps do
 				local p = from:Lerp(to, n / steps)
-				local reach: Dig = {
-					at = centre + p,
-					radius = a[3] + (b[3] - a[3]) * n / steps,
-					surface = math.min(water, ground(p.X, p.Y).Y),
-				}
-				table.insert(reaches, reach)
-				table.insert(digs, reach)
+				local side = BAYS[1 + (#reaches // 5) % #BAYS]
+				local radius = a[3] + (b[3] - a[3]) * n / steps
+				local surface = math.min(water, ground(p.X, p.Y).Y)
+				table.insert(reaches, dig(p.X, p.Y, radius, surface, DEPTH, math.min(side.bank, 3), side.shore))
 			end
 		end
 	end
@@ -102,9 +135,10 @@ return function(Kit: any): string
 	local ROPE: Finish = { look = "CreamCanvas", tones = { rgb(196, 176, 136) } }
 	local TEAL: Finish = { look = "Cloth", tones = { rgb(52, 140, 132), rgb(46, 126, 120), rgb(62, 150, 141) } }
 	local FISH: Finish = { look = "Cloth", tones = { rgb(158, 172, 178), rgb(186, 160, 134), rgb(138, 154, 164) } }
-	local STEM: Finish = { look = "Leaf", tones = { rgb(140, 164, 78), rgb(166, 174, 92), rgb(118, 146, 70) } }
+	local STEM: Finish = { look = "Cloth", tones = { rgb(128, 150, 74), rgb(160, 164, 88), rgb(104, 132, 66) } }
 	local STONE: Finish = { look = "HRock", tones = { rgb(176, 164, 140) } }
 	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
+	local FALL: Finish = { look = "Glass", tones = { rgb(206, 236, 244) } }
 	local PAINTS: { Finish } = {
 		{ look = "WoodPlanks", tones = { rgb(178, 82, 58) } },
 		{ look = "WoodPlanks", tones = { rgb(214, 164, 76) } },
@@ -156,12 +190,13 @@ return function(Kit: any): string
 		return part
 	end
 	-- A lamp hanging at `at`; with a range it is one of the few that light the ground and the water.
-	local function lantern(at: Vector3, range: number?)
-		local glass = pane(Vector3.new(1.1, 1.5, 1.1), CFrame.new(at), Glow.NIGHT_LAMP)
+	local function lantern(at: Vector3, range: number?, scale: number?)
+		local k = scale or 1
+		local glass = pane(Vector3.new(1.1, 1.5, 1.1) * k, CFrame.new(at), Glow.NIGHT_LAMP)
 		if range then
 			Kit.light(glass, Glow.NIGHT_LAMP, range, 1.4)
 		end
-		small(box(Vector3.new(1.6, 0.4, 1.6), CFrame.new(at + Vector3.yAxis * 0.9), TAR, false))
+		small(box(Vector3.new(1.6, 0.4, 1.6) * k, CFrame.new(at + Vector3.yAxis * 0.9 * k), TAR, false))
 	end
 	local function lampPost(at: Vector3, range: number?)
 		post(at - Vector3.yAxis * 4, 11.5, 0.7, POLE)
@@ -211,124 +246,298 @@ return function(Kit: any): string
 			beam(cf * foot, cf * head, 0.7, POLE, false)
 		end
 	end
-	-- A long low roof: `cf` is the middle of the wall top with the ridge along Z. The ends run out past the walls and
-	-- sweep up like a boat's, with crossed poles over them.
-	local PITCH, SWEEP, EAVE, TIP = math.atan(0.6), 0.24, 3.6, 9
-	local function roof(cf: CFrame, long: number, wide: number, finish: Finish)
-		local ridge, across = wide / 2 * math.tan(PITCH), (wide / 2 + EAVE) / math.cos(PITCH)
+	-- A gable roof: `cf` is the middle of the wall top with the ridge along Z. The `swept` ends run `tip` studs past the
+	-- walls and turn up like a boat's, with crossed poles over them; the other ends stop just past the gable.
+	type Roof = { pitch: number, eave: number, tip: number, swept: { number }, finish: Finish }
+	local SWEEP = 0.24
+	local function roof(cf: CFrame, long: number, wide: number, r: Roof)
+		local ridge, across = wide / 2 * math.tan(r.pitch), (wide / 2 + r.eave) / math.cos(r.pitch)
 		local top = cf * CFrame.new(0, ridge, 0)
 		local function cover(at: CFrame, length: number)
 			for _, s in { -1, 1 } do
 				box(
 					Vector3.new(across, 1, length),
-					at * CFrame.Angles(0, 0, -s * PITCH) * CFrame.new(s * across / 2, 0.5, 0),
-					finish
+					at * CFrame.Angles(0, 0, -s * r.pitch) * CFrame.new(s * across / 2, 0.5, 0),
+					r.finish
 				)
 			end
 			box(Vector3.new(1.9, 1, length + 0.3), at * CFrame.new(0, 1, 0), TAR, false)
 		end
-		cover(top, long - 2)
+		local from, to = -long / 2 - 1.5, long / 2 + 1.5
+		for _, e in r.swept do
+			-- each end laps 2 studs under the middle, which closes the gap that the sweep opens at the eaves
+			local joint = top * CFrame.new(0, 0, e * (long / 2 - 1)) * CFrame.Angles(-e * SWEEP, 0, 0)
+			cover(joint * CFrame.new(0, 0, e * (r.tip / 2 - 1)), r.tip + 2)
+			crossed(joint * CFrame.new(0, 1, e * (r.tip - 1.6)), 3 + wide / 14)
+			if e < 0 then
+				from += 2.5
+			else
+				to -= 2.5
+			end
+		end
+		cover(top * CFrame.new(0, 0, (from + to) / 2), to - from)
 		for _, e in { -1, 1 } do
 			wedge(
 				Vector3.new(long, ridge, wide / 2),
 				cf * CFrame.new(e * wide / 4, ridge / 2, 0) * CFrame.Angles(0, -e * math.pi / 2, 0),
 				WALL
 			)
-			-- each end laps 2 studs under the middle, which closes the gap that the sweep opens at the eaves
-			local joint = top * CFrame.new(0, 0, e * (long / 2 - 1)) * CFrame.Angles(-e * SWEEP, 0, 0)
-			cover(joint * CFrame.new(0, 0, e * (TIP / 2 - 1)), TIP + 2)
-			crossed(joint * CFrame.new(0, 1, e * (TIP - 1.6)), 4)
 		end
 	end
 
-	-- one per Villages home: heading out from the door spot (deg), deck height, deck depth, width, roof sideways (1)
-	-- then: the ramp's run per stud of rise, and how far to the side it meets the deck. Houses 1 and 4 are the big ones.
-	local HOUSES = {
-		{ 245, 5, 23, 20, 0, 1.8, -8 },
-		{ 135, 6, 16, 14, 1, 2.4, 5 },
-		{ 80, 4, 19, 16, 0, 2, 0 },
-		{ 14, 5.5, 22, 19, 0, 1.8, 8 },
-		{ 6, 4.5, 17, 15, 1, 1.9, -6 },
-		{ 318, 7, 15, 13, 0, 2.2, 3 },
+	-- Three kinds of house, told apart by outline: Long is low and wide with a side roof on posts at one end, Tall has an
+	-- upper floor that juts out under a steep roof, Boat is a hut with an open porch under an upturned boat.
+	-- One per Villages home: `turn` is the heading out from the door spot (deg), `up` the deck's height, `slope` the
+	-- ramp's run per stud of rise (at most about 29 degrees), `ramp` how far to the side it meets the deck, `shift` how
+	-- far the deck is moved to the side, `side` the end with the side roof or the back corner with the lamp.
+	type House = {
+		kind: string,
+		turn: number,
+		up: number,
+		width: number,
+		depth: number,
+		slope: number,
+		ramp: number,
+		shift: number,
+		side: number,
+		finish: Finish,
+	}
+	-- stylua: ignore
+	local HOUSES: { House } = {
+		{ kind = "Long", turn = 245, up = 6, width = 32, depth = 23, slope = 1.8, ramp = -8, shift = 1, side = -1, finish = REED },
+		{ kind = "Tall", turn = 135, up = 7.2, width = 18, depth = 21, slope = 2.4, ramp = 5, shift = 0, side = -1, finish = HIDE },
+		{ kind = "Boat", turn = 80, up = 4.8, width = 17, depth = 23, slope = 2, ramp = 0, shift = 0, side = 1, finish = PAINTS[3] },
+		{ kind = "Long", turn = 14, up = 6.6, width = 29, depth = 22, slope = 1.8, ramp = 8, shift = 2.5, side = 1, finish = HIDE },
+		{ kind = "Boat", turn = 6, up = 5.4, width = 16, depth = 21, slope = 1.9, ramp = -4, shift = 0, side = -1, finish = PAINTS[1] },
+		{ kind = "Tall", turn = 318, up = 8.4, width = 17, depth = 19.5, slope = 2.2, ramp = 3, shift = 0, side = 1, finish = REED },
 	}
 	local pools: { Pool } = {}
 	for i, h in HOUSES do
 		local door: Vector2 = V.homes[i] - centre
 		local foot = ground(door.X, door.Y)
-		local a, up, depth, width = math.rad(h[1]), h[2] * 1.2, h[3] * 1.3, h[4] * 1.3
-		local out = Vector3.new(math.cos(a), 0, math.sin(a))
-		local run = up * h[6] -- at most about 29 degrees
-		-- local frame at the door spot, at deck height: -Z runs out from the ramp foot
+		local up, width, depth, side = h.up, h.width, h.depth, h.side
+		local out = Vector3.new(math.cos(math.rad(h.turn)), 0, math.sin(math.rad(h.turn)))
+		local run = up * h.slope
+		-- local frame at the door spot, at deck height: -Z runs out from the ramp foot; `deck` is the deck's front edge
 		local frame = CFrame.lookAt(foot, foot + out) + Vector3.yAxis * up
+		local deck = frame * CFrame.new(h.shift, 0, -run)
 		-- water under the deck that shows past its edges, short of the door spot so the walk in stays dry
-		local under = foot + out * (run + depth / 2)
+		local under = deck * Vector3.new(0, -up, -depth / 2)
 		local surface = math.min(water, foot.Y) -- never a block of water standing above its ground
-		table.insert(digs, {
-			at = Vector2.new(under.X, under.Z),
-			radius = math.min(math.max(width, depth) / 2 + 5, run + depth / 2 - 5),
-			surface = surface,
-		})
+		local reach = (if h.kind == "Long" then depth else math.max(width, depth)) / 2 + 5
+		local rounds: { number } = if h.kind == "Long" then { -6, 6 } else { 0 }
+		for _, s in rounds do
+			local mid = under + frame.RightVector * s
+			local radius = math.min(reach, run + depth / 2 - 5)
+			dig(mid.X - centre.X, mid.Z - centre.Y, radius, surface, DEPTH, 2, M.Mud)
+		end
 		table.insert(pools, { mid = under, side = frame.RightVector * (width / 2 + 3), surface = surface })
 
-		into = Kit.slot(folder, "RiverbendHouse", CFrame.lookAt(foot, foot + out))
-		plank(foot, frame * Vector3.new(h[7], 0, -run), 5, true)
-		box(Vector3.new(width, 1, depth), frame * CFrame.new(0, -0.5, -run - depth / 2), DRIFT)
+		local house = Kit.slot(folder, "RiverbendHouse" .. h.kind, CFrame.lookAt(foot, foot + out))
+		into = house
+		plank(foot, frame * Vector3.new(h.ramp, 0, -run), 5, true)
+		box(Vector3.new(width, 1, depth), deck * CFrame.new(0, -0.5, -depth / 2), DRIFT)
+		-- `top` is over the deck; the stilts stand in the water
+		local function stilt(x: number, z: number, top: number)
+			local head = deck * Vector3.new(x, top, z)
+			post(Vector3.new(head.X, foot.Y - 4, head.Z), head.Y - foot.Y + 4, 1.2, POLE)
+		end
 		for _, s in { -1, 1 } do
 			local x = s * (width / 2 - 1)
-			for k, d in { 1, depth / 2, depth - 1 } do
-				-- the stilts run past the deck: the front pair to the eaves, the others up to the rail
-				local top = frame * Vector3.new(x, if k == 1 then 7 else 3.2, -run - d)
-				post(Vector3.new(top.X, foot.Y - 4, top.Z), top.Y - foot.Y + 4, 1.2, POLE)
+			local lamp = s == side and h.kind ~= "Long"
+			stilt(x, -1, 4.4)
+			stilt(x, 1 - depth, if lamp then 8 else 4.4)
+			if lamp then
+				lantern(deck * Vector3.new(x, 9.2, 1 - depth), nil, 1.7)
 			end
-			beam(frame * Vector3.new(x, 2.9, -run - 1), frame * Vector3.new(x, 2.9, -run - depth + 1), 0.5, POLE)
+			if h.kind == "Long" then
+				stilt(0, if s < 0 then -1 else 1 - depth, -1)
+			else
+				stilt(x, -depth / 2, 3.2)
+			end
+			beam(deck * Vector3.new(x, 2.9, -1), deck * Vector3.new(x, 2.9, 1 - depth), 0.5, POLE)
 		end
 
-		local sideways = h[5] == 1
-		local deep, wide = depth - (if sideways then 9 else 7), width - (if sideways then 3 else 7)
-		local wall = 9 + i % 2 + (if h[4] >= 19 then 2 else 0)
-		local front = -run - 5 -- a porch 5 deep in front of the door
-		local mid = front - deep / 2
-		box(Vector3.new(wide, wall, deep), frame * CFrame.new(0, wall / 2, mid), WALL)
-		for _, x in { -wide / 2, wide / 2 } do
-			for _, z in { front, front - deep } do
-				box(Vector3.new(1, wall, 1), frame * CFrame.new(x, wall / 2, z), POLE, false)
-			end
-			pane(Vector3.new(0.3, 2.6, 4), frame * CFrame.new(x, 4.6, mid), Glow.NIGHT_WINDOW)
+		-- a lit window in the wall that faces `turn` (0 is the front)
+		local function window(x: number, y: number, z: number, turn: number, wide: number)
+			pane(Vector3.new(wide, 3, 0.3), deck * CFrame.new(x, y, z) * CFrame.Angles(0, turn, 0), Glow.NIGHT_WINDOW)
 		end
-		local doorX = (i % 3 - 1) * 1.5
-		box(Vector3.new(3.6, 6, 0.4), frame * CFrame.new(doorX, 3, front + 0.2), TEAL, false)
-		box(Vector3.new(5, 0.7, 0.8), frame * CFrame.new(doorX, 6.4, front + 0.3), POLE, false)
-		local lit = (if doorX > 0 then -1 else 1) * (wide / 2 - 2.2)
-		pane(Vector3.new(2.4, 2.6, 0.3), frame * CFrame.new(lit, 4.6, front), Glow.NIGHT_WINDOW)
-		pane(Vector3.new(4, 2.6, 0.3), frame * CFrame.new(0, 4.6, front - deep), Glow.NIGHT_WINDOW)
-		lantern(frame * Vector3.new(-lit, 6.6, front + 2.4))
+		local function doorway(x: number, z: number)
+			box(Vector3.new(3.6, 6, 0.4), deck * CFrame.new(x, 3, z + 0.2), TEAL, false)
+			box(Vector3.new(5, 0.7, 0.8), deck * CFrame.new(x, 6.4, z + 0.3), POLE, false)
+		end
+		local front = -5 -- a porch 5 deep in front of the door
+		if h.kind == "Long" then
+			local wall, deep, whole = 7.5, depth - 9, width - 3
+			local long = whole - 8 -- the last 8 studs are the open bay under the side roof
+			local x, mid, back = -side * 4, front - deep / 2, front - deep
+			box(Vector3.new(long, wall, deep), deck * CFrame.new(x, wall / 2, mid), WALL)
+			for _, s in { -1, 1 } do
+				for _, z in { front, back } do
+					box(Vector3.new(1, wall, 1), deck * CFrame.new(x + s * long / 2, wall / 2, z), POLE, false)
+				end
+				window(x + s * long * 0.32, 4.4, front, 0, 3.4)
+				window(x + s * long * 0.27, 4.4, back, 0, 3.4)
+			end
+			doorway(x, front)
+			window(-side * whole / 2, 4.4, mid, math.pi / 2, 4)
 
-		local onWall = frame * CFrame.new(0, wall, mid) * CFrame.Angles(0, if sideways then math.pi / 2 else 0, 0)
-		local house = into
-		into = Kit.slot(house, "RiverbendRoof", onWall)
-		roof(
-			onWall,
-			if sideways then wide else deep,
-			if sideways then deep else wide,
-			if i % 2 == 1 then REED else HIDE
-		)
-		into = house
+			local onWall = deck * CFrame.new(x, wall, mid) * CFrame.Angles(0, math.pi / 2, 0)
+			into = Kit.slot(house, "RiverbendRoofLong", onWall)
+			local shape: Roof = { pitch = math.atan(0.55), eave = 3.6, tip = 8, swept = { -side }, finish = h.finish }
+			roof(onWall, long, deep, shape)
+			-- the side roof falls away from the gable onto two posts
+			local near, far =
+				Vector3.new(side * (whole / 2 - 8), wall + 0.6, mid), Vector3.new(side * (whole / 2 + 2.5), 5.2, mid)
+			local slab = CFrame.lookAt(deck * near:Lerp(far, 0.5), deck * far)
+			box(Vector3.new(deep + 3, 0.8, (far - near).Magnitude), slab, if h.finish == REED then HIDE else REED)
+			into = house
+			for _, z in { front - 0.5, back + 0.5 } do
+				box(Vector3.new(0.9, 5.6, 0.9), deck * CFrame.new(side * whole / 2, 2.8, z), POLE)
+			end
+			beam(
+				deck * Vector3.new(side * whole / 2, 5.2, front + 1),
+				deck * Vector3.new(side * whole / 2, 5.2, back - 1),
+				0.7,
+				POLE,
+				false
+			)
+			-- the lamp hangs under the swept end, out over the water
+			lantern(deck * Vector3.new(-side * (whole / 2 + 4), wall + deep * 0.275 - 0.8, mid), nil, 1.7)
+		elseif h.kind == "Tall" then
+			local wide, deep, low, high = width - 7, depth - 9, 8.5, 8
+			local mid, floor = front - deep / 2, low + 0.8
+			local x, z = wide / 2 + 1.75, deep / 2 + 1.75 -- the upper floor's half width and half depth
+			box(Vector3.new(wide, low, deep), deck * CFrame.new(0, low / 2, mid), WALL)
+			box(Vector3.new(2 * x + 0.8, 0.8, 2 * z + 0.8), deck * CFrame.new(0, low + 0.4, mid), TAR)
+			box(Vector3.new(2 * x, high, 2 * z), deck * CFrame.new(0, floor + high / 2, mid), DRIFT)
+			for _, s in { -1, 1 } do
+				for _, e in { -1, 1 } do
+					box(
+						Vector3.new(0.9, low, 0.9),
+						deck * CFrame.new(s * (x - 0.5), low / 2, mid + e * (z - 0.5)),
+						POLE
+					)
+				end
+				window(s * x, floor + 4.2, mid, math.pi / 2, 4)
+				window(0, floor + 4.2, mid + s * z, 0, 5)
+			end
+			doorway(side * 1.6, front)
+			window(-side * 2.9, 4.4, front, 0, 2.6)
+			window(0, 4.4, front - deep, 0, 4)
+			box(Vector3.new(4.4, 3.4, 0.3), deck * CFrame.new(0, floor + 0.7, mid + z + 0.2), TEAL, false)
+
+			local onWall = deck * CFrame.new(0, floor + high, mid)
+			into = Kit.slot(house, "RiverbendRoofTall", onWall)
+			roof(
+				onWall,
+				2 * z,
+				2 * x,
+				{ pitch = math.atan(1.2), eave = 2, tip = 5, swept = { -1, 1 }, finish = h.finish }
+			)
+		else
+			local wall, wide, deep = 7, width - 7, 10
+			local back = 2.5 - depth
+			local hut = back + deep -- the hut's front; the porch in front of it is open
+			box(Vector3.new(wide, wall, deep), deck * CFrame.new(0, wall / 2, back + deep / 2), WALL)
+			doorway(side * 1.6, hut)
+			window(-side * 2.8, 4.2, hut, 0, 2.4)
+			window(0, 4.2, back, 0, 4)
+			for _, s in { -1, 1 } do
+				window(s * wide / 2, 4.2, back + deep / 2, math.pi / 2, 4)
+				box(Vector3.new(0.9, wall, 0.9), deck * CFrame.new(s * 4.2, wall / 2, -2.6), POLE)
+			end
+			local keel = deck * CFrame.new(0, wall, (back - 2.6) / 2 - 1)
+			into = Kit.slot(house, "RiverbendRoofBoat", keel)
+			hull(keel, depth + 4, width - 2.5, 5.5, h.finish, false)
+		end
 	end
 	into = folder
 
-	-- Sand first for every round, then the water, so no bank fills a neighbour's water.
+	-- Shores and beds first for every round, then the water, so no bank fills a neighbour's water.
 	local function fill(d: Dig, radius: number, bottom: number, height: number, material: Enum.Material)
 		local at = Vector3.new(d.at.X, d.surface + bottom + height / 2, d.at.Y)
 		workspace.Terrain:FillCylinder(CFrame.new(at), height, radius, material)
 	end
 	for _, d in digs do
-		fill(d, d.radius + BANK, -DEPTH - 4, DEPTH + 4, Enum.Material.Sand)
+		fill(d, d.radius + d.bank, -d.depth - 4, d.depth + 4, d.shore)
 	end
 	for _, d in digs do
-		fill(d, d.radius, -DEPTH, DEPTH + 4, Enum.Material.Air)
+		fill(d, math.max(d.radius - 3, 2), -d.depth - 4, 4, if d.depth > DEPTH then M.Slate else M.Mud)
 	end
 	for _, d in digs do
-		fill(d, d.radius, -DEPTH, DEPTH, Enum.Material.Water)
+		fill(d, d.radius, -d.depth, d.depth + 4, M.Air)
+	end
+	for _, d in digs do
+		fill(d, d.radius, -d.depth, d.depth, M.Water)
+	end
+
+	-- Rocks: offsets x, z, radius and the middle's height over the water. The spring stands at the head of the west arm,
+	-- the shelf over the end of the east arm.
+	local function rock(x: number, z: number, radius: number, lift: number)
+		workspace.Terrain:FillBall(Vector3.new(centre.X + x, water + lift, centre.Y + z), radius, M.Rock)
+	end
+	for _, r in
+		{
+			{ -77, -116, 13, 1 },
+			{ -92, -109, 8, 0 },
+			{ -64, -108, 7, 0 },
+			{ -84, -126, 9, 2 },
+			{ 92, -121, 12, 2 },
+			{ 79, -113, 7, 0 },
+			{ 102, -110, 7, 0 },
+		}
+	do
+		rock(r[1], r[2], r[3], r[4])
+	end
+	-- the way out under the shelf: the arm's last stretch, cut open again
+	for n = #reaches - 3, #reaches do
+		fill(reaches[n], reaches[n].radius, -DEPTH, DEPTH + 4, M.Air)
+		fill(reaches[n], reaches[n].radius, -DEPTH, DEPTH, M.Water)
+	end
+	-- the fall: over the round of the big rock, then straight down into the arm
+	local lip, knee, foot = Vector3.new(0, 11.5, -107.3), Vector3.new(0, 6, -103), Vector3.new(0, -0.5, -101.5)
+	for i, run in { { lip, knee }, { knee, foot } } do
+		local base = Vector3.new(centre.X - 78, water, centre.Y)
+		local a, b = base + run[1], base + run[2]
+		local size = Vector3.new(5 + i, 0.8, (b - a).Magnitude + 0.6)
+		box(size, CFrame.lookAt((a + b) / 2, b), FALL, false).Transparency = 0.3
+	end
+
+	-- The point where the water ends, going from x, z along a heading (deg).
+	local function shore(x: number, z: number, heading: number): Vector2
+		local way = Vector2.new(math.cos(math.rad(heading)), math.sin(math.rad(heading)))
+		local p = centre + Vector2.new(x, z)
+		local function wet(): boolean
+			for _, d in digs do
+				if (p - d.at).Magnitude < d.radius then
+					return true
+				end
+			end
+			return false
+		end
+		while wet() do
+			p += way
+		end
+		return p - centre
+	end
+	-- shore stones, half sunk, clear of the walks and spots
+	for i, s in
+		{
+			{ 0, 122, 20 },
+			{ 0, 122, 47 },
+			{ 0, 122, 66 },
+			{ 0, 122, 112 },
+			{ 0, 122, 143 },
+			{ 0, 122, 172 },
+			{ -76, 30, 180 },
+			{ -84, -80, 180 },
+			{ 89, 12, 0 },
+			{ 91, -44, 180 },
+		}
+	do
+		local p = shore(s[1], s[2], s[3])
+		rock(p.X, p.Y, 4 + i % 3, -1.5)
 	end
 
 	-- Stalls: the keeper stands on the spot under a hide awning with a teal hem.
@@ -380,7 +589,7 @@ return function(Kit: any): string
 		plank(start, start + Vector3.new(0, 0, j[3]), 7)
 		for d = 0, j[3], 11 do
 			for _, x in { -3.8, 3.8 } do
-				small(post(Vector3.new(start.X + x, from.Y - 4, start.Z + d), 8 + d % 3, 1.1, POLE))
+				small(post(Vector3.new(start.X + x, from.Y - 10, start.Z + d), 14 + d % 3, 1.1, POLE))
 			end
 		end
 		lampPost(start + Vector3.new(-3.4, 0, j[3] - 0.6), 34)
@@ -542,10 +751,11 @@ return function(Kit: any): string
 		box(Vector3.new(0.4, 9, 4), CFrame.new(at + Vector3.new(0, 14, side * 2.9)), TEAL, false)
 	end
 
-	-- Reeds where the water ends: each starts in the water at x, z and walks along its heading (deg) to the shore.
+	-- Reeds where the water ends: offsets x, z and the heading that leads to the shore.
 	for i, r in
 		{
 			{ 0, 122, 8 },
+			{ 0, 122, 34 },
 			{ 0, 122, 58 },
 			{ 0, 122, 101 },
 			{ 0, 122, 128 },
@@ -558,28 +768,14 @@ return function(Kit: any): string
 			{ 95, -30, 190 },
 			{ 86, -56, 20 },
 			{ 84, -92, 180 },
+			{ 86, -100, 0 },
 		}
 	do
-		local way = Vector2.new(math.cos(math.rad(r[3])), math.sin(math.rad(r[3])))
-		local p = centre + Vector2.new(r[1], r[2])
-		local function wet(): boolean
-			for _, d in digs do
-				if (p - d.at).Magnitude < d.radius then
-					return true
-				end
-			end
-			return false
-		end
-		while wet() do
-			p += way
-		end
-		local cf = CFrame.new(p.X, water, p.Y) * CFrame.Angles(0, i * 2.4, 0)
-		small(box(Vector3.new(5, 2.6, 2.4), cf * CFrame.new(0, 0.6, 0) * CFrame.Angles(0.15, 0, 0.1), STEM, false))
-		for k = -1, 1, 2 do
-			local lean = CFrame.Angles(k * 0.12, 0, -k * 0.16)
-			small(
-				box(Vector3.new(0.5, 7 + (i + k) % 3, 0.5), cf * CFrame.new(k * 1.7, 2.6, k * 0.5) * lean, STEM, false)
-			)
+		local p = centre + shore(r[1], r[2], r[3])
+		for k = 0, 2 do
+			local size = Vector3.new(0.5, 6 + (i + k * 2) % 4, 2.4)
+			local around = CFrame.new(p.X, water, p.Y) * CFrame.Angles(0, i * 2.4 + k * 2.1, 0)
+			small(wedge(size, around * CFrame.new(0, size.Y / 2 - 1, -1.3) * CFrame.Angles(-0.2, 0, 0), STEM, false))
 		end
 	end
 
