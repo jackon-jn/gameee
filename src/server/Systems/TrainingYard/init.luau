@@ -5,6 +5,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Harm = require(script.Parent.Combat.Harm)
+local JustDodge = require(script.Parent.JustDodge)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local DUMMY_HEALTH = 5000
@@ -55,8 +56,11 @@ local function hitPlayer(dummy: Model, player: Player, character: Model)
 	if damage <= 0 then
 		return
 	end
+	local before = character:GetAttribute("Guard")
 	if Harm.deal(dummy, character, damage, "weapon") <= 0 then
-		Net.fire("TrainingYard.Dodged", player, "Dodge") -- blocked or shielded
+		local guard = character:GetAttribute("Guard") -- "kind|seq": only a new one tells of this blow
+		local parried = guard ~= before and type(guard) == "string" and string.sub(guard, 1, 6) == "parry|"
+		Net.fire("TrainingYard.Dodged", player, if parried then "Parry" else "Dodge") -- else blocked or shielded
 	end
 end
 
@@ -73,6 +77,9 @@ local function runCounter(dummy: Model)
 		dummy:SetAttribute("TelegraphRadius", TELEGRAPH_RADIUS)
 		dummy:SetAttribute("TelegraphAt", strikeAt)
 		local inside = playersNear(root.Position, TELEGRAPH_RADIUS)
+		local judgeDodges = JustDodge.watch(TELEGRAPH_TIME, function(p)
+			return (p - (rootOf(dummy) or root).Position).Magnitude <= TELEGRAPH_RADIUS
+		end)
 		task.wait(math.max(0, strikeAt - now()))
 		if not dummy:IsDescendantOf(workspace) then
 			break
@@ -82,6 +89,7 @@ local function runCounter(dummy: Model)
 		for player, character in hit do
 			hitPlayer(dummy, player, character)
 		end
+		judgeDodges()
 		for player in inside do
 			local character = player.Character
 			local humanoid = character and character:FindFirstChildOfClass("Humanoid")

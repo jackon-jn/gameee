@@ -27,6 +27,7 @@ local Harm = require(script.Parent.Combat.Harm)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
 local Journal = require(script.Parent.Journal)
+local JustDodge = require(script.Parent.JustDodge)
 local Limbs = require(script.Parent.Limbs)
 local MemoryBook = require(script.Parent.MemoryBook)
 
@@ -166,6 +167,7 @@ local function live(points: { Vector3 }, waypoint: number, called: boolean)
 	local calmUntil, nextAttackAt, staggerReadyAt = 0, 0, 0
 	local attack, lastAttack, comboHit = "Stomp", "", 0
 	local strikeCenter, strikeRadius = Vector3.zero, 0
+	local judgeDodges: (() -> ())? = nil
 	local detour, detourUntil = 0, 0
 	local groundAt = root.Position.Y
 	local sink = 0 -- studs the body is lowered: on a knee after a leg breaks, for good once both are broken
@@ -368,6 +370,12 @@ local function live(points: { Vector3 }, waypoint: number, called: boolean)
 		walk(goal, speed * MovementConfig.speedShare(humanoid:GetAttribute("SpeedShare")), dt)
 	end
 
+	-- In the ring of the blow being wound up, outside the meadow.
+	local function struck(p: Vector3): boolean
+		local maxDy = if attack == "Stomp" then RULES.stompMaxDy else RULES.comboMaxDy
+		return not within(p, MEADOW_R) and Bosses.inRing(strikeCenter, p, strikeRadius, maxDy)
+	end
+
 	local function telegraph(at: Vector3)
 		local pos = root.Position
 		local windup
@@ -387,6 +395,7 @@ local function live(points: { Vector3 }, waypoint: number, called: boolean)
 		model:SetAttribute("StrikeCenter", strikeCenter)
 		model:SetAttribute("StrikeRadius", strikeRadius)
 		model:SetAttribute("StrikeAt", workspace:GetServerTimeNow() + windup)
+		judgeDodges = JustDodge.watch(windup, struck)
 		enter("Telegraph", windup)
 	end
 
@@ -400,22 +409,15 @@ local function live(points: { Vector3 }, waypoint: number, called: boolean)
 		for _, player in Players:GetPlayers() do
 			local theirs = rootOf(player)
 			local victim = player.Character
-			if
-				theirs
-				and victim
-				and not within(theirs.Position, MEADOW_R)
-				and Bosses.inRing(
-					strikeCenter,
-					theirs.Position,
-					strikeRadius,
-					if attack == "Stomp" then RULES.stompMaxDy else RULES.comboMaxDy
-				)
-			then
+			if theirs and victim and struck(theirs.Position) then
 				local done = Harm.deal(model, victim, damage, "weapon")
 				if done > 0 then
 					Limbs.hit(player, done, attack, strikeCenter)
 				end
 			end
+		end
+		if judgeDodges then
+			judgeDodges()
 		end
 		Net.fireAll("RoamingBoss.Stomp", strikeCenter, strikeRadius)
 	end
