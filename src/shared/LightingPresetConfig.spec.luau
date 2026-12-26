@@ -39,6 +39,10 @@ return function()
 	local noon = LightingPresetConfig.noonShare
 	assert(noon(9.5) == 1 and noon(12) == 1 and noon(15.2) > 0.999, "the capital's noon look is full at noon")
 	assert(noon(0) == 0 and noon(7) == 0 and noon(LightingPresetConfig.HERO_CLOCK) == 0 and noon(22) == 0, "noon only")
+	local dusk, share = LightingPresetConfig.CAPITAL.dusk, LightingPresetConfig.duskShare
+	assert(dusk.ambient.B > dusk.ambient.R and dusk.outdoor.B > dusk.outdoor.R, "the rainy dusk shade is blue")
+	assert(share(17) == 0 and share(17.8) == 1 and share(19) == 1 and share(20) == 0, "dusk rises and falls")
+	assert(share(6) == 0 and share(12) == 0 and share(23) == 0, "no dawn or noon twin")
 	local zones = {}
 	for _, zone in WorldLayout.ZONES do
 		zones[zone.id] = true
