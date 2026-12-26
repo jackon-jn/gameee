@@ -17,14 +17,12 @@ local SkillEffects = require(ReplicatedStorage.Shared.SkillEffects)
 local Status = require(script.Parent.Parent.Abilities.Status)
 local World = require(script.Parent.Parent.Abilities.World)
 
-local DASH_SPEED = MovementConfig.DASH_SPEED * 0.9 -- studs/s along the ground, 65; the fastest boosted sprint is 58
-
 type State = {
 	readyAt: { [string]: number }, -- rune id to the os.clock() at which it works again
 	opening: { foe: Model, ends: number }?, -- the parried foe the next weapon hit is stronger on
 	hits: number, -- weapon hits since the last mana from them
 	dashed: number, -- os.clock() of the last frame seen dashing
-	fast: boolean, -- as fast as a dash in the last frame, whatever moved the body
+	run: SkillEffects.Run?, -- what made the body as fast as a dash in the last frame
 	blow: { at: number, lost: number }?, -- the last blow that landed, for a dash seen just after it
 }
 
@@ -36,7 +34,7 @@ return function(has: (player: Player, id: string) -> boolean)
 	local function stateOf(player: Player): State
 		local state = states[player]
 		if not state then
-			state = { readyAt = {}, hits = 0, dashed = -math.huge, fast = false }
+			state = { readyAt = {}, hits = 0, dashed = -math.huge }
 			states[player] = state
 		end
 		return state
@@ -272,18 +270,19 @@ return function(has: (player: Player, id: string) -> boolean)
 				continue
 			end
 			local state = stateOf(player)
-			local was = state.fast
-			state.fast = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude >= DASH_SPEED
-			if
-				state.fast
-				and not humanoid.PlatformStand
-				and not root:FindFirstChild("Shove") -- Combat.Shove and Cast.push move a body as fast as a dash
-				and not root:FindFirstChild("AbilityPush")
-				and not character:GetAttribute("Stunned")
-				and not player:GetAttribute("Riding")
-				and player:GetAttribute("Surfing") == nil
-			then
-				if not was then -- a push that just ended leaves the body fast, and starts no dash
+			local was: SkillEffects.Run? = state.run
+			state.run = SkillEffects.run(
+				was,
+				(root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude >= MovementConfig.DASH_SEEN,
+				humanoid.PlatformStand
+					or root:FindFirstChild("Shove") ~= nil -- Combat.Shove and Cast.push move a body as fast as a dash
+					or root:FindFirstChild("AbilityPush") ~= nil
+					or character:GetAttribute("Stunned") ~= nil
+					or player:GetAttribute("Riding") ~= nil
+					or player:GetAttribute("Surfing") ~= nil
+			)
+			if state.run == "dash" then
+				if not was then
 					dodgeLate(player, character, humanoid)
 				end
 				state.dashed = os.clock()
