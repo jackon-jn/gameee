@@ -21,28 +21,28 @@ Kit.SOUNDS.demonhands_air = { -- a fist through the air, loudest 0.08 s in
 	{ 9120728883, 0.52, 0.97, 1.04, 0.4, 0.05 },
 	{ 9120729339, 0.55, 0.97, 1.04, 0.4, 0.05 },
 }
-Kit.SOUNDS.demonhands_heave = { { 7655466603, 0.42, 0.95, 1, 0.5, 0.05 } } -- the big arm, loudest 0.15 s in
-Kit.SOUNDS.demonhands_whirl = { { 101170533603090, 0.42, 0.97, 1.02, 0.85, 0.08 } } -- the wind-up, loudest 0.28 s in
+Kit.SOUNDS.demonhands_heave = { { 9120729007, 0.42, 0.95, 1, 0.5, 0 } } -- the big arm, loudest 0.15 s in
+Kit.SOUNDS.demonhands_whirl = { { 9119226861, 0.42, 0.97, 1.02, 0.85, 0 } } -- the wind-up, loudest 0.28 s in
 Kit.SOUNDS.demonhands_hit = {
-	{ 71854224710325, 0.23, 0.97, 1.05, 0.4, 0.1 },
-	{ 123732376743848, 0.28, 0.97, 1.05, 0.4, 0.09 },
-	{ 107296425487856, 0.48, 0.95, 1.02, 0.5, 0.2 },
+	{ 9113520892, 0.23, 0.97, 1.05, 0.4, 0 },
+	{ 9113520613, 0.28, 0.97, 1.05, 0.4, 0 },
+	{ 9117970227, 0.48, 0.95, 1.02, 0.5, 0 },
 }
 Kit.SOUNDS.demonhands_deep = { -- the demon fist lands
-	{ 82235785832022, 0.3, 0.9, 0.96, 0.5, 0.1 },
-	{ 105976828307070, 0.3, 0.92, 0.98, 0.6, 0.12 },
+	{ 9114589534, 0.3, 0.9, 0.96, 0.5, 0 },
+	{ 9113525643, 0.3, 0.92, 0.98, 0.6, 0 },
 }
 Kit.SOUNDS.demonhands_growl = {
 	{ 9114628321, 1, 0.8, 0.88, 1.35, 0.1 },
 	{ 9114628818, 1, 0.8, 0.88, 1.6, 0.1 },
 }
 Kit.SOUNDS.demonhands_snarl = { { 9113973119, 0.9, 0.78, 0.86, 0.7, 0.2 } }
-Kit.SOUNDS.demonhands_roar = { { 101674940179661, 0.36, 0.78, 0.82, 1.9, 0.18 } } -- loudest 0.4 s in
-Kit.SOUNDS.demonhands_ground = { { 9084156351, 0.42, 0.92, 0.98, 1.2, 0.06 } } -- loudest 0.1 s in
-Kit.SOUNDS.demonhands_blast = { { 98753363372264, 0.42, 0.86, 0.9, 1.6, 0.04 } } -- loudest 0.1 s in
-Kit.SOUNDS.demonhands_rumble = { { 123723469243549, 0.6, 0.85, 0.9, 1.6, 0.2 } }
+Kit.SOUNDS.demonhands_roar = { { 9113980319, 0.36, 0.78, 0.82, 1.9, 0 } } -- loudest 0.4 s in
+Kit.SOUNDS.demonhands_ground = { { 9114089238, 0.42, 0.92, 0.98, 1.2, 0 } } -- loudest 0.1 s in
+Kit.SOUNDS.demonhands_blast = { { 9117982785, 0.42, 0.86, 0.9, 1.6, 0 } } -- loudest 0.1 s in
+Kit.SOUNDS.demonhands_rumble = { { 9118691272, 0.6, 0.85, 0.9, 1.6, 0 } }
 Kit.SOUNDS.demonhands_stones = { { 9118608146, 1.6, 0.8, 0.95, 0.9, 0 } }
-Kit.SOUNDS.demonhands_dark = { { 133257551118600, 0.75, 0.86, 0.9, 1.5, 0 } } -- grows for 0.8 s
+Kit.SOUNDS.demonhands_dark = { { 9119816531, 0.75, 0.86, 0.9, 1.5, 0 } } -- grows for 0.8 s
 
 type Held = { char: Model, root: BasePart, left: BasePart?, scale: number }
 

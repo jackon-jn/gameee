@@ -15,34 +15,34 @@ local Voice = {}
 
 -- id, volume, pitch from, to, end (s), skip (s)
 Kit.SOUNDS.mothqueen_cut = { -- loudest 0.1 s in
-	{ 120847059990228, 0.19, 0.97, 1.05, 0.27, 0.04 },
-	{ 87361386733934, 0.19, 0.97, 1.05, 0.27, 0.04 },
-	{ 122795737772215, 0.48, 0.98, 1.06, 0.42, 0.08 },
+	{ 9125495506, 0.19, 0.97, 1.05, 0.27, 0 },
+	{ 9119698495, 0.19, 0.97, 1.05, 0.27, 0 },
+	{ 9119701159, 0.48, 0.98, 1.06, 0.42, 0 },
 }
 Kit.SOUNDS.mothqueen_air = { -- the weight under a cut, loudest 0.1 s in
-	{ 116864843914183, 0.13, 1, 1.06, 0.2, 0.03 },
-	{ 76040653896613, 0.12, 1, 1.06, 0.29, 0.04 },
-	{ 89717434511711, 0.13, 0.95, 1, 0.17, 0 },
+	{ 9120728883, 0.13, 1, 1.06, 0.2, 0 },
+	{ 9120729339, 0.12, 1, 1.06, 0.29, 0 },
+	{ 9120729412, 0.13, 0.95, 1, 0.17, 0 },
 }
 Kit.SOUNDS.mothqueen_wing = { -- a small wing beats once
 	{ 9120778367, 1.1, 0.97, 1.05, 0.38, 0.02 },
 	{ 9120771864, 0.42, 1.05, 1.12, 0.5, 0.05 },
 }
-Kit.SOUNDS.mothqueen_dart = { { 79833203443837, 0.26, 1.02, 1.08, 0.9, 0.1 } } -- the lunge, loudest 0.2 s in
+Kit.SOUNDS.mothqueen_dart = { { 9113202345, 0.26, 1.02, 1.08, 0.9, 0 } } -- the lunge, loudest 0.2 s in
 Kit.SOUNDS.mothqueen_hit = {
-	{ 122299281938901, 0.34, 1, 1.08, 0.6, 0.06 },
-	{ 136833367092810, 0.43, 0.92, 0.98, 0.5, 0.08 },
+	{ 9120748924, 0.34, 1, 1.08, 0.6, 0 },
+	{ 9120749311, 0.43, 0.92, 0.98, 0.5, 0 },
 }
-Kit.SOUNDS.mothqueen_deep = { { 119699661856280, 0.3, 0.98, 1.04, 0.68, 0 } } -- the weight of a heavy blow
-Kit.SOUNDS.mothqueen_dust = { { 101037194010824, 1, 1, 1.1, 0.9, 0.03 } } -- a soft puff
-Kit.SOUNDS.mothqueen_puff = { { 112668720141878, 0.45, 0.96, 1.02, 0.9, 0 } }
+Kit.SOUNDS.mothqueen_deep = { { 9125404363, 0.3, 0.98, 1.04, 0.68, 0 } } -- the weight of a heavy blow
+Kit.SOUNDS.mothqueen_dust = { { 9113840530, 1, 1, 1.1, 0.9, 0 } } -- a soft puff
+Kit.SOUNDS.mothqueen_puff = { { 9120749463, 0.45, 0.96, 1.02, 0.9, 0 } }
 Kit.SOUNDS.mothqueen_swarm = { { 9114876115, 3.2, 1, 1.04, 2.37, 0.12 } } -- grows for 1.1 s
 Kit.SOUNDS.mothqueen_flutter = { { 9113444620, 1.7, 1, 1.05, 2.1, 0.3 } }
 Kit.SOUNDS.mothqueen_scatter = { { 9113979007, 2, 0.97, 1.03, 1.37, 0.12 } } -- they fly off
-Kit.SOUNDS.mothqueen_unfold = { { 123471442675487, 0.5, 0.94, 0.98, 1.03, 0.1 } } -- large wings open, loudest 0.26 s in
-Kit.SOUNDS.mothqueen_beat = { { 139887585493497, 0.46, 0.98, 1, 0.99, 0.1 } } -- the deep beat, loudest 0.16 s in
-Kit.SOUNDS.mothqueen_blow = { { 123734734402356, 0.38, 0.98, 1.02, 1.4, 0.02 } }
-Kit.SOUNDS.mothqueen_gust = { { 71219485680485, 0.36, 0.98, 1.02, 2.4, 0.03 } }
+Kit.SOUNDS.mothqueen_unfold = { { 9113444620, 0.5, 0.94, 0.98, 1.03, 0 } } -- large wings open, loudest 0.26 s in
+Kit.SOUNDS.mothqueen_beat = { { 9113444618, 0.46, 0.98, 1, 0.99, 0 } } -- the deep beat, loudest 0.16 s in
+Kit.SOUNDS.mothqueen_blow = { { 9114589343, 0.38, 0.98, 1.02, 1.4, 0 } }
+Kit.SOUNDS.mothqueen_gust = { { 9120749129, 0.36, 0.98, 1.02, 2.4, 0 } }
 Kit.SOUNDS.mothqueen_cloth = {
 	{ 9113820125, 0.8, 0.95, 1.05, 0.4, 0.03 },
 	{ 9113818802, 0.9, 0.95, 1.05, 0.4, 0.03 },
