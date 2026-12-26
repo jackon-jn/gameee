@@ -233,6 +233,9 @@ local function resize()
 	-- on the right side the time badge sits on the map's lower rim, with the region's name under it
 	local centre = inset + (if right then -size / 2 else size / 2)
 	regionLabel.Position = UDim2.new(side, centre, 0, MARGIN + size + (if right then Banners.CHIP_UNDER else 6))
+	-- beside a phone's map the quest card and the Chronicler start 10 px off it, and the screen's edge is as near
+	regionLabel.Size = UDim2.fromOffset(if right then 200 else size + 16, NAME_HEIGHT)
+	regionLabel.TextScaled = not right -- a long region name shrinks instead of being cut
 	Banners.placeTime(centre, if right then MARGIN + size else nil)
 	resizedEvent:Fire()
 end

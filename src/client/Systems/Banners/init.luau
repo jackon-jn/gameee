@@ -11,13 +11,13 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
 local OmenConfig = require(ReplicatedStorage.Shared.OmenConfig)
+local ToastRule = require(ReplicatedStorage.Shared.ToastRule)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Banners = {}
 
-local MAX_TOASTS = 3
 local TOAST_SECONDS = 4.5
 local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
 -- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
@@ -37,7 +37,7 @@ Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line t
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
-local queue: { () -> () } = {} -- toasts held back until the one on a phone has gone
+local queue: { ToastRule.Entry } = {} -- toasts that wait (ToastRule)
 type Card = { screen: ScreenGui, group: CanvasGroup, name: TextLabel, rule: Frame, sub: TextLabel }
 local placeCard: Card? = nil
 local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
@@ -100,10 +100,6 @@ local function dismiss(slot: Frame)
 	local index = table.find(active, slot)
 	if index then
 		table.remove(active, index)
-		local nextToast = table.remove(queue, 1)
-		if nextToast then
-			task.delay(FADE, nextToast)
-		end
 	end
 	local card = slot:FindFirstChildOfClass("CanvasGroup")
 	if not card then
@@ -123,24 +119,53 @@ local function dismiss(slot: Frame)
 end
 
 local toastCount = 0
+local releasing = false -- one loop empties the queue
+local narrated = false -- the narrator's first line has gone up and come down
+local show: (title: string, body: string?, color: Color3?, big: boolean?) -> ()
 
--- `big` makes a taller, gold-edged toast for rare events.
-function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?)
-	if Players.LocalPlayer:GetAttribute("Cinematic") then -- shown when the camera shot is over, not lost under it
-		Players.LocalPlayer:GetAttributeChangedSignal("Cinematic"):Once(function()
-			Banners.toast(title, body, color, big)
-		end)
-		return
+local function held(): boolean
+	return ToastRule.held(Players.LocalPlayer, narrated)
+end
+
+-- Shows what waits in `queue`, oldest first: on every screen what ToastRule held back, on a phone each toast in turn.
+local function release()
+	releasing = true
+	local last = 0
+	while #queue > 0 do
+		if not held() then
+			local _, list = ensureGui()
+			local up = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
+			if ToastRule.nextMay(up, onPhone(), os.clock() - last) then
+				local entry = ToastRule.take(queue, os.clock())
+				if entry then
+					last = os.clock()
+					task.spawn(show, entry.title, entry.body, entry.color, entry.big)
+				end
+			end
+		end
+		task.wait(0.1)
 	end
+	releasing = false
+end
+
+-- `big` makes a taller, gold-edged toast for rare events. `lasts` is for news of the world: seconds it may wait before it
+-- is too old to show (10 with a time left in it, else 30). `over`: the title of a waiting toast that this one makes
+-- untrue; that one goes and this one waits first.
+function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, over: string?)
+	local new = { title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }
+	local entry = ToastRule.add(queue, new, over)
+	if ToastRule.atOnce(held(), onPhone(), #active, #queue - 1, lasts) then
+		table.remove(queue, table.find(queue, entry))
+		show(title, body, color, big)
+	elseif not releasing then
+		task.spawn(release)
+	end
+end
+
+function show(title: string, body: string?, color: Color3?, big: boolean?)
 	local _, list = ensureGui()
 	local phone = onPhone()
-	if phone and #active > 0 then
-		table.insert(queue, function()
-			Banners.toast(title, body, color, big)
-		end)
-		return
-	end
-	while #active >= MAX_TOASTS do
+	while #active >= ToastRule.MAX do
 		dismiss(active[1])
 	end
 	toastCount += 1
@@ -377,20 +402,26 @@ end
 
 -- Toast for a weather that is active now or has just begun.
 local function announceWeather(id: string)
+	if Players.LocalPlayer:GetAttribute("FirstArrival") then -- the arrival sky is shown clear (Ambience)
+		return
+	end
 	local info = WorldClock.WEATHER[id]
 	local mutation = mutationFor(id)
 	local body = if mutation then `Forge now: {math.round(mutation.chance * 100)}% {mutation.id}` else nil
 	if info and info.rare then
-		Banners.toast(string.upper(info.name), body, Theme.GOLD, true)
+		Banners.toast(string.upper(info.name), body, Theme.GOLD, true, 30)
 	else
-		Banners.toast(weatherName(id), body, if mutation then mutation.color else nil)
+		Banners.toast(weatherName(id), body, if mutation then mutation.color else nil, nil, 30)
 	end
 end
 
 local function announceNight()
+	if Players.LocalPlayer:GetAttribute("FirstArrival") then -- the sky is held at the arrival hour (Ambience)
+		return
+	end
 	local mutation = mutationFor("Night")
 	local body = if mutation then `{string.lower(mutation.id)} forges may carry a mutation` else nil
-	Banners.toast("Night falls", body, Theme.PARCHMENT)
+	Banners.toast("Night falls", body, Theme.PARCHMENT, nil, 30)
 end
 
 local started = false
@@ -410,8 +441,8 @@ function Banners.start()
 	end
 	started = true
 	local startedAt = os.clock()
-	local function quiet(): boolean
-		return os.clock() - startedAt < QUIET_SECONDS
+	local function quiet(): boolean -- announceNow tells what came under the title screen
+		return not Players.LocalPlayer:GetAttribute("IntroDone") or os.clock() - startedAt < QUIET_SECONDS
 	end
 
 	buildChip()
@@ -430,21 +461,34 @@ function Banners.start()
 		announceWeather(id)
 	end)
 
+	local coming: { [string]: boolean } = {} -- the weathers whose notice waits, so that each waits once
 	workspace:GetAttributeChangedSignal("NextWeather"):Connect(function()
 		local id = workspace:GetAttribute("NextWeather")
 		local info = if type(id) == "string" then WorldClock.WEATHER[id] else nil
-		if not info or not info.rare or quiet() then
+		if not info or not info.rare or coming[id] or os.clock() - startedAt < QUIET_SECONDS then
 			return
 		end
+		coming[id] = true
 		task.defer(function() -- NextWeatherAt may be written just after NextWeather
+			while held() do -- the time left is told when the toast shows
+				task.wait(0.5)
+			end
+			coming[id] = nil
+			if workspace:GetAttribute("NextWeather") ~= id then -- it has begun meanwhile, and that has its own toast
+				return
+			end
 			local at = workspace:GetAttribute("NextWeatherAt")
 			local left = if type(at) == "number" then formatCountdown(at - workspace:GetServerTimeNow()) else "soon"
-			Banners.toast(`A {info.name} is coming`, `in {left}`, Theme.GOLD, true)
+			Banners.toast(`A {info.name} is coming`, `in {left}`, Theme.GOLD, true, 10)
 		end)
 	end)
 
 	-- Once the intro ends, say what the world is like right now (once).
 	local player = Players.LocalPlayer
+	local lineUp = false
+	player:GetAttributeChangedSignal("ProseUp"):Connect(function() -- first up, then down
+		narrated, lineUp = lineUp, true
+	end)
 	local function announceNow()
 		local cycleStart = workspace:GetAttribute("CycleStart")
 		if type(cycleStart) == "number" then
@@ -518,7 +562,12 @@ function Banners.start()
 		else
 			nextLabel.Text = ""
 		end
-		nextLabel.Visible = nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
+		-- the sky is held at the arrival hour on a first arrival (Ambience), so no other hour is shown beside it
+		local told = player:GetAttribute("FirstArrival") ~= true
+		if chip then
+			chip.Visible = told
+		end
+		nextLabel.Visible = told and nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
 	end)
 end
 

@@ -281,7 +281,7 @@ local function layout()
 	for _, name in TABS do
 		local on = name == currentTab
 		tabButtons[name].BackgroundColor3 = if on then Ui.RIBBON else RIBBON_CLOSED
-		tabButtons[name].Size = UDim2.new(1 / #TABS, -6, 0, if on then 52 else 44) -- the open one hangs lower
+		tabButtons[name].Size = UDim2.new(1 / #TABS, -6, 0, if on then 52 else Ui.hit()) -- the open one hangs lower
 	end
 	if prevButton and nextButton then
 		prevButton.Visible = currentTab == "Story" and pageIndex > 1
@@ -441,18 +441,18 @@ local function build()
 	local prev = Theme.button(cover, "< Back", 18)
 	prev.AnchorPoint = Vector2.new(0, 1)
 	prev.Position = UDim2.new(0.05, 0, 1, -8)
-	prev.Size = UDim2.new(0.18, 0, 0, 44)
+	prev.Size = UDim2.new(0.18, 0, 0, Ui.hit())
 	prev.Activated:Connect(function()
 		flipTo(pageIndex - 1)
 	end)
 	local nxt = Theme.button(cover, "Next >", 18)
 	nxt.AnchorPoint = Vector2.new(1, 1)
 	nxt.Position = UDim2.new(0.95, 0, 1, -8)
-	nxt.Size = UDim2.new(0.18, 0, 0, 44)
+	nxt.Size = UDim2.new(0.18, 0, 0, Ui.hit())
 	nxt.Activated:Connect(function()
 		flipTo(pageIndex + 1)
 	end)
-	local close = Theme.sealButton(cover)
+	local close = Theme.sealButton(cover, Ui.hit())
 	closeButton = close
 	close.Activated:Connect(function()
 		MemoryBook.setOpen(false)
