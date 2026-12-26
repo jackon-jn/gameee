@@ -1,23 +1,35 @@
 --!strict
--- The board under every surfing character near the camera (any Player with the "Surfing" attribute). "Page": a glowing
--- parchment slab with a gold rim and light, round bow spray at the front corners, white wake trails at the tail and, at
--- speed, sparkling droplets thrown off behind. "Sword": a broad steel blade with a thin gold inlay, a gold guard at the
--- tail, wind streaks off its edges and grass and dust kicked up behind.
+-- The board under every surfing character near the camera (any Player with the "Surfing" attribute). "Page": a
+-- parchment slab with a thin matte gold rim, round bow spray at the front corners, white wake trails at the tail and, at
+-- speed, sparkling droplets thrown off behind. "Sword": a broad steel blade with a thin matte gold inlay, a gold guard
+-- at the tail, wind streaks off its edges and grass and dust kicked up behind.
 -- Scanned at 10 Hz; the board is removed when the attribute clears, the character goes or the player walks far off.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
+local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local SurfConfig = require(ReplicatedStorage.Shared.SurfConfig)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 
 local PARCHMENT = Color3.fromRGB(236, 222, 182)
-local GOLD = Color3.fromRGB(255, 205, 120)
 local STEEL = Color3.fromRGB(196, 204, 214)
 local BRASS = Color3.fromRGB(201, 164, 92)
 local LEATHER = Color3.fromRGB(74, 50, 36)
-local BLADE_GREENS = { Color3.fromRGB(112, 168, 62), Color3.fromRGB(158, 200, 84), Color3.fromRGB(214, 190, 100) }
+-- Grass is lime only in the capital and the meadow round it; every other realm's is a duller green.
+local LUSH = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(112, 168, 62)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(158, 200, 84)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(214, 190, 100)),
+})
+local WILD = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(84, 112, 70)),
+	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(118, 138, 92)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(164, 154, 112)),
+})
 local DUST_BARE = Color3.fromRGB(176, 160, 134)
 -- Dust takes the ground's colour; a material not listed here kicks DUST_BARE.
 local DUST_COLORS: { [Enum.Material]: Color3 } = {
@@ -32,9 +44,7 @@ local DUST_COLORS: { [Enum.Material]: Color3 } = {
 }
 local GRASSY = { [Enum.Material.Grass] = true, [Enum.Material.LeafyGrass] = true }
 local KICK_MIN_SPEED = 10
-local DUST_RATE = 0.5 -- sword dust per second per stud/s (96 studs/s: 48/s, about 38 alive)
-local BLADE_RATE = 0.3 -- grass blades per second per stud/s, per side (both sides at 96 studs/s: 58/s, about 66 alive)
-local TURN_BOOST = 0.5 -- extra blades at a full turn (the root's yaw spin of 2 rad/s or more)
+local KICK = EffectBudget.SURF -- the sword's grass (extra at a full turn: a yaw spin of 2 rad/s or more) and dust
 local GROUND_LOOK = 14 -- studs the downward ray reaches under the rider
 local GROUND_EVERY = 0.2 -- seconds between those rays, per rider
 local GROUND_RANGE = 200 -- studs from the camera within which a rider gets its ground looked at
@@ -186,7 +196,7 @@ local function bladeEmitter(parent: BasePart, x: number): ParticleEmitter
 	e.Speed = NumberRange.new(12, 24)
 	e.SpreadAngle = Vector2.new(25, 25)
 	e.Acceleration = Vector3.new(0, -40, 0)
-	e.Size = NumberSequence.new(0.55, 0.4)
+	e.Size = NumberSequence.new(0.75, 0.55)
 	e.Squash = NumberSequence.new(-1.2)
 	e.Rotation = NumberRange.new(0, 360)
 	e.RotSpeed = NumberRange.new(-420, 420)
@@ -195,11 +205,7 @@ local function bladeEmitter(parent: BasePart, x: number): ParticleEmitter
 		NumberSequenceKeypoint.new(0.75, 0.1),
 		NumberSequenceKeypoint.new(1, 1),
 	})
-	e.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, BLADE_GREENS[1]),
-		ColorSequenceKeypoint.new(0.5, BLADE_GREENS[2]),
-		ColorSequenceKeypoint.new(1, BLADE_GREENS[3]),
-	})
+	e.Color = LUSH
 	e.LightInfluence = 1
 	e.Parent = attach
 	return e
@@ -220,6 +226,12 @@ local function kickUp(entry: Entry, speed: number, camera: Camera, kick: number,
 				if dust then
 					dust.Color = ColorSequence.new(DUST_COLORS[hit.Material] or DUST_BARE)
 				end
+				if GRASSY[hit.Material] then
+					local lush = Kingdoms.realmAt(WorldLayout.ZONES, root.Position) == "DawnMeadow" -- holds the capital
+					for _, e in entry.blades do
+						e.Color = if lush then LUSH else WILD
+					end
+				end
 			end
 		end
 	end
@@ -229,12 +241,12 @@ local function kickUp(entry: Entry, speed: number, camera: Camera, kick: number,
 	local turn = math.min(math.abs(entry.root.AssemblyAngularVelocity.Y) / 2, 1)
 	for _, e in entry.blades do
 		e.Enabled = grassy
-		e.Rate = speed * BLADE_RATE * (1 + TURN_BOOST * turn) * kick
+		e.Rate = speed * KICK.blades * (1 + KICK.turnBoost * turn) * kick
 	end
 	local dust = entry.dust
 	if dust then
 		dust.Enabled = moving
-		dust.Rate = speed * DUST_RATE * kick
+		dust.Rate = speed * KICK.dust * kick
 	end
 end
 
@@ -257,7 +269,7 @@ local function buildSword(char: Model, root: BasePart): Entry
 	blade.CFrame = at
 	local tip = part("Tip", Vector3.new(0.85, SurfConfig.BOARD_LIFT, 0.85), STEEL, Enum.Material.Metal)
 	tip.CFrame = at * CFrame.new(0, 0, -3.4) * CFrame.Angles(0, math.pi / 4, 0)
-	local inlay = part("Inlay", Vector3.new(0.12, 0.04, 5.8), GOLD, Enum.Material.Neon)
+	local inlay = part("Inlay", Vector3.new(0.12, 0.04, 5.8), BRASS, Enum.Material.SmoothPlastic)
 	inlay.CFrame = at * CFrame.new(0, SurfConfig.BOARD_LIFT / 2 + 0.01, 0)
 	local guard = part("Guard", Vector3.new(3.2, 0.4, 0.5), BRASS, Enum.Material.Metal)
 	guard.CFrame = at * CFrame.new(0, 0.05, 3.6)
@@ -295,16 +307,12 @@ local function build(char: Model, root: BasePart, mode: string): Entry
 	local folder = Instance.new("Folder")
 	folder.Name = "SurfBoard"
 	local board = part("Board", Vector3.new(2.4, SurfConfig.BOARD_LIFT, 6), PARCHMENT, Enum.Material.SmoothPlastic)
-	local rim = part("Rim", Vector3.new(2.7, 0.14, 6.4), GOLD, Enum.Material.Neon)
+	local rim = part("Rim", Vector3.new(2.56, 0.08, 6.16), BRASS, Enum.Material.SmoothPlastic)
 	local down = Board.rideOffset(char) - SurfConfig.BOARD_LIFT / 2 -- root to board centre
 	board.CFrame = root.CFrame * CFrame.new(0, -down, 0)
 	rim.CFrame = board.CFrame * CFrame.new(0, -0.1, 0)
 	weldAll(root, folder, { board, rim })
-	local light = Instance.new("PointLight")
-	light.Color = GOLD
-	light.Brightness = 1.2
-	light.Range = 12
-	light.Parent = board
+
 	local entry: Entry = {
 		mode = "Page",
 		root = root,
