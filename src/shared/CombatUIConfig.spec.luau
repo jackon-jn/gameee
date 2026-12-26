@@ -63,6 +63,7 @@ return function()
 		assert(width >= 260, `no room for a line at {screen[1]}`)
 	end
 	assert(CombatUIConfig.lineWidth(1920, 28, 270, 640) == 640, "a wide screen keeps the full line")
+	assert(CombatUIConfig.lineWidth(400, 28, 195, 640) == 260, "a narrow window keeps a readable line")
 	for _, screen in { Vector2.new(667, 375), Vector2.new(844, 390) } do
 		local barTop = CombatUIConfig.stackTop(true) + CombatUIConfig.touchSlot(screen.X)
 		assert(CombatUIConfig.lineTop(true) >= barTop + bar.gap, "a hint stands clear of the open tool bar")
