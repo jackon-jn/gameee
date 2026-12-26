@@ -3,6 +3,7 @@
 -- There are no skill buttons. Shared by Server.Systems.Combat.Powers (which runs them) and the client (effects and
 -- texts). Shares are parts of the hit's own damage; `power` is in seconds of the weapon's damage a second; times in
 -- seconds, distances in studs.
+local WeaponPacks = require(script.Parent.WeaponPacks)
 local WeaponStyles = require(script.Parent.WeaponStyles)
 
 local WeaponPowers = {}
@@ -13,7 +14,7 @@ export type Passive = {
 	text: string,
 	status: string?, -- dot: the name shown on the target
 	share: number,
-	time: number?, -- dot
+	time: number?, -- dot, haste
 	below: number?, -- execute: under this share of the target's health
 }
 
@@ -23,7 +24,10 @@ export type Passive = {
 -- A burst that does its damage round the place its shot ends: everyone within `radius` is dragged to the middle and
 -- thrown into the sky (StormLift), and `delay` seconds later the blow falls, drives them into the ground and strikes
 -- whoever else is within `blast` of the middle.
-export type Storm = { radius: number, delay: number, blast: number }
+-- A blade's storm starts round the one its last cut struck and does the `power`; the cut has done its own damage.
+-- `held`: "sky" (nil) throws them up, "middle" only drags them in and holds them there, "still" holds them where they
+-- stand. `beats`: seconds into the storm of blows before the last one, which falls at `delay`; all share the damage.
+export type Storm = { radius: number, delay: number, blast: number, held: string?, beats: { number }? }
 export type Burst = {
 	name: string,
 	text: string,
@@ -35,7 +39,8 @@ export type Burst = {
 
 export type Powers = { passives: { Passive }, burst: Burst }
 
-WeaponPowers.KINDS = { dot = true, leech = true, execute = true }
+WeaponPowers.KINDS = { dot = true, leech = true, execute = true, splash = true, ramp = true, haste = true }
+WeaponPowers.MOST = 5 -- hits that ramp and haste add up
 
 local function percent(share: number): string
 	return `{math.round(share * 100)}%`
@@ -63,6 +68,35 @@ local function execute(name: string, below: number, share: number): Passive
 		text = `+{percent(share)} damage to foes under {percent(below)} health`,
 	}
 end
+local function splash(name: string, share: number): Passive
+	return {
+		kind = "splash",
+		name = name,
+		share = share,
+		text = `Foes near the struck one take {percent(share)} of the hit`,
+	}
+end
+local function ramp(name: string, share: number): Passive
+	return {
+		kind = "ramp",
+		name = name,
+		share = share,
+		text = `Each hit in a row on the same foe does {percent(share)} more, up to {percent(share * WeaponPowers.MOST)}`,
+	}
+end
+local function haste(name: string, share: number, time: number): Passive
+	return {
+		kind = "haste",
+		name = name,
+		share = share,
+		time = time,
+		text = `Each hit makes you attack {percent(share)} faster for {time} s, up to {percent(
+			share * WeaponPowers.MOST
+		)}`,
+	}
+end
+
+WeaponPowers.MAKE = { dot = dot, leech = leech, execute = execute, splash = splash, ramp = ramp, haste = haste } :: any
 
 WeaponPowers.DATA = {
 	SoulSword = {
@@ -96,12 +130,23 @@ WeaponPowers.DATA = {
 	},
 } :: { [string]: Powers }
 
--- What one hit's damage is multiplied by; `health` is the share of health the target has left.
-function WeaponPowers.scale(id: string, health: number): number
+for id, pack in WeaponPacks do
+	local passives = {}
+	for _, row in pack.powers.passives do
+		table.insert(passives, WeaponPowers.MAKE[row[1]](table.unpack(row, 2)))
+	end
+	WeaponPowers.DATA[id] = { passives = passives, burst = pack.powers.burst }
+end
+
+-- What one hit's damage is multiplied by; `health` is the share of health the target has left, `row` the hits in a row it
+-- has taken before this one.
+function WeaponPowers.scale(id: string, health: number, row: number): number
 	local factor = 1
 	for _, p in WeaponPowers.DATA[id].passives do
 		if p.kind == "execute" and health < (p.below :: number) then
 			factor += p.share
+		elseif p.kind == "ramp" then
+			factor += p.share * math.min(row, WeaponPowers.MOST)
 		end
 	end
 	return factor

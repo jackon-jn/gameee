@@ -76,7 +76,7 @@ local function addRow(parent: Instance, order: number, id: string, saved: MountC
 	if owned then
 		local worn = if row.skins[saved.skins[id]] then saved.skins[id] else row.skin
 		for _, skin in sortedKeys(row.skins) do
-			choiceButton(picks, skin, id == chosen and skin == worn, function()
+			choiceButton(picks, skin, (id == chosen or row.kind == "Water") and skin == worn, function()
 				Net.fireServer("Mount.Choose", id, skin)
 			end)
 		end
@@ -85,7 +85,11 @@ local function addRow(parent: Instance, order: number, id: string, saved: MountC
 			Net.fireServer("Mount.Buy", id)
 		end)
 	else
-		local note = Theme.label(picks, "Earned in the story", { size = 14, color = Theme.MUTED })
+		local note = Theme.label(
+			picks,
+			if row.kind == "Water" then "In a sea chest" else "Earned in the story",
+			{ size = 14, color = Theme.MUTED }
+		)
 		note.Size = UDim2.fromScale(1, 1)
 	end
 	for _, child in picks:GetChildren() do
@@ -152,7 +156,7 @@ local function show(saved: MountConfig.Saved, told: string, opens: boolean)
 	end
 	local chosen = MountConfig.chosen(saved, function(attribute)
 		return player:GetAttribute(attribute) == true
-	end)
+	end, false)
 	for order, id in sortedKeys(MountConfig.MOUNTS) do
 		addRow(rows, order, id, saved, chosen)
 	end

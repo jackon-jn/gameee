@@ -10,11 +10,12 @@ the body up and down again in a leap, for a flip that would turn over on the flo
 the Root and printed. aim: how far (0 to 1) the blade is turned to point straight ahead, for a stab,
 or along "toward" [right, up, back]. R6 has no elbows or knees, so an arm points
 from the shoulder to the source hand, a leg from the hip to the source ankle, both slide a little along themselves
-where the source bends them, and the blade follows the source fist. Output format: src/shared/MoveClips.luau, plus a
+where the source bends them, and the blade follows the source fist. A weapon pack has art/<id>/clips.json = {"outline": [14 numbers], "deep"?: [6 numbers], "clips": [...]}, the same numbers
+as `guard` in its pack, and writes src/shared/WeaponPacks/<Id>/Motion.luau. Output format: src/shared/MoveClips.luau, plus a
 Grip track (the weapon's handle in the Right Arm's space, rotation only; Y along the blade, X along the edge).
 """
 import json, struct, sys, os, base64
-from multiprocessing import Pool
+from multiprocessing import get_context
 
 import numpy as np
 
@@ -491,9 +492,16 @@ def build(c, packs):
 
 def main(spec, packs, target):
     lines, made = [HEAD], []
-    for c in json.load(open(spec)):
+    clips = json.load(open(spec))
+    if isinstance(clips, dict):  # a weapon pack: its own outline, for every clip
+        low, high, *sides = clips["outline"]
+        OUTLINES["pack"] = (low, high, tuple(zip(sides[::2], sides[1::2])))
+        if clips.get("deep"):
+            DEEP["pack"] = tuple(clips["deep"])
+        clips = [{"weapon": "pack", **c} for c in clips["clips"]]
+    for c in clips:
         made.append((c, *build(c, packs)))
-    with Pool() as pool:  # each clip on its own processor
+    with get_context("fork").Pool(4) as pool:  # each clip on its own processor
         cleared = pool.starmap(clear, [(out, c.get("hilt", True), c.get("weapon", "sword")) for c, _, _, out in made])
     for (c, times, tips, _), out in zip(made, cleared):
         pace = np.linalg.norm(np.diff(tips, axis=0), axis=1) * FPS

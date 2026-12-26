@@ -3,17 +3,21 @@
 -- Shared.StyleClips, one per click; Shared.StyleMoves works out the timing, damage and boxes from them, and
 -- Shared.WeaponPowers holds the passives. A Tool with the attribute `Weapon` = an id here fights with that weapon, and
 -- `Style` = the same id gives it its effects (Client.WeaponFx).
+local WeaponPacks = require(script.Parent.WeaponPacks)
+
 local WeaponStyles = {}
 
 export type Style = {
 	name: string,
-	kind: string, -- weapon type, a key of Shared.StyleClips
+	kind: string, -- weapon type, a key of Shared.StyleClips; a weapon of Shared.WeaponPacks is a type of its own
+	class: string?, -- and there: what it is called in the game ("Greatsword")
 	moves: { string },
 	reach: number, -- studs from the grip to the tip
 	tier: number, -- 1..10
 	glow: Color3, -- body of the slash
 	deep: Color3, -- its dark end
 	ranged: boolean?, -- its blows throw shots (Shared.Shots)
+	pull: number?, -- studs/s: every blow before the last drags what it hits toward the wielder
 }
 
 local function row(
@@ -63,6 +67,10 @@ WeaponStyles.DATA = {
 		true
 	),
 } :: { [string]: Style }
+
+for id, pack in WeaponPacks do
+	WeaponStyles.DATA[id] = pack.style
+end
 
 -- Ids from the lowest tier up to the highest.
 WeaponStyles.ORDER = {}

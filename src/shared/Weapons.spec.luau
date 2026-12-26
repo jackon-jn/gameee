@@ -63,11 +63,55 @@ return function()
 	Weapons.next(slack, sword, 0, 0)
 	assert(Weapons.next(slack, sword, sword.gaps[1] - 0.05, 0.1) == 2, "slack accepts an early click")
 
+	-- Fast clicking: the server forgives early clicks, the client runs a frame late, and both still play the same blows.
+	local client, server = Weapons.newState(), Weapons.newState()
+	local shown, struck = {}, {}
+	for tick = 0, 3000 do
+		local at = tick / 100
+		local a = Weapons.next(client, sword, at, 0)
+		local b = Weapons.next(server, sword, at, 0.1)
+		if a then
+			table.insert(shown, a)
+		end
+		if b then
+			table.insert(struck, b)
+		end
+		assert(math.abs(#shown - #struck) <= 1, "client and server stay on the same blow")
+	end
+	for i = 1, math.min(#shown, #struck) do
+		assert(shown[i] == struck[i], `blow {i} is the same on both`)
+	end
+	assert(#shown > 30, "a long fight")
+
 	-- A weapon full of souls strikes its last blow next, and the combo starts again after it.
 	local filled = Weapons.newState()
 	assert(Weapons.next(filled, sword, 0, 0, true) == sword.hits, "full: the last hit at once")
 	assert(Weapons.next(filled, sword, sword.endLag - 0.01, 0) == nil, "which takes its whole time")
 	assert(Weapons.next(filled, sword, sword.endLag, 0) == 1, "then hit 1")
+
+	-- A blow that raises a summon keeps its own pace at any attack speed; the blows round it do not.
+	local caller = table.clone(sword)
+	for _, speed in { Weapons.SPEED.min, Weapons.SPEED.max } do
+		caller.summons = true
+		assert(
+			Weapons.pace(caller, true, speed) == 1 and Weapons.pace(caller, false, speed) == speed,
+			"only the summon"
+		)
+		local calling = Weapons.newState()
+		assert(Weapons.next(calling, caller, 0, 0, true, speed) == caller.hits, "full: the last hit")
+		assert(math.abs(Weapons.busy(calling, caller, 0, speed) - caller.endLag) < 1e-9, "its recovery too")
+		assert(Weapons.next(calling, caller, caller.endLag, 0, false, speed) == 1, "then hit 1")
+		assert(
+			math.abs(Weapons.busy(calling, caller, caller.endLag, speed) - caller.gaps[1] / speed) < 1e-9,
+			"as fast as ever"
+		)
+		caller.summons = false
+		assert(Weapons.pace(caller, true, speed) == speed, "a full blow without a summon follows the speed")
+	end
+	assert(
+		Weapons.DATA.SunSpear.summons and not Weapons.DATA.SoulSword.summons,
+		"the Sandstorm is a summon, the stab is not"
+	)
 
 	-- Bare hands: two blows and the lunge, which is slower and pushes harder.
 	local fists = Weapons.DATA[Weapons.DEFAULT]

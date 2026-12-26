@@ -1,0 +1,158 @@
+{
+	"ClassName": "Folder",
+	"Children": [
+		{
+			"Name": "Blade",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://98703880917005",
+				"MetalnessMapContent": "rbxassetid://138698547540764",
+				"RoughnessMapContent": "rbxassetid://135504206017808",
+				"NormalMapContent": "rbxassetid://70574657762164",
+				"EmissiveMaskContent": "rbxassetid://103040680503565",
+				"EmissiveStrength": 1.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Ink",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://98703880917005",
+				"MetalnessMapContent": "rbxassetid://138698547540764",
+				"RoughnessMapContent": "rbxassetid://135504206017808",
+				"NormalMapContent": "rbxassetid://70574657762164",
+				"EmissiveMaskContent": "rbxassetid://103040680503565",
+				"EmissiveStrength": 1.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Hilt",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://98703880917005",
+				"MetalnessMapContent": "rbxassetid://138698547540764",
+				"RoughnessMapContent": "rbxassetid://135504206017808",
+				"NormalMapContent": "rbxassetid://70574657762164",
+				"EmissiveMaskContent": "rbxassetid://103040680503565",
+				"EmissiveStrength": 1.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Tassel",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://98703880917005",
+				"MetalnessMapContent": "rbxassetid://138698547540764",
+				"RoughnessMapContent": "rbxassetid://135504206017808",
+				"NormalMapContent": "rbxassetid://70574657762164",
+				"EmissiveMaskContent": "rbxassetid://103040680503565",
+				"EmissiveStrength": 1.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Head",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://75066556538853",
+				"MetalnessMapContent": "rbxassetid://71389155214208",
+				"RoughnessMapContent": "rbxassetid://133175367826358",
+				"NormalMapContent": "rbxassetid://78988611151805",
+				"EmissiveMaskContent": "rbxassetid://88714386447726",
+				"EmissiveStrength": 2.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Jaw",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://75066556538853",
+				"MetalnessMapContent": "rbxassetid://71389155214208",
+				"RoughnessMapContent": "rbxassetid://133175367826358",
+				"NormalMapContent": "rbxassetid://78988611151805",
+				"EmissiveMaskContent": "rbxassetid://88714386447726",
+				"EmissiveStrength": 2.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Eyes",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://75066556538853",
+				"MetalnessMapContent": "rbxassetid://71389155214208",
+				"RoughnessMapContent": "rbxassetid://133175367826358",
+				"NormalMapContent": "rbxassetid://78988611151805",
+				"EmissiveMaskContent": "rbxassetid://88714386447726",
+				"EmissiveStrength": 2.2,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Mane",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://75066556538853",
+				"MetalnessMapContent": "rbxassetid://71389155214208",
+				"RoughnessMapContent": "rbxassetid://133175367826358",
+				"NormalMapContent": "rbxassetid://78988611151805",
+				"EmissiveMaskContent": "rbxassetid://88714386447726",
+				"EmissiveStrength": 4,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		},
+		{
+			"Name": "Body",
+			"ClassName": "SurfaceAppearance",
+			"Properties": {
+				"ColorMapContent": "rbxassetid://75066556538853",
+				"MetalnessMapContent": "rbxassetid://71389155214208",
+				"RoughnessMapContent": "rbxassetid://133175367826358",
+				"NormalMapContent": "rbxassetid://78988611151805",
+				"EmissiveMaskContent": "rbxassetid://88714386447726",
+				"EmissiveStrength": 4,
+				"EmissiveTint": [
+					1,
+					1,
+					1
+				]
+			}
+		}
+	]
+}
