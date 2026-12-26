@@ -10,6 +10,8 @@ local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local Config = require(ReplicatedStorage.Shared.ImpactConfig)
+local Net = require(ReplicatedStorage.Shared.Net)
+local Combat = require(script.Parent.Combat)
 local ScreenFeel = require(script.Parent.Parent.FireballFx.Feel)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
 
@@ -27,6 +29,8 @@ local player = Players.LocalPlayer
 local pool: { Burst } = {}
 local nextBurst = 0
 local lastOn: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local parriedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+local heldAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 
 local function rgb(c: { number }): Color3
 	return Color3.fromRGB(c[1], c[2], c[3])
@@ -183,6 +187,15 @@ local function draw(root: BasePart, look: Config.Look, rings: boolean, inEyes: b
 	end
 end
 
+-- The pose stands still at most once per GAP: the hits of one blow, or two who parry it, never add up.
+local function hold(char: Model, seconds: number)
+	local now = os.clock()
+	if now - (heldAt[char] or -math.huge) >= Config.GAP then
+		heldAt[char] = now
+		Combat.freeze(char, seconds)
+	end
+end
+
 local function show(char: Model, value: any)
 	local root = char:FindFirstChild("HumanoidRootPart")
 	local own = char == player.Character
@@ -192,6 +205,10 @@ local function show(char: Model, value: any)
 		return
 	end
 	lastOn[char] = now
+	if answer.look == Config.LOOKS.Parry then
+		parriedAt[char] = now
+	end
+	hold(char, answer.look.freeze)
 	draw(root, answer.look, answer.rings, own and ViewAngle.first())
 	if answer.flash then
 		ScreenFeel.impactFrame() -- a flash of contrast with less colour; the colour split is the ring's
@@ -219,6 +236,19 @@ function ImpactFrames.start()
 	for _, who in Players:GetPlayers() do
 		join(who)
 	end
+	-- Only a player's weapon sends Combat.Hit, so only a player who was parried freezes too, never a monster. Someone else
+	-- who hits the same body within the window is taken for the parried one: a few frames of a wrong freeze. One's own blow
+	-- already had its hit-stop as it landed; this comes a round trip later and would stop it twice.
+	Net.onClient("Combat.Hit", function(attacker: any, target: any, name: any, step: any)
+		local other = typeof(attacker) == "Instance" and attacker:IsA("Model") and attacker ~= player.Character
+		if not (other and Combat.stops(attacker, name, step)) then
+			return
+		end
+		task.wait() -- the parry's `Guard` can arrive just after its hit
+		if os.clock() - (parriedAt[target] or -math.huge) < Config.ATTACKER_WINDOW then
+			hold(attacker, Config.LOOKS.Parry.freeze)
+		end
+	end)
 	ContentProvider:PreloadAsync({ RING_IMAGE, STREAK_IMAGE }) -- else the first burst is over before they load
 end
 
