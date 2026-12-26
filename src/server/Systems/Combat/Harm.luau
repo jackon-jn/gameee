@@ -18,9 +18,12 @@ export type Listener = (attacker: Model?, target: Model, damage: number, kind: s
 
 local Harm = {}
 
+Harm.parryWindow = nil :: ((target: Model) -> number)? -- extra seconds of parry window; SkillTree sets it
+
 local filters: { Filter } = {}
 local lasts: { Filter } = {}
 local listeners: { Listener } = {}
+local parried: { Listener } = {}
 local guards: { [Model]: Weapons.Guard } = setmetatable({}, { __mode = "k" }) :: any
 local guardSeqs: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- Characters seen with a player: a burn still counts as a player's after its caster has respawned or left.
@@ -120,12 +123,16 @@ end
 
 -- A blow at a player: the share that gets through the block of what it fights with (Shared.WeaponBlocks; bare hands have
 -- their own). `Guard` ("kind|seq") tells every client.
-local function throughGuard(attacker: Model?, target: Model): number
+local function throughGuard(attacker: Model?, target: Model, damage: number): number
 	local _, weapon = Weapons.held(target)
 	if not weapon then
 		return 1
 	end
 	local block = WeaponBlocks.of(weapon)
+	if block and Harm.parryWindow then
+		block = table.clone(block)
+		block.perfect += Harm.parryWindow(target)
+	end
 	local kind, share = Weapons.takeHit(
 		Harm.guardOf(target),
 		target:GetAttribute("Blocking") == true and not target:GetAttribute("Stunned"),
@@ -144,6 +151,11 @@ local function throughGuard(attacker: Model?, target: Model): number
 			target,
 			if kind == "parry" then WeaponBlocks.PARRY_PUSH elseif kind == "blockHit" then block.push else 0
 		)
+	end
+	if kind == "parry" then
+		for _, listener in parried do
+			task.spawn(listener, attacker, target, damage, "weapon")
+		end
 	end
 	return share
 end
@@ -168,7 +180,7 @@ function Harm.deal(attacker: Model?, target: Model, damage: number, kind: Kind):
 		return 0
 	end
 	if person and kind == "weapon" then
-		damage *= throughGuard(attacker, target)
+		damage *= throughGuard(attacker, target, damage)
 	end
 	for _, filter in lasts do
 		damage = filter(attacker, target, damage, kind)
@@ -196,6 +208,11 @@ end
 -- Calls `fn` after every damage dealt.
 function Harm.onDealt(fn: Listener)
 	table.insert(listeners, fn)
+end
+
+-- Calls `fn` after every parry, with the damage it stopped (a parried blow deals none, so onDealt never hears of it).
+function Harm.onParry(fn: Listener)
+	table.insert(parried, fn)
 end
 
 return Harm

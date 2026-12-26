@@ -586,3 +586,13 @@ Audio from the Roblox Creator Store, used by asset id under Roblox's Creator Sto
 | 9113287001 | Barstow Wind Light Blustery Low Howl 3 (SFX) | ProSoundEffects | blizzard (a storm over snow) |
 | 9120930651 | Wood Movement Slow 1 (SFX) | ProSoundEffects | windmills |
 | 9114057128 | Desert Wind Whistley Light Gusts 2 (SFX) | ProSoundEffects | wind over the sandstone plateau |
+| 122111551898581 | Enchanted Woodlands | DistrokidOfficial | music: Pinehollow |
+| 9038843249 | Viking Village A | APMOfficial | music: Ashford |
+| 1837155359 | Chemin de Ronde | APMOfficial | music: Riverbend |
+| 1837524028 | Fresh Fields | APMOfficial | music: Millbrook |
+| 1835286723 | Foreboding Volcano | APMOfficial | music: the Draconic realm and Cinderhold |
+| 9039655402 | Temple of the Sun (a) | APMOfficial | music: the Solarian realm and its sanctum |
+| 9113445644 | Blacksmith Anvil Hammer Hits 9 (SFX) | ProSoundEffects | the hammer far off in Ashford |
+| 9118858259 | Seagull Squawks 3 (SFX) | ProSoundEffects | gulls at the river, the coast and the islands |
+| 9114518577 | Foliage Rustle 2 (SFX) | ProSoundEffects | leaves in Pinehollow |
+| 9120607665 | Water Trickle Constant Dripping In Tunnel 3 (SFX) | ProSoundEffects | drips underground and in ruins |
