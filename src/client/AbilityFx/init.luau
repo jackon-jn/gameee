@@ -2,6 +2,7 @@
 -- Draws every ability on this client. The server tells what happened (Abilities.Fx); this finds the look that belongs to
 -- it, makes the Fx object it paints with (Paint), moves what flies or follows, and ends what lasts.
 -- Looks: Looks/<Type>[ability][look name], else Default[look name], else Default[the shape it is based on].
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -26,6 +27,7 @@ type Data = { [string]: any }
 type Look = (Paint.Fx) -> ()
 
 local FAR, GONE = 80, 220 -- studs from the camera: fewer particles, nothing at all
+local CORE_GAP = 0.4 -- seconds between two white cores, whichever body they are on: never more than 3 flashes a second
 local LATE = 0.6 -- seconds after its time a lasting look ends by itself when the server never said so
 
 local AbilityFx = {}
@@ -156,6 +158,7 @@ local function drawn(look: Look, fx: Paint.Fx)
 end
 
 local struck: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- when a body last got a burst
+local coreAt = 0 -- when the last white core was drawn
 
 -- What every ability shares, on top of its own drawing: the type's circle opens under the caster, and a drawn burst
 -- cracks open on whoever is hit. Bigger for costly abilities and heavy blows.
@@ -181,16 +184,20 @@ local function flourish(fx: Paint.Fx, look: string)
 		local gap = if camera then (camera.CFrame.Position - fx.at).Magnitude else 0
 		local size = math.clamp(3 + damage * 0.12, 3.5, 9) * math.clamp(gap / 28, 1, 1.8)
 		local common = { at = fx.at, face = true, from = 0.35, fadeIn = 0.03, turn = math.random(0, 359) }
-		-- a dark rim behind and a white core in front for the first frames, so the star reads on any ground
+		-- a dark rim behind and a white core in front for the first frames, so the star reads on any ground; the core is a
+		-- flash: not with Reduced Motion
 		local eye = if camera then (camera.CFrame.Position - fx.at).Unit else Vector3.zAxis
 		local rim: any = table.clone(common)
 		rim.size, rim.time, rim.fadeOut, rim.color = size * 1.15, 0.24, 0.14, Color3.fromRGB(40, 28, 60)
 		rim.glow, rim.offset = 1, eye * -0.1
 		fx:flat("impactBurst", rim)
-		local core: any = table.clone(common)
-		core.size, core.time, core.fadeIn, core.fadeOut = size, 0.05, 0.01, 0.01
-		core.color, core.glow, core.offset = Color3.fromRGB(255, 250, 235), 1, eye * 0.1
-		fx:flat("impactBurst", core)
+		if now - coreAt >= CORE_GAP and not GuiService.ReducedMotionEnabled then
+			coreAt = now
+			local core: any = table.clone(common)
+			core.size, core.time, core.fadeIn, core.fadeOut = size, 0.05, 0.01, 0.01
+			core.color, core.glow, core.offset = Color3.fromRGB(255, 250, 235), 1, eye * 0.1
+			fx:flat("impactBurst", core)
+		end
 		local burst: any = table.clone(common)
 		burst.size, burst.time, burst.fadeOut, burst.color = size, 0.24, 0.14, fx.c.main
 		fx:flat("impactBurst", burst)
