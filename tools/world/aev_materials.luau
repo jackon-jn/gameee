@@ -1,6 +1,7 @@
 --!strict
--- Aevrathos look table: mesh suffix -> base material, MaterialVariant (MaterialService.AssistantMaterials,
--- generated 2026-12-15) and tint. Part.Color multiplies a variant's colour map, so white = as generated.
+-- Aevrathos look table: mesh suffix -> base material, MaterialVariant (Aev_*: MaterialService.AssistantMaterials,
+-- generated 2026-12-15; Cap_*: our own painted set) and tint. Part.Color multiplies a variant's colour map, so white =
+-- as drawn. Stone, plaster, timber and roofs are painted; MapBuilder "CapitalLooks" moves standing parts to them.
 -- Variants exist only in the Gameeee place; Studio falls back to the plain material where one is missing.
 
 local M = Enum.Material
@@ -21,21 +22,21 @@ end
 
 local LOOKS: { [string]: Look } = {
 	-- stone
-	Stone = look(M.Limestone, "Aev_CarvedStone", C(236, 228, 214)), -- hand-cut walls, steps
+	Stone = look(M.Limestone, "Cap_CastleAshlar", C(245, 238, 210)), -- hand-cut walls, steps
 	Paving = pbr("Flagstone"), -- plaza, yards and wall walks: large matte flagstones
 	Cobble = pbr("Cobble"), -- roads: mossy setts
-	DarkStone = look(M.Slate, "Aev_WeatheredStone", C(205, 205, 198)), -- foundations, ruins, mossy
+	DarkStone = look(M.Limestone, "Cap_CastleAshlar", C(172, 160, 136)), -- foundations, ruins
 	NightStone = look(M.Slate, nil, C(34, 28, 44)), -- deep window and gate recesses (citadel kit)
-	WhiteStone = look(M.Limestone, "Aev_IvoryStone", C(248, 244, 232)), -- gazebo, book tower
+	WhiteStone = look(M.Plaster, "Cap_CreamPlaster", C(234, 236, 234)), -- gazebo, book tower
 	Rune = pbr(Registry.RUNE_DEFAULT), -- old rune accents; Kit.apply picks the look by part name (RUNE_PARTS)
 	Crystal = look(M.Glacier, "Aev_MagicalCrystal", C(255, 255, 255)), -- crystal grove only
 	Marble = look(M.Marble, nil, C(238, 232, 218)), -- smooth ivory columns and trims (IvoryStone reads as bricks)
 	-- houses
-	Plaster = look(M.Plaster, "Aev_PlasterWall", C(242, 238, 232)),
-	Timber = look(M.WoodPlanks, "Aev_DarkTimber", C(235, 225, 215)),
-	Roof = look(M.RoofShingles, "Aev_SlateRoof", C(170, 180, 196)), -- blue-grey slate
-	RoofBlue = look(M.ClayRoofTiles, "Aev_BlueRoofTiles", C(255, 255, 255)),
-	RoofRed = look(M.ClayRoofTiles, "Aev_TerracottaRoof", C(255, 255, 255)),
+	Plaster = pbr("CreamPlaster"),
+	Timber = pbr("DarkTimber"),
+	Roof = pbr("SlateRoof"), -- blue-grey slate
+	RoofBlue = look(M.RoofShingles, "Cap_SlateRoof", C(206, 222, 255)),
+	RoofRed = pbr("TerracottaRoof"),
 	Thatch = look(M.Fabric, "Aev_ThatchRoof", C(235, 225, 205)), -- cottage and stable roofs
 	Brick = look(M.Brick, "Aev_RedBrick", C(235, 220, 210)), -- forge chimney, kiln, hearths
 	Basalt = look(M.Basalt, "Aev_VolcanicBasalt", C(150, 140, 138)), -- Ashfall and forge stone
@@ -48,7 +49,7 @@ local LOOKS: { [string]: Look } = {
 	-- ground
 	Path = look(M.Ground, "Aev_PathEarth", C(205, 172, 138)),
 	-- plain materials (no variant)
-	Wood = look(M.WoodPlanks, "Aev_AgedTimber", C(180, 150, 120)), -- floors and posts: plank texture
+	Wood = look(M.WoodPlanks, "Cap_WoodPlanks", C(200, 190, 180)), -- floors and posts: plank texture
 	Bark = look(M.Wood, "Aev_OakBark", C(190, 170, 150)), -- oak, gnarled and sanctuary trunks
 	BarkBirch = look(M.Wood, "Aev_BirchBark", C(240, 236, 226)), -- Sylvana silver birches
 	Leaf = look(M.LeafyGrass, nil, C(104, 156, 66)),
