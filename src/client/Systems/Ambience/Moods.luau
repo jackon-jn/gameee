@@ -209,6 +209,7 @@ for id, kingdom in Kingdoms.BY_ID do
 				cover = n.cover,
 				cloudDensity = n.cloudDensity,
 				cloudColor = n.cloudColor,
+				exposureAdd = n.exposureAdd,
 			},
 		},
 	}
