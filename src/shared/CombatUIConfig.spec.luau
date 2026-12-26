@@ -29,6 +29,10 @@ return function()
 				local last = CombatUIConfig.arc(i - 1, big)
 				local apart = math.sqrt((at.right - last.right) ^ 2 + (at.bottom - last.bottom) ^ 2)
 				assert(apart - size >= 8, `skills {i - 1} and {i} are under 8 px apart`)
+				assert(
+					math.abs(at.right - last.right) >= size or math.abs(at.bottom - last.bottom) >= size,
+					`the boxes of skills {i - 1} and {i} overlap`
+				)
 			end
 		end
 	end
@@ -37,10 +41,19 @@ return function()
 	assert(CombatUIConfig.HOTBAR.tool < CombatUIConfig.HOTBAR.slot, "the tool bar is the smaller one on a PC")
 	assert(CombatUIConfig.METRES_PER_STUD == 0.28, "metres per stud")
 	local bar = CombatUIConfig.HOTBAR
-	for _, width in { 667, 724, 812, 874 } do
-		assert(CombatUIConfig.touchSlot(width) == bar.touchSlot, `a {width} px phone keeps full-size touch slots`)
+	assert(bar.touchSlot >= 44, "a hotbar slot is a full touch target")
+	for _, width in { 667, 749, 844, 872, 932, 1280 } do
+		local slot, across = CombatUIConfig.touchSlot(width)
+		assert(slot == bar.touchSlot and across == bar.slots, `a {width} px phone keeps one row of full-size slots`)
+		-- slid left of the arc, the row is still on the screen
+		local wide = across * slot + (across - 1) * bar.gap
+		assert(wide <= width - CombatUIConfig.touchReach(false) - bar.gap, `the tool bar reaches the arc at {width}`)
 	end
-	assert(CombatUIConfig.touchSlot(300) == 28, "touch slots never shrink under 28 px")
+	local slot, across = CombatUIConfig.touchSlot(480)
+	assert(slot >= 44 and across == 3, "a narrow window takes a second row, not smaller slots")
+	assert(CombatUIConfig.barFit(300, bar.slot) >= 44, "the docked bar keeps touch-size slots")
+	-- the arc's top stays under the 58 px top bar on the lowest phone
+	assert(CombatUIConfig.arc(4, false).bottom + size / 2 <= 375 - 58, "the arc runs into the top bar")
 	local full = CombatUIConfig.bottomRow(1280)
 	assert(full.scale == 1, "the hotbar is full size at 1280 px")
 	assert(full.half * 2 == bar.slots * (bar.slot + bar.gap) - bar.gap, "half the hotbar's width")

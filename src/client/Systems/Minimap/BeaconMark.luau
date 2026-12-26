@@ -65,7 +65,10 @@ function BeaconMark.show(at: Vector3, look: Look)
 		label.Name = name
 		label.AnchorPoint = Vector2.new(0.5, 0)
 		label.Position = UDim2.new(0.5, 0, 1, y)
-		label.Size = UDim2.fromOffset(220, size + 4)
+		-- as wide as its words: a wide empty box would lie over the skill buttons
+		label.AutomaticSize = Enum.AutomaticSize.X
+		label.TextWrapped = false
+		label.Size = UDim2.fromOffset(0, size + 4)
 		return label
 	end
 	local distance = line("Distance", 0, 16, Theme.PARCHMENT)

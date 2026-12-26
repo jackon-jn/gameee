@@ -33,7 +33,7 @@ CombatUIConfig.SIZES = { skill = 48, touch = 46 }
 
 -- Touch: Q E R F stand on an arc round Roblox's jump button, counted from its left side (0 degrees) up and over it. The
 -- first one is high enough to clear the touch row under it.
-CombatUIConfig.ARC = { radius = 121, first = 25.5, step = 26 }
+CombatUIConfig.ARC = { radius = 130, first = 24.5, step = 26 }
 
 -- The jump button, as Roblox places it: 70 px on screens whose short side is 500 or less, 120 px otherwise; `right` and
 -- `bottom` are its centre's distance from those screen edges.
@@ -53,12 +53,22 @@ function CombatUIConfig.touchReach(big: boolean): number
 	return math.ceil(CombatUIConfig.arc(1, big).right + CombatUIConfig.SIZES.touch / 2)
 end
 
--- Touch hotbar slot size on a phone `width` px wide: the bar must fit left of the skill arc. Where it does not fit
--- centred it slides left (client Hotbar). Full size on phones, never under 28.
-function CombatUIConfig.touchSlot(width: number): number
+-- The tool bar's slot size and slots per row in `room` px: one row of all six, or two rows of three where that row would
+-- take a slot under the touch size.
+function CombatUIConfig.barFit(room: number, most: number): (number, number)
 	local bar = CombatUIConfig.HOTBAR
-	local room = width - CombatUIConfig.touchReach(false) - 2 * bar.gap - (bar.slots - 1) * bar.gap
-	return math.clamp(math.floor(room / bar.slots), 28, bar.touchSlot)
+	local function fit(across: number): number
+		return math.floor((room - (across - 1) * bar.gap) / across)
+	end
+	local across = if fit(bar.slots) < bar.touchSlot then bar.slots // 2 else bar.slots
+	return math.clamp(fit(across), bar.touchSlot, most), across
+end
+
+-- The touch tool bar on a screen `width` px wide: it must fit left of the skill arc. Where it does not fit centred it
+-- slides left (client Hotbar).
+function CombatUIConfig.touchSlot(width: number): (number, number)
+	local bar = CombatUIConfig.HOTBAR
+	return CombatUIConfig.barFit(width - CombatUIConfig.touchReach(false) - 2 * bar.gap, bar.touchSlot)
 end
 
 -- The desktop hotbar on a screen `width` px wide: the scale that fits it on a narrow window, and half its width.

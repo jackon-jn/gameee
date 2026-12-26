@@ -169,8 +169,8 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	local key = edgeLabel(def.key, Theme.TAN_LIGHT, UDim.new(1, -17))
 	local cost = edgeLabel("", Theme.MANA, UDim.new(0, 2))
 	cost.TextSize = 12
-	cost.Size = UDim2.fromScale(0.5, 0.25) -- small, up in the right corner of the circle
-	cost.Position = UDim2.fromScale(0.42, 0.08)
+	cost.Size = UDim2.fromScale(0.5, 0.3) -- small, up in the right corner of the circle, yet as tall as its text
+	cost.Position = UDim2.fromScale(0.42, 0.06)
 
 	local overlay = Instance.new("Frame") -- shrinks from full to nothing over the cooldown
 	overlay.AnchorPoint = Vector2.new(0, 1)

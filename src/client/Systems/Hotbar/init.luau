@@ -176,14 +176,20 @@ local function layout()
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 	local width = (row.Parent :: ScreenGui).AbsoluteSize.X
 	local size, position
+	local across = BAR.slots -- fewer on a touch screen too narrow for one row: the rest wrap onto a second
 	local anchor = Vector2.new(0.5, 1)
 	if docked then
-		size = math.clamp((docked.width - (BAR.slots - 1) * BAR.gap) // BAR.slots, 28, BAR.slot)
+		if touch then
+			size, across = CombatUIConfig.barFit(docked.width, BAR.slot)
+		else
+			size = math.clamp((docked.width - (BAR.slots - 1) * BAR.gap) // BAR.slots, 28, BAR.slot)
+		end
 		position = UDim2.new(0, docked.x, 1, -docked.bottom)
 	elseif touch then
 		-- open over the vitals, on the whole width the skill arc leaves
-		size = CombatUIConfig.touchSlot(width)
-		local half = (BAR.slots * size + (BAR.slots - 1) * BAR.gap) / 2
+		-- shortcut: the hint line above assumes one row; a second row (under about 520 px wide) may sit under a hint
+		size, across = CombatUIConfig.touchSlot(width)
+		local half = (across * size + (across - 1) * BAR.gap) / 2
 		local shift = math.min(0, width / 2 - half - CombatUIConfig.touchReach(false) - BAR.gap)
 		position = UDim2.new(0.5, shift, 1, -CombatUIConfig.stackTop(true))
 	else
@@ -199,7 +205,9 @@ local function layout()
 	list.Padding = UDim.new(0, BAR.gap)
 	row.AnchorPoint = anchor
 	row.Position = position
-	row.Size = UDim2.fromOffset(BAR.slots * size + (BAR.slots - 1) * list.Padding.Offset, size)
+	local rows = math.ceil(BAR.slots / across)
+	list.Wraps = rows > 1
+	row.Size = UDim2.fromOffset(across * size + (across - 1) * BAR.gap, rows * size + (rows - 1) * BAR.gap)
 	for _, view in views do
 		view.button.Size = UDim2.fromOffset(size, size)
 		view.key.Visible = not touch
