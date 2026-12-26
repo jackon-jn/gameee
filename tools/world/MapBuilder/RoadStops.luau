@@ -825,8 +825,8 @@ local STOPS: { Stop } = {
 	{ name = "HollowOak", x = -520, z = 1374, fx = -578, fz = 1388, tones = FOREST, draw = hollowOak },
 	{ name = "PineGate", x = -221, z = -1031, fx = -179, fz = -940, tones = PINE, draw = pineGate },
 	{ name = "FogBell", x = -472, z = -1523, fx = -426, fz = -1540, tones = PINE, draw = fogBell },
-	{ name = "Roundhouse", x = -2060, z = 860, fx = -2120, fz = 860, tones = NOCTIS, draw = roundhouse },
-	{ name = "StrandedBarge", x = -2070, z = 1400, fx = -2130, fz = 1400, tones = BARGE, draw = strandedBarge },
+	{ name = "Roundhouse", x = -2018, z = 881, fx = -2068, fz = 861, tones = NOCTIS, draw = roundhouse },
+	{ name = "StrandedBarge", x = -2074, z = 1503, fx = -2126, fz = 1521, tones = BARGE, draw = strandedBarge },
 	{ name = "SplitStone", x = -1541, z = 2017, fx = -1639, fz = 1999, tones = NOCTIS, draw = splitStone },
 }
 
