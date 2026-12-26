@@ -578,7 +578,7 @@ local function step(char: Model, dt: number, near: boolean)
 		local a = char:GetAttribute("Parkour")
 		pkNow = if ParkourRules.isKind(a) then a :: string else nil
 	end
-	if pkNow and (pkNow ~= s.pkKind or s.pk <= 0) then
+	if pkNow and dt > 0 and (pkNow ~= s.pkKind or s.pk <= 0) then -- in a hold s.pk stays 0: it would start every frame
 		s.pkKind, s.pkTime = pkNow, 0
 		MoveFx.event(char, root, if pkNow == "ledge" or pkNow == "slide" then pkNow else "wall")
 	end

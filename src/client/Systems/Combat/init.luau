@@ -140,6 +140,7 @@ local function noSlip(): Slip
 	return { axis = Vector3.yAxis, angle = 0, up = Vector3.yAxis, yaw = 0 }
 end
 local states: { [Model]: CharState } = setmetatable({}, { __mode = "k" }) :: any
+local stillUntil: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- Combat.freeze
 
 local combos: { [Instance]: Weapons.State } = setmetatable({}, { __mode = "k" }) :: any -- by key, like the server
 local blockHeld, blocking = false, false -- the block key is down; the local player blocks
@@ -320,6 +321,7 @@ local function startClip(char: Model, name: string, step: number)
 	end
 	local s = stateOf(char)
 	Body.cut(char) -- a swing ends a cast's pose at once
+	stillUntil[char] = nil -- and a hold, or its clip would fall behind its hit
 	local heavy, volume = isHeavy(data, step), if char == player.Character then 1 else 0.7
 	if data.bare then
 		local lunge = step == data.hits
@@ -599,7 +601,6 @@ end
 
 -- For other systems: the whole pose of a character stands still for `seconds`, at most the longest hit-stop, while its
 -- body moves on. CharacterAnims reads `frozen` and holds every pose clock, so it works without a weapon or a blow too.
-local stillUntil: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 function Combat.freeze(char: Model, seconds: number)
 	local ends = os.clock() + math.min(seconds, FeelConfig.TIERS.large.hitstop)
 	stillUntil[char] = math.max(stillUntil[char] or 0, ends)
