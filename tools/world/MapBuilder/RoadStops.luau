@@ -212,12 +212,12 @@ local function kneelingGuardian(s: Sheet)
 	box(s, "BedRock", "dark", V3(0, -5, 1), V3(35, 7, 46), 4, 0, 2)
 	box(s, "BedStep", "body", V3(-1, 1.4, -4), V3(24, 2.6, 32), -3)
 
-	-- the left knee is up, the right one on the step
-	wedge(s, "Boot", "body", V3(-8, 4, -14), V3(6.8, 4.4, 9), 6)
-	bar(s, "Shin", "cap", V3(-8, 4, -10.8), V3(-8, 15.5, -11.8), 6.4)
-	rock(s, "Knee", "fresh", V3(-8, 11.2, -12), V3(8.8, 7.4, 8.8), 20)
-	bar(s, "Thigh", "body", V3(-8, 14.6, -11.4), V3(-4, 14, 5), 7.4)
-	bar(s, "KneelingThigh", "body", V3(5.8, 6, -5), V3(4, 16, 4.6), 7.6, 7)
+	-- the left knee is up and well out in front, with open air under the thigh; the right one is on the step
+	box(s, "Boot", "body", V3(-9.6, 4, -15.4), V3(6.8, 2.8, 8.8), 6)
+	bar(s, "Shin", "cap", V3(-9.6, 4, -13), V3(-10, 15, -15.4), 5.8)
+	rock(s, "Knee", "fresh", V3(-10, 12.8, -16), V3(8.2, 6.8, 8), 20)
+	bar(s, "Thigh", "cap", V3(-10, 15.8, -14.6), V3(-7.4, 12.6, 6), 6.8)
+	bar(s, "KneelingThigh", "dark", V3(5.8, 6, -5), V3(4, 16, 4.6), 7.6, 7)
 	rock(s, "Knee", "cap", V3(5.8, 3, -5.6), V3(8.8, 6.4, 8.6), 60)
 	box(s, "Tabard", "cap", V3(0.4, 4, -6.4), V3(5.6, 14.6, 1.4), 0, 14)
 
@@ -253,7 +253,7 @@ local function kneelingGuardian(s: Sheet)
 	local heart = V3(0, 14, -2)
 	local left, right, nape = V3(-13, 28.4, 0), V3(13, 28.4, 0), V3(0, 34, 4)
 	local hem =
-		{ V3(-14.6, 3.6, -3), V3(-18, 1.2, 11), V3(-7, 0.4, 26), V3(9, 1, 23), V3(18, 1.4, 9), V3(14.4, 3.6, -3) }
+		{ V3(-14.4, 15, 3.4), V3(-18, 1.2, 11), V3(-7, 0.4, 26), V3(9, 1, 23), V3(18, 1.4, 9), V3(14.4, 3.6, -3) }
 	tri(s, "Cloak", "dark", left, hem[1], hem[2], 1.6, heart)
 	tri(s, "Cloak", "body", left, hem[2], hem[3], 1.6, heart)
 	tri(s, "Cloak", "cap", left, hem[3], nape, 1.6, heart)
@@ -264,8 +264,8 @@ local function kneelingGuardian(s: Sheet)
 
 	local fallen = stand(s, 13, -23, 34)
 	box(fallen, "FallenCrossguard", "dark", V3(0, -0.8, 0), V3(6.4, 2.4, 2.8), 0, 12, -16)
-	bar(s, "Broom", "wood", V3(-9, 4, -18), V3(-9.8, 11, -12.4), 0.45)
-	box(s, "BroomHead", "straw", V3(-9, 3.8, -18.2), V3(2.2, 1.7, 0.9), 0, 38)
+	bar(s, "Broom", "wood", V3(8.8, 4, -14.6), V3(7.6, 11, -8.6), 0.45)
+	box(s, "BroomHead", "straw", V3(8.8, 3.8, -14.8), V3(2.2, 1.7, 0.9), 0, 38)
 	drum(s, "Bowl", "clay", V3(4.6, 4, -18.4), 2.4, 1)
 	local lamp = box(s, "VotiveLamp", "ember", V3(-4.4, 4, -18.6), V3(1, 1.5, 1), 20)
 	lamp.light = 18
