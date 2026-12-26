@@ -562,7 +562,10 @@ function Ambience.start()
 				share = math.min(1, share + weights.Snow * math.clamp(heat, 0, 1))
 			end
 			if overlay and id ~= "Snow" and share > 0.001 and not onStage then -- snow's look goes on below
-				look = Palettes.lerp(look, Palettes.overlayTarget(look, overlay, Moods.nightAt(clockTime)), share)
+				-- a storm's pale grey is for the day; its night is the rain's dark blue, so the lightning is the bright moment
+				local atNight = if id == "Storm" then Palettes.OVERLAYS.Rain else nil
+				look =
+					Palettes.lerp(look, Palettes.overlayTarget(look, overlay, Moods.nightAt(clockTime), atNight), share)
 			end
 		end
 
@@ -743,7 +746,8 @@ function Ambience.start()
 
 		-- the eclipse has its own red floor below
 		local nightFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * (1 - eclipseWeight)
-		local nightColour, minExposure = LightingPresetConfig.nightFloor(clockTime, wet, townWeight * calm)
+		local nightColour, minExposure =
+			LightingPresetConfig.nightFloor(clockTime, wet, townWeight * calm, weights.Storm)
 		local floor = FLOOR:Lerp(nightColour, nightFill)
 		local eclipseFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * eclipseWeight
 		floor = floor:Lerp(LightingPresetConfig.ECLIPSE_NIGHT_FLOOR, eclipseFill)

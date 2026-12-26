@@ -337,18 +337,18 @@ function Palettes.at(clockTime: number): Look
 	return table.clone(NIGHT)
 end
 
--- The look `look` becomes under full `overlay`; `night` is Moods.nightAt.
-function Palettes.overlayTarget(look: Look, overlay: Overlay, night: number): Look
+-- The look `look` becomes under full `overlay`; `night` is Moods.nightAt. `atNight` stands in for `overlay` in the dark.
+function Palettes.overlayTarget(look: Look, overlay: Overlay, night: number, atNight: Overlay?): Look
 	local out: any = table.clone(look)
 	for key, value in overlay do
 		local now = out[key]
-		local dark = value
+		local dark = (atNight or overlay)[key]
 		if key == "brightness" then
-			dark = math.min(value, now)
+			dark = math.min(dark, now)
 		elseif key == "density" or key == "haze" then
-			dark = math.max(value, now)
+			dark = math.max(dark, now)
 		elseif typeof(value) == "Color3" then
-			dark = Color3.new(math.min(value.R, now.R), math.min(value.G, now.G), math.min(value.B, now.B))
+			dark = Color3.new(math.min(dark.R, now.R), math.min(dark.G, now.G), math.min(dark.B, now.B))
 		end
 		out[key] = lerpValue(value, dark, night)
 	end

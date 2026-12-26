@@ -73,13 +73,23 @@ return function()
 	assert(wet.B > wet.R and wet.G >= blue.G, "a wet night is blue-grey and no darker than a clear one")
 	assert(LightingPresetConfig.WET_NIGHT_EXPOSURE >= LightingPresetConfig.DUSK_EXPOSURE, "a wet night stays readable")
 	local floorFor = LightingPresetConfig.nightFloor
-	local openColour, openExposure = floorFor(18.5, 1, 0)
+	local openColour, openExposure = floorFor(18.5, 1, 0, 0)
 	assert(openColour == wet and openExposure == LightingPresetConfig.WET_NIGHT_EXPOSURE, "rain lifts the open land")
-	openColour, openExposure = floorFor(19.5, 0, 0)
+	openColour, openExposure = floorFor(19.5, 0, 0, 0)
 	assert(openColour == LightingPresetConfig.DUSK_FLOOR, "dusk lifts the open land")
 	assert(openExposure == LightingPresetConfig.DUSK_EXPOSURE, "dusk exposure in the open")
+	local stormColour, stormExposure = floorFor(0, 1, 0, 1)
+	assert(
+		stormColour == wet and stormExposure < LightingPresetConfig.WET_NIGHT_EXPOSURE,
+		"a night storm is darker than rain"
+	)
+	assert(stormExposure > LightingPresetConfig.NIGHT_EXPOSURE, "and still readable")
+	assert(
+		select(2, floorFor(18.5, 1, 0, 1)) == LightingPresetConfig.WET_NIGHT_EXPOSURE,
+		"a dusk storm keeps the dusk light"
+	)
 	for _, case in { { 18.5, 1 }, { 19.5, 0 }, { 0, 1 } } do
-		local colour, exposure = floorFor(case[1], case[2], 1)
+		local colour, exposure = floorFor(case[1], case[2], 1, 0)
 		assert(colour == blue, "a lantern town keeps its own dusk and rain")
 		assert(exposure == LightingPresetConfig.NIGHT_EXPOSURE, "and its own exposure")
 	end
