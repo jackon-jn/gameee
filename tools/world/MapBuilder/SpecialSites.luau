@@ -17,15 +17,20 @@ local GREYBOX: { [string]: Color3 } = {
 	Danger = rgb(210, 50, 50),
 	Mass = rgb(140, 90, 180),
 }
-local TRIANGLES: { [string]: number } = { Block = 12, Wedge = 8, Cylinder = 96 }
+local TRIANGLES: { [string]: number } = { Block = 12, Wedge = 8, CornerWedge = 6, Cylinder = 96 }
+local OWNER = "jackon-jn"
 
 return function(Kit: any, mode: string?): string
 	assert(mode == nil or mode == "art", `SpecialSites: unknown mode {mode}`)
 	local art = mode == "art"
 	local L: any = Kit.shared("WorldLayout")
-	local area = Kit.area("SpecialSites", "jackon-jn")
-	Kit.clear(area)
-	area:SetAttribute("Greybox", not art)
+	local map = workspace:FindFirstChild("Map")
+	local old = map and map:FindFirstChild("SpecialSites")
+	local owner = if old then old:GetAttribute("Owner") else OWNER
+	assert(
+		owner == OWNER,
+		`SpecialSites: Workspace.Map.SpecialSites belongs to {owner}, not to {OWNER}: nothing changed`
+	)
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -37,29 +42,54 @@ return function(Kit: any, mode: string?): string
 		return hit.Position.Y
 	end
 
-	local report = {}
+	-- All layouts and ground heights first: a failed assert leaves the places that stand already as they are.
+	local sites = {}
 	for _, layout in { script.Parent.SpecialSitesRuins, script.Parent.SpecialSitesVolcano } do
 		for _, site in (require :: any)(layout)(ground, L) do
-			local folder = Kit.folder(area, site.name)
-			local triangles, lights = 0, 0
-			for _, row in site.rows do
-				local make = if row.shape == "Wedge" then Kit.wedge else Kit.part
-				local part = make(folder, row.name, row.size, row.cf, "HPaper", row.solid)
-				if row.shape == "Cylinder" then
-					part.Shape = Enum.PartType.Cylinder
-				end
-				part.Color = if art then site.tones[row.tone] else GREYBOX[row.role]
-				if row.use then
-					part:SetAttribute("PlannedUse", row.use)
-				end
-				if art and row.lamp then
-					Kit.light(part, site.tones.lamp, row.lamp, 1)
-					lights += 1
-				end
-				triangles += TRIANGLES[row.shape]
-			end
-			table.insert(report, `{site.name} {#site.rows} parts, {triangles} triangles, {lights} lights`)
+			table.insert(sites, site)
 		end
+	end
+
+	local area = Kit.area("SpecialSites", OWNER)
+	Kit.clear(area)
+	area:SetAttribute("Greybox", not art)
+	local report = {}
+	for _, site in sites do
+		local folder = Kit.folder(area, site.name)
+		-- The masses are the outline seen from beyond the streaming radius (600): the only thing that is always there.
+		local far = Kit.model(folder, "Far")
+		far.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		local triangles, lights = 0, 0
+		for _, row in site.rows do
+			local make = if row.shape == "Wedge" then Kit.wedge else Kit.part
+			local home = if row.role == "Mass" then far else folder
+			local part = make(home, row.name, row.size, row.cf, "HPaper", row.solid)
+			if row.shape == "Cylinder" or row.shape == "CornerWedge" then
+				part.Shape = (Enum.PartType :: any)[row.shape]
+			end
+			part.Color = if art then site.tones[row.tone] else GREYBOX[row.role]
+			part.CanTouch = false
+			if row.name == "TrailFlag" then
+				part.CastShadow = false
+			elseif row.name == "TrailPost" then
+				Kit.small(folder, part)
+			end
+			if row.use then
+				part:SetAttribute("PlannedUse", row.use)
+			end
+			if art and row.flame then
+				(require :: any)(script.Parent.Hearth).flame(part, row.flame)
+			end
+			if art and row.lamp then
+				local light = Kit.light(part, site.tones.lamp, row.lamp, 1)
+				if row.flame then
+					light:SetAttribute("PlannedUse", "TorchFlicker") -- the flicker goes on the light, not on the part
+				end
+				lights += 1
+			end
+			triangles += TRIANGLES[row.shape]
+		end
+		table.insert(report, `{site.name} {#site.rows} parts, {triangles} triangles, {lights} lights`)
 	end
 	return `SpecialSites {if art then "art" else "greybox"}: {table.concat(report, "; ")}`
 end

@@ -161,29 +161,34 @@ local CRYPT = {
 	lamp = rgb(255, 186, 104),
 }
 
--- A burial hill with one door as high as a house. The door stays shut; the court before it does not.
+-- A burial hill with one door as high as a house. The door stays shut; the court before it does not. The golem walks
+-- past to the west and sees 150 studs far: the walls on that side stand between it and everything one stops to use.
 local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet.Site
 	local rows: { Sheet.Row } = {}
-	local out = V2(352, -202).Unit
-	local S = Sheet.new(frameAt(ground, centre, out), rows)
+	local S = Sheet.new(frameAt(ground, centre, V2(0, -1)), rows)
 
-	S.box("GraveWay", "Route", "path", 0, -0.4, -80, 12, 0.8, 60)
+	S.box("GraveWay", "Route", "path", 18, -0.4, -56, 52, 0.8, 12)
 	S.wedge("CourtRamp", "Walk", "cap", 0, 0, -48, 22, 2, 4)
 	S.box("Court", "Walk", "body", 0, -1, -9, 54, 3, 74)
 	S.box("CourtWay", "Route", "path", 0, 1.7, -14, 12, 0.6, 60)
+	for i, p in { { 15, 20, 14 }, { -5, 20, 10 }, { -24.5, 19, 6 } } do
+		S.box("CourtWall", "Wall", if i == 2 then "body" else "base", -28.5, -1, p[1], 3, p[3] + 1, p[2])
+	end
 
-	-- The hill rises over the ridge to the east, so its outline is seen from the hub side.
-	S.box("BurialHill", "Mass", "earth", -3, -2, 65, 96, 40, 60, { turn = 3 })
-	S.box("BurialHill", "Mass", "earth", 5, 37, 66, 72, 20, 44, { turn = -6 })
-	S.box("BurialHill", "Mass", "body", -6, 56, 65, 44, 13, 30, { turn = 9 })
-	S.wedge("HillShoulder", "Mass", "earth", 58, -2, 61, 48, 30, 26, { turn = -90 })
-	S.wedge("HillShoulder", "Mass", "earth", -62, -2, 62, 40, 24, 28, { turn = 90 })
+	-- The hill: three tiers off each other's middle, with slopes where the outline would step.
+	S.box("BurialHill", "Mass", "earth", -3, -2, 56, 90, 38, 40, { turn = 3 })
+	S.box("BurialHill", "Mass", "earth", 9, 35, 58, 62, 20, 32, { turn = -6 })
+	S.box("BurialHill", "Mass", "body", -4, 54, 54, 36, 13, 22, { turn = 9 })
+	S.wedge("HillShoulder", "Mass", "earth", 53, -2, 56, 40, 30, 26, { turn = -90 })
+	S.wedge("HillShoulder", "Mass", "earth", -60, -2, 55, 36, 22, 28, { turn = 90 })
+	S.wedge("HillShoulder", "Mass", "earth", -34, 35, 58, 28, 17, 24, { turn = 90 })
+	S.wedge("HillShoulder", "Mass", "body", 24, 54, 55, 22, 10, 20, { turn = -90 })
 
-	-- The front: a door 24 wide and 30 high between towers of different height.
+	-- The front: a door 24 wide and 30 high between towers of different height. The seal hangs low enough to read.
 	S.wall("CryptFront", "body", V3(-38, 0, 33), V3(38, 0, 33), 40, 8, { at = 38, w = 24, h = 30 })
 	S.box("SealedDoor", "Wall", "base", 0, 0, 34, 24, 30, 4)
 	S.box("DoorSeam", "Wall", "cap", 0, 2, 31.6, 1.4, 28, 1, { loose = true })
-	S.drum("DoorSeal", "Use", "accent", 0, 17, 32.4, 2, 17, { tilt = -90, use = "FrontierSeal" })
+	S.drum("DoorSeal", "Use", "accent", 0, 10.5, 32.4, 2, 15, { tilt = -90, use = "Readable" })
 	S.box("Lintel", "Wall", "cap", 0, 30, 28, 40, 6, 6, { lean = -1 })
 	S.wedge("BrokenPediment", "Mass", "body", -14, 40, 33, 8, 14, 30, { turn = 90 })
 	S.wedge("BrokenPediment", "Mass", "body", 20, 40, 33, 8, 7, 18, { turn = -90 })
@@ -197,45 +202,64 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.box("BrokenTower", "Mass", "base", -47, -1, 30, 17, 29, 17)
 	S.wedge("BrokenTower", "Mass", "body", -48, 28, 30, 13, 9, 14, { turn = 70 })
 
-	-- The lock: three lamps to read round a stone ring, then the side tomb.
-	S.drum("LockRing", "Use", "accent", 0, 2, 9, 0.5, 18, { use = "RuneRing" })
-	for i, p in { { -15, 12, 7 }, { 15, 14, 5 }, { 0, 21, 4 } } do
-		S.spot("LockStone", if i == 3 then "Readable" else "TorchFlicker", p[1], 2, p[2], 4, p[3], 4)
+	-- The lock: two burning stones and a written one round a ring. The written one names the tomb.
+	S.drum("LockRing", "Walk", "cap", 0, 2, 9, 0.5, 18)
+	S.box("LockRune", "Use", "accent", 0, 2.5, 9, 12, 0.2, 12, { loose = true, use = "RuneRing" })
+	S.box("LockLamp", "Wall", "cap", -15, 2, 12, 4, 7, 4, { flame = 4 })
+	S.box("LockLamp", "Wall", "cap", 15, 2, 14, 4, 5, 4, { flame = 4 })
+	S.spot("LockStone", "Readable", 0, 2, 21, 4, 4, 4)
+
+	-- Two unequal stones where the way comes in, then the graves: no two stand the same way.
+	S.box("GateStone", "Wall", "base", 33, -1, -64, 6, 17, 4, { turn = -8, tilt = 3 })
+	S.box("GateStone", "Wall", "cap", 34, -1, -46.5, 5, 11, 4, { turn = 13, tilt = -8 })
+	S.box("Lamp", "Wall", "lamp", 33, 6, -61, 2, 2.4, 2, { loose = true, lamp = 28 })
+	for i, p in
+		{
+			{ -4, -69, 4.5, 12, 14 },
+			{ 9, -67, 3.8, 7, -19 },
+			{ 21, -71, 5, 9.5, 9 },
+			{ -16, -60, 4.2, 10, 22 },
+			{ -19, -51, 5.2, 6.5, 2 },
+			{ -34, -43, 4, 13, -12 },
+			{ 35, -35, 4.8, 8, 26 },
+			{ 43, -42, 3.6, 11, -10 },
+			{ 46, -31, 5, 6, 3 },
+			{ 19, -36, 4.6, 9, 17 },
+			{ -20, -28, 3.8, 12, -4 },
+			{ 20, -21, 5, 7, -23 },
+		}
+	do
+		local inside = math.abs(p[1]) < 27 and p[2] > -46
+		S.box(
+			"GraveMarker",
+			"Wall",
+			if i % 3 == 0 then "cap" else "body",
+			p[1],
+			if inside then 1 else -1,
+			p[2],
+			p[3],
+			p[4],
+			2,
+			{ turn = Sheet.pick(i, 10, -20, 20), tilt = p[5], lean = Sheet.pick(i, 11, -6, 6) }
+		)
 	end
-	for i = 0, 5 do
-		local z = -106 + i * 17
-		for side = -1, 1, 2 do
-			local n = i * 2 + side
-			S.box(
-				"GraveMarker",
-				"Wall",
-				if (i + side) % 3 == 0 then "cap" else "body",
-				side * Sheet.pick(n, 6, 17, 23),
-				if z > -46 then 1 else -1,
-				z + Sheet.pick(n, 7, -4, 4),
-				Sheet.pick(n, 8, 3.5, 5.5),
-				Sheet.pick(n, 9, 6, 14),
-				2,
-				{ turn = Sheet.pick(n, 10, -16, 16), lean = Sheet.pick(n, 11, -7, 7) }
-			)
-		end
-	end
-	local x0, x1, z0, z1 = -62, -40, -18, 4
-	S.box("TombFloor", "Walk", "cap", (x0 + x1) / 2, -1, (z0 + z1) / 2, 22, 3, 22)
-	S.box("TombStep", "Walk", "cap", -33.5, -1, -7, 13, 3, 12)
-	S.wall("TombWall", "body", V3(x1, 2, z0), V3(x1, 2, z1), 13, 2, { at = 11, w = 8, h = 10 })
-	S.wall("TombWall", "body", V3(x0, 2, z0), V3(x0, 2, z1), 13, 2)
+
+	-- The side tomb, on the side away from the golem. The chest stands in its middle, 13 from every outer face:
+	-- nobody opens it through a wall.
+	local x0, x1, z0, z1 = 39, 63, -20, 4
+	S.box("TombFloor", "Walk", "cap", 51, -1, -8, 24, 3, 24)
+	S.box("TombStep", "Walk", "cap", 33, -1, -8, 13, 3, 12)
+	S.wall("TombWall", "body", V3(x0, 2, z0), V3(x0, 2, z1), 13, 2, { at = 12, w = 7, h = 9 })
+	S.wall("TombWall", "body", V3(x1, 2, z0), V3(x1, 2, z1), 13, 2)
 	S.wall("TombWall", "base", V3(x0, 2, z0), V3(x1, 2, z0), 13, 2)
 	S.wall("TombWall", "base", V3(x0, 2, z1), V3(x1, 2, z1), 13, 2)
-	S.box("TombRoof", "Wall", "cap", -51, 15, -7, 26, 2.5, 26)
-	S.box("TombRoof", "Wall", "body", -52, 17.5, -7, 17, 3, 17, { turn = 5 })
-	S.spot("TombChest", "SeaChest", -59.5, 2, -7, 3, 3, 4)
-	S.box("LampPost", "Wall", "base", 23.5, 2, -6, 1.6, 10, 1.6)
-	S.box("Lamp", "Wall", "lamp", 23.5, 12, -6, 2.2, 2.6, 2.2, { loose = true, lamp = 28 })
-	S.box("Lamp", "Wall", "lamp", -36.5, 13, -7, 2, 2.4, 2, { loose = true, lamp = 24 })
+	S.box("TombRoof", "Wall", "cap", 51, 15, -8, 26, 2.5, 26)
+	S.box("TombRoof", "Wall", "body", 52, 17.5, -8, 17, 3, 17, { turn = -5 })
+	S.spot("TombChest", "SeaChest", 51, 2, -8, 4, 3, 3)
+	S.spot("MissingName", "Readable", 61.3, 4, -8, 1.4, 6, 7)
+	S.box("Lamp", "Wall", "lamp", 36.5, 13, -8, 2, 2.4, 2, { loose = true, lamp = 24 })
 
-	local start = centre + out * 112
-	Sheet.trail(rows, ground, { road, V2(-881, -392), V2(-930, -335), V2(-985, -288), start }, {})
+	Sheet.trail(rows, ground, { road, V2(-1006, -293), centre + V2(44, -56) }, {})
 	return { name = "Catacombs", centre = centre, radius = 120, tones = CRYPT, rows = rows }
 end
 
@@ -348,7 +372,8 @@ return function(ground: Sheet.Ground, L: any): { Sheet.Site }
 	return {
 		shrine(ground, poi.hilltopShrine),
 		temple(ground, poi.templeRuins),
-		catacombs(ground, poi.catacombs, V2(-793, -395)),
+		-- 74 studs off the sign: the pad's middle lies 120 from the golem's walk, this keeps every wall 48 or more away.
+		catacombs(ground, V2(-1073, -240), V2(-793, -395)),
 		mine(ground, poi.crystalMineGate, V2(1039, -204)),
 	}
 end

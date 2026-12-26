@@ -5,25 +5,29 @@
 -- Local frame: -Z looks out of the front of the place, +Z goes in, +X is to the right of somebody looking out.
 local Sheet = {}
 
+export type Shape = "Block" | "Wedge" | "CornerWedge" | "Cylinder"
 export type Role = "Wall" | "Walk" | "Route" | "Use" | "Danger" | "Mass"
 export type Row = {
 	name: string,
 	role: Role,
 	tone: string,
-	shape: "Block" | "Wedge" | "Cylinder",
+	shape: Shape,
 	size: Vector3,
 	cf: CFrame,
 	solid: boolean,
 	use: string?, -- what an interaction spot becomes
 	lamp: number?, -- range of a small light in the piece
+	flame: number?, -- size of a flame on the piece
 }
 export type Extra = {
 	turn: number?, -- degrees round the upright axis
 	tilt: number?, -- degrees over the local X axis, + tips the top toward the back
 	lean: number?, -- degrees over the local Z axis, + tips the top to the left
+	up: number?, -- studs along its own leaning axis: what stands on top of another leaning piece
 	loose: boolean?, -- true: nobody walks on it or into it
 	use: string?,
 	lamp: number?,
+	flame: number?,
 }
 export type Door = { at: number, w: number, h: number }
 export type Site = { name: string, centre: Vector2, radius: number, tones: { [string]: Color3 }, rows: { Row } }
@@ -40,15 +44,7 @@ end
 function Sheet.new(frame: CFrame, rows: { Row })
 	local S = {}
 
-	local function add(
-		name: string,
-		role: Role,
-		tone: string,
-		shape: "Block" | "Wedge" | "Cylinder",
-		size: Vector3,
-		cf: CFrame,
-		extra: Extra?
-	)
+	local function add(name: string, role: Role, tone: string, shape: Shape, size: Vector3, cf: CFrame, extra: Extra?)
 		local e: Extra = extra or {}
 		table.insert(rows, {
 			name = name,
@@ -60,6 +56,7 @@ function Sheet.new(frame: CFrame, rows: { Row })
 			solid = not e.loose,
 			use = e.use,
 			lamp = e.lamp,
+			flame = e.flame,
 		})
 	end
 	-- The middle of a piece that stands on (x, y, z): it turns and leans about its foot.
@@ -68,7 +65,7 @@ function Sheet.new(frame: CFrame, rows: { Row })
 		return CFrame.new(x, y, z)
 			* CFrame.Angles(0, math.rad(e.turn or 0), 0)
 			* CFrame.Angles(math.rad(e.tilt or 0), 0, math.rad(e.lean or 0))
-			* CFrame.new(0, height / 2, 0)
+			* CFrame.new(0, (e.up or 0) + height / 2, 0)
 	end
 
 	-- A block standing on (x, y, z), its size as width (X), height, depth (Z).
@@ -100,6 +97,21 @@ function Sheet.new(frame: CFrame, rows: { Row })
 		extra: Extra?
 	)
 		add(name, role, tone, "Wedge", Vector3.new(w, h, d), stand(x, y, z, h, extra), extra)
+	end
+	-- A point standing on (x, y, z), its peak over one corner: the broken tip of a crystal.
+	function S.tip(
+		name: string,
+		role: Role,
+		tone: string,
+		x: number,
+		y: number,
+		z: number,
+		w: number,
+		h: number,
+		d: number,
+		extra: Extra?
+	)
+		add(name, role, tone, "CornerWedge", Vector3.new(w, h, d), stand(x, y, z, h, extra), extra)
 	end
 	-- An upright round shaft standing on (x, y, z).
 	function S.drum(
@@ -156,10 +168,18 @@ function Sheet.new(frame: CFrame, rows: { Row })
 end
 
 -- A marked way over open ground: flat flags that follow the slope and a post at every second one, on alternating
--- sides. Nothing is laid inside a `keep` circle (a Waystone).
+-- sides. No flag and no post stands inside a `keep` circle (a Waystone, a tree).
 function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: { { at: Vector2, r: number } })
 	local S = Sheet.new(CFrame.identity, rows)
 	local laid = 0
+	local function free(p: Vector2): boolean
+		for _, circle in keep do
+			if (p - circle.at).Magnitude <= circle.r then
+				return false
+			end
+		end
+		return true
+	end
 	for i = 2, #points do
 		local from, to = points[i - 1], points[i]
 		local long, dir = (to - from).Magnitude, (to - from).Unit
@@ -167,11 +187,7 @@ function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: {
 		local steps = math.ceil(long / TRAIL_STEP)
 		for step = 0, if i == #points then steps else steps - 1 do
 			local p = from + dir * (long * step / steps)
-			local free = true
-			for _, circle in keep do
-				free = free and (p - circle.at).Magnitude > circle.r
-			end
-			if free then
+			if free(p) then
 				laid += 1
 				local ahead, side = dir * 6, Vector2.new(-dir.Y, dir.X) * 4
 				local function height(offset: Vector2): number
@@ -189,8 +205,8 @@ function Sheet.trail(rows: { Row }, ground: Ground, points: { Vector2 }, keep: {
 					cf = CFrame.lookAt(middle, middle + forward, right:Cross(forward)),
 					solid = true,
 				})
-				if laid % 2 == 0 then
-					local off = side.Unit * (if laid % 4 == 0 then 9 else -9)
+				local off = side.Unit * (if laid % 4 == 0 then 9 else -9)
+				if laid % 2 == 0 and free(p + off) then
 					local tall = Sheet.pick(laid, 1, 6, 10)
 					local x, z = p.X + off.X, p.Y + off.Y
 					S.box("TrailPost", "Wall", "base", x, ground(x, z) - 1, z, 2.4, tall + 1, 2.4, {

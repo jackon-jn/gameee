@@ -147,27 +147,27 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	return { name = "Cinderhold", centre = centre, radius = 510, tones = BASALT, rows = rows }
 end
 
--- Measured on the terrain: the gentlest way from the shore to the foot of the keep's ramp, with one hairpin down the
--- ridge. It keeps clear of the lava river's spring, of the Cinder Scar and of the rocks and burnt trees on the slope.
+-- Measured on the terrain: every leg stays under 25 degrees, 140 studs or more from the middle of the Cinder Scar (its
+-- fight reaches 110) and clear of the lava river's spring, of the rocks and burnt trees, and of the basalt columns.
 local WAY = {
 	V2(-3796, -1450),
 	V2(-3500, -1262),
 	V2(-3344, -1207),
-	V2(-3256, -1287),
-	V2(-3166, -1425),
-	V2(-3128, -1342),
-	V2(-3040, -1336),
-	V2(-2912, -1407),
-	V2(-2816, -1503),
-	V2(-2776, -1583),
-	V2(-2632, -1631),
-	V2(-2520, -1623),
-	V2(-2480, -1647),
-	V2(-2416, -1703),
+	V2(-3170, -1330),
+	V2(-3110, -1470),
+	V2(-3100, -1390),
+	V2(-3050, -1330),
+	V2(-2976, -1368),
+	V2(-2864, -1440),
+	V2(-2608, -1864),
+	V2(-2592, -1872),
+	V2(-2104, -1864),
+	V2(-1994, -1828),
 	V2(-1936, -1903),
 }
 
--- A stone quay with a jetty, two fire towers and an arch where the marked way to the keep begins.
+-- A stone quay with a jetty, two fire towers and an arch where the marked way to the keep begins. Two slopes go down to
+-- y -10, under the water (-8): whoever falls in or swims here walks out again.
 local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): Sheet.Site
 	local rows: { Sheet.Row } = {}
 	-- +Z goes inland (east), -Z out to sea; heights are world heights.
@@ -176,19 +176,22 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	local top = -2
 
 	S.box("Quay", "Walk", "body", 0, -15, 0, 44, top + 15, 48)
-	S.box("QuayEdge", "Wall", "base", -19, top, -22, 8, 1.6, 4)
+	S.wedge("SwimRamp", "Walk", "cap", -13.5, -10, -34, 15, 10 + top, 20)
 	S.box("QuayEdge", "Wall", "base", 15, top, -22, 16, 1.6, 4)
 	S.box("QuayWay", "Route", "path", 0, top - 0.4, 3, 12, 0.8, 42)
 	S.box("Jetty", "Walk", "cap", 0, top - 2.7, -53, 12, 1.2, 58)
+	S.wedge("JettySlip", "Walk", "body", -13, -10, -54.5, 12.4, 8.5 + top, 14, { turn = 90 })
 	for k = 0, 3 do
 		for side = -1, 1, 2 do
 			local tall = Sheet.pick(k * 2 + side, 11, 2, 5)
-			S.drum("JettyPost", "Wall", "base", side * 6.4, -30, -32 - k * 15, 30 + top + tall, 2.6, {
-				lean = Sheet.pick(k * 2 + side, 12, -3, 3),
+			S.box("JettyPost", "Wall", "base", side * 6.4, -30, -30 - k * 14, 2.6, 30 + top + tall, 2.6, {
+				lean = Sheet.pick(k * 2 + side, 12, -1, 1),
 			})
 		end
 	end
-	S.spot("Mooring", "Skiff mooring", 5, top - 1.5, -74, 2, 3, 2)
+	S.spot("Mooring", "Skiff mooring", 5, top - 1.5, -66, 2, 3, 2)
+	S.spot("LandingChest", "SeaChest", 3, top - 1.5, -78, 4, 3, 3)
+	S.spot("HarbourLog", "Readable", -9, top, 1, 4, 5, 1.6)
 	S.spot("LandingSign", "Signpost", 10, top, 20, 5, 7, 1.6)
 	S.spot("Ferryman", "NPC_Anchor", -9, top, -8, 3, 6, 3)
 
@@ -199,13 +202,13 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 		S.box("Flame", "Danger", "accent", p[1] - 2 + i, top + p[3] + 2, p[2], 5, 5, 5, {
 			turn = i * 31,
 			loose = true,
-			lamp = 40,
-			use = "TorchFlicker",
+			lamp = if i == 1 then 40 else nil,
+			flame = 6,
 		})
 	end
 	S.box("CargoStack", "Wall", "cap", 17, top, -10, 7, 5, 6, { turn = 11 })
 	S.box("CargoStack", "Wall", "body", 16, top + 5, -11, 5, 4, 5, { turn = -16 })
-	S.box("SlagCart", "Wall", "base", -18, top, -8, 6, 5, 9, { turn = 10 })
+	S.box("SlagCart", "Wall", "base", -18, top, -2, 6, 5, 9, { turn = 10 })
 
 	-- The arch: columns of the same rock as the keep's, so the way is promised at the water.
 	for i, p in { { -12, 34, 27, -4 }, { -17, 37, 15, -7 }, { 12, 33, 21, 3 }, { 18, 35, 33, 6 }, { 21, 41, 12, 9 } } do
@@ -228,7 +231,13 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	end
 	S.box("ArchLintel", "Mass", "cap", 0, top + 19, 34, 32, 6, 7, { lean = 3 })
 
-	local keep = {}
+	-- Two stops on the way up: what is left of a slag cart, and the ridge where the keep comes into sight.
+	local W = Sheet.new(CFrame.identity, rows)
+	W.box("WreckedCart", "Wall", "base", -3350, ground(-3350, -1222) - 0.5, -1222, 6, 5, 9, { turn = 63, lean = 74 })
+	W.spot("CartNote", "Readable", -3338, ground(-3338, -1219) - 1, -1219, 3, 5, 1.6)
+	W.spot("RidgeView", "PhotoSpot", -3158, ground(-3158, -1322) - 0.6, -1322, 6, 1.6, 6)
+
+	local keep = { { at = V2(-2971, -1349), r = 14 } } -- a burnt tree at a turn of the way
 	for _, stone in stones do
 		table.insert(keep, { at = stone.at, r = 20 })
 	end
