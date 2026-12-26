@@ -175,7 +175,12 @@ local function showProse(text: string, urgent: boolean)
 	-- Centred and clear of what stands on both sides: the minimap and skill arc on touch, the skill cluster on a PC.
 	page.Size = if touch
 		then UDim2.fromScale(0.4, PROSE_HEIGHT)
-		else UDim2.new(1, -2 * (CombatHud.reach() + PROSE_GAP), PROSE_HEIGHT, 0)
+		else UDim2.new(
+			0,
+			CombatUIConfig.lineWidth(screen.AbsoluteSize.X, CombatHud.reach() + PROSE_GAP, Minimap.menuInset(), 640),
+			PROSE_HEIGHT,
+			0
+		)
 	local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
 	if touch and centre then
 		page.Position = UDim2.new(0, centre, 1, -free)
