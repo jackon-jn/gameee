@@ -49,7 +49,8 @@ type Ride = {
 	lv: LinearVelocity,
 	ao: AlignOrientation,
 	track: AnimationTrack?,
-	offset: number,
+	stand: number, -- root height over the ground on the board
+	offset: number, -- the same while riding: higher over grass
 	heading: Vector3,
 	speed: number,
 	vy: number,
@@ -331,6 +332,7 @@ local function swordStep(r: Ride, dt: number)
 		note("Swords sink: press V out at sea for a page")
 		return endRide(true)
 	end
+	r.offset = r.stand + (if hit and Board.GRASSY[hit.Material] then S.GRASS_LIFT else 0)
 	local normal = if hit then hit.Normal else Vector3.yAxis
 	local gap = if hit then pos.Y - (hit.Position.Y + r.offset) else math.huge
 	if r.hopping and r.vy < 0 and gap <= 0.5 then
@@ -473,6 +475,7 @@ local function startRide(mode: string)
 		lv = lv,
 		ao = ao,
 		track = idleTrack(hum, char),
+		stand = Board.rideOffset(char),
 		offset = Board.rideOffset(char),
 		heading = if start.Magnitude > 0 then start else Vector3.zAxis,
 		speed = if mode == "Sword" then math.min(Vector3.new(v.X, 0, v.Z).Magnitude, SurfConfig.SWORD.MAX_SPEED) else 0,
