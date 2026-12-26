@@ -548,8 +548,8 @@ Gate (2026-12-20): every circuit point lies in `meadows` under the current seeds
 Owner: jackon-jn. Server `src/server/Systems/PlayerData` on ProfileStore (`src/server/Packages`, vendored).
 - Store `PlayerData_<PlaceId>`; Studio uses `PlayerData_Studio_<PlaceId>` (Rojo serves into the live place, so a playtest has its PlaceId). A test copy of the place has its own PlaceId, so it never touches live saves.
 - One top-level key per system, named after it (`Waystones`, `ZoneDiscovery`, `MemoryBook`, ...), registered with `PlayerData.register(key, default)` at require time and written only by that system. The exception is a migration step (below).
-- The key `PlayerData` holds `version`, the schema version (now 6; step 2 to 3 locks an Epic or better bloodline rolled before the lock existed). On load, `Shared.SaveMigrations` brings an older save up to date on a copy before `Reconcile` and before any system sees it; a save it cannot read (newer than the server, or a step that errors) is released unchanged and the player is kicked with a message. The loaded version is shown as the player attribute `SaveVersion`.
-- A schema change appends a step to `SaveMigrations` (never edits an old one) with a case in `SaveMigrations.spec.luau`. Step 1 (v1 to v2) renames the id `VolcanicManor` to `Cinderhold` in waystone unlocks, found zones and Memory Book pages, without duplicates. Step 4 (v4 to v5) changes nothing in the save: it only makes a server from before the wood, ore and tool steps refuse a save that has them.
+- The key `PlayerData` holds `version`, the schema version (now 7; step 2 to 3 locks an Epic or better bloodline rolled before the lock existed). On load, `Shared.SaveMigrations` brings an older save up to date on a copy before `Reconcile` and before any system sees it; a save it cannot read (newer than the server, or a step that errors) is released unchanged and the player is kicked with a message. The loaded version is shown as the player attribute `SaveVersion`.
+- A schema change appends a step to `SaveMigrations` (never edits an old one) with a case in `SaveMigrations.spec.luau`. Step 1 (v1 to v2) renames the id `VolcanicManor` to `Cinderhold` in waystone unlocks, found zones and Memory Book pages, without duplicates. Step 4 (v4 to v5) changes nothing in the save: it only makes a server from before the wood, ore and tool steps refuse a save that has them. Step 6 (v6 to v7) adds the empty key `SkillTree`.
 - Release: publish a schema change with "restart servers for updates", so no older server writes an old id back into a new save.
 
 ## Lava (2026-12-16)
@@ -988,7 +988,7 @@ Plugging in a later phase:
 
 ## Quest journal (2026-12-21)
 
-The Memory Book becomes the player's journal, with four bookmark ribbons along its top edge: **Quests**, **Story** (the Chronicle pages as before), **Collections** and **Stats**. Owner's answers (2026-12-21): build Main + Side + Daily + Weekly quests, Collections and Stats; 3 dailies at 80 gold each, 2 weeklies at 400 gold each, reset at 00:00 UTC (weeklies on Monday 00:00 UTC). Side requests (150 gold, the golem request 300) are this spec's default. Our own wording and look; nothing is copied from the reference videos.
+The Memory Book becomes the player's journal, with bookmark ribbons along its top edge: **Quests**, **Story** (the Chronicle pages as before), **Collections** and **Stats** (later also **Ranks** and **Runes**, see Skill tree). Owner's answers (2026-12-21): build Main + Side + Daily + Weekly quests, Collections and Stats; 3 dailies at 80 gold each, 2 weeklies at 400 gold each, reset at 00:00 UTC (weeklies on Monday 00:00 UTC). Side requests (150 gold, the golem request 300) are this spec's default. Our own wording and look; nothing is copied from the reference videos.
 
 Look (2026-12-25): the filters are plain words with a gold underline, with the open and done counts at their right. Each quest card has a picture of its kind, and the cards share the page's height so that every card at rest is whole. The followed quest glows gold and its button reads Following. The red wax seal closes the book, and the footer is one line that stays clear of the hand's thumb.
 
@@ -1864,3 +1864,39 @@ A helm and a chest piece add to max health; a charm gives one small bonus outsid
 - **Server**: `loot(player, class)` is called by `LimbGear.loot`; `winGold(player, amount)` replaces `Inventory.addGold` where enemies pay; `Fishing` multiplies its luck by `luck(player)`. Save key `BodyGear`: `Worn` (slot to item id). Player attributes `GearHead`, `GearChest`, `GearAccessory` and `BodyGearHealth` tell the client.
 - **Remotes**: `BodyGear.Wear` (toServer, slot, item id or "" to take it off; 6 a second) is checked for a real slot and a piece that fits it, then the server takes the piece out of the bag or refuses. `BodyGear.Result` (toClient: "worn", "off", "full") and `BodyGear.Found` (toClient, item id).
 - **Abuse**: a client never sends a stat, an amount or a drop. Swapping charms before a payment is allowed: only what is worn at that moment counts. So is drinking a potion with the gear off, which makes a flat heal a larger share (at most 45 max health's worth): both pieces have to come off and go on again for each potion.
+
+## Skill tree (2026-12-27)
+
+Owner: jackon-jn; the lines in combat that read it: omivie. Four branches (parry, dodge, ailment, mana) of six runes, at most 12 taken. A rune changes what an action does; one rune per branch is a plain number, with a low cap. Everything together makes a player at most 3 times as strong. Weapons and the four abilities stay free to change.
+
+- **Data**: `Shared.SkillTree` holds the runes, their numbers (`POWER`, which the texts print), the shape of a branch, the points and every rule the server and the screen share. In a branch the root (1) opens 2 and 3, 2 opens 4, 3 opens 5, and either 4 or 5 opens 6.
+- **Points**: the game has no levels. One point for each line of `MILESTONES`: places found (3, 6, 10, 15, 20), the first story chapter, the whole story quest, four realms, and the first fall of five bosses. That is 16 lines for 12 points, so nobody needs all of them. They are counted from the Memory Book entries at each request and never saved: an entry is written once in a player's life, and an old save has its points at once.
+- **Save key** `SkillTree`: `taken` (rune ids in the order they were taken) and `freeUsed`. On each load the list is repaired (`SkillTree.clean`): an unknown or repeated id, a rune no line leads to and everything past the twelfth go, nothing else changes, and the point is free again.
+
+### Server
+
+- `Systems/SkillTree`: `SkillTree.has(player, id)` is all that combat needs. Player attributes for the screen: `SkillNodes` (taken ids, comma separated; nil until the save is loaded), `SkillResetFree`, `InFight` (true for 8 s after any blow given or taken).
+- A reset gives every point back. The first is free, each one after it costs 100 gold, taken with `Inventory.spendGold` in the same step that empties the tree, with no wait in between.
+
+### Client
+
+- `Systems/SkillTree` draws the **Runes** ribbon of the Memory Book: a night sky with a constellation per branch. A small dot = no line leads there yet, a dark disc with a light rim = can be reached, a gold star with rays = taken. Pressing a rune shows its text and why it cannot be taken; **Take** takes it; **Reset** asks "Sure?" and needs a second press within 3 s. A new point shows a toast.
+- It opens and closes with the book (J, the seal, Escape, B on a gamepad).
+
+### Remotes
+
+| Remote | Direction | Payload | Server checks |
+|---|---|---|---|
+| `SkillTree.Take` | to server | rune id | 5 a second; a known id and nothing after it; save loaded; not in a fight; not taken; under 12; a line leads to it; a point is left |
+| `SkillTree.Reset` | to server | none | 2 a second; no argument; save loaded; not in a fight; a rune is taken; free reset left or 100 gold |
+
+### Abuse
+
+- No remote takes a player, a price or a number of points. A changed client attribute only changes the cheater's own screen.
+- Leaving and joining again ends a fight for the tree; it costs more time than waiting the 8 s.
+- A second reset right after the first finds an empty tree and is refused, so it neither uses up the free reset nor costs gold.
+
+### Proving checks
+
+- Specs `SkillTree.spec` (shape, strength, points, refusals, price, repair) and `SaveMigrations.spec` (old, new and broken saves).
+- In play: an old save shows its points in the book; take, rejoin, the rune is still there; the second reset takes 100 gold; `InFight` refuses both remotes.
