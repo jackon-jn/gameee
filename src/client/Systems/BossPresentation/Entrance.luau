@@ -129,6 +129,43 @@ local function flatDistance(model: Model, root: BasePart): number
 	return ((model:GetPivot().Position - root.Position) * Vector3.new(1, 0, 1)).Magnitude
 end
 
+local function awake(model: Model, alive: (Model) -> boolean): boolean
+	return model:GetAttribute("Awake") ~= false and model:IsDescendantOf(workspace) and alive(model)
+end
+
+-- Every other enemy and player on this client, for ShotRules.staging.
+local function others(boss: Model, root: BasePart, alive: (Model) -> boolean): { ShotRules.Other }
+	local list: { ShotRules.Other } = {}
+	local function add(model: Model, isPlayer: boolean)
+		table.insert(list, {
+			distance = (model:GetPivot().Position - root.Position).Magnitude,
+			alive = awake(model, alive),
+			player = isPlayer,
+			bossId = model:GetAttribute("BossId") :: string?,
+		})
+	end
+	for _, enemy in CollectionService:GetTagged("Enemy") do
+		if enemy ~= boss and enemy:IsA("Model") then
+			add(enemy, false)
+		end
+	end
+	for _, other in Players:GetPlayers() do
+		if other ~= player and other.Character then
+			add(other.Character, true)
+		end
+	end
+	return list
+end
+
+-- Written also after a cut: the player has seen the boss. But not over a trip that began meanwhile.
+local function footnote(line: string)
+	task.delay(LINE_AT, function()
+		if not player:GetAttribute("Travelling") then
+			Chronicler.say(line)
+		end
+	end)
+end
+
 -- Films it. False: another script has the camera, so it may still come. `reach` is how far the boss strikes.
 local function film(
 	seconds: number,
@@ -171,7 +208,7 @@ local function film(
 			Sounds.play(cue.stinger)
 		end
 	end)
-	task.delay(LINE_AT, Chronicler.say, line) -- also after a cut: the player has seen the boss
+	footnote(line)
 	task.delay(pushTo, lighten)
 
 	player:SetAttribute("BossShot", true)
@@ -194,16 +231,13 @@ local function film(
 				or Chronicler.sinceHurt() < at
 				or player:GetAttribute("Travelling") == true
 				or flatDistance(model, root) < reach
+				or ShotRules.staging(others(model, root, alive)) ~= "full" -- somebody came near, or woke
 		end,
 	})
 	running = false
 	player:SetAttribute("BossShot", nil)
 	lighten()
 	return played
-end
-
-local function awake(model: Model, alive: (Model) -> boolean): boolean
-	return model:GetAttribute("Awake") ~= false and model:IsDescendantOf(workspace) and alive(model)
 end
 
 -- Notes a boss that sleeps. Only what the watch sees without a gap counts as one sleep.
@@ -226,30 +260,6 @@ local function riseLeft(key: string, boss: ShotRules.Boss): number
 	-- The last look at the sleeping boss, not the first at the waking one, and the way of the news: rather too long.
 	local risen = os.clock() - nap.till + player:GetNetworkPing()
 	return ShotRules.riseLeft(boss, nap.till - nap.from, risen)
-end
-
--- Every other enemy and player on this client, for ShotRules.staging.
-local function others(boss: Model, root: BasePart, alive: (Model) -> boolean): { ShotRules.Other }
-	local list: { ShotRules.Other } = {}
-	local function add(model: Model, isPlayer: boolean)
-		table.insert(list, {
-			distance = (model:GetPivot().Position - root.Position).Magnitude,
-			alive = awake(model, alive),
-			player = isPlayer,
-			bossId = model:GetAttribute("BossId") :: string?,
-		})
-	end
-	for _, enemy in CollectionService:GetTagged("Enemy") do
-		if enemy ~= boss and enemy:IsA("Model") then
-			add(enemy, false)
-		end
-	end
-	for _, other in Players:GetPlayers() do
-		if other ~= player and other.Character then
-			add(other.Character, true)
-		end
-	end
-	return list
 end
 
 -- `bosses` is BossPresentation's own table of the bosses on this client, `heightOf` and `alive` its helpers.
@@ -309,7 +319,7 @@ function Entrance.watch(bosses: { [Model]: number }, heightOf: (string) -> numbe
 					break -- the table may have changed during the shot
 				elseif staging == "soft" then
 					seen[key] = true
-					task.delay(LINE_AT, Chronicler.say, line)
+					footnote(line)
 					CameraShot.thinBars()
 					break
 				end

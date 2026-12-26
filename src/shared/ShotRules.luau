@@ -34,7 +34,9 @@ ShotRules.FILM = 2 -- seconds of a boss's entrance, in which the player stands s
 ShotRules.CALM = 8 -- seconds since the last blow, given or taken, before a boss may take the camera
 ShotRules.PROMPT_CALM = 15 -- seconds after a prompt: its panel, its harvest or its talk still has the player
 ShotRules.ENTRANCE_RANGE = 130 -- studs: from farther away the camera's way back is a whip
-ShotRules.OTHERS = 60 -- studs: another awake enemy, or another player, this close could strike during the film
+-- Studs: another awake enemy, or another player, this close could strike during the film. It covers melee and most casts,
+-- not what flies farther (Ember Bolt and the ranged weapons 120, Kiln of the Sky 90): there the blow ends the film.
+ShotRules.OTHERS = 60
 
 -- By BossId: how far its longest blow lands and how near it may be for a player who then stands still for the whole film
 -- (studs), and how long it rises when it wakes (seconds). A boss without a row (the sea's, which only swimmers meet)
@@ -84,8 +86,9 @@ end
 -- Somebody else around the player. `alive`: it could strike, so also awake; `bossId` where it is a boss.
 export type Other = { distance: number, alive: boolean, player: boolean, bossId: string? }
 
--- How an entrance is staged among `others`. "none": wait, another enemy could strike during the film. "soft": so could
--- another player, but a group always has one near, so it gets the bars, the theme and the footnote and keeps its hands.
+-- How an entrance is staged among `others`, asked before the film and all through it. "none": wait, another enemy could
+-- strike during the film. "soft": so could another player, but a group always has one near, so it gets the bars, the
+-- theme and the footnote and keeps its hands.
 function ShotRules.staging(others: { Other }): "full" | "soft" | "none"
 	local staging: "full" | "soft" = "full"
 	for _, other in others do

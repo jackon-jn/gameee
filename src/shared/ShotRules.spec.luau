@@ -87,8 +87,9 @@ return function()
 	end
 	assert(ShotRules.staging({}) == "full", "alone: the film")
 	assert(ShotRules.staging({ other(59, true) }) == "soft", "a player at 59 could strike")
-	assert(ShotRules.staging({ other(61, true) }) == "full", "a player at 61 could not")
-	assert(ShotRules.staging({ other(5, true, false) }) == "full", "nor could a dead one")
+	-- 60 covers melee and most casts, not Ember Bolt or a ranged weapon (120) or Kiln of the Sky (90): a blow ends the film
+	assert(ShotRules.staging({ other(61, true) }) == "full", "a player at 61 leaves the film alone")
+	assert(ShotRules.staging({ other(5, true, false) }) == "full", "so does a dead one")
 	assert(ShotRules.staging({ other(59, false) }) == "none", "another enemy near: later")
 	assert(ShotRules.staging({ other(61, false), other(5, false, false) }) == "full", "a far or a sleeping one")
 	assert(ShotRules.staging({ other(5, true), other(59, false) }) == "none", "a player and an enemy near: later")
