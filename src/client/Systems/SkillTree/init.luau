@@ -158,8 +158,8 @@ local function newStar(sky: Frame, node: Rules.Node): Star
 	return { node = node, button = button, disc = disc, rim = rim, icon = icon, ring = ring, rays = rays }
 end
 
--- Three looks, so the colours are not needed to tell them apart: an empty thin outline no line leads to yet, a dark disc
--- with a thick light rim that can be taken, and a full gold star with rays that is taken.
+-- Three looks, so the colours are not needed to tell them apart: an empty thin outline that cannot be taken (no line leads
+-- to it yet, or the tree is full), a dark disc with a thick light rim that can, and a full gold star with rays that is.
 local function paint(star: Star, size: number, reached: boolean, taken: boolean)
 	local across = if isTip(star.node) then size * 0.85 else size -- a diamond's corners stand out as far as the ring
 	star.disc.Size = UDim2.fromOffset(across, across)
@@ -301,7 +301,7 @@ function SkillTree.build(body: Frame, ctx: Ui.Ctx, entries: () -> { { id: string
 		for _, star in stars do
 			local id = star.node.id
 			local has = table.find(taken, id) ~= nil
-			paint(star, size, Rules.reached(taken, star.node), has)
+			paint(star, size, #taken < Rules.MAX_TAKEN and Rules.reached(taken, star.node), has)
 			showRing(star)
 			if has and shown and not table.find(shown, id) then
 				Sounds.play("LanternLight")

@@ -1,26 +1,30 @@
 --!strict
+local JustDodge = require(script.Parent.JustDodge)
 local SkillEffects = require(script.Parent.SkillEffects)
 local P = require(script.Parent.SkillTree).POWER
 
 local STRUCK = 100 -- when the blow lands
 
--- For each ping: the latest dash after the blow that still dodges it, and one just too late.
+-- For each ping: how long after the blow the server may first see the dash that still dodges it, and one just too late.
 local function pings()
+	local seen = JustDodge.SEEN_AFTER
 	for _, case in
 		{
-			{ ping = 0, late = 0.01 },
-			{ ping = 0.08, still = 0.07, late = 0.09 },
-			{ ping = 0.15, still = 0.14, late = 0.16 },
-			{ ping = 0.3, still = 0.19, late = 0.21 }, -- capped at 0.2
-		} :: { { ping: number, still: number?, late: number } }
+			{ ping = 0, most = seen },
+			{ ping = 0.08, most = seen + 0.08 },
+			{ ping = 0.15, most = seen + 0.15 },
+			{ ping = 0.3, most = seen + 0.2 }, -- capped at 0.2
+		}
 	do
 		local name = `ping {case.ping}`
-		if case.still then
-			assert(SkillEffects.late(STRUCK + case.still, STRUCK, case.ping), `{name}: a dash seen in time counts`)
-		end
-		assert(not SkillEffects.late(STRUCK + case.late, STRUCK, case.ping), `{name}: a later dash does not`)
+		assert(SkillEffects.late(STRUCK + case.most - 0.01, STRUCK, case.ping), `{name}: a dash seen in time counts`)
+		assert(not SkillEffects.late(STRUCK + case.most + 0.01, STRUCK, case.ping), `{name}: a later dash does not`)
 	end
-	assert(not SkillEffects.late(STRUCK - 0.05, STRUCK, 0.15), "a dash from before the blow is no late one")
+	-- Measured in Studio at no ping: the server saw a dash 0.31 to 0.36 s after the client began it.
+	assert(SkillEffects.late(STRUCK - 0.16 + 0.31, STRUCK, 0), "pressed 0.16 s before the blow")
+	assert(SkillEffects.late(STRUCK + 0.36, STRUCK, 0), "pressed as the blow lands")
+	assert(not SkillEffects.late(STRUCK + 0.2 + 0.31, STRUCK, 0), "pressed 0.2 s after it, when the pain shows")
+	assert(not SkillEffects.late(STRUCK - 0.05, STRUCK, 0.15), "a dash seen before the blow is no late one")
 end
 
 local function onTime()
@@ -30,23 +34,6 @@ local function onTime()
 	assert(SkillEffects.onTime(STRUCK, STRUCK - 0.24, true), "Long Step")
 	assert(not SkillEffects.onTime(STRUCK, STRUCK - 0.26, true), "too long after it, with Long Step")
 	assert(not SkillEffects.onTime(STRUCK, -math.huge, true), "never dashed")
-end
-
--- One letter for each frame: s slow, f fast, p fast with a push on the body. Returns what the last frame is.
-local function runs()
-	local function last(frames: string): SkillEffects.Run?
-		local run: SkillEffects.Run? = nil
-		for frame in string.gmatch(frames, ".") do
-			run = SkillEffects.run(run, frame ~= "s", frame == "p")
-		end
-		return run
-	end
-	assert(last("sff") == "dash", "a dash")
-	assert(last("spp") == "push", "a push")
-	assert(last("sppff") == "push", "still fast after the push ended: no dash")
-	assert(last("sfpf") == "push", "pushed in the middle of a dash")
-	assert(last("sppsf") == "dash", "a dash after the push ran out")
-	assert(last("sfs") == nil and last("sps") == nil, "slow again")
 end
 
 local function limit()
@@ -83,7 +70,6 @@ end
 return function()
 	pings()
 	onTime()
-	runs()
 	limit()
 	giveBack()
 	spread()

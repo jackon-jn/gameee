@@ -4,13 +4,12 @@
 -- react), and asks `has` whether the fighter carries the rune. Only stamina lives on the client: that gets told an amount.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Cast = require(script.Parent.Parent.Abilities.Cast)
 local Harm = require(script.Parent.Parent.Combat.Harm)
+local JustDodge = require(script.Parent.Parent.JustDodge)
 local Mana = require(script.Parent.Parent.Mana)
 local ManaRules = require(ReplicatedStorage.Shared.Mana)
-local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local P = require(ReplicatedStorage.Shared.SkillTree).POWER
 local Pvp = require(ReplicatedStorage.Shared.Pvp)
 local SkillEffects = require(ReplicatedStorage.Shared.SkillEffects)
@@ -21,8 +20,6 @@ type State = {
 	readyAt: { [string]: number }, -- rune id to the os.clock() at which it works again
 	opening: { foe: Model, ends: number }?, -- the parried foe the next weapon hit is stronger on
 	hits: number, -- weapon hits since the last mana from them
-	dashed: number, -- os.clock() of the last frame seen dashing
-	run: SkillEffects.Run?, -- what made the body as fast as a dash in the last frame
 	blow: { at: number, lost: number }?, -- the last blow that landed, for a dash seen just after it
 }
 
@@ -34,7 +31,7 @@ return function(has: (player: Player, id: string) -> boolean)
 	local function stateOf(player: Player): State
 		local state = states[player]
 		if not state then
-			state = { readyAt = {}, hits = 0, dashed = -math.huge }
+			state = { readyAt = {}, hits = 0 }
 			states[player] = state
 		end
 		return state
@@ -162,7 +159,7 @@ return function(has: (player: Player, id: string) -> boolean)
 		if
 			kind ~= "tick"
 			and has(player, "dodge_1")
-			and SkillEffects.onTime(os.clock(), stateOf(player).dashed, has(player, "dodge_2"))
+			and SkillEffects.onTime(os.clock(), JustDodge.dashed(player), has(player, "dodge_2"))
 			and ready(player, "dodge_1")
 		then
 			damage *= 1 - P.dodge_1.share
@@ -250,43 +247,22 @@ return function(has: (player: Player, id: string) -> boolean)
 		end
 	end
 
-	-- With lag the dash is seen only after the blow it was pressed against: the part it would have kept comes back now.
-	local function dodgeLate(player: Player, body: Model, humanoid: Humanoid)
+	-- The server sees a dash late, often only after the blow it was pressed against: the part it would have kept comes back
+	-- now.
+	JustDodge.onDash(function(player)
 		local state, now = stateOf(player), os.clock()
-		local blow = state.blow
-		if blow and SkillEffects.late(now, blow.at, player:GetNetworkPing()) and ready(player, "dodge_1") then
+		local blow, body = state.blow, player.Character
+		local humanoid = World.living(body)
+		if
+			body
+			and humanoid
+			and blow
+			and has(player, "dodge_1")
+			and SkillEffects.late(now, blow.at, player:GetNetworkPing())
+			and ready(player, "dodge_1")
+		then
 			humanoid.Health += SkillEffects.giveBack(blow.lost, humanoid.Health, humanoid.MaxHealth)
 			dodged(player, body)
-		end
-	end
-
-	-- A dash is the client's own move, so the server knows one by its speed. Being carried or thrown is no dash.
-	RunService.Heartbeat:Connect(function()
-		for _, player in Players:GetPlayers() do
-			local character = player.Character
-			local root = World.root(character)
-			local humanoid = World.living(character)
-			if not character or not root or not humanoid or not has(player, "dodge_1") then
-				continue
-			end
-			local state = stateOf(player)
-			local was: SkillEffects.Run? = state.run
-			state.run = SkillEffects.run(
-				was,
-				(root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude >= MovementConfig.DASH_SEEN,
-				humanoid.PlatformStand
-					or root:FindFirstChild("Shove") ~= nil -- Combat.Shove and Cast.push move a body as fast as a dash
-					or root:FindFirstChild("AbilityPush") ~= nil
-					or character:GetAttribute("Stunned") ~= nil
-					or player:GetAttribute("Riding") ~= nil
-					or player:GetAttribute("Surfing") ~= nil
-			)
-			if state.run == "dash" then
-				if not was then
-					dodgeLate(player, character, humanoid)
-				end
-				state.dashed = os.clock()
-			end
 		end
 	end)
 	Players.PlayerRemoving:Connect(function(player)
