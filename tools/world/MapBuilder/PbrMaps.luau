@@ -133,6 +133,10 @@ return function(_: any): string
 		variant.NormalMap = id(maps.n)
 		variant.RoughnessMap = id(maps.r)
 		variant.StudsPerTile = maps.tile or variant.StudsPerTile
+		if name == "Terrain_Grass" then
+			-- the meadows showed the tile in rows from far; Organic turns the tiles against each other
+			variant.MaterialPattern = Enum.MaterialPattern.Organic
+		end
 		-- No metalness map means a non-metal surface.
 		variant.MetalnessMap = id(maps.m)
 		set += 1

@@ -78,10 +78,19 @@ return function()
 		assert(height(at.X, at.Y) < 77 + (Plateau.MESA_Y - 77) * s, `the needle is hidden at {at.X}, {at.Y}`)
 	end
 
+	-- no straight step at the two ends of its box: 4 studs apart the ground differs by no more than a slope
+	for _, edge in { 1950, 3500 } do
+		for z = -1700, 1700, 4 do
+			local west = (Plateau.apply(edge - 2, z, 41.5))
+			local east = (Plateau.apply(edge + 2, z, 41.5))
+			assert(math.abs(east - west) <= 2, `a step of {east - west} at {edge}, {z}`)
+		end
+	end
+
 	-- outside its box the old ground comes back untouched
 	for x = -4000, 4000, 250 do
 		for z = -4000, 4000, 250 do
-			if x <= 1950 or x >= 3500 or math.abs(z) > 1700 then
+			if x <= 1870 or x >= 3580 or math.abs(z) > 1700 then
 				local h, pool, mine = Plateau.apply(x, z, 41.5)
 				assert(h == 41.5 and pool == nil and not mine, `untouched at {x}, {z}`)
 			end
