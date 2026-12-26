@@ -180,6 +180,25 @@ function Kit.clear(folder: Instance)
 	end
 end
 
+-- What a builder made, for its report: parts, triangles (box 12, wedge 8, cylinder 96, ball 400) and lights.
+function Kit.tally(folder: Instance): string
+	local parts, triangles, lights = 0, 0, 0
+	for _, d in folder:GetDescendants() do
+		if d:IsA("BasePart") then
+			parts += 1
+			local shape = if d:IsA("Part") then d.Shape else nil
+			triangles += if d:IsA("WedgePart")
+				then 8
+				elseif shape == Enum.PartType.Cylinder then 96
+				elseif shape == Enum.PartType.Ball then 400
+				else 12
+		elseif d:IsA("Light") then
+			lights += 1
+		end
+	end
+	return `{parts} parts, about {triangles} triangles, {lights} lights`
+end
+
 local pending = 0
 -- Yields once every `every` parts so a long build never blocks Studio's main thread.
 function Kit.flush(every: number?)
