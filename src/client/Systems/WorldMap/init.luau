@@ -1191,8 +1191,13 @@ local function buildCard(small: boolean)
 	list.Padding = UDim.new(0, if small then 5 else 8)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = body
+	local room = Instance.new("UIPadding") -- the rows' outlines are drawn outside them: keep them uncut
+	for _, side in { "PaddingTop", "PaddingBottom", "PaddingLeft", "PaddingRight" } do
+		(room :: any)[side] = UDim.new(0, 2)
+	end
+	room.Parent = body
 	function fitCard()
-		local content = list.AbsoluteContentSize.Y + 2 * pad.PaddingTop.Offset
+		local content = list.AbsoluteContentSize.Y + 2 * pad.PaddingTop.Offset + 4
 		local height, at = PhoneLayout.card(gui.CanvasSize.Y, content, middle)
 		card.Size = UDim2.fromOffset(332, height)
 		card.Position = UDim2.new(1, right, at, 0)
