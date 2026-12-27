@@ -29,13 +29,14 @@ return function()
 	for name, col in G.CROWN_TONES do
 		crowns += 1
 		assert(string.match(name, "^WtCrown[A-E]$"), `crown name {name}`)
-		assert(col.R >= col.G and col.G > col.B, `{name} reads gold`)
+		local hue, saturation = col:ToHSV()
+		assert(hue > 200 / 360 and hue < 335 / 360, `{name} is blossom: sky blue to pink, no gold`)
+		assert(saturation <= 0.5, `{name} is a pastel`)
 	end
 	assert(crowns == 5, "five crowns")
 	for name, col in G.CROWN_TONES do
 		assert(lum(col) <= lum(G.CROWN_TONES.WtCrownD), `{name} is no lighter than the top crown`)
 		assert(lum(col) >= lum(G.CROWN_TONES.WtCrownA), `{name} is no darker than the lowest`)
-		assert(col:ToHSV() < 42 / 360, `{name} is amber: a yellower gold turns khaki at noon`)
 	end
 	local beam = G.WAYSTONE_BEAM
 	assert(beam.width > 0 and beam.width <= 5, "beam width")

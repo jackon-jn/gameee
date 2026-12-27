@@ -41,12 +41,17 @@ return function()
 		assert(EffectBudget.beams(name, phone) == pair.phone and EffectBudget.beams(name, pc) == pair.pc, name)
 	end
 
-	-- The worst moment for beams: the black sun's rays or daylight in the sea (an eclipse takes the daylight away; a PC
-	-- has room for both), the event's beacon (a shaft and a ring: 3), the three landmarks a fresh waystone reveals (3
-	-- each), a boss's warning (2) and, on a PC, the layered fog. The world's god rays get only what is left.
+	-- The worst moment for beams: the black sun's rays, daylight in the sea (an eclipse takes the daylight away; a PC has
+	-- room for both) or, at night, the northern light over the chained crystal and its rings, which an eclipse and the
+	-- water take away; then the event's beacon (a shaft and a ring: 3), the three landmarks a fresh waystone reveals (3
+	-- each), a boss's warning (2) and, on a PC, the layered fog. The world's god rays get only what is left, and so do the
+	-- crystal's rings (LightShaft.room), whatever else shines.
 	local eclipse, water = EffectBudget.BEAMS.Eclipse, EffectBudget.BEAMS.Water
+	local aurora, seal = EffectBudget.BEAMS.Aurora, EffectBudget.BEAMS.SealRings
 	local marks = 3 + 3 * 3 + 2
-	local busyPhone, busyPc = 2 * math.max(eclipse.phone, water.phone) + marks, 2 * (eclipse.pc + water.pc) + marks
+	local busyPhone = math.max(2 * eclipse.phone, 2 * water.phone, aurora.phone + seal.phone) + marks
+	local busyPc = math.max(2 * (eclipse.pc + water.pc), aurora.pc + seal.pc) + marks
+	assert(aurora.phone == 1, "one curtain of northern light on a phone")
 	assert(busyPhone <= caps.beams.phone, `{busyPhone} beams on a phone`)
 	assert(busyPc <= caps.beams.pc, `{busyPc} beams on a PC`)
 	assert(VolumetricConfig.TOUCH_RINGS == 0, "a phone draws no layered fog: its beams are not counted")
@@ -56,7 +61,7 @@ return function()
 	assert(EffectBudget.godRays(6, phone) == caps.beams.phone - 6, "god rays share the rest")
 	assert(EffectBudget.godRays(busyPhone, phone) == 0 and EffectBudget.godRays(busyPc, pc) == 0, "never below none")
 
-	-- The waystones take what is left, so they never add to that worst moment.
+	-- The waystones take what is left, so they never add to that worst moment. (So does the circle over a boss: SkyCircle.)
 	for _, scale in { phone, pc } do
 		local all = EffectBudget.godRays(0, scale)
 		for busy = 0, all + 2 do
@@ -308,6 +313,13 @@ return function()
 		end
 		return perSecond, on
 	end
+
+	-- Under the World Tree the petals join the meadow's rows, on foot in dry weather only (Ambience): the calm row still
+	-- covers them, so the fires need to know nothing of them.
+	local calm, meadow = EffectBudget.TAKEN.calm, places(phone, nil, false).meadow
+	local falling = meadow.perSecond + EffectBudget.RATES.Petals.phone
+	assert(falling <= calm.perSecond, `{falling} particles a second under the World Tree, on a phone`)
+	assert(meadow.emitters + 1 <= calm.emitters, `{meadow.emitters} + 1 emitters under the World Tree, on a phone`)
 
 	-- What the player does decides how much is left for the fires.
 	local horse = MountConfig.MOUNTS.Horse

@@ -2,6 +2,7 @@
 -- Client-only sky: ClockTime from the server's CycleStart, palettes, weather blends, rain, shooting stars, lightning.
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,12 +22,15 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
+local LandmarkLayout = require(ReplicatedStorage.Shared.LandmarkLayout)
 local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Aurora = require(script.Aurora)
+local ChainedMoon = require(script.ChainedMoon)
 local EclipseRays = require(script.EclipseRays)
 local Skyline = require(script.Skyline)
 local Weather = require(script.Weather)
@@ -265,9 +269,28 @@ local function buildRealmFx(fx: Kingdoms.Fx): (Part, ParticleEmitter)
 	return part, emitter
 end
 
+-- Petals falling round the camera under the World Tree: Breeze's leaf (a round dot squashed to a sliver) in pink.
+local function buildPetals(): (Part, ParticleEmitter)
+	local part, emitter = buildRealmFx({
+		texture = "rbxasset://textures/whiteCircle.png",
+		color = GlowConfig.CROWN_TONES.WtCrownD,
+		rate = 0,
+		speed = 2,
+		size = 0.5,
+		drift = -0.7,
+	})
+	emitter.Name = "Petals"
+	emitter.Squash = NumberSequence.new(-0.9)
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-120, 120)
+	emitter.LightInfluence = 0.6 -- not black at night: the crown above them glows
+	return part, emitter
+end
+
 -- Noctis Blood Moon: a crimson disc on a billboard far out along the moon's direction (no image asset). The real moon
 -- shrinks away under it while that realm's weight is up. Hills nearer than the billboard still hide it.
 local BLOOD_MOON_DISTANCE = 2000
+local NIGHT_SKY_COVER = 0.9 -- Clouds.Cover that hides the moon's chains and the northern light whole
 local ECLIPSE_SUN_DISTANCE = 900 -- nearer than the moon: at 2,000 the red haze swallows the ring
 -- about 35 degrees high in the south-west (south is +Z, west is -X)
 local ECLIPSE_NIGHT_DIRECTION =
@@ -389,6 +412,8 @@ function Ambience.start()
 	motePart.Parent = camera
 	local nextStar = 0
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
+	local swampWeight = 0 -- eases the same way, along the swamp trail
+	local valeWeight, tarnWeight = 0, 0 -- the same, in the Golden Vale and round Mirror Tarn
 	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
 	local seaWeight = 0 -- the same, for the coast
 	local plateauWeight = 0 -- the same, for the sandstone plateau
@@ -401,6 +426,9 @@ function Ambience.start()
 		realmFx[id] = fxEmitter
 		table.insert(realmParts, fxPart)
 	end
+	local petalPart, petals = buildPetals()
+	petalPart.Parent = camera
+	table.insert(realmParts, petalPart)
 	local sky = Lighting:FindFirstChildOfClass("Sky")
 	local baseMoon = if sky then sky.MoonAngularSize else 9
 	local bloodScale = 0
@@ -409,6 +437,10 @@ function Ambience.start()
 	end
 	local bloodPart, showBlood = buildBloodMoon(baseMoon * math.max(bloodScale, 1))
 	bloodPart.Parent = camera
+	local chainPart, showChains, followChains = ChainedMoon.build()
+	chainPart.Parent = camera
+	local auroraPart, showAurora, followAurora = Aurora.build()
+	auroraPart.Parent = camera
 	local eraRate = 0 -- workspace CyberisationRate (server-set, nil = 0)
 	local function readEra()
 		local value = workspace:GetAttribute("CyberisationRate")
@@ -479,9 +511,13 @@ function Ambience.start()
 				fxPart.Parent = camera
 			end
 			bloodPart.Parent = camera
+			chainPart.Parent = camera
+			auroraPart.Parent = camera
 			eclipsePart.Parent = camera
 		end
 		bloodPart.CFrame = CFrame.new(camera.CFrame.Position + Lighting:GetMoonDirection() * BLOOD_MOON_DISTANCE)
+		followChains(camera.CFrame.Position, Lighting:GetMoonDirection())
+		followAurora(camera.CFrame.Position)
 		if eclipseWeight > 0.001 then
 			local sunDir = Lighting:GetSunDirection()
 			-- once the sun is down the black one still hangs in the south-west; it slides there, never jumps
@@ -623,13 +659,30 @@ function Ambience.start()
 		if plateauWeight > 0.001 then
 			look = Moods.apply(look, "Plateau", plateauWeight)
 		end
-		local lair = 0
+		local lair, swamp, vale, tarn = 0, 0, 0, 0
 		if camPos.Y > WorldLayout.UNDER_Y / 2 then -- overworld only: the Crimson Mire cave lies under Thornmaw's home
+			swamp = LandmarkLayout.swampMist(camPos.X, camPos.Z) * clearSky
+			tarn = LandmarkLayout.air("Tarn", camPos.X, camPos.Z) * (clearSky - swamp)
+			if arrival == 0 then -- the arrival hill stands in the vale: a new player's first view keeps its own clear air
+				vale = LandmarkLayout.air("Vale", camPos.X, camPos.Z) * clearSky
+			end
 			local camXZ = Vector2.new(camPos.X, camPos.Z)
 			for _, boss in WorldLayout.MINIBOSSES do
 				local d = (camXZ - boss.home).Magnitude
 				lair = math.max(lair, math.clamp((LAIR_FAR - d) / (LAIR_FAR - LAIR_NEAR), 0, 1))
 			end
+		end
+		valeWeight += math.clamp(vale - valeWeight, -zoneStep, zoneStep)
+		if valeWeight > 0.001 then
+			look = Moods.apply(look, "Vale", valeWeight)
+		end
+		tarnWeight += math.clamp(tarn - tarnWeight, -zoneStep, zoneStep)
+		if tarnWeight > 0.001 then
+			look = Moods.apply(look, "Tarn", tarnWeight)
+		end
+		swampWeight += math.clamp(swamp - swampWeight, -zoneStep, zoneStep)
+		if swampWeight > 0.001 then
+			look = Moods.apply(look, "Swamp", swampWeight)
 		end
 		lairWeight += math.clamp(lair - lairWeight, -zoneStep, zoneStep)
 		if lairWeight > 0.001 then
@@ -685,7 +738,7 @@ function Ambience.start()
 			end
 		end
 		if sky then
-			sky.MoonAngularSize = baseMoon * (1 - blood)
+			sky.MoonAngularSize = ChainedMoon.DEGREES * (1 - blood)
 		end
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
 		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
@@ -700,12 +753,23 @@ function Ambience.start()
 		look.cover += (weatherCover - look.cover) * math.min(1, weights.Fog + weights.Starfall)
 		look.cloudDensity += (weatherClouds - look.cloudDensity) * weights.Fog
 		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
+		local open = openAir(camPos)
+		local indoors = localPlayer:GetAttribute("InTome") == true -- the tome menu's study has a roof
+		-- the chains and the northern light leave with the day, thick clouds, the Blood Moon and an eclipse, under a roof
+		-- or water, and with height: above the cloud layer another Sky is shown, with a moon of its own size
+		local nightSky = Moods.nightAt(clockTime)
+			* math.clamp((NIGHT_SKY_COVER - look.cover) / 0.2, 0, 1)
+			* (1 - blood)
+			* (1 - eclipseWeight)
+			* (if indoors and not onStage then 0 else open)
+		showChains(nightSky * moonUp)
+		showAurora(nightSky * clearSky, particleScale)
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
 		-- The eclipse goes after weather and every added grade, so its numbers are what shows; heights, caves and water
 		-- below still change it. The tome study and the character stage keep their own light.
-		local eclipseTo = if onStage or localPlayer:GetAttribute("InTome") == true then 0 else eclipseGoal
+		local eclipseTo = if onStage or indoors then 0 else eclipseGoal
 		eclipseWeight += math.clamp(
 			eclipseTo - eclipseWeight,
 			-dt / LightingPresetConfig.ECLIPSE_SECONDS,
@@ -756,7 +820,6 @@ function Ambience.start()
 		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
 		look, waterFill = Underwater.step(look, camera, particleScale, (1 - weights.Storm) * (1 - eclipseWeight))
 		local skyFill = caveFill * waterFill
-		local open = openAir(camPos)
 
 		-- the eclipse has its own red floor below
 		local nightFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * (1 - eclipseWeight)
@@ -801,10 +864,17 @@ function Ambience.start()
 			* (1 - math.min(1, rain + weights.Storm))
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
+		-- on foot only: a ride's own spray and dust need their room on a phone (EffectBudget.TAKEN)
+		local onFoot = localPlayer:GetAttribute("Surfing") == nil and localPlayer:GetAttribute("Riding") ~= true
+		local underTree = math.max(moodWeights.WorldTree or 0, moodWeights.SeedkeeperLedge or 0)
+		petals.Rate = if onFoot and not GuiService.ReducedMotionEnabled
+			then EffectBudget.rate("Petals", particleScale) * underTree * clearSky * open
+			else 0
+		petals.Enabled = petals.Rate > 0.5
 
-		local indoors = localPlayer:GetAttribute("InTome") == true -- the tome menu's study has a roof
 		if indoors then -- lit by its own lamps, whatever the hour and weather outside
 			motes.Enabled = false
+			petals.Enabled = false
 			Lighting.Ambient = STUDY_AMBIENT
 			Lighting.OutdoorAmbient = STUDY_AMBIENT
 			Lighting.Brightness = 0.6

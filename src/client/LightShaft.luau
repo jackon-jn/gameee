@@ -2,7 +2,14 @@
 -- Light drawn with beams instead of Neon parts: a shaft (a soft strip, clear at both sides and both ends) and a flat
 -- ring on the ground. Positions are in the host part's own space; `host` stands at the world's origin unless moved.
 -- Destroying the host removes everything on it.
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
+local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 
 local LightShaft = {}
 
@@ -23,7 +30,7 @@ local KNEE = 0.15 -- how far along a shaft it is brightest
 local CLEAR = 0.99 -- a large beam is not drawn at all when its transparency ends at 1
 local WARM_SECONDS = 10
 
-local drawn: { Beam } = {} -- every beam made here that still exists, for LightShaft.count
+local drawn: { Beam } = {} -- every beam made here or watched that still exists, for LightShaft.count
 
 function LightShaft.host(name: string, parent: Instance?): Part
 	local part = Instance.new("Part")
@@ -123,6 +130,11 @@ function LightShaft.fade(shaft: Shaft, strength: number, seconds: number)
 	end)
 end
 
+-- Counts a beam that was made elsewhere too.
+function LightShaft.watch(b: Beam)
+	table.insert(drawn, b)
+end
+
 -- How many of these beams show now: the world's god rays (client Rays) get what they leave of the budget.
 function LightShaft.count(): number
 	local showing = 0
@@ -135,6 +147,21 @@ function LightShaft.count(): number
 		end
 	end
 	return showing
+end
+
+-- How many of `own` rings may show now: what EffectBudget.BEAMS[name] allows, and fewer when other light needs the beams.
+function LightShaft.room(name: string, own: { Shaft }): number
+	local tier = VisualDirection.TIERS[Players.LocalPlayer:GetAttribute("QualityTier") :: string]
+		or VisualDirection.TIERS.Ultra
+	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+	local scale = WeatherConfig.particleScale(tier.weather, touch)
+	local others = LightShaft.count()
+	for _, ring in own do
+		if ring.beams[1].Enabled then
+			others -= 1
+		end
+	end
+	return math.min(EffectBudget.beams(name, scale), EffectBudget.godRays(others, scale))
 end
 
 -- Draws both pictures once, as good as invisible, before the eye: until a beam's picture has been drawn it is a solid

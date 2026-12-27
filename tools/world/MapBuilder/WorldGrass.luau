@@ -2,8 +2,9 @@
 -- Grass repaint (Ice Guy review, 2026-12-22): Roblox's animated grass grows only on the Grass terrain material (docs:
 -- parts/terrain), and a survey of the live terrain found Sylvana at 0% Grass and the meadows at 42%. In the meadows and
 -- Sylvana realms, outside the hub square and inside the play square, every visible Ground or LeafyGrass voxel becomes
--- Grass under WorldTerrain's rule: Ground stays on dirt patches (Kit.dirtPatch, on flat ground) and on banks
--- steeper than 45 degrees, LeafyGrass stays in its noise patches, and roads, ravines, mud and sand are left alone.
+-- Grass under WorldTerrain's rule: Ground stays on dirt patches (Kit.dirtPatch, on flat ground) and on steep banks
+-- (past Kit.grassSlope in the meadows, 45 degrees in Sylvana), LeafyGrass stays in its noise patches, and roads,
+-- ravines, mud and sand are left alone.
 -- Only the SolidMaterial channel is written (occupancy and water stay as they are), so shapes and shorelines never
 -- change. Safe to run again (a second run changes nothing). Above the snow line (SNOW_Y) nothing is repainted.
 -- The meadows are stricter: their patches stay only on the flat floor of a wood (Kit.woodFloor), steep earth turns to Rock.
@@ -12,9 +13,13 @@
 -- Run in Edit, in row bands so no call runs long (rows of 128-stud chunks, 1 = north edge, as in WorldTerrain):
 --   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("WorldGrass", "rows", 1, 20)
 --   WorldGrass "count" a b      -- the same walk, writes nothing, returns what it would change
+--   WorldGrass "hills" a b      -- only the meadows' slopes past 45 degrees, bare Rock included: turns the grey hills of
+--                                  an older terrain green and leaves every painted square and trail on flat ground
+--                                  alone. Run ArrivalTerrain after it: a written chunk loses its lime grass slot.
 local M = Enum.Material
 local RES, CHUNK = 4, 128
 local GRASS_SLOPE = 1 -- WorldTerrain.GRASS_SLOPE: rise over run, 45 degrees
+local NEAR = 8 -- "hills": studs a surface may lie off WorldHeight; more is a cave mouth or something built there
 local FLAT = 0.7 -- WorldTerrain: below this a cell is flat ground (where dirt patches lie)
 local LEAFY_PATCH: { [string]: number } = { meadows = -0.35, sylvana = -0.25 } -- WorldTerrain.LEAFY_PATCH
 local SNOW_Y = 420 -- WorldTerrain: Snow above this height
@@ -27,8 +32,8 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 	local T = workspace.Terrain
 	local HUB = HL.HALF + 2 -- WorldTerrain never rewrites the hub square, nor does this
 	local PLAY = W.PLAY_HALF
-	assert(mode == "rows" or mode == "count", 'WorldGrass mode is "rows" or "count"')
-	local write = mode == "rows"
+	assert(mode == "rows" or mode == "count" or mode == "hills", 'WorldGrass mode is "rows", "count" or "hills"')
+	local write, hills = mode ~= "count", mode == "hills"
 	local rows = math.ceil(2 * PLAY / CHUNK)
 	local r0, r1 = math.max(a or 1, 1), math.min(b or rows, rows)
 
@@ -89,7 +94,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 						and math.max(math.abs(x), math.abs(z)) <= PLAY
 						and P.weight(x, z) <= 0.5
 					then
-						local kind = select(4, H.sample(x, z))
+						local model, _, _, kind = H.sample(x, z)
 						if kind == H.S_PLAIN or kind == H.S_FOREST then
 							local slope = math.max(
 								math.abs(height[i + 1][k] - height[i - 1][k]),
@@ -119,11 +124,19 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 								solid[i][k] - 1
 							)
 							local changedHere = false
+							local bank = realm == "meadows" and slope > GRASS_SLOPE
+							local green = bank and slope <= Kit.grassSlope(x, z)
+							local skip = hills and not (bank and math.abs(min.Y + height[i][k] * RES - model) <= NEAR)
 							for j = top, math.max(low - 1, 1), -1 do
 								local m = mats[i][j][k]
 								if
 									occ[i][j][k] > 0
-									and ((m == M.Ground and not keepGround) or (m == M.LeafyGrass and not keepLeafy))
+									and not skip
+									and (
+										(m == M.Ground and (green or not keepGround))
+										or (m == M.LeafyGrass and not keepLeafy)
+										or (hills and green and m == M.Rock)
+									)
 								then
 									turned[m] = true
 									cells += 1

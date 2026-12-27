@@ -58,6 +58,59 @@ Moods.BY_ZONE = {
 			look = { atmoColor = c(56, 40, 42), decay = c(44, 26, 30), cloudColor = c(60, 46, 46) },
 		},
 	},
+	-- The swamp trail. Not a zone box: Ambience fades it in by LandmarkLayout.swampMist. Cool, wet, green air low over the
+	-- tarn; the night is the common blue night, only mistier and a little greener.
+	Swamp = {
+		weight = 0.7,
+		look = {
+			tint = c(222, 244, 236),
+			atmoColor = c(150, 186, 178),
+			decay = c(92, 132, 128),
+			glare = 0.1,
+			saturation = -0.06,
+			haze = 2.4,
+			density = 0.38,
+			cover = 0.65,
+			brightnessMul = 0.92,
+		},
+		night = {
+			weight = 0.6,
+			look = { atmoColor = c(104, 144, 170), decay = c(72, 110, 138), haze = 2.1, density = 0.32 },
+		},
+	},
+	-- The Golden Vale: warm gold air with a little more haze low down. Not a zone box, as the zone has the home meadow's
+	-- mood: Ambience fades it in by LandmarkLayout.air, and keeps it out of a new player's first view. By day only.
+	Vale = {
+		weight = 0.6,
+		look = {
+			tint = c(255, 234, 196),
+			atmoColor = c(240, 206, 148),
+			decay = c(232, 176, 108),
+			glare = 0.4,
+			saturation = 0.28,
+			haze = 2.4,
+			density = 0.27,
+			cloudColor = c(255, 236, 206),
+		},
+		night = { weight = 0, look = {} },
+	},
+	-- Mirror Tarn: cool, clear air, so the far shore stands sharp over the water. As the vale: by LandmarkLayout.air, and
+	-- by day only; it gives way to the swamp's mist on the west shore.
+	Tarn = {
+		weight = 0.7,
+		look = {
+			tint = c(236, 246, 255),
+			atmoColor = c(170, 204, 224),
+			decay = c(104, 164, 206),
+			saturation = 0.24,
+			haze = 0.6,
+			density = 0.16,
+			cover = 0.42,
+			cloudColor = c(255, 255, 255),
+			brightnessMul = 1.05,
+		},
+		night = { weight = 0, look = {} },
+	},
 	-- The south and east coasts. Not a zone box: Ambience fades it in toward the coast. A clear, bright sky with
 	-- white cumulus over a turquoise sea (owner's surfing reference, 2026-12-21). By day only: it fades out at night.
 	Sea = {
@@ -125,9 +178,9 @@ Moods.BY_ZONE = {
 	WorldTree = {
 		weight = 0.55,
 		look = {
-			tint = c(255, 232, 170),
-			atmoColor = c(240, 210, 130),
-			decay = c(240, 170, 70),
+			tint = c(255, 238, 246), -- pale rose air with a lavender edge, under a tree in blossom
+			atmoColor = c(232, 206, 226),
+			decay = c(196, 166, 224),
 			saturation = 0.05,
 			-- thinner than the day mist (Gate 2, 2026-12-19): thicker haze here hid the tree's crown from its own waystone
 			haze = 1.2,

@@ -3,6 +3,7 @@
 -- street, the cart and the signpost. Ground read by raycast. Run MapBuilder("ArrivalGrey"); it rebuilds Workspace.Map.ArrivalPlan.Grey and touches nothing else.
 local P = require(script.Parent.HubParts)
 local CapitalParts = require(script.Parent.CapitalParts)
+local ivy = require(script.Parent.ArrivalIvy)
 
 local V3 = Vector3.new
 local C = Color3.fromRGB
@@ -28,7 +29,8 @@ local IRON: Finish = { look = "Iron", tones = { C(84, 82, 84) } }
 local BRONZE: Finish = { look = "Iron", tones = { C(255, 190, 112) } }
 local DIAL: Finish = { look = "CreamPlaster", tones = { C(255, 252, 242) } }
 local DARK: Finish = { look = "NightStone", tones = { C(46, 40, 44) } }
-local LEAF: Finish = { look = "CreamPlaster", tones = { C(94, 142, 72), C(114, 162, 82) } } -- smooth: leaf materials go black at night
+-- smooth: leaf materials go black at night; muted: brighter greens read as lime paint on the pale wall
+local LEAF: Finish = { look = "CreamPlaster", tones = { C(66, 98, 52), C(80, 114, 60), C(92, 124, 66) } }
 local CRIMSON: Finish = { look = "Cloth", tones = { C(150, 40, 46) } }
 local BLUE: Finish = { look = "Cloth", tones = { C(38, 74, 142) } }
 local GOLD: Finish = { look = "CreamPlaster", tones = { C(216, 169, 74) } }
@@ -257,21 +259,10 @@ return function(Kit: any): string
 		end
 		box("ArchBand", V3(1.6, 3, 33), at * CFrame.new(-4, spring + 4.8, -3.6 * flip), DRESSED)
 	end
-	-- A few flat leaf masses that lean on each other: y, z, height, width, turn. The last two hang down to a point.
 	function FACES.L(at: CFrame, top: number, flip: number)
 		course(at, 30)
 		slit(at, top - 22, 8 * flip)
-		for i, leaf in
-			{ { 12, -9, 24, 15, 6 }, { 30, -13, 20, 11, -14 }, { 21, -3, 14, 10, 28 }, { 43, -11, 13, 8, 20 } }
-		do
-			local cf = at * CFrame.new(-4.3 - i * 0.15, leaf[1], leaf[2] * flip)
-			cf *= CFrame.Angles(math.rad(leaf[5] * flip), 0, 0)
-			box("LeafMass", V3(0.8, leaf[3], leaf[4]), cf, LEAF).CastShadow = false
-		end
-		for _, tip in { { 41, -4, 1 }, { 50, -16, -1 } } do
-			local cf = at * CFrame.new(-4.5, tip[1], tip[2] * flip) * yaw(tip[3] * flip)
-			bracket("LeafMass", V3(0.8, 13, 6), cf, LEAF).CastShadow = false
-		end
+		ivy(Kit, into, at, top, flip, LEAF.tones)
 	end
 
 	-- A roofed timber walk in place of the merlons, 12 high.

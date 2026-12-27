@@ -40,8 +40,11 @@ return function(Kit: any): string
 		ring += topAt(bump.X + math.cos(a) * 20, bump.Y + math.sin(a) * 20) / 8
 	end
 
+	-- The paving starts past the brow: Limestone's photo is brown-veined marble, and up close beside the pad it read as a
+	-- patch of bare earth in a new player's first picture.
+	local GREEN = 60 -- studs round the pad where any ground but the path is grass
 	local path = {
-		hill + Vector2.new(6, 0),
+		hill + Vector2.new(40, -5),
 		Vector2.new(-880, -14),
 		Vector2.new(-760, 12),
 		Vector2.new(-640, 4),
@@ -102,7 +105,8 @@ return function(Kit: any): string
 				surface == Enum.Material.Ground
 				or surface == Enum.Material.Sand
 				or surface == Enum.Material.Mud
-				or (surface == Enum.Material.LeafyGrass and ((p - hill).Magnitude <= 40 or inView))
+				or (surface == Enum.Material.LeafyGrass and inView)
+				or (p - hill).Magnitude <= GREEN
 			then
 				surface = Enum.Material.Grass -- the orange blotches in the hill's view
 			end
