@@ -1,7 +1,8 @@
 --!strict
 -- UI tokens (colours, fonts, sizes) and small builders every client screen is made from. The look (2026-12-24) is a
--- grimoire of dark glass: deep green see-through panels with one quiet edge, light serif text, gold kept for what is
--- selected, and one red wax seal to close a window. Paper is for what is paper in the world (the held map and book, the
+-- grimoire of dark glass: deep green see-through panels with one quiet edge, light serif text, bright gold kept for what
+-- is selected, and one red wax seal to close a window. Only a window has a frame: two thin lines of old gold and a
+-- diamond on each corner (Theme.ornaments). Rarity colours are not here: FishData.RARITIES is their one source. Paper is for what is paper in the world (the held map and book, the
 -- intro's tome) and for dialogue, narrator lines and readables (Theme.paper): those pages carry the "Paper" attribute,
 -- and Theme.label inks itself on them.
 local GuiService = game:GetService("GuiService")
@@ -18,7 +19,7 @@ Theme.INK = Color3.fromRGB(28, 21, 16) -- dark walnut: HUD discs and dark strips
 Theme.INK_ALPHA = 0.25 -- BackgroundTransparency of a dark strip
 Theme.PARCHMENT = Color3.fromRGB(232, 222, 196)
 Theme.GOLD = Color3.fromRGB(212, 175, 55)
-Theme.EMBER = Color3.fromRGB(224, 106, 60)
+Theme.EMBER = Color3.fromRGB(224, 106, 60) -- a warning; like every colour here, never without a word or a shape
 Theme.HEALTH = Color3.fromRGB(220, 52, 66) -- the three gauges, all 3:1 or better on glass
 Theme.STAMINA = Color3.fromRGB(232, 168, 56)
 Theme.MANA = Color3.fromRGB(91, 155, 255)
@@ -37,7 +38,6 @@ Theme.SEAL = "rbxassetid://137195540844694" -- the red wax seal
 Theme.PAPER = Color3.fromRGB(240, 228, 198)
 Theme.PAPER_ALPHA = 0 -- opaque: the world must not show through paper
 Theme.PAPER_SHADE = Color3.fromRGB(222, 204, 166) -- the paper's lower edge, as a gradient
-Theme.WOOD = Color3.fromRGB(116, 78, 46)
 Theme.WOOD_DARK = Color3.fromRGB(64, 42, 26)
 Theme.LEATHER = Color3.fromRGB(96, 58, 36)
 Theme.INK_TEXT = Color3.fromRGB(56, 38, 24) -- text on paper
@@ -53,7 +53,7 @@ Theme.WAX = Color3.fromRGB(152, 36, 30)
 Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- a stat going up, on paper; WAX is one going down
 Theme.CLOTH = Color3.fromRGB(40, 60, 50) -- deep green cloth: the tome's panels and its main buttons
 Theme.TILE = Color3.fromRGB(242, 226, 190) -- a parchment tile on parchment
-Theme.LINE = Color3.fromRGB(190, 142, 62) -- the thin gold line around a tile
+Theme.LINE = Color3.fromRGB(190, 142, 62) -- old gold: the thin lines around a tile and around a window
 
 local titleFamily = Font.fromEnum(Enum.Font.Garamond).Family
 local bodyFamily = Font.fromEnum(Enum.Font.Merriweather).Family
@@ -236,9 +236,21 @@ local function popsOpen(window: GuiObject)
 	pop()
 end
 
--- The diamonds on the corners of a big window.
+-- Two thin lines of old gold around a window or a sheet beside it. The first is the window's own edge.
+function Theme.goldLines(window: GuiObject)
+	Theme.stroke(window, Theme.LINE, 1, 0.2)
+	local inner = Instance.new("UIStroke")
+	inner.Name = "InnerLine"
+	inner.Color = Theme.LINE
+	inner.Transparency = 0.6
+	inner.BorderOffset = UDim.new(0, -4)
+	inner.Parent = window
+end
+
+-- A big window: gold lines, a diamond on each corner, and it settles into place as it opens.
 function Theme.ornaments(window: GuiObject)
 	popsOpen(window)
+	Theme.goldLines(window)
 	for _, at in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
 		Theme.gem(window, at.X, at.Y, 8)
 	end
@@ -267,8 +279,9 @@ local function hovered(button: GuiButton): boolean
 	return node == game
 end
 
--- A faint gold glow and a rustle of paper while the pointer or a gamepad's selection rests on a button. The glow is a
--- shadow of its own, so a screen can still restyle the button's stroke. A finger does not hover.
+-- A faint gold glow and a rustle of paper while the pointer or a gamepad's selection rests on a button, and a short
+-- flash of the same glow when it is pressed. The glow is a shadow of its own, so a screen can still restyle the button's
+-- stroke. A finger does not hover: it only gets the flash.
 local lastRustle = 0
 function Theme.hover(button: GuiButton)
 	local glow: UIShadow? = nil
@@ -319,6 +332,11 @@ function Theme.hover(button: GuiButton)
 	button.SelectionGained:Connect(enter)
 	button.MouseLeave:Connect(leave)
 	button.SelectionLost:Connect(leave)
+	button.Activated:Connect(function()
+		local shadow = glow or makeGlow()
+		shadow.Transparency = 0.1
+		TweenService:Create(shadow, Theme.MOTION.settle, { Transparency = if lit then 0.45 else 1 }):Play()
+	end)
 end
 
 -- An empty square of dark glass with a fine inner line: a hotbar slot.
