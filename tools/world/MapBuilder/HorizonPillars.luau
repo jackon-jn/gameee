@@ -9,12 +9,11 @@
 local V2, V3 = Vector2.new, Vector3.new
 
 local MAUVE = Color3.fromRGB(132, 150, 205) -- on Sandstone, as the vale's own pillars (GoldenVale)
-local SITES = { -- top: its height in the world
-	{ at = V2(-1860, -90), top = 200, turn = 0.5 },
-	{ at = V2(-1820, 880), top = 260, turn = 2.2 },
-	{ at = V2(-1180, 1130), top = 240, turn = 4.1 },
+local SITES = { -- tall: studs over the ground at its middle; the slope below it shows more, so wide follows that
+	{ at = V2(-1865, 120), tall = 170, wide = 170, turn = 4.6 },
+	{ at = V2(-1850, 880), tall = 220, wide = 190, turn = 2.2 },
+	{ at = V2(-1180, 1130), tall = 240, wide = 220, turn = 4.1 },
 }
-local SLIM = 1.15 -- a butte's height over its width
 -- A rock of a butte: its kit piece, bottom and height as shares of the butte, width, depth and place as shares of the
 -- butte's width, turn. The first two are the broken double top, the last four the talus at its foot.
 local ROCKS: { { any } } = {
@@ -41,6 +40,9 @@ local PAYERS = 3
 return function(Kit: any, mode: string?): string
 	assert(mode == nil or mode == "all" or mode == "revert", "HorizonPillars: no mode | all | revert")
 	local Site = (require :: any)(script.Parent.SiteTools)(Kit)
+	local shared = game:GetService("ReplicatedStorage").Shared
+	local LandmarkLayout = (require :: any)(shared.LandmarkLayout)
+	local WorldLayout = (require :: any)(shared.WorldLayout)
 	local folder = Site.folder("OpenWorld", "HorizonPillars")
 	local archive = Site.archive("HorizonPillars")
 	local back = archive.restore()
@@ -64,9 +66,15 @@ return function(Kit: any, mode: string?): string
 			break
 		end
 		local x, z = site.at.X, site.at.Y
-		local wide = (site.top - Site.ground(x, z)) / SLIM
+		-- The sites are ridges: every rock starts under the lowest ground round the butte and is measured from the middle's.
+		local wide = site.wide
+		local ground = Site.ground(x, z)
+		for _, ravine in WorldLayout.RAVINES do
+			local away = LandmarkLayout.distance(ravine.points, x, z) - ravine.width / 2
+			assert(away > wide * 0.65, `HorizonPillars: butte {i} would stand in {ravine.id}`)
+		end
 		local foot = Site.footing(x, z, wide * 0.6) - 4
-		local high = site.top - foot
+		local high = ground + site.tall - foot
 		local butte = Site.model(folder, `Butte{i}`, true)
 		local mesh = Site.mesh("Env_Butte")
 		if mesh then -- one rock mass, as wide and deep as the ROCKS together
@@ -79,11 +87,13 @@ return function(Kit: any, mode: string?): string
 			local turn = CFrame.Angles(0, site.turn, 0)
 			local at = turn * V3(wide * r[6], 0, wide * r[7])
 			-- a loose rock stands on its own ground, not on the butte's lowest
-			local base = if r[3] < 0.3
+			local loose = r[3] < 0.3
+			local base = if loose
 				then Site.footing(x + at.X, z + at.Z, wide * r[4] / 2) - 3
-				else foot + high * r[2]
+				else foot + site.tall * r[2]
+			local up = if loose then site.tall * r[3] else ground + site.tall * (r[2] + r[3]) - base
 			local cf = CFrame.new(x + at.X, base, z + at.Z) * turn * CFrame.Angles(0, r[8], 0)
-			local s = V3(wide * r[4] / size.X, high * r[3] / size.Y, wide * r[5] / size.Z)
+			local s = V3(wide * r[4] / size.X, up / size.Y, wide * r[5] / size.Z)
 			Site.place(butte, r[1], cf, s, rock)
 		end
 		local slim, why = pcall(function() -- a cheap stand-in from far, once Roblox has made it
@@ -92,7 +102,10 @@ return function(Kit: any, mode: string?): string
 		if not slim then
 			warn(`HorizonPillars: no SLIM: {why}`)
 		end
-		table.insert(report, `butte {i}: {math.floor(high)} tall, {math.floor(wide)} wide`)
+		table.insert(
+			report,
+			`butte {i}: {site.tall} over its ground, {math.floor(high)} from its foot, {math.floor(wide)} wide`
+		)
 	end
 
 	local props = Site.model(folder, "MillProps")
