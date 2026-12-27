@@ -10,7 +10,7 @@
 --   MapBuilder("TriCut", "cut")          MapBuilder("TriCut", "uncut")
 -- They archive (never destroy) far trees, greybox pieces no viewpoint sees, the Terraces' kit walls and fences (the
 -- collider slabs are shown instead, with a cap stone line), every other small repeated prop in three dense folders and
--- every other road lantern; the tower's lantern balls become cubes.
+-- every other road lantern; the hub's lantern balls become cubes.
 local CollectionService = game:GetService("CollectionService")
 
 local FOLDERS = {
@@ -43,6 +43,7 @@ local WALK_HALF = 60 -- dressing this close to the walk from the gate to the squ
 local SMALL, REPEATED = 12, 4 -- a prop this small (studs), standing this often in one folder, is dressing
 local DENSE = { "WestDistrict", "SpawnGrove", "CapitalStreet" }
 local COSMETIC = { WindSway = true, Slim = true, FarCull = true, FarCullPlants = true } -- tags that only dress a prop
+local LANTERN = 2 -- studs: HubParts.lantern hangs 1.8 balls; anything bigger under that name keeps its round shape
 local NEAR_EYE = 40 -- studs outside a greybox piece's box where someone walking past looks from
 
 local function within(at: Vector2, low: Vector2, high: Vector2): boolean
@@ -419,12 +420,12 @@ local function cut(Kit: any, map: Instance, dry: boolean): string
 		take("KitDress road lanterns", lanterns)
 	end
 
-	-- a ball costs hundreds of triangles; a lantern that small reads the same as a cube
-	local tower = owned("SpawnHub", "BookTowerEntrance")
-	if tower then
-		local balls = 0
-		for _, d in tower:GetDescendants() do
-			if d:IsA("Part") and d.Name == "Lantern" and d.Shape == Enum.PartType.Ball then
+	-- a ball costs hundreds of triangles; a lantern that small (1.8 studs) reads the same as a cube
+	local hub = map:FindFirstChild("SpawnHub")
+	local balls = 0
+	for _, folder in if hub then hub:GetChildren() else {} do
+		for _, d in if owned("SpawnHub", folder.Name) == folder then folder:GetDescendants() else {} do
+			if d:IsA("Part") and d.Name == "Lantern" and d.Shape == Enum.PartType.Ball and d.Size.X <= LANTERN then
 				balls += 1
 				if not dry then
 					d.Shape = Enum.PartType.Block
@@ -432,8 +433,8 @@ local function cut(Kit: any, map: Instance, dry: boolean): string
 				end
 			end
 		end
-		table.insert(report, `BookTowerEntrance {balls} lantern balls to cubes`)
 	end
+	table.insert(report, `SpawnHub {balls} lantern balls to cubes`)
 	for key, count in refused do
 		table.insert(report, `kept {key} x{count}`)
 	end
@@ -464,13 +465,10 @@ local function uncut(Kit: any, map: Instance): number
 			end
 		end
 	end
-	local tower = hub and hub:FindFirstChild("BookTowerEntrance")
-	if tower then
-		for _, d in tower:GetDescendants() do
-			if d:IsA("Part") and d:GetAttribute("TriCutBall") then
-				d.Shape = Enum.PartType.Ball
-				d:SetAttribute("TriCutBall", nil)
-			end
+	for _, d in if hub then hub:GetDescendants() else {} do
+		if d:IsA("Part") and d:GetAttribute("TriCutBall") then
+			d.Shape = Enum.PartType.Ball
+			d:SetAttribute("TriCutBall", nil)
 		end
 	end
 	return moved
