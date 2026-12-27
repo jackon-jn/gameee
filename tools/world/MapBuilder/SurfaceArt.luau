@@ -2608,35 +2608,57 @@ return function(Kit: any, only: string?): string
 	local FOAM, PALE, DEEP, CLIFF = rgb(222, 234, 238), rgb(150, 200, 226), rgb(98, 156, 194), rgb(112, 116, 128)
 	-- `lipAt` is the middle of the lip, -Z the way the water leaves; `height(x, s)` is the water's height `s` along it
 	local function streaks(lipAt: CFrame, wide: number, long: number, steps: number, height: (number, number) -> number)
+		-- how far out the water is after a share of its way: a tall fall drops nearly straight, so equal steps outward would
+		-- leave its lower part in one long pane. There the steps follow the length of the fall itself.
+		local tall = steps > 8
+		local way = { 0 }
+		for i = 1, 60 do
+			local drop = height(0, long * i / 60) - height(0, long * (i - 1) / 60)
+			way[i + 1] = way[i] + math.sqrt((long / 60) ^ 2 + drop * drop)
+		end
+		local function along(share: number): number
+			if not tall then
+				return long * share ^ 0.8
+			end
+			local want, i = math.clamp(share, 0, 1) * way[61], 1
+			while i < 60 and way[i + 1] < want do
+				i += 1
+			end
+			return long / 60 * (i - 1 + (want - way[i]) / (way[i + 1] - way[i]))
+		end
 		-- the body: five strands of unlike width; the outer two wander, so the fall has no ruled edge
 		for c, strand in { { -0.4, 0.24 }, { -0.21, 0.2 }, { 0.02, 0.32 }, { 0.24, 0.18 }, { 0.41, 0.22 } } do
 			local side = if c == 1 then -1 elseif c == 5 then 1 else 0
 			local proud = c % 2 * 0.5
 			local function at(share: number): Vector3
-				local x, s = strand[1] * wide + side * roll(-2.5, 2.5), long * share ^ 0.8
+				local x, s =
+					strand[1] * wide + side * roll(-2.5, 2.5) + (if tall then roll(-1.4, 1.4) else 0), along(share)
 				return lipAt * v3(x * (0.86 + 0.26 * share), height(x, s) + proud, -s - proud)
 			end
 			local from = at(0)
 			for k = 1, steps do
 				local to = at(if k == steps then 1 else (k + roll(-0.3, 0.3)) / steps)
-				local fat = k % 2 * 0.3 -- unlike tones never lie in one plane
+				local fat = k % 2 * 0.3 + (if tall then 1 else 0) -- unlike tones never lie in one plane
 				local size = v3(strand[2] * wide + fat, 1.2 + fat, (to - from).Magnitude + 1.4)
-				local color = tone(if c % 2 == 0 then PALE else DEEP, 1.1 - 0.16 * k / steps)
+				local shade = 1.1 - 0.16 * k / steps + (if tall then roll(-0.16, 0.12) else 0)
+				local color = tone(if c % 2 == 0 then PALE else DEEP, shade)
 				block("Water", size, CFrame.lookAt((from + to) / 2, to), color)
 				from = to
 			end
 		end
 		-- the foam: short runs that begin and end where they like
-		for i = 0, 9 do
+		for i = 0, if tall then 7 else 9 do
 			local x, share = ((i * 3 % 10) / 9 - 0.5) * wide * 0.96, 0.076 * i + roll(0, 0.05)
 			local from: Vector3? = nil
 			for k = 0, 2 do
-				local s = long * (share + k * 0.11) ^ 0.8
-				local to = lipAt * v3(x * (0.86 + 0.26 * share) + k * roll(-0.6, 0.6), height(x, s) + 1, -s - 1)
+				local s = along(share + k * (if tall then 0.055 else 0.11))
+				local sway = if tall then 1.5 else 0.6
+				local to = lipAt * v3(x * (0.86 + 0.26 * share) + k * roll(-sway, sway), height(x, s) + 1, -s - 1)
 				if from then
 					local w = wide * roll(0.05, 0.09) * (if k == 2 then 0.55 else 1)
 					local run = CFrame.lookAt((from + to) / 2, to)
-					block("Water", v3(w, 1, (to - from).Magnitude + 0.8), run, tone(FOAM, 1.02 - 0.07 * k))
+					local color = tone(FOAM, 1.02 - 0.07 * k - (if tall then 0.2 * share else 0))
+					block("Water", v3(w, if tall then 1.3 - 0.4 * k else 1, (to - from).Magnitude + 0.8), run, color)
 				end
 				from = to
 			end
@@ -2672,7 +2694,7 @@ return function(Kit: any, only: string?): string
 			local lip = under(0, from) + 1.2
 			local second = f.id ~= "MistfallCascade"
 			local STONE = if second then rgb(134, 128, 118) else CLIFF
-			streaks(flow * CFrame.new(0, 0, -from), f.width, long, 8, function(x, s)
+			streaks(flow * CFrame.new(0, 0, -from), f.width, long, if second then 10 else 8, function(x, s)
 				return math.max(
 					under(x, s + from) + 1.4,
 					lip + (under(x, from) - lip) * 0.6 - s * s / 16,
@@ -2782,6 +2804,27 @@ return function(Kit: any, only: string?): string
 				end
 			end
 			block("BlindSill", v3(29, 2, 3), g * CFrame.new(x, high - 18, -1.4), tone(LIGHT, 0.9), true)
+		end
+		-- the older wall above it, 200 to 300 high, has thin piers 40 apart in its own colour. Four of them get a buttress
+		-- with a head too steep to stand on; a string course steps round those, and two blind arches weep on the wall below.
+		for _, b in { { 95, 13, 76 }, { 55, 10, 54 }, { -25, 14, 68 }, { -145, 13, 74 } } do
+			local at = g * CFrame.new(b[1], 199 + b[3] / 2, -2.5)
+			block("WallButtress", v3(b[2], b[3], 7), at, tone(WALL, 0.94), true)
+			local head = at * CFrame.new(0, b[3] / 2 + 6.5, -0.3) -- the wall's own tone: its pier comes out of this slope
+			slope("WallButtress", v3(b[2], 13, 6.4), head, rgb(172, 168, 162), true)
+			local under = at * CFrame.new(0, -b[3] / 2 - 6, -0.3) * CFrame.Angles(0, 0, math.pi)
+			slope("WallButtress", v3(b[2], 12, 6.4), under, tone(WALL, 0.78), true)
+			block("WallCourse", v3(b[2] + 2, 3, 7.6), g * CFrame.new(b[1], 245.6, -3.2), tone(LIGHT, 0.9))
+		end
+		slope("WallCourse", v3(292, 4.8, 4.5), g * CFrame.new(-38, 246.4, -2.2), tone(LIGHT, 0.84), true)
+		for i, x in { 35, -85 } do
+			local at = g * CFrame.new(x, 220 + i, -0.5)
+			block("WallArch", v3(11, 25, 1.2), at, rgb(38, 40, 54))
+			for _, half in { -1, 1 } do
+				local head = at * CFrame.new(half * 2.75, 17.5, 0) * CFrame.Angles(0, half * -math.pi / 2, 0)
+				slope("WallArch", v3(1.2, 10, 5.5), head, rgb(38, 40, 54))
+			end
+			block("WallStain", v3(6, 30, 0.8), at * CFrame.new(i * 2 - 3, -20, 0), rgb(98, 102, 110))
 		end
 		for i, r in
 			{
