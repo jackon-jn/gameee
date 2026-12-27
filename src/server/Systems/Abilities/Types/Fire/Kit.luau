@@ -208,17 +208,16 @@ function Kit.slip(c: Cast, move: Vector3, time: number)
 	end
 end
 
--- Puts the caster on the far side of `prey`, facing it.
-function Kit.behind(c: Cast, prey: Model)
+-- The place on the far side of `prey`, or the caster's own place when there is no room.
+function Kit.behind(c: Cast, prey: Model): Vector3
 	local at, size = c:at(prey), prey:GetExtentsSize()
 	local way = (at - c.root.Position) * Kit.FLAT
 	way = if way.Magnitude > 0.1 then way.Unit else c:flat()
 	local spot = World.short(at, way * 5)
 	if math.max(size.X, size.Z) < 12 and (spot - at).Magnitude >= 3.5 then
-		local goal = Vector3.new(spot.X, math.max(at.Y, c.root.Position.Y), spot.Z)
-		c.caster:PivotTo(CFrame.lookAlong(goal, -way))
-		c.root.AssemblyLinearVelocity = Vector3.zero
+		return Vector3.new(spot.X, math.max(at.Y, c.root.Position.Y), spot.Z)
 	end
+	return c.root.Position
 end
 
 function Kit.nearest(c: Cast, at: Vector3, radius: number, fits: ((Model) -> boolean)?): Model?

@@ -49,17 +49,17 @@ local Abilities = {}
 
 Abilities.TYPES = { "Fire" }
 Abilities.STYLES = {
-	"Area",
-	"Brawler",
-	"Ranged",
+	"Burst mage",
+	"Battle mage",
+	"Shooter",
+	"Controller",
 	"Assassin",
+	"Duelist",
+	"Bruiser",
 	"Tank",
 	"Support",
-	"Controller",
 	"Trickster",
 	"Summoner",
-	"Counter",
-	"Utility",
 }
 Abilities.SLOTS = 4
 Abilities.BLOW = 12 -- one normal weapon blow: ability damage counts in these
@@ -67,7 +67,7 @@ Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90
 Abilities.LOCK = 0.4 -- longest time a cast may hold the feet back
-Abilities.START = { "Flicked Sun", "Gathering Flame", "Flashover", "Wildfire" }
+Abilities.START = { "Everything Burns", "Flicked Sun", "Close Shave", "White Hot" }
 
 -- Used by an ability whose own move is not written yet: one hand forward.
 Abilities.PLAIN = {
