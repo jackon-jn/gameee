@@ -400,7 +400,7 @@ Fire["Put Me Out"] = function(c)
 		c:tell("roar", { at = c:floor(at), radius = 30 })
 		for _, enemy in c:enemies(at, 30) do
 			local near = 1 - math.clamp((World.gap(enemy, at) - 5) / 25, 0, 1)
-			blow(c, enemy, 2 + 4 * near, true, at, "", 30)
+			blow(c, enemy, 2 + 2 * near, true, at, "", 30)
 		end
 	else
 		c:tell("puff", { at = c.root.Position })

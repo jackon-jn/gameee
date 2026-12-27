@@ -147,9 +147,9 @@ Fire["Burn the Field"] = function(c)
 		end
 	end
 	local feet = c:floor(c.root.Position)
-	local a = feet + c:flat() * 7 -- the ends are round, so the strip begins 2 studs before you
+	local a = feet + c:flat() * 9 -- the ends are round, so the strip begins 2 studs before you
 	local new: Strip =
-		{ a = a, b = c:floor(World.short(a + UP * 2, c:flat() * 10)), half = 5, out = now + 3, black = now + 8 }
+		{ a = a, b = c:floor(World.short(a + UP * 2, c:flat() * 10)), half = 7, out = now + 3, black = now + 8 }
 
 	-- everything that burns and touches is one fire
 	local joined, seen = { new }, { [new] = true }
@@ -171,7 +171,7 @@ Fire["Burn the Field"] = function(c)
 	field.link = if #joined > 1 then field.link + 1 else 1
 	table.insert(field.strips, new)
 	local grow = if field.link >= 3 then 6 else 0
-	c:tell("strip", { at = new.a, to = new.b, radius = 5, time = 3, grow = grow })
+	c:tell("strip", { at = new.a, to = new.b, radius = new.half, time = 3, grow = grow })
 
 	local function standing(strip: Strip): { Model }
 		local list = {}

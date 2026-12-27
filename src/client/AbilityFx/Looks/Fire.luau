@@ -469,7 +469,7 @@ local LOOKS: { [string]: Look } = {
 		local waves = if fx.data.flare then 1 else math.max(1, math.floor(fx.time / 0.5))
 		for wave = 0, waves - 1 do
 			local half = fx.radius + grow * wave * 0.5
-			local edges: { number } = if half > 9 then { -0.9, -0.3, 0.3, 0.9 } else { -0.6, 0.6 }
+			local edges: { number } = if half > 6 then { -0.9, -0.3, 0.3, 0.9 } else { -0.6, 0.6 }
 			for i = 0, count do
 				fx:after(wave * 0.5 + if wave == 0 then i * 0.02 else 0, function()
 					for _, edge in edges do
@@ -485,6 +485,18 @@ local LOOKS: { [string]: Look } = {
 	-- what it burned stays black, and no fire of yours crosses it
 	char = function(fx)
 		local from, goal = fx.at, point(fx.data.to, fx.at)
+		local way = (goal - from) * Vector3.new(1, 0, 1)
+		if way.Magnitude > 0.1 then
+			-- a clear dark shape: this is the only safe ground, so it must be seen at once
+			fx:solid({
+				cf = CFrame.lookAlong((from + goal) / 2 + UP * 0.05, way.Unit),
+				size = Vector3.new(fx.radius * 2, 0.2, way.Magnitude + fx.radius * 1.4),
+				color = Color3.fromHex("120c0b"),
+				material = Enum.Material.Basalt,
+				time = fx.time,
+				sink = 0.6,
+			})
+		end
 		local step = math.max(3, fx.radius * 0.9)
 		local count = math.max(1, math.floor((goal - from).Magnitude / step))
 		for i = 0, count do
