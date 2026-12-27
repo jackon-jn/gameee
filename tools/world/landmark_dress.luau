@@ -369,7 +369,11 @@ function sections.Crowns(): string
 		local letter = string.match(asset.Name, "^LmTreeCrown(%u)$")
 		local gold = asset:FindFirstChild("LeafGold")
 		if letter and gold then
-			gold:SetAttribute("GlowColor", order[(string.byte(letter) - 65) % #order + 1])
+			local tone = order[(string.byte(letter) - 65) % #order + 1]
+			if letter == "F" then
+				tone = Color3.fromRGB(255, 176, 84) -- the top crown is the lightest: the tone SurfaceArt gave it
+			end
+			gold:SetAttribute("GlowColor", tone)
 			CS:AddTag(gold, "FarGlow")
 			n += 1
 		end

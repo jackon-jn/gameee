@@ -20,6 +20,7 @@ local SMOOTH = Enum.Material.SmoothPlastic
 local rgb = Color3.fromRGB
 local v3 = Vector3.new
 local REPLACED = "SurfaceArtReplaced" -- in ServerStorage: the greybox pieces the art stands in for
+local ROADS = { "Map", "OpenWorld", "KitDress", "Roads" } -- TrapWest tones the lanterns there
 
 -- every tag the place's own pieces carry, counted: the art adds none and takes none away
 local function tagsIn(at: Instance): string
@@ -121,6 +122,8 @@ local HEADROOM = 14 -- a gate is measured up to this height
 local MESH = {
 	WarningPost_A_Rock = 80,
 	Foam = 80,
+	Moss = 80,
+	Finger = 80,
 	Boulder_C_Rock = 200,
 	Pine_A_Pine = 720,
 	Pine_A_Bark = 312,
@@ -1120,7 +1123,8 @@ return function(Kit: any, only: string?): string
 		-- the east end: a wind-cut window of banded rock that frames the sea stacks on the way to the lookout
 		local x, z = 3236, 96
 		local at = CFrame.new(x, ground(x, z), z) * CFrame.Angles(0, math.rad(74), 0)
-		local bands = { RED, OCHRE, GOLD, rgb(212, 154, 88), RED, OCHRE }
+		-- rock layers, dark foot to light top: the n-th stone of either leg stands at about the same height
+		local bands = { tone(RED, 0.82), RED, OCHRE, rgb(212, 154, 88), GOLD }
 		for _, leg in
 			{
 				{ -27, { { 21, 9 }, { 17, 8 }, { 12, 10 }, { 14, 7 }, { 11, 8 } } :: any },
@@ -1155,7 +1159,7 @@ return function(Kit: any, only: string?): string
 			local cf = at
 				* CFrame.new(s[1], s[2], roll(-0.6, 0.6))
 				* CFrame.Angles(roll(-0.05, 0.05), roll(-0.08, 0.08), s[5])
-			local color = bands[if i == 5 then 3 else i % 2 + 1]
+			local color = tone(GOLD, if i == 5 then 1.08 else 1) -- the arch is the top layer
 			rock(v3(s[3] * 1.25, s[4] * 1.5, 15 - i * 0.5), cf, color, true)
 			block(
 				"WindGateRock",
@@ -1893,6 +1897,21 @@ return function(Kit: any, only: string?): string
 				CFrame.new(cx + r[1], top + 0.1, cz + r[2]),
 				tone(MOSS, roll(0.9, 1.1))
 			)
+		end
+		-- the road lanterns beside the ruin (WorldKitDress) are white: their stone takes the ruin's, the light stays
+		local roads: any = workspace
+		for _, step in ROADS do
+			roads = roads and roads:FindFirstChild(step)
+		end
+		if roads then
+			for _, d in roads:GetDescendants() do -- in OpenWorld, so the owner is the place's own
+				if d.Name == "DarkStone" and d.Parent.Name == "BiomeStoneLantern" then
+					local at = d.CFrame.Position
+					if (v3(at.X, 0, at.Z) - v3(cx, 0, cz)).Magnitude < 100 then
+						smooth(d, tone(OLD, 0.9))
+					end
+				end
+			end
 		end
 	end
 
@@ -2654,11 +2673,14 @@ return function(Kit: any, only: string?): string
 				return lipAt * v3(x * (0.86 + 0.26 * share), height(x, s) + proud, -s - proud)
 			end
 			local from = at(0)
+			local grain: number? = nil -- one tone a strand, so it reads as one ribbon that darkens downward
 			for k = 1, steps do
 				local to = at(if k == steps then 1 else (k + roll(-0.3, 0.3)) / steps)
-				local fat = if tall then 1 + k % 2 * 0.6 else k % 2 * 0.4 -- unlike tones never lie in one plane
+				local fat = (if tall then 1.2 else 0.3) + k % 2 * 0.1 -- one width; the odd tenth stops the overlaps flickering
 				local size = v3(strand[2] * wide + fat, 1.2 + fat, (to - from).Magnitude + 1.4)
-				local shade = 1.1 - 0.16 * k / steps + (if tall then roll(-0.16, 0.12) else 0)
+				local drawn = if tall then roll(-0.16, 0.12) else 0 -- drawn each pane: later pieces keep their rolls
+				grain = grain or drawn
+				local shade = 1.1 - 0.16 * k / steps + grain :: number
 				local color = tone(if c % 2 == 0 then PALE else DEEP, shade)
 				block("Water", size, CFrame.lookAt((from + to) / 2, to, up), color)
 				from = to
@@ -3576,9 +3598,12 @@ return function(Kit: any, only: string?): string
 		for _, m in { { 0, 35, 7, 31, 6, 25 }, { -9, 31.6, -5, 14, 5, 9 }, { -15, 22, 7, 5, 9, 12 } } do
 			rock(v3(m[4], m[5], m[6]), h * CFrame.new(m[1], m[2], m[3]), tone(IVY, roll(0.78, 1)), true)
 		end
-		for _, x in { -10.4, -7.6, 10 } do -- moss that hangs over the brow
+		-- moss draped over the brow, its foot swung out so that no edge of the brow cuts it in two
+		for _, m in { { -10.6, 4.9, 0.14 }, { -7.7, 2.4, -0.07 }, { 10.1, 4, -0.17 } } do
 			local long = roll(4, 9)
-			block("Moss", v3(1.8, long, 0.6), h * CFrame.new(x, 24 - long / 2, -14.6), tone(IVY, roll(0.8, 1.05)))
+			local hang = h * CFrame.new(m[1], 24, -14.6) * CFrame.Angles(0, 0, m[3]) * CFrame.Angles(0.2, 0, 0)
+			local at = hang * CFrame.new(0, -long * 0.36, 0.5)
+			rock(v3(m[2], long * 1.25, 2.6), at, tone(IVY, roll(0.78, 1))).Name = "Moss"
 		end
 		piece(
 			"WindsweptPine",
@@ -3586,19 +3611,27 @@ return function(Kit: any, only: string?): string
 			0.46,
 			{ Bark = rgb(88, 70, 58), Leaf = rgb(92, 122, 72) }
 		)
-		for i = 0, 3 do -- four fingers of the hand under the sand
-			local p = (h * CFrame.new(-20 - i * 4.4, 0, -9 + math.abs(i - 1.4) * 1.6)).Position
+		-- four fingers of the hand under the sand, worn unlike: x, width, turn, lean, curl of the tip
+		for n, f in
+			{
+				{ -20.4, 2.9, 0.1, -0.1, -0.8 },
+				{ -24.1, 3.9, 0.34, -0.03, -1.05 },
+				{ -28.2, 3, 0.3, 0.06, -0.65 },
+				{ -32.2, 2.6, 0.62, 0.15, -0.9 },
+			}
+		do
+			local i, x, w = n - 1, f[1], f[2]
+			local p = (h * CFrame.new(x, 0, -9 + math.abs(i - 1.4) * 1.6)).Position
 			local tall = 5.4 - math.abs(i - 1.3) * 1.2
 			local at = CFrame.new(p.X, foot(p.X, p.Z, 1.4), p.Z)
-				* CFrame.Angles(0, 0.3, 0)
-				* CFrame.Angles(-0.12, 0, 0.05 * (i - 1.5))
-			block("Finger", v3(3.4, tall, 3.6), at * CFrame.new(0, tall / 2, 0), tone(STONE, 0.86), true)
-			block(
-				"Finger",
-				v3(3.2, 3.6, 3.4),
-				at * CFrame.new(0, tall + 0.6, -1) * CFrame.Angles(-0.9, 0, 0),
-				tone(STONE, 1.04)
-			)
+				* CFrame.Angles(0, f[3], 0)
+				* CFrame.Angles(-0.12, 0, f[4])
+			-- two long stones deep in each other, each turned its own way, or the knuckle reads as a ball on a post
+			local long = tall * 1.6 + 3
+			local root = at * CFrame.new(0, tall + 1.4 - long / 2, 0) * CFrame.Angles(0, i * 0.6, 0)
+			rock(v3(w * 1.3, long, w * 1.2), root, tone(STONE, 0.94), true).Name = "Finger"
+			local tip = at * CFrame.new(0, tall - 0.6, 0) * CFrame.Angles(f[5], 0, 0) * CFrame.new(0, 1.6, -0.2)
+			rock(v3(w * 1.05, 7, w * 1.05), tip * CFrame.Angles(0, 2.2 + i * 1.1, 0), tone(STONE, 0.98)).Name = "Finger"
 		end
 	end
 
@@ -4087,6 +4120,10 @@ return function(Kit: any, only: string?): string
 		local plants = find({ "OpenWorld", "FoliageClusters" }) -- the Harbour's
 		if plants then
 			restore(plants)
+		end
+		local roads = find({ "OpenWorld", "KitDress", "Roads" }) -- TrapWest's lanterns
+		if roads then
+			restore(roads)
 		end
 		return `SurfaceArt: the snowfield's ground {patch}, {back} greybox pieces are back, {dropped} older than the ones `
 			.. "their builder has made since are gone; repainted pieces have their old look"
