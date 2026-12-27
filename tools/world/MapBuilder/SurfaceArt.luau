@@ -3643,7 +3643,8 @@ return function(Kit: any, only: string?): string
 
 	-- Quill Stacks: a stone quill stands in the highest stack as if someone had stopped writing there
 	local function quills()
-		local IVORY, VANE = rgb(206, 196, 176), rgb(74, 80, 112)
+		local IVORY, VANE, LEDGE = rgb(206, 196, 176), rgb(74, 80, 112), rgb(158, 140, 110)
+		local SEA: number = Kit.shared("WorldLayout").SEA_Y
 		local function quill(x: number, z: number, long: number, yaw: number, lean: number, torn: boolean)
 			local at = CFrame.new(x, foot(x, z, 3) - 2, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, lean)
 			local k = long / 70
@@ -3677,29 +3678,14 @@ return function(Kit: any, only: string?): string
 		far("QuillSkyline", function()
 			quill(450, 4800, 210, 1.4, 0.38, true)
 			quill(700, 4980, 140, -0.4, -0.3, false)
-			-- the stacks they stand on: ledges at three heights, and the ink that ran down from the great quill
-			local LEDGE, INK = rgb(150, 132, 104), rgb(30, 28, 46)
+			-- the stacks they stand on: the ink that ran down from the great quill
+			local INK = rgb(30, 28, 46)
 			local function side(x: number, z: number, a: number, y: number): CFrame -- on the stack's wall, -Z outward
 				local r = 48
 				while r > 4 and ground(x + math.cos(a) * r, z + math.sin(a) * r) < y do
 					r -= 1
 				end
 				return CFrame.new(x + math.cos(a) * r, y, z + math.sin(a) * r) * CFrame.Angles(0, -a - math.pi / 2, 0)
-			end
-			for i, l in
-				{
-					{ 450, 4800, 1.3, 36 },
-					{ 450, 4800, 0.25, 62 },
-					{ 450, 4800, 1.05, 100 },
-					{ 450, 4800, -2.1, 44 },
-					{ 450, 4800, -1.2, 84 },
-					{ 600, 4880, 1.95, 38 },
-					{ 600, 4880, 1, 74 },
-					{ 700, 4980, -2, 78 },
-				}
-			do
-				local at = side(l[1], l[2], l[3], l[4]) * CFrame.Angles(0, roll(-0.2, 0.2), roll(-0.08, 0.08))
-				block("StackLedge", v3(14, 5, 9), at, tone(LEDGE, 0.9 + 0.1 * (i % 3)), true)
 			end
 			for _, a in { 0.65, -1.7 } do
 				local top = side(450, 4800, a, 128).Position
@@ -3710,6 +3696,21 @@ return function(Kit: any, only: string?): string
 				end
 			end
 		end)
+		-- hard bands of rock right through every stack of the field, so no wall runs straight from the sea to its top
+		for i = 1, 7 do
+			local s = Kit.shared("SeaLayout").STACKS[i]
+			for k, share in if s.h > 100 then { 0.02, 0.32, 0.61, 0.9 } else { 0.03, 0.45, 0.86 } do
+				local wide, y = 2 * s.r * roll(1.2, 1.36), s.h * (share + roll(-0.05, 0.05))
+				rock(
+					v3(wide, roll(18, 32), wide * roll(0.88, 1)),
+					CFrame.new(s.c.X + roll(-4, 4), SEA + y, s.c.Y + roll(-4, 4))
+						* CFrame.Angles(0, roll(0, 6.28), 0)
+						* CFrame.Angles(k % 2 * math.pi + roll(-0.12, 0.12), 0, roll(-0.12, 0.12)),
+					tone(LEDGE, 0.86 + 0.09 * ((i + k) % 3)),
+					true
+				)
+			end
+		end
 		for i, r in { { 440, 4790, 9 }, { 462, 4794, 7 }, { 452, 4812, 8 }, { 694, 4974, 6 }, { 707, 4983, 5 } } do
 			boulder(r[1], r[2], v3(r[3] * 1.2, r[3] * 0.8, r[3]), tone(rgb(132, 134, 144), 0.76 + 0.06 * i), 0.1, true)
 		end
@@ -3721,56 +3722,55 @@ return function(Kit: any, only: string?): string
 		local SEA: number = Kit.shared("WorldLayout").SEA_Y
 		local at = CFrame.new(1900, SEA, 5150) * CFrame.Angles(0, math.atan2(1130, 2200), 0) -- -Z toward the atoll's gap
 		far("InkwellSkyline", function()
-			local n, R = 16, 27
-			for i = 1, n - 2 do -- two stones are gone: the way in for a boat, 17.9 wide
-				local turn = at * CFrame.Angles(0, (i + 0.5) / n * 2 * math.pi, 0)
-				local high = 28 + (if i % 5 == 0 then -4 else 0) + (if i < 5 then 5 - i else 0) * 1.4
-				local side = turn * CFrame.new(0, 0, -R)
-				block("PotFoot", v3(13, 8, 6), side * CFrame.new(0, -3.6, -1.6), tone(STONE, 0.66), true)
-				block(
-					"PotSide",
-					v3(11.4, high, 5),
-					side * CFrame.new(0, high / 2 - 1, 0) * CFrame.Angles(0.1, 0, 0),
-					tone(STONE, 0.84 + 0.1 * (i % 3)),
-					true
-				)
-				local lip = side * CFrame.new(0, high, 1.4)
-				if i % 5 ~= 0 then
-					block("PotLip", v3(12, 2.4, 7.4), lip, tone(STONE, 1.34), true)
-					block("PotLip", v3(12.2, 0.8, 8), lip * CFrame.new(0, -1.6, 0), rgb(152, 128, 88))
+			-- a belly that leans out and a shoulder that leans in, under one rim; the pot is broken left and right of the way
+			-- in (two stones are gone, 17 wide for a boat) and in two notches
+			local n, RIM = 16, 28
+			local shade = { 0.66, 1.24, 1.8, 1.2 }
+			for i = 1, n - 2 do
+				local out = at * CFrame.Angles(0, (i + 0.5) / n * 2 * math.pi, 0)
+				local color = tone(STONE, shade[i % 4 + 1])
+				local belly = out * CFrame.new(0, 6, -27.4) * CFrame.Angles(-0.3, 0, 0)
+				block("PotSide", v3(11.9, 17, 5), belly, color, true)
+				local shoulder = out * CFrame.new(0, 20.6, -27.6) * CFrame.Angles(0.32, 0, 0)
+				if i == 1 or i == n - 2 or i % 5 == 0 then
+					local fall = CFrame.Angles(0, if i == 1 or i == 5 then math.pi / 2 else -math.pi / 2, 0)
+					slope("PillarBreak", v3(5, 15, 11.4), shoulder * fall, tone(color, 1.12), true)
 				else
-					slope("PillarBreak", v3(10, 4, 4.6), lip * CFrame.new(0, 0.4, -1.2), tone(STONE, 1.1))
+					block("PotSide", v3(11.7, 15.4, 5), shoulder, tone(color, 1.12), true)
+					block("PotLip", v3(11.4, 2.6, 7), out * CFrame.new(0, RIM, -26), tone(STONE, 1.5), true)
+					block("PotLip", v3(11, 1, 6.4), out * CFrame.new(0, RIM - 1.7, -26), rgb(168, 138, 84))
 				end
-				if i == 3 or i == 4 or i == 9 or i == 12 then -- ink that ran over
-					local long = high * (0.5 + 0.1 * (i % 4))
-					block(
-						"PotInk",
-						v3(2.6 + i % 3, long, 0.8),
-						side * CFrame.new(roll(-2, 2), high - long / 2 + 1, -2.9) * CFrame.Angles(0.1, 0, 0),
-						INK
-					)
+				if i % 3 == 0 then -- ink that ran over the rim
+					local x, w = roll(-2.4, 2.4), 3 + i % 4
+					block("PotInk", v3(w, 15, 0.8), shoulder * CFrame.new(x, 0, -2.7), INK)
+					block("PotInk", v3(w * 0.55, 6 + i % 5, 0.8), belly * CFrame.new(x + w * 0.2, 5, -2.7), INK)
 				end
 			end
 		end)
+		for i = 1, 14 do -- the reef it sits on
+			rock(
+				v3(roll(13, 16), roll(8, 11), roll(8, 10)),
+				at
+					* CFrame.Angles(0, (i + roll(0.3, 0.7)) / 8 * math.pi, 0)
+					* CFrame.new(0, -1, -28)
+					* CFrame.Angles(0, roll(-0.3, 0.3), 0),
+				tone(STONE, roll(0.56, 0.7)),
+				true
+			)
+		end
 		drum("PotInk", 1, 50, at * CFrame.new(0, 0.3, 0), INK)
 		drum("PotInk", 1.1, 30, at * CFrame.new(3, 0.32, 4), tone(INK, 1.4))
+		drum("PotInk", 0.8, 21, at * CFrame.new(1, 0.2, -31), INK) -- and out through the break
 		for i, r in { { -13, -36, 12 }, { 15, -39, 8 }, { 19, -33, 16 }, { -19, -31, 7 } } do -- basalt posts at the gate
 			local p = at * v3(r[1], 0, r[2])
 			local low = foot(p.X, p.Z, 2)
 			local h = SEA - low + r[3]
-			block(
-				"PotPost",
-				v3(5, h, 5),
-				CFrame.new(p.X, low + h / 2, p.Z) * CFrame.Angles(0, i, 0.03 * i),
-				tone(STONE, 0.8 + 0.08 * i),
-				true
-			)
-			block(
-				"PotPost",
-				v3(5.4, 0.8, 5.4),
-				CFrame.new(p.X, low + h, p.Z) * CFrame.Angles(0, i, 0.03 * i),
-				tone(STONE, 1.36)
-			)
+			local post = CFrame.new(p.X, low, p.Z) * CFrame.Angles(0.02 * i, i, 0.03 * i)
+			local color = tone(STONE, 0.72 + 0.12 * i)
+			block("PotPost", v3(5, h, 5), post * CFrame.new(0, h / 2, 0), color, true)
+			local turned = post * CFrame.new(0, h / 2 - 0.4, 0) * CFrame.Angles(0, math.pi / 4, 0)
+			block("PotPost", v3(4.9, h - 0.8, 4.9), turned, tone(color, 1.2), true)
+			slope("PillarBreak", v3(4.6, 3, 4.6), post * CFrame.new(0, h + 1.4, 0), tone(STONE, 1.36), true)
 		end
 	end
 
