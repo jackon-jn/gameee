@@ -1,6 +1,7 @@
 --!strict
 -- `lune run tools/ui_audit`: counts what the UI code asks for (fonts, text sizes, icon pictures, gold lines, black
--- outlines, small touch targets), with file and line.
+-- outlines, small touch targets) and what it costs (per-frame work, polling loops, blur, viewport frames, colours,
+-- spacing and motion written by hand), with file and line.
 -- shortcut: it reads source text, so a size or colour worked out at run time shows as "computed" or not at all. Real
 -- sizes on a phone are measured in Studio from AbsoluteSize.
 local fs = require("@lune/fs")
@@ -53,6 +54,7 @@ table.sort(files)
 
 type Hits = { [string]: { string } }
 local fonts: Hits, sizes: Hits, gold: Hits, outlines: Hits, targets: Hits, images: Hits = {}, {}, {}, {}, {}, {}
+local frames: Hits, polls: Hits, heavy: Hits, byHand: Hits = {}, {}, {}, {}
 
 local function hit(into: Hits, key: string, where: string)
 	into[key] = into[key] or {}
@@ -204,6 +206,47 @@ for _, path in files do
 			hit(images, id, where(at))
 		end)
 	end
+
+	-- What it costs: only in files that draw text or panels, so world effects are not counted.
+	if string.find(source, "Theme%.[lsbtp]%l+%(") or string.find(source, '"ScreenGui"') then
+		for _, signal in
+			{ "RenderStepped", "Heartbeat", "PreRender", "PreAnimation", "PreSimulation", "PostSimulation" }
+		do
+			each(`%.{signal}:(%u%l+)%(`, function(at, use)
+				hit(frames, if use == "Wait" then "a loop that waits a frame" else "a frame connection", where(at))
+			end)
+		end
+		each("BindToRenderStep%(", function(at, _)
+			hit(frames, "BindToRenderStep", where(at))
+		end)
+		each("while true do", function(at, _)
+			hit(polls, "while true", where(at))
+		end)
+		for _, class in { "BlurEffect", "ViewportFrame", "CanvasGroup" } do
+			each(`Instance%.new%("{class}"%)`, function(at, _)
+				hit(heavy, class, where(at))
+			end)
+		end
+		if short ~= "Theme.luau" then
+			each("Color3%.fromRGB%(", function(at, _)
+				hit(byHand, "colour (Color3.fromRGB)", where(at))
+			end)
+			each("TweenInfo%.new%(", function(at, _)
+				hit(byHand, "motion (TweenInfo.new)", where(at))
+			end)
+			each('Instance%.new%("UICorner"%)', function(at, _)
+				hit(byHand, "corner (UICorner)", where(at))
+			end)
+			each('Instance%.new%("UIStroke"%)', function(at, _)
+				hit(byHand, "line (UIStroke)", where(at))
+			end)
+			each("Padding%l* = UDim%.new%(0, (%d+)%)", function(at, px)
+				if not table.find({ "0", "2", "4", "8", "12", "16", "24" }, px) then
+					hit(byHand, "spacing off the scale", where(at))
+				end
+			end)
+		end
+	end
 end
 
 -- Icon names per picture, read from the module itself.
@@ -270,3 +313,7 @@ report("Other images set by id outside Icons", images, "ids")
 report("Gold lines", gold, "ways")
 report("Black text outlines", outlines, "ways")
 report("Buttons with a fixed side under 44 px", targets, "sizes")
+report("Per-frame work in UI files", frames, "ways")
+report("Polling loops in UI files", polls, "ways")
+report("Heavy instances in UI files", heavy, "classes")
+report("Written by hand, not from Theme", byHand, "kinds")
