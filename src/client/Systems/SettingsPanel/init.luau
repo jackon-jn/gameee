@@ -554,8 +554,8 @@ local function build(): ScreenGui
 		keys.Enabled = gui.Enabled
 		local selected = GuiService.SelectedObject
 		if not gui.Enabled then
-			if before and before:IsDescendantOf(game) and (not selected or selected:IsDescendantOf(gui)) then
-				GuiService.SelectedObject = before
+			if not selected or selected:IsDescendantOf(gui) then -- never leave a hidden button selected: the stick would not walk
+				GuiService.SelectedObject = if before and before:IsDescendantOf(game) then before else nil
 			end
 			before = nil
 			return
