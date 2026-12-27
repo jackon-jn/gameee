@@ -38,7 +38,7 @@ return function(Kit: any): string
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	params.IgnoreWater = true
 
-	local out = {}
+	local out, towers = {}, 0
 	for i, site in SITES do
 		-- out = the way to the sea, pos(s) = the point s studs from the centre on this side
 		local outDir = ({ Vector3.zAxis, Vector3.xAxis, -Vector3.zAxis, -Vector3.xAxis })[site.side]
@@ -70,7 +70,8 @@ return function(Kit: any): string
 			-- a beach tower stands taller, so its lantern still shows over the slope from far inland (Gate 1: at the
 			-- cliff height it was hidden from 800 studs in)
 			local at = Vector3.new(c.X, y, c.Z)
-			lighthouse(Kit, model, CFrame.lookAt(at, at + outDir), if onCliff then 62 else 148)
+			towers += 1
+			lighthouse(Kit, model, CFrame.lookAt(at, at + outDir), if onCliff then 62 else 148, towers)
 			if not onCliff then
 				table.insert(out, `{model.Name} on the beach ({math.round(c.X)},{math.round(y)},{math.round(c.Z)})`)
 				continue

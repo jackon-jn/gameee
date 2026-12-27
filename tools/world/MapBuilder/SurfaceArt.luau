@@ -298,7 +298,12 @@ local function check(
 			table.insert(boxes, b)
 			local at = Vector2.new(b.cf.Position.X, b.cf.Position.Z)
 			low, high = low:Min(at - Vector2.one * b.r), high:Max(at + Vector2.one * b.r)
-			if d.Material == Enum.Material.Neon and d.Name ~= "CrackEmber" and not d:FindFirstChild("Hearth") then
+			if
+				d.Material == Enum.Material.Neon
+				and d.Name ~= "CrackEmber"
+				and d.Name ~= "BeaconTongue"
+				and not d:FindFirstChild("Hearth")
+			then
 				fault("is neon", d)
 			elseif d.Material ~= SMOOTH and d.Material ~= Enum.Material.Neon or d.MaterialVariant ~= "" then
 				fault("has photo grain", d)
@@ -665,7 +670,7 @@ return function(Kit: any, only: string?): string
 	-- the small and the flat ones come from the 80-triangle stone at a signpost's foot
 	local pebble: BasePart = (ServerStorage :: any).GameeeKit.WarningPost_A:FindFirstChild("Rock", true)
 	local function rock(size: Vector3, cf: CFrame, color: Color3, hit: boolean?): BasePart
-		local small = math.max(size.X, size.Y, size.Z) < 13 or size.Y < 6
+		local small = math.max(size.X, size.Y, size.Z) < 19 or size.Y < 6
 		local p = (if small then pebble else stone):Clone()
 		p:ClearAllChildren()
 		p.Size = size
@@ -755,7 +760,7 @@ return function(Kit: any, only: string?): string
 		-- the find beside the way: the last wall of an older church with most of its rose window
 		local wall = CFrame.new(-2668, ground(-2668, 520), 520) * CFrame.Angles(0, math.pi / 2 + 0.25, 0)
 		block("ChurchWall", v3(34, 11, 5), wall * CFrame.new(0, 4.5, 0), tone(NIGHT, 0.95), true)
-		block("ChurchSill", v3(36, 1.2, 6.8), wall * CFrame.new(0, 10, 0), tone(NIGHT, 1.5))
+		block("ChurchSill", v3(36.6, 1.2, 6.8), wall * CFrame.new(0, 10, 0), tone(NIGHT, 1.5))
 		slope("ChurchWall", v3(5, 24, 10), wall * CFrame.new(-14, 22, 0) * CFrame.Angles(0, -math.pi / 2, 0), NIGHT)
 		slope("ChurchWall", v3(5, 9, 8), wall * CFrame.new(14, 14.5, 0) * CFrame.Angles(0, math.pi / 2, 0), NIGHT)
 		local rose = wall * CFrame.new(0, 23, 0)
@@ -848,24 +853,35 @@ return function(Kit: any, only: string?): string
 			glow("LampGlass", v3(1.5, 2.2, 1.5), at * CFrame.new(2.6, 11.6, 0), if i == 5 then 26 else nil)
 			block("LampCap", v3(2.2, 0.7, 2.2), at * CFrame.new(2.6, 13, 0), IRON)
 		end
+		-- the ramp's foot: broken slabs over its straight edge, and rocks at its sides
+		for i = 0, 5 do
+			local x, z = -2575 + roll(-2.5, 1.5), 424 + (i - 2.5) * 5.4
+			local flag = CFrame.new(x, ground(x, z) + 0.1, z) * CFrame.Angles(0, roll(-0.4, 0.4), 0)
+			block("RampSlab", v3(roll(5, 8), 0.6, roll(4, 5.2)), flag, tone(rgb(104, 100, 116), roll(0.8, 1.2)))
+		end
+		for i, r in { { -2578, 7 }, { -2600, 9 }, { -2622, 6 }, { -2576, 5 }, { -2596, 7 }, { -2614, 9 } } do
+			local z = 424 + (if i < 4 then -1 else 1) * (13 + r[2] * 0.5)
+			boulder(r[1], z, v3(r[2] * 1.15, r[2] * 1.3, r[2]), tone(rgb(86, 94, 112), roll(0.72, 1.08)), 0.1, true)
+		end
 		-- the field of leaning markers, its broken iron fence and the bare trees
 		for _, m in
 			{
-				{ -2640, 486 },
 				{ -2622, 500 },
-				{ -2606, 482 },
 				{ -2590, 508 },
 				{ -2574, 492 },
-				{ -2628, 372 },
 				{ -2608, 358 },
 				{ -2588, 376 },
-				{ -2570, 350 },
+				-- the first ones stand by the road, well before the ramp
+				{ -2470, 402 },
+				{ -2482, 392 },
+				{ -2492, 403 },
+				{ -2470, 450 },
 			}
 		do
 			local tall, wide = roll(6, 10), roll(3, 4.4)
 			local lean = CFrame.Angles(roll(-0.18, 0.18), roll(-0.5, 0.5) + math.pi / 2, roll(-0.16, 0.16))
 			local at = CFrame.new(m[1], ground(m[1], m[2]) - 1.2, m[2]) * lean
-			local color = tone(rgb(104, 100, 116), roll(0.8, 1.15))
+			local color = tone(rgb(104, 100, 116), roll(1.15, 1.5)) -- lighter than the ground
 			block("Marker", v3(wide, tall, 1.3), at * CFrame.new(0, tall / 2, 0), color)
 			for _, side in { -1, 1 } do
 				local half = at * CFrame.new(side * wide / 4, tall + wide * 0.3, 0)
@@ -874,7 +890,7 @@ return function(Kit: any, only: string?): string
 			end
 		end
 		for _, f in
-			{ { -2636, 462, 0 }, { -2608, 464, 0.12 }, { -2622, 390, 0 }, { -2594, 392, -0.1 }, { -2566, 528, 1.4 } }
+			{ { -2608, 464, 0.12 }, { -2622, 390, 0 }, { -2566, 528, 1.4 }, { -2466, 380, 0.06 }, { -2483, 379, -0.1 } }
 		do
 			local at = CFrame.new(f[1], ground(f[1], f[2]), f[2]) * CFrame.Angles(0, f[3], roll(-0.06, 0.06))
 			for _, y in { 1.6, 4.8 } do
@@ -923,16 +939,6 @@ return function(Kit: any, only: string?): string
 			local turn = CFrame.new(s[1], s[2] + 0.95, s[3]) * CFrame.Angles(0, roll(-0.2, 0.2), 0)
 			block("SaltBlock", v3(2.9, 1.9, 2.2), at * turn, tone(SALT, if i == 3 then 1.06 else 0.94))
 		end
-	end
-	-- one course of worn rock: two boxes an eighth of a turn apart, so the outline is eight-sided
-	local function course(name: string, size: Vector3, cf: CFrame, color: Color3)
-		block(name, size, cf, color, true)
-		block(
-			name,
-			v3(size.X * 0.8, size.Y * 0.94, size.Z * 0.8),
-			cf * CFrame.Angles(0, math.pi / 4, 0),
-			tone(color, 1.06)
-		)
 	end
 	local function awning(at: CFrame, w: number, d: number, high: number, cloth: Color3)
 		for i = 0, 3 do
@@ -1002,7 +1008,8 @@ return function(Kit: any, only: string?): string
 				local cf = at
 					* CFrame.new(side + lean, low + c[2] / 2, roll(-0.8, 0.8))
 					* CFrame.Angles(0, roll(-0.3, 0.3), 0)
-				course("WindGateRock", v3(c[1], c[2] + 0.3, c[1] * 0.8), cf, bands[i])
+				local turn = CFrame.Angles(roll(-0.06, 0.06), 0, roll(-0.06, 0.06))
+				rock(v3(c[1] * 1.1, c[2] * 1.4, c[1] * 0.88), cf * turn, bands[i], true)
 				low += c[2]
 			end
 		end
@@ -1036,6 +1043,9 @@ return function(Kit: any, only: string?): string
 				{ 3196, 40, 11 },
 				{ 3281, 214, 9 },
 				{ 3188, 170, 6 },
+				{ 3168, 84, 5 },
+				{ 3176, 58, 3 },
+				{ 3190, 108, 8 },
 			}
 		do
 			boulder(
@@ -1046,6 +1056,11 @@ return function(Kit: any, only: string?): string
 				0.15,
 				r[3] > 6
 			)
+		end
+		-- wind ripples in the sand on the way to it
+		for _, p in { { 3128, 62 }, { 3146, 92 }, { 3160, 50 }, { 3184, 72 }, { 3205, 110 } } do
+			local lie = CFrame.new(p[1], ground(p[1], p[2]) + 0.1, p[2]) * CFrame.Angles(0, 0.5 + roll(-0.15, 0.15), 0)
+			rock(v3(16, 0.6, 5), lie, rgb(184, 151, 92))
 		end
 		-- the salt watch by the lookout: an awning, its load, and the rope pulley that brings it up the cliff
 		awning(CFrame.new(3296, ground(3296, 188), 188) * CFrame.Angles(0, -0.5, 0), 15, 11, 9.4, RED)
@@ -1091,7 +1106,7 @@ return function(Kit: any, only: string?): string
 
 	-- Northern snowfield --------------------------------------------------------------------------------------------
 	local SNOW, ROCK = rgb(232, 238, 246), rgb(104, 108, 120)
-	local TIMBER, PINE = rgb(96, 74, 66), rgb(62, 92, 86)
+	local TIMBER, PINE = rgb(96, 74, 66), rgb(84, 98, 98)
 	local FLAGS = { rgb(176, 78, 64), rgb(214, 178, 96), rgb(92, 126, 152), rgb(226, 218, 200), rgb(104, 138, 112) }
 	-- a rope of small flags from a to b, hanging `sag` in the middle
 	local function flags(a: Vector3, b: Vector3, sag: number, count: number)
@@ -1150,8 +1165,8 @@ return function(Kit: any, only: string?): string
 		return v3(x, y, z)
 	end
 	-- a snow hut: stone plinth, low timber walls, a steep roof with snow on it, a dark door and small warm windows
-	local function hut(x: number, z: number, yaw: number, w: number, d: number): CFrame
-		local WALL, OVER, PITCH = 7.6, 3, math.rad(57)
+	local function hut(x: number, z: number, yaw: number, w: number, d: number, pitch: number): CFrame
+		local WALL, OVER, PITCH = 7.6, 3, math.rad(pitch)
 		local low, high = foot(x, z, math.max(w, d) * 0.6), ground(x, z)
 		for i = 0, 7 do
 			local a = i * math.pi / 4
@@ -1194,7 +1209,7 @@ return function(Kit: any, only: string?): string
 					eaves + rise - (w / 2 + OVER - 1.6) / 2 * math.tan(PITCH),
 					sz * (d / 2 + 2.6)
 				)
-				block("HutBarge", v3(long, 1, 0.5), floor * mid * CFrame.Angles(0, 0, -sx * PITCH), tone(TIMBER, 1.3))
+				block("HutBarge", v3(long, 1, 0.5), floor * mid * CFrame.Angles(0, 0, -sx * PITCH), rgb(128, 112, 98))
 			end
 		end
 		for _, sx in { -1, 1 } do
@@ -1206,7 +1221,7 @@ return function(Kit: any, only: string?): string
 			-- the snow lies in three lengths of unlike reach, so its lower edge is uneven
 			for i = -1, 1 do
 				local cover = long * roll(0.74, 0.96)
-				local lie = CFrame.new(-sx * (long - cover) / 2, 1.3, i * (d + 4.4) / 3)
+				local lie = CFrame.new(-sx * ((long - cover) / 2 - 0.1), 1.3, i * (d + 4.4) / 3)
 				block(
 					"HutSnow",
 					v3(cover, roll(1, 1.5), (d + 4.4) / 3 + 0.1),
@@ -1310,9 +1325,24 @@ return function(Kit: any, only: string?): string
 	local function snowfield()
 		snowGround()
 		-- the camp in the hollow under the ridge: three huts round a fire bowl
-		local main = hut(-908, -3291, 0.35, 15, 13)
-		local store = hut(-938, -3264, 1.45, 11, 11)
-		hut(-893, -3259, -0.75, 10, 10)
+		local main = hut(-908, -3291, 0.35, 15, 13, 57)
+		local store = hut(-938, -3264, 1.45, 11, 11, 46)
+		local small = hut(-893, -3259, -0.75, 10, 10, 62)
+		-- the store's lean-to, its roof tucked under the eaves, with split logs in it
+		for _, z in { -3.6, 3.6 } do
+			block("HutPost", v3(0.9, 8, 0.9), store * CFrame.new(-12, -0.6, z), tone(TIMBER, 0.72), true)
+		end
+		local lean = store * CFrame.new(-10, 4.7, 0) * CFrame.Angles(0, 0, 0.44)
+		block("HutRoof", v3(6.4, 0.6, 9.4), lean, tone(TIMBER, 0.7), true)
+		block("HutSnow", v3(5.6, 1, 9), lean * CFrame.new(-0.5, 0.7, 0), tone(SNOW, 0.97))
+		for i = 0, 2 do
+			local log = store * CFrame.new(-7.4 - i % 2 * 1.5, 0.4 + math.floor(i / 2) * 1.4, 0)
+			block("LogPile", v3(1.4, 1.4, 6.4), log, tone(TIMBER, 1.1 + 0.15 * i))
+		end
+		-- the small hut's plinth stands out of the slope: rock at its downhill corners
+		for _, c in { { -892.7, -3250, 8.8 }, { -902, -3258.7, 8.2 }, { -893.3, -3268, 6 } } do
+			boulder(c[1], c[2], v3(c[3], c[3] * 1.05, c[3] * 0.86), tone(ROCK, 0.9), 0.1, true)
+		end
 		-- the great cairn and its mast on the crest: the mark seen from the plains
 		local top = Vector3.zero
 		far("SnowMast", function()
@@ -1339,8 +1369,8 @@ return function(Kit: any, only: string?): string
 		end)
 		local mast = top + v3(0, 27, 0)
 		flags(mast, (main * CFrame.new(0, 21.5, 7)).Position, 6, 9)
-		flags(mast, v3(-893, ground(-893, -3259) + 19, -3259), 5, 8)
-		flags((main * CFrame.new(0, 21.5, -6)).Position, (store * CFrame.new(0, 18, 4)).Position, 5, 9)
+		flags(mast, (small * CFrame.new(0, 19.4, 0)).Position, 5, 8)
+		flags((main * CFrame.new(0, 21.5, -6)).Position, (store * CFrame.new(0, 15.8, 4)).Position, 5, 9)
 		-- the way up from the south, marked by poles with a red band above the snow
 		for i, m in
 			{ { -884, -3196 }, { -902, -3203 }, { -889, -3220 }, { -911, -3224 }, { -901, -3240 }, { -923, -3240 } }
@@ -1348,7 +1378,7 @@ return function(Kit: any, only: string?): string
 			local pole = CFrame.new(m[1], foot(m[1], m[2], 0.6), m[2])
 				* CFrame.Angles(roll(-0.08, 0.08), 0, roll(-0.08, 0.08))
 			block("MarkerPole", v3(0.7, 11, 0.7), pole * CFrame.new(0, 5.4, 0), TIMBER, true)
-			block("MarkerBand", v3(0.95, 1.5, 0.95), pole * CFrame.new(0, 9, 0), FLAGS[1])
+			block("MarkerBand", v3(0.95, 0.8, 0.95), pole * CFrame.new(0, 9, 0), rgb(150, 84, 72))
 			rock(v3(2.6, 1, 2.6), pole * CFrame.new(0, 0.7, 0), SNOW)
 			if i % 2 == 0 then
 				block(
@@ -1576,7 +1606,7 @@ return function(Kit: any, only: string?): string
 			local tilt = CFrame.Angles(roll(-0.05, 0.05), -a + roll(-0.4, 0.4), roll(-0.05, 0.05))
 			local size, shade = v3(roll(5, 11), 1.3, roll(5, 10)), tone(color, roll(0.78, 1.1))
 			if offRoad(Kit, Vector2.new(at.X, at.Z)) > ROUTE + 7 then
-				block("RimSlab", size, at * tilt, shade)
+				rock(size, at * tilt, shade)
 			end
 		end
 	end
@@ -1680,7 +1710,8 @@ return function(Kit: any, only: string?): string
 			local x, z = cx + 43 * math.cos(a), cz + 43 * math.sin(a)
 			local h = 27 - i * 2.4
 			if offRoad(Kit, Vector2.new(x, z)) > ROUTE + 5 then -- the Cinderhold road cuts through the ring
-				pillar(CFrame.new(x, foot(x, z, 3) + 0.4, z), h, 4.6, tone(OLD, 1 - 0.02 * i), i < 3)
+				local w = 4 + i * 2 % 5 * 0.4
+				pillar(CFrame.new(x, foot(x, z, 3) + 0.4, z), h, w, tone(OLD, 1 - 0.02 * i), i == 0 or i == 2)
 			end
 		end
 		-- the arch behind it all: one leg whole, the crown broken off
@@ -1741,15 +1772,15 @@ return function(Kit: any, only: string?): string
 		replace("^Obelisk")
 		repaint("^Floor$", rgb(118, 108, 100))
 		trapChests()
-		local STONE = rgb(158, 142, 124)
+		local STONE, TOWER = rgb(158, 142, 124), rgb(205, 185, 161)
 		brokenRim(cx, cz, 59, top, 22, tone(STONE, 0.88))
 		-- the frame of the keep: -Z looks back to the hub, the walls stand behind the chests
 		local keep = CFrame.new(cx, top, cz) * CFrame.Angles(0, math.pi / 2 + 0.2, 0)
 		for ix = -2, 2 do
 			for iz = -2, 2 do
 				if (ix + iz) % 2 == 0 and math.abs(ix) + math.abs(iz) < 4 then
-					local at = keep * CFrame.new(ix * 16, 0.02, iz * 16) * CFrame.Angles(0, roll(-0.03, 0.03), 0)
-					block("Paving", v3(15.6, 0.2, 15.6), at, tone(STONE, roll(0.8, 1.06)))
+					local at = keep * CFrame.new(ix * 16 + roll(-2, 2), -0.2, iz * 16) * CFrame.Angles(0, roll(0, 6), 0)
+					rock(v3(roll(12, 18), 1, roll(11, 15)), at, tone(STONE, roll(0.78, 1.16)))
 				end
 			end
 		end
@@ -1757,30 +1788,34 @@ return function(Kit: any, only: string?): string
 		ruinWall(keep * CFrame.new(-40, 0, 16) * CFrame.Angles(0, -math.pi / 2, 0), 34, 16, 4, 4.2, tone(STONE, 0.94))
 		-- the tower in their corner: battered sides, a split top
 		local tower = keep * CFrame.new(-38, -1, 40)
-		block("TowerFoot", v3(20, 5, 20), tower * CFrame.new(0, 1.6, 0), tone(STONE, 0.66), true)
-		block("TowerBody", v3(16, 32, 16), tower * CFrame.new(0, 18, 0), tone(STONE, 0.88), true)
-		block("TowerBody", v3(14, 13, 14), tower * CFrame.new(0, 40, 0), STONE, true)
-		block("TowerCourse", v3(17.4, 1.4, 17.4), tower * CFrame.new(0, 34, 0), tone(STONE, 1.18))
-		slope("TowerBreak", v3(13.6, 18, 8), tower * CFrame.new(0, 55, 3), tone(STONE, 1.04))
-		slope("TowerBreak", v3(7, 8, 6), tower * CFrame.new(3.4, 50, -4) * CFrame.Angles(0, 2.6, 0), tone(STONE, 0.9))
+		block("TowerFoot", v3(20, 5, 20), tower * CFrame.new(0, 1.6, 0), tone(TOWER, 0.66), true)
+		block("TowerBody", v3(16, 32, 16), tower * CFrame.new(0, 18, 0), tone(TOWER, 0.88), true)
+		block("TowerBody", v3(14, 13, 14), tower * CFrame.new(0, 40, 0), TOWER, true)
+		block("TowerCourse", v3(17.4, 1.4, 17.4), tower * CFrame.new(0, 34, 0), tone(TOWER, 1.18))
+		slope("TowerBreak", v3(13.6, 18, 8), tower * CFrame.new(0, 55, 2.7), tone(TOWER, 1.04))
+		slope("TowerBreak", v3(7, 8, 6), tower * CFrame.new(3.4, 50, -4) * CFrame.Angles(0, 2.6, 0), tone(TOWER, 0.9))
 		for _, side in { -1, 1 } do
-			slope("TowerPier", v3(3, 28, 4), tower * CFrame.new(side * 6, 15, -9.6), tone(STONE, 0.78))
+			slope("TowerPier", v3(3, 28, 4), tower * CFrame.new(side * 6, 15, -9.6), tone(TOWER, 0.78))
 		end
 		block("TowerSlit", v3(2.2, 9, 0.6), tower * CFrame.new(0, 21, -8), rgb(58, 48, 50))
 		tornBanner(tower * CFrame.new(8.8, 42, -1) * CFrame.Angles(0, -math.pi / 2, 0), 5, 13, CLOTH)
-		-- piers that fell one against the next
+		-- piers that fell one against the next, each worn further down than the one before it
 		for i, lean in { 0, 0.3, 0.62, 0.98, 1.45 } do
-			local h, base = 17, keep * CFrame.new(40 - (i - 1) * 0.4, 0, 28 - (i - 1) * 13)
+			local h, base = ({ 17, 14, 12, 9, 7 })[i], keep * CFrame.new(40 - (i - 1) * 0.4, 0, 28 - (i - 1) * 13)
 			local pier = base * CFrame.Angles(-lean, 0, 0) * CFrame.new(0, h / 2 - 1 + lean * 1.4, 0)
-			block("Pier", v3(5, h, 5), pier, tone(STONE, 0.84 + 0.05 * i), true)
-			block("PierCap", v3(6.6, 1.8, 6.6), pier * CFrame.new(0, h / 2, 0), tone(STONE, 1.16))
+			local up = pier * CFrame.new(0, h * 0.24, 0) * CFrame.Angles(0, i * 1.3, 0)
+			block("Pier", v3(5, h * 0.6, 5), pier * CFrame.new(0, h * -0.2, 0), tone(STONE, 0.78 + 0.05 * i), true)
+			rock(v3(5.6, h * 0.62, 5.6), up, tone(STONE, 1.02 + 0.05 * i), true)
+			if i < 3 then
+				block("PierCap", v3(6.6, 1.8, 6.6), pier * CFrame.new(0, h / 2, 0), tone(STONE, 1.24))
+			end
 			block("PierFoot", v3(7, 1.6, 7), base * CFrame.new(0, 0.5, 0), tone(STONE, 0.66), true)
 		end
 		-- up close: red roots have broken through the floor round the chests
 		local ROOT = rgb(104, 48, 52)
-		for _, r in { { -11, 13, 0.4, 5, 3 }, { 12, 14, 2.9, 5, 2.6 }, { -2, 18, 1.6, 6, 3.4 }, { 15, 2, 3.6, 4, 2 } } do
+		for i, r in { { -11, 13, 0.4, 5, 3 }, { 12, 14, 2.9, 5, 2.6 }, { -2, 18, 1.6, 6, 3.4 }, { 15, 2, 3.6, 4, 2 } } do
 			local at = keep * CFrame.new(r[1], -1.6, r[2]) * CFrame.Angles(0, r[3], 0) * CFrame.Angles(0, 0, 0.5)
-			limb(at, r[4], 4.2, r[5], 0.25, CFrame.Angles(0.12, 0, -0.5), ROOT)
+			limb(at, r[4], 4.2, r[5], 0.25, CFrame.Angles(if i % 2 == 1 then 0.3 else -0.25, 0, -0.5), ROOT)
 		end
 		local heart = rock(v3(3, 2.4, 3), keep * CFrame.new(1, 0.6, 15), rgb(190, 84, 78))
 		Kit.light(heart, rgb(232, 96, 84), 22, 1.4)
@@ -1878,17 +1913,38 @@ return function(Kit: any, only: string?): string
 				end
 			end
 		end
-		for _, p in { { 34, -20, 22 }, { -30, 34, 26 }, { -38, -30, 18 }, { 30, 38, 20 }, { 4, 46, 16 } } do
-			local at = f * CFrame.new(p[1], 1.9, p[2]) * CFrame.Angles(0, roll(0, 3), 0)
-			rock(v3(p[3], 0.7, p[3] * 0.7), at, tone(rgb(72, 66, 66), roll(0.78, 1.3)))
+		-- old ash in pale sheets between the cracks: the floor's light value
+		for _, p in
+			{ { 46, 0, 40, 0 }, { 6, 47, 42, 1.57 }, { -46, 0, 44, 0 }, { -8, -45, 34, 1.57 }, { 42, -45, 30, 1.57 } }
+		do
+			local at = f * CFrame.new(p[1], 1.9, p[2]) * CFrame.Angles(0, p[4] + roll(-0.1, 0.1), 0)
+			rock(v3(p[3] * 0.6, 0.7, p[3]), at, tone(rgb(132, 121, 119), roll(0.92, 1.08)))
 		end
 		-- the altar: horns at its corners, an ember line round its foot
 		for i = 0, 3 do
 			local horn = f * CFrame.Angles(0, math.pi / 4 + i * math.pi / 2, 0) * CFrame.new(0, 1.6, -10.4)
 			limb(horn * CFrame.Angles(0.34, 0, 0), 4, 3.7, 2.8, 0.25, CFrame.Angles(-0.36, 0, 0), tone(BASALT, 1.2))
 		end
-		block("AltarStep", v3(18, 1.6, 18), f * CFrame.new(0, 2.6, 0), tone(BASALT, 1.3), true)
-		block("AltarTop", v3(15, 0.8, 15), f * CFrame.new(0, 6.7, 0), tone(BASALT, 1.6))
+		block("AltarStep", v3(18, 1.6, 18), f * CFrame.new(0, 2.6, 0), rgb(150, 138, 132), true)
+		block("AltarTop", v3(15, 0.8, 15), f * CFrame.new(0, 6.7, 0), rgb(190, 176, 166))
+		-- the beacon burnt as an orange cube: it keeps its fire (Hearth) and light, in a bowl with two tongues of flame
+		for _, cube in pieces("^BeaconFlame$") do
+			alter(cube, { Transparency = 1 })
+			local fire = CFrame.new(cube.CFrame.Position)
+			block("BeaconBowl", v3(4.2, 1, 4.2), fire * CFrame.new(0, -1, 0), tone(BASALT, 0.8))
+			block(
+				"BeaconBowl",
+				v3(3.2, 1, 3.2),
+				fire * CFrame.new(0, -1.7, 0) * CFrame.Angles(0, 0.78, 0),
+				tone(BASALT, 1.1)
+			)
+			for k, size in { v3(1.2, 3, 1.5), v3(1, 2.1, 1.2) } do
+				local lick = fire * CFrame.Angles(0, k * 2.4, 0) * CFrame.new(0, size.Y / 2 - 0.6, 0.35)
+				local tongue =
+					slope("BeaconTongue", size, lick, if k == 1 then rgb(255, 150, 64) else rgb(255, 196, 104))
+				tongue.Material = Enum.Material.Neon -- a flame
+			end
+		end
 	end
 
 	-- Barrow Camp: a henge of leaning stones, two pairs still carrying their lintels; a grass barrow under one tall
@@ -1914,7 +1970,7 @@ return function(Kit: any, only: string?): string
 				local w, thick, h = 6 * roll(0.9, 1.15), 4 * roll(0.9, 1.2), if capped[i] then 25 else 17 + (i * 5) % 11
 				local lean = if capped[i] then 0 else roll(-0.13, 0.13)
 				local at = seat(out, 3) * CFrame.Angles(lean * 0.6, 0, lean)
-				local color = tone(MENHIR, roll(0.82, 1.06))
+				local color = tone(MENHIR, roll(0.82, 1.06) * (if capped[i] then 1.62 else 1)) -- the way in is lighter
 				block("Menhir", v3(thick, h * 0.62, w), at * CFrame.new(0, h * 0.31, 0), tone(color, 0.9), true)
 				block("Menhir", v3(thick * 0.88, h * 0.44, w * 0.86), at * CFrame.new(0.1, h * 0.78, 0.2), color, true)
 				if not capped[i] then
@@ -1937,8 +1993,8 @@ return function(Kit: any, only: string?): string
 		for _, i in { 7.5, 10.5 } do
 			local out = f * CFrame.Angles(0, -i / 12 * math.pi * 2, 0) * CFrame.new(42.5, 0, 0)
 			local at = seat(out, 12) * CFrame.new(0, 26.4, 0) * CFrame.Angles(0.02, 0, 0)
-			block("HengeLintel", v3(5.4, 3.6, 29), at, tone(MENHIR, 1.02), true)
-			block("HengeLintel", v3(5.8, 1, 27), at * CFrame.new(0, 2, 0), tone(MENHIR, 1.2))
+			block("HengeLintel", v3(5.4, 3.6, 29), at, tone(MENHIR, 1.62), true)
+			block("HengeLintel", v3(5.8, 1, 27), at * CFrame.new(0, 2, 0), tone(MENHIR, 1.8))
 			tornBanner(at * CFrame.new(-2.9, -0.6, roll(-3, 3)) * CFrame.Angles(0, math.pi / 2, 0), 3.4, 8, CLOTH)
 		end
 		-- the barrow: grass over it all, a kerb of stones, the passage walls running out from its door
@@ -2212,8 +2268,26 @@ return function(Kit: any, only: string?): string
 		replace("^Twig%d$")
 		repaint("^Nest$", rgb(92, 72, 56))
 		repaint("^Bone%d$", rgb(210, 200, 178))
-		-- foot x, z, width at the foot, height, rocks; the updraft at (-26, -10) keeps its air
-		for i, s in { { 0, 0, 44, 270, 7 }, { 27, 15, 32, 164, 5 }, { -23, 20, 26, 112, 4 }, { 10, -28, 24, 84, 3 } } do
+		-- the great spire: wide at the foot, stepping from side to side, leaning away from the updraft at (-26, -10)
+		local spire = seat(f, 24)
+		local rise = (f.Position.Y + 270 - spire.Position.Y) / 8
+		for k = 1, 8 do
+			local share = (k - 1) / 7
+			local w = 60 * (1 - 0.58 * share) * roll(0.95, 1.05)
+			local away, step = 15 * (1 - share), if k > 6 then 0 elseif k % 2 == 0 then 5 else -5
+			local at = spire
+				* CFrame.new(0.93 * away - 0.36 * step, rise * (k - 0.5), 0.36 * away + 0.93 * step)
+				* CFrame.Angles(roll(-0.05, 0.05), 1 + k * 1.9, roll(-0.05, 0.05))
+			local color = tone(CRAG, (0.74 + 0.36 * share) * (if k % 2 == 0 then 1.06 else 0.94))
+			rock(v3(w, rise * (if k == 8 then 1 else 1.9), w * 0.94), at, color, true) -- no peak through the nest
+		end
+		-- ribs up its lower half: x, z, height, width
+		for i, r in { { 37, -15, 118, 20 }, { 23, -27, 92, 18 }, { 46, 9, 104, 20 }, { 0, 34, 126, 20 } } do
+			local at = spire * CFrame.new(r[1], r[3] * 0.4, r[2]) * CFrame.Angles(0, i * 1.3, 0)
+			rock(v3(r[4], r[3], r[4] * 0.8), at, tone(CRAG, 0.78 + 0.1 * (i % 3)), true)
+		end
+		-- the lesser crags: foot x, z, width at the foot, height, rocks
+		for i, s in { { 27, 15, 32, 164, 5 }, { -23, 20, 26, 112, 4 }, { 10, -28, 24, 84, 3 } } do
 			local base = seat(f * CFrame.new(s[1], 0, s[2]), s[3] * 0.4)
 			local tall = f.Position.Y + s[4] - base.Position.Y
 			for k = 1, s[5] do
@@ -2224,7 +2298,7 @@ return function(Kit: any, only: string?): string
 					* CFrame.new(roll(-1.4, 1.4), long * (k - 0.5), roll(-1.4, 1.4))
 					* CFrame.Angles(roll(-0.05, 0.05), i + k * 1.9, 0)
 				rock(
-					v3(w, long * (if i == 1 and k == s[5] then 1 else 1.5), w * 0.94), -- no peak through the nest
+					v3(w, long * 1.5, w * 0.94),
 					at,
 					tone(CRAG, (0.74 + 0.36 * share) * (if k % 2 == 0 then 1.06 else 0.94)),
 					true
@@ -2391,28 +2465,44 @@ return function(Kit: any, only: string?): string
 	local FOAM, PALE, DEEP, CLIFF = rgb(222, 234, 238), rgb(150, 200, 226), rgb(98, 156, 194), rgb(112, 116, 128)
 	-- `lipAt` is the middle of the lip, -Z the way the water leaves; `height(x, s)` is the water's height `s` along it
 	local function streaks(lipAt: CFrame, wide: number, long: number, steps: number, height: (number, number) -> number)
-		local n = 8
-		for c = 1, n do
-			local x = ((c - 0.5) / n - 0.5) * wide
-			local color = if c == 1 or c == n or c == 5 then FOAM elseif c % 2 == 0 then PALE else DEEP
-			local proud = if color == FOAM then 0.7 elseif color == PALE then 0.3 else 0
-			local from = lipAt * v3(x * 0.86, height(x, 0) + proud, 0)
+		-- the body: five strands of unlike width; the outer two wander, so the fall has no ruled edge
+		for c, strand in { { -0.4, 0.24 }, { -0.21, 0.2 }, { 0.02, 0.32 }, { 0.24, 0.18 }, { 0.41, 0.22 } } do
+			local side = if c == 1 then -1 elseif c == 5 then 1 else 0
+			local proud = c % 2 * 0.5
+			local function at(share: number): Vector3
+				local x, s = strand[1] * wide + side * roll(-2.5, 2.5), long * share ^ 0.8
+				return lipAt * v3(x * (0.86 + 0.26 * share), height(x, s) + proud, -s - proud)
+			end
+			local from = at(0)
 			for k = 1, steps do
-				local s = long * (k / steps) ^ 0.8
-				local to = lipAt * v3(x * (0.86 + 0.26 * k / steps), height(x, s) + proud, -s - proud)
-				local run = CFrame.lookAt((from + to) / 2, to)
-				local w = wide / n * (if color == FOAM then 0.7 else 1.3)
+				local to = at(if k == steps then 1 else (k + roll(-0.3, 0.3)) / steps)
 				local fat = k % 2 * 0.3 -- unlike tones never lie in one plane
-				local size = v3(w + fat, 1.2 + fat, (to - from).Magnitude + 1)
-				block("Water", size, run, tone(color, 0.94 + 0.12 * k / steps))
+				local size = v3(strand[2] * wide + fat, 1.2 + fat, (to - from).Magnitude + 1.4)
+				local color = tone(if c % 2 == 0 then PALE else DEEP, 1.1 - 0.16 * k / steps)
+				block("Water", size, CFrame.lookAt((from + to) / 2, to), color)
+				from = to
+			end
+		end
+		-- the foam: short runs that begin and end where they like
+		for i = 0, 9 do
+			local x, share = ((i * 3 % 10) / 9 - 0.5) * wide * 0.96, 0.076 * i + roll(0, 0.05)
+			local from: Vector3? = nil
+			for k = 0, 2 do
+				local s = long * (share + k * 0.11) ^ 0.8
+				local to = lipAt * v3(x * (0.86 + 0.26 * share) + k * roll(-0.6, 0.6), height(x, s) + 1, -s - 1)
+				if from then
+					local w = wide * roll(0.05, 0.09) * (if k == 2 then 0.55 else 1)
+					local run = CFrame.lookAt((from + to) / 2, to)
+					block("Water", v3(w, 1, (to - from).Magnitude + 0.8), run, tone(FOAM, 1.02 - 0.07 * k))
+				end
 				from = to
 			end
 		end
 	end
 	local function foamAt(at: CFrame, wide: number)
-		for i = 1, 5 do
-			local spot = at * CFrame.new((i - 3) * wide / 4.4, 0, roll(-4, 3)) * CFrame.Angles(0, roll(0, 3), 0)
-			rock(v3(roll(8, 13), roll(2.6, 5), roll(7, 11)), spot, tone(FOAM, roll(0.9, 1))).Name = "Foam"
+		for i = 1, 7 do
+			local spot = at * CFrame.new((i - 4) * wide / 6, 0, roll(-3, 3)) * CFrame.Angles(0, roll(0, 3), 0)
+			rock(v3(roll(9, 13), roll(3, 6), roll(7, 11)), spot, tone(FOAM, roll(0.9, 1))).Name = "Foam"
 		end
 	end
 	local function waterfalls()
@@ -2437,6 +2527,8 @@ return function(Kit: any, only: string?): string
 				return math.max(bed, level)
 			end
 			local lip = under(0, from) + 1.2
+			local second = f.id ~= "MistfallCascade"
+			local STONE = if second then rgb(134, 128, 118) else CLIFF
 			streaks(flow * CFrame.new(0, 0, -from), f.width, long, 8, function(x, s)
 				return math.max(
 					under(x, s + from) + 1.4,
@@ -2452,18 +2544,28 @@ return function(Kit: any, only: string?): string
 			local brow = flow * CFrame.new(0, under(0, from - 7) + 1.4, 7 - from)
 			rock(v3(f.width * 1.1, 13, 15), brow, tone(CLIFF, 0.7), true)
 			rock(v3(f.width * 0.9, 4, 13), brow * CFrame.new(1, 5.4, 1), tone(MOSS, 1.05), true)
-			for _, side in { -1, 1 } do
-				for k = 0, 3 do
-					local s = from + long * (k + 0.2) / 4.4
-					local x = side * (f.width / 2 + 4 + k)
-					local size = v3(roll(13, 18), roll(17, 24), roll(14, 19))
-					local at = flow
-						* CFrame.new(x, under(x, s) - size.Y * 0.22, -s)
-						* CFrame.Angles(0.3, roll(0, 3), side * 0.2)
-					rock(size, at, tone(CLIFF, roll(0.72, 0.95)), true)
-					if k % 2 == 0 then
-						rock(size * v3(0.86, 0.3, 0.86), at * CFrame.new(0, size.Y * 0.42, 0), tone(MOSS, 1.05), true)
-					end
+			-- the shoulders: { how far down, how far out, how big }, no two alike
+			for i, k in
+				{
+					{ 0.02, 3, 1.5 },
+					{ 0.3, 9, 0.7 },
+					{ 0.42, 2, 1.1 },
+					{ 0.9, 6, 1.7 },
+					{ 0.12, 7, 0.8 },
+					{ 0.2, 1, 1.6 },
+					{ 0.66, 4, 0.6 },
+					{ 0.8, 10, 1.2 },
+				}
+			do
+				local side = if (i < 5) == second then 1 else -1
+				local s, x = from + long * k[1], side * (f.width / 2 + 4 + k[2])
+				local size = v3(roll(14, 17), roll(17, 22), roll(14, 17)) * k[3]
+				local at = flow
+					* CFrame.new(x, under(x, s) - size.Y * 0.22, -s)
+					* CFrame.Angles(0.3, roll(0, 3), side * 0.2)
+				rock(size, at, tone(STONE, roll(0.72, 1)), true)
+				if k[3] > 1 then
+					rock(size * v3(0.8, 0.3, 0.8), at * CFrame.new(0, size.Y * 0.38, 0), tone(MOSS, 1.05), true)
 				end
 			end
 		end
@@ -2487,8 +2589,8 @@ return function(Kit: any, only: string?): string
 		block("GateDark", v3(28, 14, 1), g * CFrame.new(0, sill + 30, -0.6), rgb(38, 40, 54))
 		for _, side in { -1, 1 } do
 			local base = foot((g * v3(side * 29, 0, -7)).X, (g * v3(side * 29, 0, -7)).Z, 9)
-			for k, step in { { 20, 18, 16, 0.7 }, { 15, 13, 62, 0.88 }, { 12, 10, spring - base + 8, 1 } } do
-				local at = g * CFrame.new(side * 29, base + step[3] / 2, -step[2] / 2)
+			for k, step in { { 20, 18, 16, 1.1 }, { 15, 13, 62, 1.25 }, { 12, 10, spring - base + 8, 1.35 } } do
+				local at = g * CFrame.new(side * 29, base + step[3] / 2, 0.2 * k - step[2] / 2)
 				block("GatePier", v3(step[1], step[3], step[2]), at, tone(WALL, step[4]), k < 3)
 				block(
 					"GateCourse",
@@ -2516,12 +2618,49 @@ return function(Kit: any, only: string?): string
 			end
 		end
 		peak("GateKey", g * CFrame.new(0, spring + 36, -7), 7, 20, tone(LIGHT, 0.96))
+		-- the wall beside the gate: buttresses to its top and blind windows between them, on a foot of dark rock
+		for _, x in { -188, -146, -104, -62, 62, 104 } do
+			local p = g * v3(x, 0, -7)
+			local base = foot(p.X, p.Z, 7)
+			block("Buttress", v3(14, 62, 12), g * CFrame.new(x, base + 31, -5.8), rgb(108, 109, 121), true)
+			block("ButtressCourse", v3(15.4, 1.8, 13), g * CFrame.new(x, base + 62, -6), tone(LIGHT, 0.86))
+			block("Buttress", v3(10, 40, 8), g * CFrame.new(x, base + 82, -3.8), rgb(129, 131, 144))
+			slope("ButtressCap", v3(10, 14, 8), g * CFrame.new(x, base + 109, -3.8), LIGHT)
+		end
+		for _, x in { -167, -125, -83, 83 } do
+			local p = g * v3(x, 0, -4)
+			local high = foot(p.X, p.Z, 9) + 44
+			for _, side in { -1, 1 } do
+				local at = g * CFrame.new(x + side * 6, high, -0.4)
+				block("BlindArch", v3(7, 34, 1), at, rgb(38, 40, 54))
+				for _, half in { -1, 1 } do
+					local head = at * CFrame.new(half * 1.75, 20.5, 0) * CFrame.Angles(0, half * -math.pi / 2, 0)
+					slope("BlindArch", v3(1, 7, 3.5), head, rgb(38, 40, 54))
+				end
+			end
+			block("BlindSill", v3(29, 2, 3), g * CFrame.new(x, high - 18, -1.4), tone(LIGHT, 0.9))
+		end
+		for i, r in
+			{
+				{ -206, 20 },
+				{ -178, 13 },
+				{ -133, 18 },
+				{ -115, 12 },
+				{ -76, 24 },
+				{ 76, 16 },
+				{ 92, 26 },
+				{ 116, 21 },
+			}
+		do
+			local p = g * v3(r[1], 0, -7 - i % 3 * 2)
+			boulder(p.X, p.Z, v3(r[2] * 1.25, r[2], r[2]), tone(rgb(62, 68, 81), roll(0.9, 1.2)), 0.1, true)
+		end
 		block("GateSill", v3(46, 5, 13), g * CFrame.new(0, sill - 2.6, -5.5), tone(WALL, 0.8))
 		block("GateSill", v3(48, 1.6, 14.4), g * CFrame.new(0, sill - 0.6, -6), tone(LIGHT, 0.95))
 		streaks(g * CFrame.new(0, 0, -6), 38, 27, 7, function(_, s)
 			return math.max(sill + 1.8 - s * s / 10.5, level - 0.4)
 		end)
-		foamAt(g * CFrame.new(0, level - 0.2, -34), 40)
+		foamAt(g * CFrame.new(0, level + 0.6, -35), 48)
 		for i, r in
 			{ { -30, -30, 13 }, { -24, -45, 8 }, { 34, -28, 14 }, { 27, -47, 7 }, { -44, -22, 10 }, { 47, -20, 11 } }
 		do
@@ -2543,21 +2682,16 @@ return function(Kit: any, only: string?): string
 		local spot = CFrame.lookAt(v3(beside.X, foot(beside.X, beside.Z, 9), beside.Z), v3(river.X, 0, river.Z))
 		spot = CFrame.new(spot.Position) * CFrame.Angles(0, select(2, spot:ToEulerAnglesYXZ()), 0)
 		for _, side in { -1, 1 } do
-			local post = spot * CFrame.new(side * 6.4, 0, 0) * CFrame.Angles(0, 0, side * 0.05)
-			block("SpotFoot", v3(4.6, 2.4, 4.6), post * CFrame.new(0, 1, 0), tone(OLD, 0.68), true)
-			block("SpotPost", v3(2.8, 15, 2.8), post * CFrame.new(0, 8, 0), tone(OLD, 0.92 + side * 0.06), true)
-			slope("SpotCap", v3(3.4, 2, 3.4), post * CFrame.new(0, 16.4, 0), tone(OLD, 1.12))
+			local post = spot * CFrame.new(side * 9, 0, 0) * CFrame.Angles(0, 0, side * 0.05)
+			block("SpotFoot", v3(6, 2.4, 6), post * CFrame.new(0, 1, 0), tone(OLD, 0.68), true)
+			block("SpotPost", v3(4, 24, 4), post * CFrame.new(0, 12, 0), tone(OLD, 0.92 + side * 0.06), true)
+			slope("SpotCap", v3(4.8, 2.6, 4.8), post * CFrame.new(0, 26.8, 0), tone(OLD, 1.12))
 		end
-		block(
-			"SpotLintel",
-			v3(19, 2.2, 3),
-			spot * CFrame.new(0.6, 15.4, 0) * CFrame.Angles(0, 0, -0.05),
-			tone(OLD, 1.02)
-		)
-		block("SpotLintel", v3(15, 1, 2), spot * CFrame.new(0, 12.6, 0), tone(OLD, 0.8))
-		tornBanner(spot * CFrame.new(3.2, 12, -1.2), 2.4, 4.4, rgb(84, 98, 134))
-		glow("SpotLamp", v3(1.1, 1.5, 1.1), spot * CFrame.new(-3.4, 10.6, 0), 24)
-		block("SpotChain", v3(0.25, 1.2, 0.25), spot * CFrame.new(-3.4, 11.9, 0), rgb(58, 54, 58))
+		block("SpotLintel", v3(28, 3, 4.6), spot * CFrame.new(0.6, 24, 0) * CFrame.Angles(0, 0, -0.05), tone(OLD, 1.02))
+		block("SpotLintel", v3(20, 1.4, 2.6), spot * CFrame.new(0, 19.6, 0), tone(OLD, 0.8))
+		tornBanner(spot * CFrame.new(4.4, 18.8, -1.6), 4, 8, rgb(84, 98, 134))
+		glow("SpotLamp", v3(1.6, 2.2, 1.6), spot * CFrame.new(-4.6, 15.4, 0), 24)
+		block("SpotChain", v3(0.3, 2.4, 0.3), spot * CFrame.new(-4.6, 17.6, 0), rgb(58, 54, 58))
 		block("SpotBench", v3(9, 1, 2.6), spot * CFrame.new(0, 2.2, 8), tone(OLD, 1.08), true)
 		for _, x in { -3.4, 3.4 } do
 			block("SpotBench", v3(1.6, 2.4, 2), spot * CFrame.new(x, 0.7, 8), tone(OLD, 0.74), true)
@@ -2659,13 +2793,21 @@ return function(Kit: any, only: string?): string
 				p * CFrame.new(0, h - 14, side * 9) * CFrame.Angles(side * -0.75, 0, 0),
 				tone(STONE, 0.84)
 			)
-			slope(
-				"PierCutwater",
-				v3(14, 30, 7),
-				p * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, 15, -11),
-				tone(STONE, 0.72),
-				true
-			)
+			-- the cutwater: a prow of two leaning faces that parts the river, wider at its foot
+			local prow = p * CFrame.Angles(0, side * math.pi / 2, 0)
+			for _, c in { { 60, 7, 0.86 }, { 26, 9, 0.72 } } do
+				for _, half in { -1, 1 } do
+					slope(
+						"PierCutwater",
+						v3(c[1], c[2], c[2]),
+						prow
+							* CFrame.new(half * c[2] / 2, c[1] / 2, -8 - c[2] / 2)
+							* CFrame.Angles(0, 0, half * -math.pi / 2),
+						tone(STONE, c[3] + half * 0.07),
+						true
+					)
+				end
+			end
 		end
 		slope("PillarBreak", v3(12, 6, 5), p * CFrame.new(0, h + 3, 3), tone(STONE, 1.05))
 		rock(v3(13, 5, 9), p * CFrame.new(-1, h + 0.6, -2), tone(MOSS, 1))
@@ -2680,7 +2822,7 @@ return function(Kit: any, only: string?): string
 
 	-- Hollowmere: the drowned chapel. Its bell tower leans out of the green water, the roof ridge breaks it beside it.
 	local function hollowmere()
-		local STONE, ROOF, LEVEL = rgb(140, 142, 134), rgb(82, 92, 100), -28
+		local STONE, ROOF, LEVEL = rgb(200, 188, 160), rgb(58, 92, 98), -28
 		local t = CFrame.new(-1703, -34, 312) * CFrame.Angles(0, 0.3, 0) * CFrame.Angles(-0.13, 0, 0.12)
 		block("TowerShaft", v3(17, 42, 17), t * CFrame.new(0, 21, 0), tone(STONE, 0.74), true)
 		block("TowerShaft", v3(14.6, 26, 14.6), t * CFrame.new(0, 54, 0), tone(STONE, 0.88), true)
@@ -2767,7 +2909,25 @@ return function(Kit: any, only: string?): string
 		repaint("^Ledge$", tone(STONE, 0.9))
 		repaint("^Overhang$", tone(STONE, 0.78))
 		repaint("^Strut$", rgb(92, 72, 56))
-		repaint("^Bedroll$", CLOTH)
+		local bed = (pieces("^Bedroll$")[1] or ServerStorage[REPLACED][site.Name].Bedroll).CFrame
+		replace("^Bedroll$")
+		block("BedMat", v3(3.6, 0.3, 7), bed * CFrame.new(0, -0.15, 0), rgb(168, 142, 104))
+		block(
+			"BedCloth",
+			v3(3.8, 0.5, 3.4),
+			bed * CFrame.new(0.1, 0, 1.4) * CFrame.Angles(0, 0.06, 0),
+			tone(CLOTH, 0.9)
+		)
+		drum("BedRoll", 3.4, 1.5, bed * CFrame.new(0, 0.6, -2.7) * CFrame.Angles(0, 0, math.pi / 2), tone(CLOTH, 1.2))
+		for _, x in { -1, 1 } do
+			drum(
+				"BedStrap",
+				0.3,
+				1.7,
+				bed * CFrame.new(x, 0.6, -2.7) * CFrame.Angles(0, 0, math.pi / 2),
+				rgb(74, 58, 48)
+			)
+		end
 		for _, r in
 			{
 				{ -9, -2, -4, 6, 5, 8 },
@@ -2783,6 +2943,19 @@ return function(Kit: any, only: string?): string
 			local at = ledge * CFrame.new(r[1], r[2], r[3]) * CFrame.Angles(0, roll(-0.4, 0.4), 0)
 			rock(v3(r[4], r[5], r[6]), at, tone(STONE, roll(0.72, 1)))
 		end
+		-- over the ledge's own edges, so it no longer reads as a box; the climb vine's end (x -3..3) stays free
+		for i, r in
+			{
+				{ -7.4, -0.8, -5.8, 6, 4.6, 5 },
+				{ 6.8, -1, -6.2, 6.6, 4.4, 4.6 },
+				{ 8.4, -0.6, 0.4, 3.6, 4, 6.4 },
+				{ -5.4, -3, -7, 5, 4.4, 3 },
+				{ 4.8, -3.4, -7, 3.6, 4.6, 3 },
+			}
+		do
+			local at = ledge * CFrame.new(r[1], r[2], r[3]) * CFrame.Angles(0, i * 0.7, 0.1)
+			rock(v3(r[4], r[5], r[6]), at, tone(STONE, 1.1 + 0.08 * (i % 3)), i <= 3)
+		end
 		rock(v3(20, 2.4, 13), ledge * CFrame.new(1, 23, -3), tone(MOSS, 0.95))
 		rock(v3(7, 1.6, 6), ledge * CFrame.new(-6, 21.4, -8), IVY)
 		for _, r in { { -9.6, -9.4, 8 }, { -7.4, -10.4, 5 }, { 6.8, -10, 6 }, { 9.4, -9.6, 9.6 }, { 11, -7, 6 } } do
@@ -2790,19 +2963,23 @@ return function(Kit: any, only: string?): string
 				v3(r[1], 17, r[2]),
 				v3(r[1] + 0.6, 17 - r[3] * 0.5, r[2] - 0.5),
 				v3(r[1] - 0.2, 17 - r[3], r[2] - 0.2),
-			}, 0.7, 0.35, rgb(98, 80, 62))
+				v3(r[1] + 0.3, 17 - r[3] * 1.4, r[2] + 0.1),
+			}, 0.7, 0.16, rgb(98, 80, 62))
 		end
 		-- the idol, back left: a squat figure with a moss hood and an offering bowl
-		local idol = ledge * CFrame.new(-6.6, 0, -1.4) * CFrame.Angles(0, -0.7, 0)
-		block("IdolSeat", v3(3.6, 1, 3.2), idol * CFrame.new(0, 0.4, 0), tone(STONE, 0.72))
-		block("IdolBody", v3(2.8, 2.4, 2.4), idol * CFrame.new(0, 2, 0), tone(STONE, 1.04))
-		block("IdolHead", v3(2.2, 1.9, 2), idol * CFrame.new(0, 4.1, -0.1), tone(STONE, 1.2))
-		rock(v3(3, 1.4, 2.8), idol * CFrame.new(0, 5.2, 0.1), IVY)
-		for _, x in { -0.5, 0.5 } do
-			block("IdolEye", v3(0.5, 0.16, 0.1), idol * CFrame.new(x, 4.1, -1.12), rgb(48, 50, 52))
-			block("IdolArm", v3(0.8, 1.6, 1.6), idol * CFrame.new(x * 2.9, 1.8, -0.8), tone(STONE, 0.92))
+		local idol, k = ledge * CFrame.new(-5.4, 0, -1.8) * CFrame.Angles(0, -0.7, 0), 1.9
+		local function part(name: string, size: Vector3, x: number, y: number, z: number, color: Color3, hit: boolean?)
+			block(name, size * k, idol * CFrame.new(x * k, y * k, z * k), color, hit)
 		end
-		block("IdolBowl", v3(1.5, 0.5, 1.5), idol * CFrame.new(0, 1.3, -1.7), rgb(150, 122, 84))
+		part("IdolSeat", v3(3.6, 1, 3.2), 0, 0.4, 0, tone(STONE, 0.9), true)
+		part("IdolBody", v3(2.8, 2.4, 2.4), 0, 2, 0, tone(STONE, 1.3), true)
+		part("IdolHead", v3(2.2, 1.9, 2), 0, 4.1, -0.1, tone(STONE, 1.5))
+		rock(v3(3, 1.4, 2.8) * k, idol * CFrame.new(0, 5.2 * k, 0.1), tone(IVY, 1.1))
+		for _, x in { -0.5, 0.5 } do
+			part("IdolEye", v3(0.5, 0.16, 0.1), x, 4.1, -1.12, rgb(48, 50, 52))
+			part("IdolArm", v3(0.8, 1.6, 1.6), x * 2.9, 1.8, -0.8, tone(STONE, 1.15))
+		end
+		part("IdolBowl", v3(1.5, 0.5, 1.5), 0, 1.3, -1.7, rgb(176, 142, 96))
 	end
 
 	-- a squared timber or stone from `a` to `b` of the frame `at`
@@ -2811,9 +2988,10 @@ return function(Kit: any, only: string?): string
 		block(name, v3(w, w, (to - from).Magnitude + w * 0.5), CFrame.lookAt((from + to) / 2, to), color, hit)
 	end
 	-- a stranded ship on the frame of its keel, bow toward -Z: ribs that stand free where the planks are gone, a mast
-	-- that leans on what holds it, a torn sail. `hull` is the share of the length that still has its planks.
-	local function hulk(at: CFrame, long: number, hull: number, seaward: number)
-		local WOOD = rgb(112, 92, 74)
+	-- that leans on what holds it, a torn sail. `hull` is the share of the length that still has its planks;
+	-- a `bare` one, bleached to that colour, has lost its mast.
+	local function hulk(at: CFrame, long: number, hull: number, seaward: number, bare: Color3?)
+		local WOOD = bare or rgb(112, 92, 74)
 		beam("ShipKeel", at, v3(0, 0, long * 0.48), v3(0, 0, -long * 0.42), 2.6, tone(WOOD, 0.66), true)
 		local n = 9
 		local function girth(share: number): number -- half the beam at `share` of the length from the stern
@@ -2880,6 +3058,9 @@ return function(Kit: any, only: string?): string
 				tone(WOOD, 0.78 + 0.12 * row),
 				true
 			)
+		end
+		if bare then
+			return
 		end
 		-- the mast and what is left of its sail
 		local mast = at * CFrame.new(0, 0, -long * 0.02) * CFrame.Angles(0.16, 0, -seaward * 0.2)
@@ -2967,6 +3148,24 @@ return function(Kit: any, only: string?): string
 		)
 		glow("ShipLamp", v3(1.3, 1.8, 1.3), keel * CFrame.new(0, 20.6, 33.4), 26)
 		beam("ShipLampPost", keel, v3(0, 12, 31.6), v3(0, 22, 33), 0.7, tone(GREY, 0.7))
+		-- what grew where she lies now stands beside her instead; "undo" moves it back (last here: nothing can fail after it)
+		for _, cluster in (workspace :: any).Map.OpenWorld.FoliageClusters:GetChildren() do
+			for _, plant in cluster:GetChildren() do
+				local first = plant:FindFirstChildWhichIsA("BasePart", true)
+				if not first or first:GetAttribute(KEPT .. "CFrame") ~= nil then
+					continue -- moved by an earlier draw
+				end
+				local p = first.CFrame.Position
+				if p.X > -2925 and p.X < -2860 and p.Z > 2885 and p.Z < 2965 then
+					local move = v3(-45, ground(p.X - 45, p.Z) - ground(p.X, p.Z), 0)
+					for _, d in plant:GetDescendants() do
+						if d:IsA("BasePart") then
+							alter(d, { CFrame = d.CFrame + move })
+						end
+					end
+				end
+			end
+		end
 	end
 
 	-- Driftwood Key: the greybox keel, two boards and mast become a wreck the same hand drew
@@ -2975,7 +3174,22 @@ return function(Kit: any, only: string?): string
 		replace("^Keel$")
 		replace("^Side$")
 		replace("^Mast$")
-		hulk(keel * CFrame.new(0, -1.4, 0), 50, 0.95, 1)
+		local WOOD = rgb(150, 132, 108)
+		hulk(keel * CFrame.new(0, -1.4, 0), 50, 0.35, 1, WOOD)
+		for i, m in -- the mast came down on the seaward side and broke; its yard lies across it
+			{
+				{ v3(13, 0.7, 9), v3(19, 0.7, -6), 2 },
+				{ v3(19.4, 0.6, -7), v3(23, 0.6, -22), 1.5 },
+				{ v3(14, 1.6, -9), v3(27, 1, -1), 1 },
+			}
+		do
+			local ends = {}
+			for k = 1, 2 do
+				local p = keel * (m[k] :: any * v3(1, 0, 1))
+				ends[k] = v3(p.X, ground(p.X, p.Z) + (m[k] :: any).Y, p.Z)
+			end
+			beam("ShipMast", CFrame.identity, ends[1], ends[2], m[3] :: any, tone(WOOD, 0.78 + 0.12 * i), i < 3)
+		end
 		local GREY = rgb(124, 110, 96)
 		for i, r in { { -14, 12, 0.4 }, { -17, 2, 1.2 }, { -12, -20, 2.2 } } do -- crates and a barrel washed up beside it
 			local p = keel * v3(r[1], 0, r[2])
@@ -3073,9 +3287,9 @@ return function(Kit: any, only: string?): string
 		local STONE, DARK = rgb(146, 146, 134), rgb(40, 42, 44)
 		local hx, hz = -3606, 1092
 		local h = CFrame.new(hx, ground(hx, hz) - 3.4, hz) * CFrame.Angles(0, 0.3, 0) * CFrame.Angles(-0.1, 0, 0.09)
-		block("Head", v3(28, 24, 23), h * CFrame.new(0, 11, 1), tone(STONE, 0.8), true)
-		rock(v3(35, 20, 31), h * CFrame.new(0, 24, 3), tone(STONE, 0.94), true)
-		rock(v3(34, 20, 26), h * CFrame.new(0, 7, 5), tone(STONE, 0.72), true)
+		block("Head", v3(28, 24, 23), h * CFrame.new(0, 11, 2.6), tone(STONE, 0.8), true)
+		rock(v3(35, 20, 31), h * CFrame.new(0, 26, 6), tone(STONE, 0.94), true)
+		rock(v3(34, 20, 26), h * CFrame.new(0, 7, 7.6), tone(STONE, 0.72), true)
 		block("Brow", v3(12.6, 3.6, 5), h * CFrame.new(-6.6, 21.6, -11.8) * CFrame.Angles(0, 0, 0.1), tone(STONE, 1.08))
 		block("Brow", v3(12.6, 3.6, 5), h * CFrame.new(6.6, 21.6, -11.8) * CFrame.Angles(0, 0, -0.1), tone(STONE, 1.08))
 		slope("Nose", v3(6, 13, 7), h * CFrame.new(0, 16, -13.4), tone(STONE, 1))
@@ -3088,8 +3302,8 @@ return function(Kit: any, only: string?): string
 				h * CFrame.new(x * 7.6, 18.4, -11) * CFrame.Angles(0.2, 0, 0),
 				tone(STONE, 0.92)
 			)
-			block("EyeLid", v3(7.4, 1, 2), h * CFrame.new(x * 7.6, 15.2, -10.9), tone(STONE, 1.12))
-			rock(v3(9, 9, 6), h * CFrame.new(x * 10.6, 10.6, -9), tone(STONE, 0.98))
+			block("EyeLid", v3(7.4, 1, 2), h * CFrame.new(x * 7.6, 15.2, -11), tone(STONE, 1.12))
+			rock(v3(9, 9, 6), h * CFrame.new(x * 10.6, 10.8, -10), tone(STONE, 0.98), true)
 			block(
 				"Ear",
 				v3(3.4, 12, 6),
@@ -3099,8 +3313,9 @@ return function(Kit: any, only: string?): string
 			block(
 				"MouthSide",
 				v3(4, 8.6, 5),
-				h * CFrame.new(x * 9.4, 4.6, -11.6) * CFrame.Angles(0, 0, x * 0.1),
-				tone(STONE, 0.86)
+				h * CFrame.new(x * 9.4, 4.6, -12.2) * CFrame.Angles(0, 0, x * 0.1),
+				tone(STONE, 0.86),
+				true
 			)
 		end
 		block("MouthDark", v3(16, 8.6, 1), h * CFrame.new(0, 4.4, -11), DARK)
@@ -3110,18 +3325,16 @@ return function(Kit: any, only: string?): string
 			local tall = 1.6 + (i * 7 % 3) * 0.4
 			block("Tooth", v3(2.6, tall, 1.6), h * CFrame.new(-4.6 + i * 3.1, 7.4 - tall / 2, -13.2), tone(STONE, 1.2))
 		end
-		for _, m in
-			{ { 0, 33, 4, 31, 6, 25 }, { -9, 30.6, -6, 14, 5, 9 }, { 12, 29, -4, 10, 4, 12 }, { -15, 21, 4, 5, 9, 12 } }
-		do
+		for _, m in { { 0, 35, 7, 31, 6, 25 }, { -9, 31.6, -5, 14, 5, 9 }, { -15, 22, 7, 5, 9, 12 } } do
 			rock(v3(m[4], m[5], m[6]), h * CFrame.new(m[1], m[2], m[3]), tone(IVY, roll(0.78, 1)))
 		end
-		for _, x in { -11.6, -8.4, 9.6, 12.6 } do -- moss that hangs over the brow
+		for _, x in { -10.4, -7.6, 10 } do -- moss that hangs over the brow
 			local long = roll(4, 9)
-			block("Moss", v3(1.8, long, 0.6), h * CFrame.new(x, 25.6 - long / 2, -14.5), tone(IVY, roll(0.8, 1.05)))
+			block("Moss", v3(1.8, long, 0.6), h * CFrame.new(x, 24 - long / 2, -14.6), tone(IVY, roll(0.8, 1.05)))
 		end
 		piece(
 			"WindsweptPine",
-			h * CFrame.new(5, 33, 5) * CFrame.Angles(0.1, 2.2, -0.09),
+			h * CFrame.new(5, 35, 8) * CFrame.Angles(0.1, 2.2, -0.09),
 			0.46,
 			{ Bark = rgb(88, 70, 58), Leaf = rgb(92, 122, 72) }
 		)
@@ -3283,7 +3496,7 @@ return function(Kit: any, only: string?): string
 
 	-- Quill Stacks: a stone quill stands in the highest stack as if someone had stopped writing there
 	local function quills()
-		local IVORY, VANE = rgb(206, 196, 176), rgb(104, 118, 148)
+		local IVORY, VANE = rgb(206, 196, 176), rgb(74, 80, 112)
 		local function quill(x: number, z: number, long: number, yaw: number, lean: number, torn: boolean)
 			local at = CFrame.new(x, foot(x, z, 3) - 2, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, lean)
 			local k = long / 70
@@ -3305,7 +3518,7 @@ return function(Kit: any, only: string?): string
 								* CFrame.Angles(0, 0, side * 0.62)
 							local color = if i == 7
 								then rgb(204, 208, 216)
-								else tone(VANE, 0.74 + 0.08 * i + (if s == 1 then 0.12 else 0))
+								else tone(VANE, 0.5 + 0.06 * i + (if s == 1 then 0.1 else 0))
 							block("QuillVane", v3(reach * 1.18, seg * 0.56, 1.5 * k + 0.3 * s), barb, color)
 						end
 					end
@@ -3315,8 +3528,40 @@ return function(Kit: any, only: string?): string
 			peak("QuillTip", at * CFrame.new(0, -1, 0), 4 * k, 9 * k, rgb(204, 208, 216))
 		end
 		far("QuillSkyline", function()
-			quill(450, 4800, 128, 0.5, 0.26, true)
-			quill(700, 4980, 84, -0.4, -0.3, false)
+			quill(450, 4800, 210, 1.4, 0.38, true)
+			quill(700, 4980, 140, -0.4, -0.3, false)
+			-- the stacks they stand on: ledges at three heights, and the ink that ran down from the great quill
+			local LEDGE, INK = rgb(150, 132, 104), rgb(30, 28, 46)
+			local function side(x: number, z: number, a: number, y: number): CFrame -- on the stack's wall, -Z outward
+				local r = 48
+				while r > 4 and ground(x + math.cos(a) * r, z + math.sin(a) * r) < y do
+					r -= 1
+				end
+				return CFrame.new(x + math.cos(a) * r, y, z + math.sin(a) * r) * CFrame.Angles(0, -a - math.pi / 2, 0)
+			end
+			for i, l in
+				{
+					{ 450, 4800, 1.3, 36 },
+					{ 450, 4800, 0.25, 62 },
+					{ 450, 4800, 1.05, 100 },
+					{ 450, 4800, -2.1, 44 },
+					{ 450, 4800, -1.2, 84 },
+					{ 600, 4880, 1.95, 38 },
+					{ 600, 4880, 1, 74 },
+					{ 700, 4980, -2, 78 },
+				}
+			do
+				local at = side(l[1], l[2], l[3], l[4]) * CFrame.Angles(0, roll(-0.2, 0.2), roll(-0.08, 0.08))
+				block("StackLedge", v3(14, 5, 9), at, tone(LEDGE, 0.9 + 0.1 * (i % 3)), true)
+			end
+			for _, a in { 0.65, -1.7 } do
+				local top = side(450, 4800, a, 128).Position
+				for i, y in { 112, 92, 66 } do
+					local low = side(450, 4800, a + 0.04 * i, y).Position
+					beam("StackInk", CFrame.new(), top, low, 7.6 - 1.6 * i, INK, true)
+					top = low
+				end
+			end
 		end)
 		for i, r in { { 440, 4790, 9 }, { 462, 4794, 7 }, { 452, 4812, 8 }, { 694, 4974, 6 }, { 707, 4983, 5 } } do
 			boulder(r[1], r[2], v3(r[3] * 1.2, r[3] * 0.8, r[3]), tone(rgb(132, 134, 144), 0.76 + 0.06 * i), 0.1, true)
@@ -3330,9 +3575,9 @@ return function(Kit: any, only: string?): string
 		local at = CFrame.new(1900, SEA, 5150) * CFrame.Angles(0, math.atan2(1130, 2200), 0) -- -Z toward the atoll's gap
 		far("InkwellSkyline", function()
 			local n, R = 16, 27
-			for i = 1, n - 2 do -- two stones are gone: the way in for a boat, 17.9 wide (14.6 above 10 studs)
+			for i = 1, n - 2 do -- two stones are gone: the way in for a boat, 17.9 wide
 				local turn = at * CFrame.Angles(0, (i + 0.5) / n * 2 * math.pi, 0)
-				local high = 15 + (if i % 5 == 0 then -4 else 0) + (if i < 5 then 5 - i else 0) * 1.4
+				local high = 28 + (if i % 5 == 0 then -4 else 0) + (if i < 5 then 5 - i else 0) * 1.4
 				local side = turn * CFrame.new(0, 0, -R)
 				block("PotFoot", v3(13, 8, 6), side * CFrame.new(0, -3.6, -1.6), tone(STONE, 0.66), true)
 				block(
@@ -3388,11 +3633,11 @@ return function(Kit: any, only: string?): string
 	-- lit at the top crown, in shade at the lowest.
 	local function worldTree()
 		local tones = {
-			F = rgb(240, 184, 72),
-			B = rgb(230, 168, 58),
-			E = rgb(218, 152, 48),
-			C = rgb(208, 140, 44),
-			A = rgb(194, 126, 42),
+			F = rgb(255, 176, 84),
+			B = rgb(248, 150, 60),
+			E = rgb(238, 134, 50),
+			C = rgb(226, 118, 44),
+			A = rgb(208, 100, 40),
 		}
 		for letter, color in tones do
 			remark(site.Kit[`LmTreeCrown{letter}`].LeafGold, "GlowColor", color)
@@ -3404,7 +3649,11 @@ return function(Kit: any, only: string?): string
 			path = { "OpenWorld", "Landmarks", "Noctis" },
 			seed = 1,
 			draw = noctis,
-			ways = { { from = v3(-2620, 0, 424), to = v3(-2400, 0, 424), least = 24 } },
+			-- two stretches: the ramp's rocks, then the road beside the old broken wall
+			ways = {
+				{ from = v3(-2620, 0, 424), to = v3(-2540, 0, 424), least = 24 },
+				{ from = v3(-2540, 0, 424), to = v3(-2400, 0, 424), least = 24 },
+			},
 			art = { "OpenWorld", "POIs", "Noctis" }, -- streams with the street; only NoctisNeedles is always loaded
 		},
 		Plateau = {
@@ -3537,6 +3786,10 @@ return function(Kit: any, only: string?): string
 				local b, d = giveBack(at)
 				back, dropped = back + b, dropped + d
 			end
+		end
+		local plants = find({ "OpenWorld", "FoliageClusters" }) -- the Harbour's
+		if plants then
+			restore(plants)
 		end
 		return `SurfaceArt: the snowfield's ground {patch}, {back} greybox pieces are back, {dropped} older than the ones `
 			.. "their builder has made since are gone; repainted pieces have their old look"

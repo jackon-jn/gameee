@@ -4,7 +4,6 @@
 -- the built terrain, so run it after WorldSea "rows". Anchored, safe to rerun, same result each time (seeded).
 -- Every underwater piece carries a few warm lights: below y -100 nothing else shows it.
 local WARM = Color3.fromRGB(255, 200, 120)
-local INK = Color3.fromRGB(150, 175, 255)
 local PROBE = Vector3.new(0, -900, 0) -- from y 400 past the Inkdeep's floor
 
 return function(Kit: any): string
@@ -48,6 +47,17 @@ return function(Kit: any): string
 		return ball
 	end
 
+	-- the lamps of the two drowned halls: a small warm flame between two iron bars, under a cap
+	local function cagedLamp(model: Model, at: Vector3, range: number): BasePart
+		local cf = CFrame.new(at)
+		for _, x in { -1, 1 } do
+			Kit.part(model, "LampBar", Vector3.new(0.35, 2.8, 0.5), cf * CFrame.new(x, 0.1, 0), "HIron", false)
+		end
+		Kit.part(model, "LampFoot", Vector3.new(2.8, 0.5, 1.8), cf * CFrame.new(0, -1.3, 0), "HIron", false)
+		Kit.part(model, "LampCap", Vector3.new(3.2, 0.6, 2.2), cf * CFrame.new(0, 1.7, 0), "HIron", false)
+		return lamp(model, at, 1.3, WARM, range)
+	end
+
 	local lighthouse = (require :: any)(script.Parent.Lighthouse)
 	local build: { [string]: (Model, Vector2, Random) -> () } = {}
 
@@ -76,7 +86,7 @@ return function(Kit: any): string
 	-- The Inkdeep Light: a lighthouse on the corner stack, and a sea wind up its south face (as WorldCoast's).
 	function build.Beacon(model, c)
 		local y = lowest(c.X, c.Y, 12)
-		lighthouse(Kit, model, CFrame.new(c.X, y, c.Y), 62, Kit.model(root, "InkdeepLightNear"))
+		lighthouse(Kit, model, CFrame.new(c.X, y, c.Y), 62, 7, Kit.model(root, "InkdeepLightNear"))
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- the mark for the whole eastern sea
 
 		local near, far, low, high = c.Y + 28, c.Y + 72, S.SEA_Y - 10, y + 24
@@ -159,14 +169,14 @@ return function(Kit: any): string
 		lamp(model, (base * CFrame.new(0, 6, -26)).Position, 2.2, WARM, 45)
 	end
 
-	-- A ring of columns, `broken` picking the snapped ones; whole neighbours carry a lintel.
+	-- A ring of columns, every third one snapped, and the two in front of the way in; whole neighbours carry a lintel.
 	local function ring(model: Model, c: Vector2, r: number, n: number, h: number, width: number, rng: Random)
 		local tops: { [number]: Vector3 } = {}
 		for i = 0, n - 1 do
 			local a = i / n * 2 * math.pi
 			local x, z = c.X + r * math.cos(a), c.Y + r * math.sin(a)
 			local y = lowest(x, z, width / 2) - 1
-			local whole = i % 3 ~= 0
+			local whole = i % 3 ~= 0 and i < 10
 			local tall = if whole then h else h * rng:NextNumber(0.3, 0.6)
 			worn(Kit.column(model, "Base", Vector3.new(x, y, z), 3, width * 1.5, "DarkAshlar", true), 0.72)
 			worn(
@@ -179,7 +189,7 @@ return function(Kit: any): string
 					Kit.column(
 						model,
 						"Collar",
-						Vector3.new(x, y + 1.6 + tall, z),
+						Vector3.new(x, y + 1.7 + tall, z),
 						1.4,
 						width * 1.26,
 						"DarkAshlar",
@@ -210,17 +220,53 @@ return function(Kit: any): string
 		end
 	end
 
+	-- The Sunken Cloister: square piers, dark and worn, whose whole neighbours carry a pointed gable.
 	function build.Columns(model, c, rng)
-		ring(model, c, 34, 8, 26, 5, rng)
+		local tops: { [number]: Vector3 } = {}
+		local function stone(name: string, size: Vector3, cf: CFrame, k: number, solid: boolean)
+			worn(Kit.part(model, name, size, cf, "DarkAshlar", solid), k)
+		end
+		for i = 0, 7 do
+			local a = i / 8 * 2 * math.pi
+			local x, z = c.X + 34 * math.cos(a), c.Y + 34 * math.sin(a)
+			local y = lowest(x, z, 2.5) - 1
+			local whole = i ~= 0 and i ~= 5
+			local tall = if whole then 26 else 26 * rng:NextNumber(0.35, 0.6)
+			local at = CFrame.new(x, y, z) * CFrame.Angles(0, -a, 0)
+			stone("PierFoot", Vector3.new(7.6, 4, 7.6), at * CFrame.new(0, 1.4, 0), 0.52, true)
+			stone("Pier", Vector3.new(5, tall, 5), at * CFrame.new(0, 3 + tall / 2, 0), 0.7, true)
+			if whole then
+				stone("PierHead", Vector3.new(6.6, 2, 6.6), at * CFrame.new(0, 2.2 + tall, 0), 1.08, false)
+				tops[i] = Vector3.new(x, y + 3.2 + tall, z)
+			else
+				for side = 0, 1 do
+					local cut = at * CFrame.new(0, 3 + tall + 1.6 - side * 0.6, 0) * CFrame.Angles(0, side * 2.4, 0)
+					local splinter = Vector3.new(3.4, 3.4 - side * 1.2, 4)
+					worn(Kit.wedge(model, "Break", splinter, cut * CFrame.new(0, 0, 0.4), "DarkAshlar"), 0.86)
+				end
+			end
+		end
+		for i, top in tops do
+			local nextTop = tops[(i + 1) % 8]
+			if nextTop then
+				local middle, half = (top + nextTop) / 2, (nextTop - top).Magnitude / 2
+				for k, foot in { top, nextTop } do -- each half climbs from its pier to the point in the middle
+					local cf = CFrame.lookAt(middle, Vector3.new(foot.X, middle.Y, foot.Z))
+						* CFrame.new(0, 5, -half / 2 - 0.9)
+					worn(
+						Kit.wedge(model, "Gable", Vector3.new(4.4, 10, half + 1.8), cf, "DarkAshlar", true),
+						0.78 + k * 0.12
+					)
+				end
+			end
+		end
 		local y = ground(c.X + 8, c.Y - 6)
-		local drum = CFrame.new(c.X + 8, y + 2, c.Y - 6) * CFrame.Angles(0, 0.7, 0)
-		local fallen =
-			worn(Kit.part(model, "FallenColumn", Vector3.new(18, 5, 5), drum, "DarkAshlar", true), 0.9) :: Part
-		fallen.Shape = Enum.PartType.Cylinder
+		local fallen = CFrame.new(c.X + 8, y + 2, c.Y - 6) * CFrame.Angles(0.2, 0.7, 0)
+		stone("FallenColumn", Vector3.new(18, 5, 5), fallen, 0.8, true)
 		for _, dx in { -14, 14 } do
 			local at = Vector3.new(c.X + dx, ground(c.X + dx, c.Y + 8), c.Y + 8)
 			Kit.column(model, "LampPost", at - Vector3.new(0, 1, 0), 7, 1, "HIron", false).CastShadow = false
-			lamp(model, at + Vector3.new(0, 7, 0), 2.2, WARM, 55)
+			cagedLamp(model, at + Vector3.new(0, 7.5, 0), 55)
 		end
 	end
 
@@ -246,7 +292,7 @@ return function(Kit: any): string
 			local x, z = c.X + 43 * math.cos(a), c.Y + 43 * math.sin(a) -- 60 studs from lamp to lamp
 			local foot = Vector3.new(x, ground(x, z) - 1, z)
 			Kit.column(model, "LampPost", foot, 11, 1.4, "HIron", false).CastShadow = false
-			local glow = lamp(model, foot + Vector3.new(0, 12, 0), 3.4, if i % 2 == 0 then WARM else INK, 60)
+			local glow = cagedLamp(model, foot + Vector3.new(0, 12.5, 0), 60)
 			Kit.tag(glow, "Pulse", { PulseLow = 0, PulseHigh = 0.35, PulsePeriod = 5 })
 		end
 	end

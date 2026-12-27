@@ -77,15 +77,17 @@ return function(Kit: any): string
 	-- the meshes used below, checked before anything is cleared, moved or painted
 	local kit =
 		assert(game:GetService("ServerStorage"):FindFirstChild("GameeeKit"), "Plateau: no ServerStorage.GameeeKit")
-	for _, name in { "GrassTuft_B", "Boulder_B", "DeadTree_A" } do
-		assert(kit:FindFirstChild(name), `Plateau: no kit model {name}`)
-	end
+	assert(kit:FindFirstChild("DeadTree_A"), "Plateau: no kit model DeadTree_A")
 	local rockModel = assert(kit:FindFirstChild("Boulder_C"), "Plateau: no kit model Boulder_C")
 	local boulder = assert(rockModel:FindFirstChildWhichIsA("MeshPart", true), "Plateau: Boulder_C has no mesh")
 	-- the small stone at a signpost's foot: 80 triangles where the boulder has 200
 	local pebble = kit.WarningPost_A:FindFirstChild("Rock", true)
-	local fern = game:GetService("ServerStorage").FoliageKit.FernBush:FindFirstChild("Fern", true)
-	assert(pebble and fern, "Plateau: no WarningPost_A rock or FernBush leaves in the kits")
+	local plants = game:GetService("ServerStorage").FoliageKit
+	local fern = plants.FernBush:FindFirstChild("Fern", true)
+	assert(
+		pebble and fern and plants:FindFirstChild("GoldenTallGrass"),
+		"Plateau: no WarningPost_A rock, FernBush or GoldenTallGrass in the kits"
+	)
 	area:ClearAllChildren()
 
 	local params = RaycastParams.new()
@@ -319,11 +321,13 @@ return function(Kit: any): string
 	local FLOOR_SLOT, CLIFF_SLOT = 23, 24
 	terrain:SetMaterialSlot(FLOOR_SLOT, Enum.Material.Sand, "", Color3.fromRGB(216, 182, 112))
 	terrain:SetMaterialSlot(CLIFF_SLOT, Enum.Material.Sandstone, "", Color3.fromRGB(180, 132, 78))
-	-- the oasis: a green bank round the pool and a pale bed under its shallow edge
-	-- 23, 24, 26, 27 are the plateau's; 25 is the arrival hill's (VisualDirection.ARRIVAL_GRASS_SLOT).
+	-- the oasis: a green bank round the pool, dry grass where it ends, and a pale bed under its shallow edge
+	-- 23, 24, 26, 27, 28 are the plateau's; 25 is the arrival hill's (VisualDirection.ARRIVAL_GRASS_SLOT).
 	local BANK_SLOT: number, SHALLOW_SLOT = Kit.shared("VisualDirection").BANK_GRASS_SLOT, 26
 	terrain:SetMaterialSlot(BANK_SLOT, Enum.Material.Grass, "", Kit.shared("VisualDirection").BANK_GRASS)
 	terrain:SetMaterialSlot(SHALLOW_SLOT, Enum.Material.Sand, "", Color3.fromRGB(236, 224, 184))
+	local DRY_SLOT = 28
+	terrain:SetMaterialSlot(DRY_SLOT, Enum.Material.Sand, "", Color3.fromRGB(178, 160, 88))
 	local H = (require :: any)(script.Parent.WorldHeight)(Kit)
 	local cache: { [number]: number } = {}
 	local function height(x: number, z: number): number
@@ -391,6 +395,11 @@ return function(Kit: any): string
 								local pool = P.pool(x, z)
 								paint = if pool >= 1 and pool < bankEdge(x, z)
 									then BANK_SLOT
+									elseif pool >= 1 and pool < bankEdge(x, z) + 0.36 + 0.2 * math.noise(
+										x / 9,
+										z / 9,
+										2.3
+									) then DRY_SLOT
 									elseif pool >= 0.7 and pool < 1 then SHALLOW_SLOT
 									else paint
 							end
@@ -516,7 +525,16 @@ return function(Kit: any): string
 	bare.Parent = holder
 	holder = area
 	local o = P.OASIS
-	box("SealStone", Vector3.new(6, 13, 4), CFrame.new(o.X + 66, ground(o.X + 66, o.Y - 12) + 5, o.Y - 12), CARVED)
+	local seal = CFrame.new(o.X + 66, ground(o.X + 66, o.Y - 12) + 5, o.Y - 12)
+	box("SealStone", Vector3.new(6, 13, 4), seal, CARVED)
+	-- its head broke off in one long slant, and a low spur leans on its foot
+	wedge("SealCap", Vector3.new(4, 4.6, 6), seal * CFrame.new(0, 8.8, 0) * CFrame.Angles(0, -math.pi / 2, 0), CARVED)
+	wedge(
+		"SealCap",
+		Vector3.new(3.2, 7, 2.6),
+		seal * CFrame.new(4.3, -2.4, 0) * CFrame.Angles(0, -math.pi / 2, 0),
+		BANDS[4]
+	)
 	for i = 0, 2 do
 		local line = CFrame.new(o.X + 66, ground(o.X + 66, o.Y - 12) + 4 + i * 2.5, o.Y - 12)
 		box("SealLine", Vector3.new(4.5 - i, 0.5, 4.3), line, BANDS[1])
@@ -556,12 +574,15 @@ return function(Kit: any): string
 		local x, z = o.X + spot[1], o.Y + spot[2]
 		slot("ClothShade", x, z, i * 1.3)
 		local roof = ground(x, z) + 9 + i
-		box(
-			"Shade",
-			Vector3.new(18 - i * 2, 0.6, 13),
-			CFrame.new(x, roof, z) * CFrame.Angles(0.12, i * 1.3, 0.05),
-			Color3.fromRGB(196, 170, 130)
-		)
+		-- four lengths of cloth that sag in the middle, every second one pale
+		local w, cloth = 18 - i * 2, CFrame.new(x, roof, z) * CFrame.Angles(0.12, i * 1.3, 0.05)
+		for k = 0, 3 do
+			local outer = k == 0 or k == 3
+			local lie = CFrame.new((k - 1.5) * w / 4, if outer then 0 else -0.6, 0)
+				* CFrame.Angles(0, 0, if k == 0 then -0.18 elseif k == 3 then 0.18 else 0)
+			local color = if k % 2 == 0 then Color3.fromRGB(196, 170, 130) else Color3.fromRGB(226, 206, 168)
+			box("Shade", Vector3.new(w / 4 + 0.15, 0.3, 13), cloth * lie, color)
+		end
 		stand("ShadePost", x - 6, z, Vector3.new(0.8, 12, 0.8), 0)
 		local post = stand("ShadePost", x + 6, z + 3, Vector3.new(0.8, 12, 0.8), 0)
 		-- a lamp on the stall's post: dim cloth by day, glows at night (client Ambience, tag NightGlow)
@@ -590,38 +611,40 @@ return function(Kit: any): string
 		end
 	end
 
-	-- the bank's edge: dry tufts and small stones in uneven clumps over the line where green meets sand
+	-- the bank's edge: dry tufts in threes and small stones, thrown wide over the line where green meets sand
 	local rng = Random.new(29)
-	local function scatter(name: string, angle: number, tall: number, color: Color3)
+	local function edge(angle: number): CFrame
 		local dir = Vector2.new(math.cos(angle), math.sin(angle))
 		local d = 20
 		while P.pool(o.X + dir.X * d, o.Y + dir.Y * d) < bankEdge(o.X + dir.X * d, o.Y + dir.Y * d) do
 			d += 2
 		end
-		d += rng:NextNumber(-2, 3)
+		d += rng:NextNumber(-8, 10)
+		while P.pool(o.X + dir.X * d, o.Y + dir.Y * d) < 1.08 do -- not in the water
+			d += 1
+		end
 		local x, z = o.X + dir.X * d, o.Y + dir.Y * d
-		local model = (kit:FindFirstChild(name) :: Model):Clone()
-		model:ScaleTo(model:GetScale() * tall / model:GetExtentsSize().Y)
-		model:PivotTo(CFrame.new(x, ground(x, z) - 0.2, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0))
-		for _, p in model:GetDescendants() do
-			if p:IsA("BasePart") then
-				p.Color, p.CanCollide, p.CastShadow = color, false, false
-				count += 1
+		return CFrame.new(x, ground(x, z) - 0.2, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+	end
+	holder = shrubs -- phones drop them far away with the dry shrubs
+	for _, angle in { 0.05, 0.95, 1.9, 2.75, 3.3, 3.9, 4.85, 5.7 } do
+		for _ = 1, 3 do
+			local tuft = plants.GoldenTallGrass:Clone()
+			tuft:ScaleTo(tuft:GetScale() * rng:NextNumber(2.6, 4.8) / tuft:GetExtentsSize().Y)
+			tuft:PivotTo(edge(angle + rng:NextNumber(-0.09, 0.09)))
+			for _, p in tuft:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Color, p.CanCollide, p.CastShadow = Color3.fromRGB(146, 150, 76), false, false
+					count += 1
+				end
 			end
+			tuft.Parent = shrubs
 		end
-		model.Parent = shrubs -- phones drop them far away with the dry shrubs
+		local tall = rng:NextNumber(0.9, 2.2)
+		local size = Vector3.new(1.7, 1, 1.3) * tall
+		crag("Boulder", size, edge(angle + 0.15) * CFrame.new(0, tall * 0.4, 0), Color3.fromRGB(184, 150, 108))
 	end
-	for _, angle in { 0.05, 0.8, 1.05, 1.9, 2.75, 3.15, 3.9, 4.75, 5.05, 5.9 } do
-		scatter("GrassTuft_B", angle, rng:NextNumber(1.8, 3.4), Color3.fromRGB(176, 146, 82))
-		if rng:NextNumber() < 0.6 then
-			scatter(
-				"Boulder_B",
-				angle + rng:NextNumber(0.08, 0.2),
-				rng:NextNumber(0.9, 2.2),
-				Color3.fromRGB(184, 150, 108)
-			)
-		end
-	end
+	holder = area
 
 	local olive, dry, rock = Color3.fromRGB(122, 112, 66), Color3.fromRGB(152, 138, 82), BANDS[3]
 	for i, mark in MARKS do
