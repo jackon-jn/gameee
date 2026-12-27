@@ -1,0 +1,124 @@
+--!strict
+-- The rock masses behind the golden meadow: a broad mauve butte with a broken double top west of the mill, and two more
+-- behind a switch, from kit rocks standing in one another; at the mill a cart, crates and hay. Three Oak_B in the same
+-- west view pay for it and wait in ServerStorage.MapArchive.HorizonPillars.
+--   B("HorizonPillars")            the first butte and the mill's props   (B = require(game.ServerStorage.WorldTools.MapBuilder:Clone()))
+--   B("HorizonPillars", "all")     all three buttes: only after the first one's picture was approved
+--   B("HorizonPillars", "revert")  removes them and puts the oaks back
+-- Run it again after WorldTerrain, WorldFoliage or GoldenVale. The buttes are Persistent: they guide players from far.
+local V2, V3 = Vector2.new, Vector3.new
+
+local MAUVE = Color3.fromRGB(132, 150, 205) -- on Sandstone, as the vale's own pillars (GoldenVale)
+local SITES = { -- top: its height in the world
+	{ at = V2(-1860, -90), top = 200, turn = 0.5 },
+	{ at = V2(-1820, 880), top = 260, turn = 2.2 },
+	{ at = V2(-1180, 1130), top = 240, turn = 4.1 },
+}
+local SLIM = 1.15 -- a butte's height over its width
+-- A rock of a butte: its kit piece, bottom and height as shares of the butte, width, depth and place as shares of the
+-- butte's width, turn. The first two are the broken double top, the last four the talus at its foot.
+local ROCKS: { { any } } = {
+	{ "Boulder_D", 0, 1, 0.98, 0.84, 0.1, 0, 0.1 },
+	{ "Boulder_D", 0, 0.82, 0.8, 0.8, -0.24, 0.05, 1.7 },
+	{ "Boulder_C", -0.1, 1, 1, 0.9, 0, 0, 0.9 }, -- fills the cracks of the two
+	{ "Boulder_D", 0, 0.5, 0.72, 0.6, 0.3, 0.26, 3.4 },
+	{ "Boulder_C", -0.12, 0.5, 1.45, 1.2, 0, 0.05, 0.4 },
+	{ "Boulder_B", 0, 0.2, 0.42, 0.34, -0.62, 0.3, 0.7 },
+	{ "Boulder_B", 0, 0.14, 0.3, 0.3, 0.6, 0.42, 2.2 },
+	{ "Boulder_C", 0, 0.1, 0.2, 0.17, -0.3, 0.72, 4 },
+	{ "Boulder_C", 0, 0.08, 0.15, 0.17, 0.2, 0.75, 5 },
+}
+local MILL = V2(-1050, 8)
+-- What stands on the mill's west side: kit piece, place from the mill, turn, longest side
+local PROPS: { { any } } = {
+	{ "Cart_A", V2(-27, 16), 0.9, 15 },
+	{ "Crates_A", V2(-18, 21), 0.4, 9 },
+	{ "HayBale_A", V2(-31, 3), 0.3, 6 },
+	{ "HayBale_A", V2(-28, -4), 1.9, 5 },
+}
+local PAYERS = 3
+
+return function(Kit: any, mode: string?): string
+	assert(mode == nil or mode == "all" or mode == "revert", "HorizonPillars: no mode | all | revert")
+	local Site = (require :: any)(script.Parent.SiteTools)(Kit)
+	local folder = Site.folder("OpenWorld", "HorizonPillars")
+	local archive = Site.archive("HorizonPillars")
+	local back = archive.restore()
+	if mode == "revert" then
+		folder:Destroy()
+		return `removed; {back} oaks back`
+	end
+
+	local function sizeOf(name: string): Vector3
+		local _, size = Site.kit(name):GetBoundingBox()
+		return size
+	end
+	local function rock(p: BasePart)
+		p.Material, p.MaterialVariant, p.Color = Enum.Material.Sandstone, "", MAUVE
+		p.CanTouch, p.CanQuery = false, false
+	end
+
+	local report = {}
+	for i, site in SITES do
+		if i > 1 and mode ~= "all" then
+			break
+		end
+		local x, z = site.at.X, site.at.Y
+		local wide = (site.top - Site.ground(x, z)) / SLIM
+		local foot = Site.footing(x, z, wide * 0.6) - 4
+		local high = site.top - foot
+		local butte = Site.model(folder, `Butte{i}`, true)
+		for _, r in ROCKS do
+			local size = sizeOf(r[1])
+			local turn = CFrame.Angles(0, site.turn, 0)
+			local at = turn * V3(wide * r[6], 0, wide * r[7])
+			-- a loose rock stands on its own ground, not on the butte's lowest
+			local base = if r[3] < 0.3
+				then Site.footing(x + at.X, z + at.Z, wide * r[4] / 2) - 3
+				else foot + high * r[2]
+			local cf = CFrame.new(x + at.X, base, z + at.Z) * turn * CFrame.Angles(0, r[8], 0)
+			local s = V3(wide * r[4] / size.X, high * r[3] / size.Y, wide * r[5] / size.Z)
+			Site.place(butte, r[1], cf, s, rock)
+		end
+		local slim, why = pcall(function() -- a cheap stand-in from far, once Roblox has made it
+			(butte :: any).LevelOfDetail = Enum.ModelLevelOfDetail.SLIM
+		end)
+		if not slim then
+			warn(`HorizonPillars: no SLIM: {why}`)
+		end
+		table.insert(report, `butte {i}: {math.floor(high)} tall, {math.floor(wide)} wide`)
+	end
+
+	local props = Site.model(folder, "MillProps")
+	for _, p in PROPS do
+		local at = MILL + p[2]
+		local size = sizeOf(p[1])
+		local s = p[4] / math.max(size.X, size.Z)
+		local cf = CFrame.new(at.X, Site.footing(at.X, at.Y, p[4] / 3) - 0.1, at.Y) * CFrame.Angles(0, p[3], 0)
+		Site.place(props, p[1], cf, V3(s, s, s))
+	end
+
+	-- the oaks that pay: the nearest to the line of sight from the mill to the first butte
+	local ahead = SITES[1].at - MILL
+	local oaks = {}
+	local foliage = folder.Parent:FindFirstChild("FoliageClusters")
+	for _, tree in if foliage then foliage:GetDescendants() else {} do
+		if tree.Name == "Oak_B" and tree:IsA("Model") then
+			local pivot = tree:GetPivot().Position
+			local from = V2(pivot.X, pivot.Z) - MILL
+			local t = math.clamp(from:Dot(ahead) / ahead:Dot(ahead), 0, 1)
+			table.insert(oaks, { tree = tree, away = (from - ahead * t).Magnitude, at = pivot })
+		end
+	end
+	table.sort(oaks, function(a, b)
+		return a.away < b.away
+	end)
+	for i = 1, math.min(PAYERS, #oaks) do
+		archive.put(oaks[i].tree)
+		table.insert(report, `oak away at ({math.floor(oaks[i].at.X)}, {math.floor(oaks[i].at.Z)})`)
+	end
+	if #oaks < PAYERS then
+		table.insert(report, `ONLY {#oaks} OAKS`)
+	end
+	return table.concat(report, "; ")
+end

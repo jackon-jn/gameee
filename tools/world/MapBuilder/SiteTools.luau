@@ -44,15 +44,19 @@ return function(Kit: any): any
 		return m
 	end
 
-	-- A kit model standing on `cf` (its bottom centre), each part scaled by `s`; `tint` recolours by part.
-	function Site.place(parent: Instance, name: string, cf: CFrame, s: Vector3, tint: ((BasePart) -> ())?): Model
+	function Site.kit(name: string): Model
 		local src: Instance? = nil
 		for _, kit in { "GameeeKit", "AevKit", "HubHeroKit", "FoliageKit" } do
 			local folder = storage:FindFirstChild(kit)
 			src = src or (folder and folder:FindFirstChild(name))
 		end
-		assert(src, `no kit asset {name}`)
-		local m = src:Clone() :: Model
+		assert(src and src:IsA("Model"), `no kit asset {name}`)
+		return src
+	end
+
+	-- A kit model standing on `cf` (its bottom centre), each part scaled by `s`; `tint` recolours by part.
+	function Site.place(parent: Instance, name: string, cf: CFrame, s: Vector3, tint: ((BasePart) -> ())?): Model
+		local m = Site.kit(name):Clone()
 		local box, size = m:GetBoundingBox()
 		local base = CFrame.new(box.Position - V3(0, size.Y / 2, 0))
 		for _, p in m:GetDescendants() do
