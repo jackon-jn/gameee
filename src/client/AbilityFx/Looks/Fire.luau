@@ -26,7 +26,13 @@ local function round(i: number, amount: number, radius: number): Vector3
 	return Vector3.new(math.cos(a), 0, math.sin(a)) * radius
 end
 
+-- 0 to 1: how much of something at this place may show, so that no fire hides the player's own view.
+local function clear(at: Vector3): number
+	return math.clamp(((workspace.CurrentCamera.CFrame.Position - at).Magnitude - 6) / 18, 0, 1)
+end
+
 local function flame(fx: Fx, at: Vector3, tall: number, time: number?)
+	tall = math.min(tall, 1.5 + 14 * clear(at))
 	fx:card("flame", {
 		at = at,
 		stand = true,
@@ -196,7 +202,7 @@ Fire["Gathering Flame"] = {
 		local part = fx.part
 		part.CFrame = CFrame.new(Paint.ground(fx.at))
 		local flames = {}
-		for i = 1, 9 do
+		for i = 1, 36 do
 			local piece = Kit.part("Flame")
 			piece.Shape = Enum.PartType.Ball
 			piece.Material = Enum.Material.Neon
@@ -212,12 +218,15 @@ Fire["Gathering Flame"] = {
 			end
 			local r = (fx.data.size or fx.radius) * math.min(1, age * 5)
 			for i, piece in flames do
-				local k = (i - 1) / 8
-				local wide = math.max(0.5, r * (0.95 - 0.75 * k))
-				local a = age * 7 + i * 1.3
-				local sway = Vector3.new(math.cos(a), 0, math.sin(a)) * r * 0.22
+				-- each spark climbs and turns, wide at the foot and thin at the top
+				local k = (i / 36 + age * 0.9) % 1
+				local wide = r * 0.32 * (1 - 0.75 * k)
+				local a = age * 6 + i * 2.4 + k * 5
+				local sway = Vector3.new(math.cos(a), 0, math.sin(a)) * r * (0.8 - 0.65 * k)
+				local at = part.Position + sway + UP * (wide * 0.4 + k * r * 2)
 				piece.Size = Vector3.one * wide
-				piece.CFrame = CFrame.new(part.Position + sway + UP * (wide * 0.4 + k * r * 2.6))
+				piece.Transparency = 1 - 0.7 * clear(at)
+				piece.CFrame = CFrame.new(at)
 			end
 			return nil
 		end, function()
@@ -300,7 +309,7 @@ Fire["Rekindle"] = {
 	end,
 	rekindle = function(fx)
 		local from, floor = point(fx.data.from, fx.at), Paint.ground(fx.at)
-		fx:puff("smoke", { at = from, amount = 12, scale = 1.6 })
+		fx:puff("ember", { at = from, amount = 16, dir = UP, spread = 60 })
 		for i = 1, 9 do
 			flame(fx, floor + round(i, 9, 9), 8, 0.6)
 		end
