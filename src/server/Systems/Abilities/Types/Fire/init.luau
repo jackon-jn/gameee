@@ -1,5 +1,5 @@
 --!strict
--- Fire: the 17 abilities (Far, Near) and what a weapon does while Fire is in it.
+-- Fire: the abilities (Far, Near) and what a weapon does while Fire is in it.
 local Players = game:GetService("Players")
 
 local Cast = require(script.Parent.Parent.Cast)
@@ -20,8 +20,8 @@ end
 -- How strong the fire in this character's weapon is (1 to 1.5), nil without fire.
 local function fireIn(character: Model): number?
 	local player = Players:GetPlayerFromCharacter(character)
-	if not player or player:GetAttribute("Element") ~= "Fire" or character:GetAttribute("Shaving") then
-		return nil -- Close Shave plants embers with it instead
+	if not player or player:GetAttribute("Element") ~= "Fire" then
+		return nil
 	end
 	return 0.75 + 0.25 * ((player:GetAttribute("ElementPower") :: number?) or 1)
 end

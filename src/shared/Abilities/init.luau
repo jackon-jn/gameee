@@ -68,7 +68,7 @@ Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90
 Abilities.LOCK = 0.4 -- longest time a cast may hold the feet back
-Abilities.START = { "Everything Burns", "Flicked Sun", "Close Shave", "White Hot" }
+Abilities.START = { "Everything Burns", "Flicked Sun", "Sparks Fly", "White Hot" }
 
 -- Used by an ability whose own move is not written yet: one hand forward.
 Abilities.PLAIN = {

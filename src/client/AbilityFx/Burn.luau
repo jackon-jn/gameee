@@ -12,7 +12,7 @@ local Fade = require(script.Parent.Fade)
 local Burn = {}
 
 local EVERY = 0.1
-local BLUE = Color3.fromHex("3f8cff")
+local WHITE = Color3.new(1, 1, 1)
 local GOLD = Color3.fromHex("ffb347")
 local SMOKE = Color3.fromHex("3a3532")
 local FIRE = Paint.colors("Fire").main
@@ -112,7 +112,7 @@ local STATES: { [string]: (body: Model, part: BasePart, value: any) -> { Instanc
 	end,
 	Climb = function(body, _, step)
 		local at = limb(body, ({ "Left Leg", "Torso", "Head" })[step] or "Torso")
-		return if at then { cloud(at, "fire", BLUE, 0.6 + step * 0.2, 26), lamp(at, 6 + step * 3, BLUE) } else {}
+		return if at then { cloud(at, "fire", WHITE, 0.6 + step * 0.2, 26), lamp(at, 6 + step * 3, WHITE) } else {}
 	end,
 	Torch = function(_, part, wide)
 		return { lamp(part, wide, GOLD) }
@@ -136,9 +136,25 @@ local STATES: { [string]: (body: Model, part: BasePart, value: any) -> { Instanc
 		end
 		return all
 	end,
-	Shaving = function(body)
-		local arm = limb(body, "Right Arm")
-		return if arm then { cloud(arm, "ember", GOLD, 1.2, 18) } else {}
+	-- a friend's Campfire has saved this one: ash stays on the head while it cannot save them again
+	Ash = function(body)
+		local head = limb(body, "Head")
+		return if head then { cloud(head, "ember", Color3.fromHex("8d8379"), 1.4, 12) } else {}
+	end,
+	-- red, orange, white: how far the hearth reaches and how hard it will strike
+	Heated = function(body, part, heat)
+		local color = ({ Color3.fromHex("ff3a1c"), Color3.fromHex("ff8a2a"), WHITE })[heat] or WHITE
+		return { shine(body, color, 0.15 + 0.15 * heat), lamp(part, 14 + heat * 10, color) }
+	end,
+	-- the smoke hides everyone, but its owner sees who chokes. ponytail: only the owner, friends too once there are parties
+	Outlined = function(body, _, owner)
+		local own = Players.LocalPlayer.Character
+		if not own or own.Name ~= owner then
+			return {}
+		end
+		local line = shine(body, GOLD, 0) :: Highlight
+		line.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		return { line }
 	end,
 }
 

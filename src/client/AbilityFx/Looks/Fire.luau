@@ -460,7 +460,56 @@ local LOOKS: { [string]: Look } = {
 		fx:hum(nil, 0.5)
 	end,
 
-	-- Close Shave
+	-- Burn the Field: a strip of flames that races away from the feet; with `grow` it widens, a `flare` only flickers up
+	strip = function(fx)
+		local from, goal = fx.at, point(fx.data.to, fx.at)
+		local way = goal - from
+		local side = if way.Magnitude > 0.1 then way.Unit:Cross(UP) else Vector3.xAxis
+		local grow, count = fx.data.grow or 0, math.max(2, math.floor(way.Magnitude / 4))
+		local waves = if fx.data.flare then 1 else math.max(1, math.floor(fx.time / 0.5))
+		for wave = 0, waves - 1 do
+			local half = fx.radius + grow * wave * 0.5
+			local edges: { number } = if half > 9 then { -0.9, -0.3, 0.3, 0.9 } else { -0.6, 0.6 }
+			for i = 0, count do
+				fx:after(wave * 0.5 + if wave == 0 then i * 0.02 else 0, function()
+					for _, edge in edges do
+						local at = from + way * (i / count) + side * edge * half * (0.8 + math.random() * 0.4)
+						flame(fx, Paint.ground(at + UP * 3), if wave == 0 then 7 else 4.5, 0.6)
+					end
+				end)
+			end
+		end
+		fx:light({ range = 26, time = fx.time, at = from + way / 2 + UP * 3 })
+		fx:sound("fire_big", { volume = if fx.data.flare then 0.25 else 0.5, pitch = 1.3 })
+	end,
+	-- what it burned stays black, and no fire of yours crosses it
+	char = function(fx)
+		local from, goal = fx.at, point(fx.data.to, fx.at)
+		local step = math.max(3, fx.radius * 0.9)
+		local count = math.max(1, math.floor((goal - from).Magnitude / step))
+		for i = 0, count do
+			local at = Paint.ground(from:Lerp(goal, i / count) + UP * 3)
+			fx:mark("scorch", { at = at, size = fx.radius * 2.3, time = fx.time, color = COAL })
+			fx:puff("smoke", { at = at + UP, amount = 2, scale = 0.7, dir = UP, color = SMOKE })
+		end
+	end,
+
+	-- Sparks Fly: sparks out of the back of the body that was hit, and the little fires of a miss
+	fan = function(fx)
+		fx:puff("ember", { at = fx.at, amount = 26, dir = fx.dir, spread = 28, speed = { 35, 60 }, color = GOLD })
+		fx:puff("jet", { at = fx.at, amount = 6, dir = fx.dir, spread = 20, scale = 0.45, speed = { 30, 45 } })
+	end,
+	patch = function(fx)
+		fx:every(0.5, 4, function()
+			circle(fx, fx.at, fx.radius * 0.6, 2.5, 0.6)
+		end)
+	end,
+
+	-- Put Me Out: how far the heat reaches, once a second
+	heat = function(fx)
+		circle(fx, Paint.ground(fx.at), fx.radius, 2.5, 0.8)
+	end,
+
 	spark = function(fx)
 		fx:stream("jet", { on = fx.part, rate = 60, scale = 0.5, dir = -fx.dir, spread = 10 })
 		fx:light({ on = fx.part, range = 12 })

@@ -10,7 +10,7 @@ local Harm = require(script.Parent.Parent.Combat.Harm)
 local Pace = require(script.Parent.Parent.Combat.Pace)
 local World = require(script.Parent.World)
 
-type Layer = { n: number, ends: number, by: Model }
+type Layer = { n: number, ends: number, by: Model, since: number }
 type Body = {
 	layers: { [string]: Layer },
 	timed: { [string]: number }, -- effect name to its end
@@ -99,7 +99,7 @@ function Status.add(target: Model, kind: string, by: Model, n: number?): number
 	local body = bodyOf(target)
 	local layer = body.layers[kind]
 	if not layer then
-		layer = { n = 0, ends = 0, by = by }
+		layer = { n = 0, ends = 0, by = by, since = os.clock() }
 		body.layers[kind] = layer
 	end
 	layer.n = math.min(if kind == "Fire" then 1 else Abilities.LAYERS, layer.n + (n or 1)) -- fire has one size
@@ -132,6 +132,13 @@ local function timed(target: Model, name: string, time: number, attribute: strin
 			end
 		end
 	end)
+end
+
+-- How long the target has carried layers of this type without a break, in seconds.
+function Status.age(target: Model, kind: string): number
+	local body = bodies[target]
+	local layer = body and body.layers[kind]
+	return if layer and layer.ends > os.clock() then os.clock() - layer.since else 0
 end
 
 -- Who put the layer there.

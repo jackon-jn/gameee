@@ -120,11 +120,18 @@ Fire["Locked In"] = function(c)
 		end
 	end
 	Status.silence(prey, time)
-	local eaten, open = 0, true
-	local stroke = Kit.stroke()
-	local off = Kit.on(Kit.blows, function(attacker, target)
-		if open and attacker == prey and target == c.caster and stroke() then
-			eaten = math.min(5, eaten + 1)
+	Status.silence(c.caster, time)
+	-- their blows make the end hotter, yours bring it sooner
+	local eaten, hits, open = 0, 0, true
+	local theirs, mine = Kit.stroke(), Kit.stroke()
+	local off = Kit.on(Kit.blows, function(attacker, target, kind)
+		if not open then
+			return
+		end
+		if attacker == prey and target == c.caster and theirs() then
+			eaten = math.min(4, eaten + 1)
+		elseif attacker == c.caster and target == prey and kind == "weapon" and mine() then
+			hits += 1
 		end
 	end)
 	local shell = c:zone({
@@ -140,22 +147,26 @@ Fire["Locked In"] = function(c)
 			end
 		end,
 	})
-	local fled = Kit.loop(c, time, 0.1, function()
+	local fled = false
+	Kit.loop(c, time, 0.1, function(gone)
 		if not World.living(prey) then
 			return true
 		end
-		return (c:at(prey) - at).Magnitude > radius + 1.5
+		fled = (c:at(prey) - at).Magnitude > radius + 1.5
+		return fled or gone >= math.max(1.2, time - 0.3 * hits)
 	end)
 	open = false
 	off()
 	c:stop(shell)
+	Status.unsilence(c.caster)
 	if World.living(prey) then
 		if fled then
 			blow(c, prey, 3)
+			Status.silence(prey, 2)
 			c:slow(prey, 0.6, 2)
 		else
 			c:tell("burst", { base = "burst", at = at, radius = radius })
-			blow(c, prey, 7 + eaten, true, nil, "lit")
+			blow(c, prey, 8 + eaten, true, nil, "lit")
 		end
 	end
 	if not c:alive() then
@@ -180,7 +191,7 @@ end
 
 -- Duelist -------------------------------------------------------------------------------------------------------------
 
--- Past them, and a blue flame climbs from their heels to their head. Strike where it is.
+-- Past them, and a white flame climbs from their heels to their head. Strike where it is.
 local PLACE = { 2, 4, 8 }
 Fire["Up in Flames"] = function(c)
 	local prey = Kit.prey(c, 18)
@@ -200,6 +211,23 @@ Fire["Up in Flames"] = function(c)
 	c:face(c:at(prey))
 	blow(c, prey, 1)
 	local climb, step, done = 0, 1, false
+	-- a blow of theirs lights your ghost, and the flame jumps a step
+	local ghost = c:guard({
+		time = 6,
+		look = "",
+		once = true,
+		onBlock = function(attacker)
+			if attacker == prey then
+				climb = if step == 1 then 0.4 else math.max(climb, 1)
+			end
+			c:tell("puff", { at = c.root.Position })
+		end,
+	})
+	local offDash = Kit.on(Kit.dashes, function(character)
+		if character == prey then
+			climb = if step == 3 then 0.4 else 0
+		end
+	end)
 	local off = Kit.on(Kit.hurts, function(attacker, target, _, kind)
 		if done or attacker ~= c.caster or target ~= prey or kind ~= "weapon" then
 			return
@@ -226,6 +254,8 @@ Fire["Up in Flames"] = function(c)
 	end)
 	done = true
 	off()
+	offDash()
+	ghost.stop()
 	prey:SetAttribute("Climb", nil)
 end
 
@@ -280,61 +310,58 @@ Fire["Burn With Me"] = function(c)
 	c:cooldown(12)
 end
 
--- The flames sink, the heat stays: a bed of coals where one swing reaches everybody who glows.
+-- Your flames sink into the bodies and wait there: each swing breathes on every coal near you.
 Fire["Down to the Coals"] = function(c)
 	local at = c:floor(c.root.Position)
 	c:tell("stamp", { at = at, radius = 15 })
-	local hot: { [Model]: number } = {}
+	local coals: { [Model]: number } = {} -- breaths left in each
 	for _, enemy in c:enemies(at, 25) do
-		if burning(enemy) or World.gap(enemy, at) <= 15 then
+		local mine = Status.layers(enemy, "Fire") > 0 and Status.by(enemy, "Fire") == c.caster
+		if mine or World.gap(enemy, at) <= 15 then
 			blow(c, enemy, 2, false)
-			Status.take(enemy, "Fire", 99)
-			hot[enemy] = os.clock() + 2
+			if mine then
+				Status.take(enemy, "Fire", 99)
+			end
+			coals[enemy] = 10
 		end
 	end
-	local bed = c:zone({ at = at, radius = 12, time = 7, every = 9, look = "coals" })
-	local stroke = Kit.stroke()
+	local last, stroke = os.clock(), Kit.stroke()
 	local off = Kit.on(Kit.blows, function(attacker, _, kind)
 		if attacker ~= c.caster or kind ~= "weapon" or not stroke() then
 			return
 		end
-		for enemy in table.clone(hot) do
+		last = os.clock()
+		local fed = 0
+		for enemy, left in table.clone(coals) do
 			if World.living(enemy) then
 				blow(c, enemy, 1, false, nil, "lit")
+				fed += 0.3
+				coals[enemy] = if left > 1 then left - 1 else nil :: any
 			end
 		end
+		c:heal(c.caster, math.min(1, fed) * Kit.BLOW)
 	end)
-	Kit.loop(c, 10, 0.2, function(gone)
-		local any = false
-		for enemy in table.clone(hot) do
-			local near = bed.alive and World.gap(enemy, at) <= 12
-			for other in hot do
-				near = near or (other ~= enemy and (c:at(other) - c:at(enemy)).Magnitude < 12)
-			end
-			if near then
-				hot[enemy] = os.clock() + 2
-			end
-			if hot[enemy] < os.clock() or not World.living(enemy) then
-				hot[enemy] = nil
+	Kit.loop(c, 40, 0.2, function()
+		for enemy in table.clone(coals) do
+			local cold = os.clock() - last > 2 or World.gap(enemy, c.root.Position) > 25
+			if cold or not World.living(enemy) then
+				coals[enemy] = nil
 				enemy:SetAttribute("Glow", nil)
 			else
-				any = true
 				Kit.show(enemy, "Glow", true, 0.6)
 			end
 		end
-		return gone > 7 and not any
+		return next(coals) == nil
 	end)
 	off()
+	c:cooldown(14)
 end
 
 -- Tank ----------------------------------------------------------------------------------------------------------------
 
--- A small fire that dares them to put it out. Whoever fails gets the big one.
+-- The hearth: fed it reaches further and burns whiter, struck it shrinks. White for a second, then all of it goes.
 Fire["Put Me Out"] = function(c)
-	for _, enemy in c:enemies(c.root.Position, 7) do
-		blow(c, enemy, 2)
-	end
-	local fed, out = 0, false
+	local fed = 0
 	local stroke, sting = Kit.stroke(), Kit.stroke()
 	local offs = {
 		Kit.on(Kit.blows, function(attacker, _, kind)
@@ -344,48 +371,36 @@ Fire["Put Me Out"] = function(c)
 		end),
 		Kit.on(Kit.hurts, function(attacker, target)
 			if target == c.caster and attacker and attacker ~= c.caster and sting() then
-				fed -= if Players:GetPlayerFromCharacter(attacker) then 1 else 0.5
+				fed = math.max(0, fed - if Players:GetPlayerFromCharacter(attacker) then 1 else 0.5)
 			end
 		end),
-		Kit.on(Kit.dashes, function(character)
-			out = out or character == c.caster
-		end),
 	}
-	local zone = c:zone({
-		at = c.root.Position,
-		host = c.caster,
-		radius = 7.5,
-		time = 10,
-		every = 0.5,
-		height = 9,
-		look = "bonfire",
-		onTick = function(target)
-			blow(c, target, 0.25, nil, nil, "")
-		end,
-	})
-	local roared = false
-	Kit.loop(c, 10, 0.1, function(_, dt)
-		fed += dt
-		zone.radius = 7.5 + 22.5 * math.clamp(fed / 5, 0, 1)
-		c:tell("steer", { thing = zone.id, at = zone.at, size = zone.radius })
-		if out or fed < 0 then
-			return true
+	local count = 0
+	Kit.loop(c, 10, 0.25, function(_, dt)
+		fed = math.min(6, fed + dt)
+		local heat = math.clamp(fed / 5, 0, 1)
+		local radius = 7.5 + 22.5 * heat
+		Kit.show(c.caster, "Heated", if heat >= 1 then 3 elseif heat > 0.5 then 2 else 1, 0.6)
+		count += 1
+		if count % 4 == 1 then
+			c:tell("heat", { at = c.root.Position, radius = radius })
 		end
-		if fed >= 5 then
-			roared = true
-			return true
+		for _, enemy in c:enemies(c.root.Position, radius) do
+			local near = 1 - math.clamp(World.gap(enemy, c.root.Position) / radius, 0, 1)
+			blow(c, enemy, (0.3 + 1.2 * near * heat) * dt, false, nil, "")
 		end
-		return nil
+		return fed >= 6
 	end)
 	for _, off in offs do
 		off()
 	end
-	c:stop(zone)
-	if roared then
+	c.caster:SetAttribute("Heated", nil)
+	if fed >= 5 and c:alive() then
 		local at = c.root.Position
 		c:tell("roar", { at = c:floor(at), radius = 30 })
 		for _, enemy in c:enemies(at, 30) do
-			blow(c, enemy, 3, true, at, "", 30)
+			local near = 1 - math.clamp((World.gap(enemy, at) - 5) / 25, 0, 1)
+			blow(c, enemy, 2 + 4 * near, true, at, "", 30)
 		end
 	else
 		c:tell("puff", { at = c.root.Position })
@@ -429,6 +444,7 @@ Fire["Campfire"] = function(c)
 				return false
 			end
 			saved[friend] = os.clock()
+			Kit.show(friend, "Ash", true, 30)
 			c:tell("glow", { at = c:floor(c:at(friend)), radius = 4 })
 			return true
 		end,
@@ -443,7 +459,7 @@ end
 
 -- Summoner ------------------------------------------------------------------------------------------------------------
 
--- A bird that dies into ash; strike the ash and it rises bigger.
+-- A bird that dies into ash; fight on top of the ash and it rises bigger, as often as you wake it in time.
 Fire["Out of the Ash"] = function(c)
 	local prey = Kit.prey(c, 40)
 	local goal = if prey then c:at(prey) else c:spot(40)
@@ -457,7 +473,7 @@ Fire["Out of the Ash"] = function(c)
 		bird = if after and World.living(after) then c:at(after) else to
 	end
 	local ember: Vector3? = nil -- where the warm ash lies
-	local woken: Model? | boolean = false
+	local woken = false
 	local mark: Vector3? = nil -- the next blow of the caster lands here
 	local offs = {
 		Kit.on(Kit.swings, function(character, ranged)
@@ -478,15 +494,23 @@ Fire["Out of the Ash"] = function(c)
 		Kit.on(Kit.blows, function(attacker, target, kind)
 			if attacker == c.caster and kind == "weapon" then
 				mark = c:at(target)
+				if ember and ((c:at(target) - ember) * FLAT).Magnitude < 6 then
+					woken = true
+				end
 			end
 		end),
 	}
-	-- ash with an ember in it, warm for 4 s; true when the caster struck it
-	local function ash(size: number): boolean
+	-- ash with an ember in it; true when the caster woke it before it was cold or trodden out
+	local function ash(size: number, warm: number): boolean
 		local at = c:floor(bird)
 		ember, woken = at, false
-		local pile = c:zone({ at = at, radius = 3 + size, time = 4, every = 9, look = "ash" })
-		Kit.loop(c, 4, 0.05, function()
+		local pile = c:zone({ at = at, radius = 3 + size, time = warm, every = 9, look = "ash" })
+		Kit.loop(c, warm, 0.05, function()
+			for _, enemy in c:enemies(at, 3 + size) do
+				if Players:GetPlayerFromCharacter(enemy) then
+					return true
+				end
+			end
 			return woken == true
 		end)
 		ember = nil
@@ -503,26 +527,29 @@ Fire["Out of the Ash"] = function(c)
 
 	fly(goal, 90, 1, prey)
 	strike(bird, 4, 2)
-	if ash(0) then
+	local falls = 0
+	-- the ash cools faster each time: 4 s, 3.5 s ... and after the seventh it stays cold
+	while c:alive() and falls < 7 and ash(math.min(falls, 2), 4 - 0.5 * falls) do
+		falls += 1
 		c:wait(0.2)
-		mark = nil
-		local rose, peck = os.clock(), 0
-		while c:alive() and os.clock() - rose < 3 and not (mark and os.clock() - rose > 0.4) do
-			local near = Kit.nearest(c, bird, 25)
-			if near then
-				fly(c:at(near) + UP * 2, 60, 1.6, near)
-				if os.clock() - peck >= 1 then
-					peck = os.clock()
-					blow(c, near, 0.5)
+		if falls == 1 then
+			mark = nil
+			local rose, peck = os.clock(), 0
+			while c:alive() and os.clock() - rose < 3 and not (mark and os.clock() - rose > 0.4) do
+				local near = Kit.nearest(c, bird, 25)
+				if near then
+					fly(c:at(near) + UP * 2, 60, 1.6, near)
+					if os.clock() - peck >= 1 then
+						peck = os.clock()
+						blow(c, near, 0.5)
+					end
 				end
+				c:wait(0.2)
 			end
-			c:wait(0.2)
-		end
-		local last = Kit.nearest(c, bird, 40)
-		fly(mark or (if last then c:at(last) else bird), 110, 1.8)
-		strike(bird, 6, 4)
-		if ash(1) then
-			c:wait(0.2)
+			local last = Kit.nearest(c, bird, 40)
+			fly(mark or (if last then c:at(last) else bird), 110, 1.8)
+			strike(bird, 6, 4)
+		else
 			local far = Kit.nearest(c, bird, 60)
 			local way = if far then (c:at(far) - bird) * FLAT else c:flat()
 			way = if way.Magnitude > 1 then way.Unit else c:flat()
@@ -534,16 +561,19 @@ Fire["Out of the Ash"] = function(c)
 				for _, enemy in c:enemies(head, 11) do
 					if not met[enemy] then
 						met[enemy] = true
-						blow(c, enemy, 7, true, head, "lit", 25)
+						blow(c, enemy, 6, true, head, "lit", 25)
 					end
 				end
 				return nil
 			end)
+			-- it falls where you still fight, not at the far end
+			bird = mark or bird
 		end
 	end
 	for _, off in offs do
 		off()
 	end
+	c:cooldown(20)
 end
 
 return Fire
