@@ -570,16 +570,16 @@ return function(Kit: any, only: string?): string
 			local sheet = block(shell, "Fall", V3(42, 150, 3), fall, rgb(170, 52, 30))
 			local core = block(shell, "FallCore", V3(14, 150, 3), fall * CFrame.new(s * 6, 0, 0.6), COAL)
 			sheet.Material, core.Material = M.Neon, M.Neon
-			light(core, COAL, LIGHT_RANGE, 3)
 			block(shell, "FallLip", V3(58, 44, 22), fall * CFrame.new(0, 94, 6) * CFrame.Angles(0.2, 0, s * 0.08), mid)
 			-- it ends in a pool that burns like the lake; low rocks break the pool's edge
 			local foot = V3(X + s * 300, FLOOR, -3034)
+			glow(core, foot + V3(0, 9, 8), COAL, 3) -- low, so it lights the floor and the rocks
 			local low, high = foot - V3(31, 3, 16), foot + V3(31, 1, 16)
 			Kit.box(shell, "Lava", low, high, "Lava").Color = rgb(150, 40, 30)
 			local zone = Kit.box(shell, "LavaZone", low, high + V3(0, 0.9, 0), "Lava", false)
 			zone.Transparency, zone.CanQuery, zone.CanTouch, zone.CastShadow = 1, false, false, false
 			Kit.tag(zone, "Lava")
-			for i, r in { { -25, 14, 26, 7 }, { 3, 17, 22, 3.5 }, { 27, 12, 20, 9 }, { -31, -4, 16, 5 } } do
+			for i, r in { { -25, 14, 26, 7 }, { 3, 17, 22, 3.5 }, { 27, 12, 20, 9 } } do
 				local rim = fang(
 					shell,
 					"PoolRim",
@@ -590,6 +590,9 @@ return function(Kit: any, only: string?): string
 				)
 				rim.CastShadow = false
 			end
+			-- crust before the pool: the bare floor is too dark to show the light
+			local crust = CFrame.new(foot + V3(s * 4, 0, 30)) * CFrame.Angles(0, s * 0.4, 0)
+			block(shell, "PoolCrust", V3(58, 0.6, 34), crust, rgb(136, 109, 129))
 		end
 		for i = 0, 9 do
 			local s = if i % 2 == 0 then -1 else 1
@@ -715,7 +718,9 @@ return function(Kit: any, only: string?): string
 		-- the way: flags in three tones down the middle, broken kerbs, a cracked arch that frames the keep
 		for i = 0, 19 do
 			local z = -2212 - i * 22.6 + between(i, 61, -3, 3)
-			local size = V3(between(i, 62, 13, 23), 0.4, between(i, 63, 11, 20))
+			-- broad on the terrace, where the arrival stands before a wide bare floor
+			local wide = if i < 6 then 2.4 else 1
+			local size = V3(between(i, 62, 13, 23) * wide, 0.4, between(i, 63, 11, 20))
 			block(
 				terrace,
 				"Flag",
@@ -1521,13 +1526,13 @@ return function(Kit: any, only: string?): string
 				block(
 					out,
 					"Flag",
-					V3(between(seed, 156, 12, 18), 0.5, between(seed, 157, 13, 22)) * (if mire then 1 else 1.3),
+					V3(between(seed, 156, 19, 28), 0.6, between(seed, 157, 17, 28)),
 					CFrame.new(centre + spot) * CFrame.Angles(0, between(seed, 158, -0.3, 0.3), 0),
 					if i % 3 == 1 then look.rock[1] else look.flag
 				)
 			end
 			local pools: { { number } } = if mire
-				then { { -26, 74, 40 }, { 34, -4, 48 }, { -36, -66, 54 }, { 62, 118, 32 } }
+				then { { -26, 74, 40 }, { 34, -4, 48 }, { -36, -66, 54 }, { 44, 112, 46 } }
 				else {}
 			for _, w in pools do
 				local pool = block(
