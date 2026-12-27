@@ -95,6 +95,18 @@ function Kit.slot(parent: Instance, name: string, pivot: CFrame): Model
 	return m
 end
 
+-- Where a meadow wood keeps WorldTerrain's dirt and leaf patches: on its flat floor, 200 studs clear of any village.
+-- On hillsides, round villages and on open meadow (which the callers leave out themselves) they read as stains.
+local villages = Kit.shared("Villages")
+function Kit.woodFloor(x: number, z: number, slope: number): boolean
+	for _, village in villages do
+		if (Vector2.new(x, z) - village.centre).Magnitude < 200 then
+			return false
+		end
+	end
+	return slope < 0.25
+end
+
 -- Small detail: no shadow, and the lower quality tiers may hide it far away (tag FarCull).
 function Kit.small(folder: Instance, part: BasePart): BasePart
 	-- detail of a mesh slot stays inside it, so swapping the slot for its mesh takes the detail along
