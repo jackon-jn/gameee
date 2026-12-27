@@ -93,12 +93,12 @@ local function point(value: any, other: Vector3): Vector3
 end
 
 -- Fire on a box that the caller moves; it goes on burning where the box has been. The answer puts it out.
-local function burning(size: Vector3, tall: number, rate: number): (BasePart, () -> ())
+local function burning(size: Vector3, tall: number, rate: number, preset: string?): (BasePart, () -> ())
 	local part = Kit.part("Burning")
 	part.Size = size
 	local all = {}
-	for i, preset in { "fire", "ember" } do
-		local emitter = Kit.emitter(Paint.PUFF[preset], Paint.colors("Fire").main, if i == 1 then tall else 1)
+	for i, name in { preset or "fire", "ember" } do
+		local emitter = Kit.emitter(Paint.PUFF[name], Paint.colors("Fire").main, if i == 1 then tall else 1)
 		emitter.Shape, emitter.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
 		emitter.Rate = if i == 1 then rate else rate * 0.3
 		emitter.Enabled = true
@@ -328,7 +328,7 @@ Fire["Flicked Sun"] = {
 		fx:puff("ember", { at = fx:hand(), amount = 10 })
 		fx:sound("guard_up", { volume = 0.5, pitch = 1.3 })
 	end,
-	sun = ball(2, BLUE),
+	sun = ball(3.2, BLUE),
 }
 
 -- A body catches fire.
@@ -344,9 +344,19 @@ Fire["Flicked Sun"].run = function(fx)
 	local from, to = Paint.ground(point(fx.data.from, fx.at)), Paint.ground(fx.at)
 	local size = math.max(1, fx.radius)
 	local amount = math.clamp(math.ceil((to - from).Magnitude / 3), 2, 6)
+	if size < 1.4 then
+		-- the first body: here the sun breaks open and spills
+		flame(fx, from, 16, 0.7)
+		fx:puff("fire", { at = from + UP * 2, amount = 16, area = 5, dir = UP, spread = 70, scale = 2.6 })
+		fx:puff("ember", { at = from + UP * 3, amount = 30, spread = 90, speed = { 14, 34 } })
+		fx:mark("scorch", { at = from, size = 14, time = 3, color = COAL })
+		fx:light({ range = 40 })
+		fx:shake(0.3, from)
+		fx:sound("fire_big", { volume = 0.6 })
+	end
 	for i = 1, amount do
 		fx:after(math.max(fx.time, 0.03) * i / amount, function()
-			flame(fx, from:Lerp(to, i / amount), 3 + size * 1.5, 0.7)
+			flame(fx, from:Lerp(to, i / amount), 5 + size * 2, 0.7)
 		end)
 	end
 	fx:light({ range = 12 + size * 3 })
@@ -659,31 +669,35 @@ Fire["Hand Dragon"] = {
 	breath = function(fx)
 		local r = fx.radius
 		breathed[fx.caster] = r
-		local from = hand(fx, "Left")
-		local at = if from then from.Position + fx.dir * 2.5 else fx.at
-		local speed: any = { r * 1.4, r * 2.2 }
-		fx:puff("fire", { at = at, amount = 14, dir = fx.dir, spread = 18, speed = speed, scale = 1 + r * 0.05 })
-		fx:puff("ember", { at = at, amount = 5, dir = fx.dir, spread = 20, speed = speed })
+		-- one unbroken stream until the next breath; `speed` counts per scale, so the flames end where the cone ends
+		local thick = r / 26
+		fx:every(0.03, 7, function()
+			local from = hand(fx, "Left")
+			local at = if from then from.Position + fx.dir * 2.5 else fx.at
+			local speed = { r * 1.9 / thick, r * 2.5 / thick }
+			fx:puff("jet", { at = at, amount = 4, dir = fx.dir, spread = 11, speed = speed, scale = thick })
+			fx:puff("ember", { at = at, amount = 1, dir = fx.dir, spread = 16, speed = { r * 1.4, r * 2.2 } })
+		end)
 	end,
 	jaws = function(fx)
-		-- two rows of teeth made of fire close over the cone
+		-- two rows of fire, one from above and one from the ground, snap shut over the cone and spill along it
 		local r = fx.radius
 		local face = CFrame.lookAlong(Paint.ground(fx.at) + UP * 3, fx.dir)
 		for side = -1, 1, 2 do
-			local teeth: { Piece } = {}
 			for i = -2, 2 do
-				table.insert(teeth, {
-					at = CFrame.new(i * r * 0.14, side * r * 0.12, -r * (0.75 - 0.05 * i * i)),
-					size = Vector3.new(r * 0.09, r * 0.22, r * 0.09),
-					color = if i % 2 == 0 then GOLD else ORANGE,
-				})
+				local tooth, out = burning(Vector3.one * 1.2, 0.9, 90, "jet")
+				local rest = Vector3.new(i * r * 0.16, side * 0.8, -r * (0.7 - 0.05 * i * i))
+				fx:each(0.16, function(k): boolean?
+					tooth.CFrame = face * CFrame.Angles(side * 0.7 * (1 - k * k), 0, 0) * CFrame.new(rest)
+					return nil
+				end, out)
 			end
-			local started = os.clock()
-			model(fx, teeth, function()
-				local k = math.min(1, (os.clock() - started) / 0.14)
-				return face * CFrame.Angles(side * 0.7 * (1 - k * k), 0, 0), 1
-			end, 0.32)
 		end
+		fx:after(0.14, function()
+			local shut = face.Position + fx.dir * r * 0.65
+			fx:puff("jet", { at = shut, amount = 30, area = r * 0.35, dir = fx.dir, spread = 50, scale = 2 })
+			fx:puff("ember", { at = shut, amount = 30, dir = fx.dir, spread = 70, speed = { 20, 45 } })
+		end)
 		fx:light({ range = 26 })
 		fx:shake(0.25, fx.at)
 		fx:sound("snap", { volume = 0.9, pitch = 0.7 })
@@ -692,32 +706,38 @@ Fire["Hand Dragon"] = {
 
 Fire["Fire Whirl"] = {
 	whirl = function(fx)
-		-- two turns with the sword out: fire flies off its point all the way round
+		-- two turns with the sword out: each is one long cut of fire, the second wider, and flames fly off its point
 		local r = fx.radius
-		local function spot(k: number): Vector3
+		local turn = fx.time / 2
+		local function middle(): Vector3
 			local root = fx.caster.PrimaryPart
-			local out = CFrame.Angles(0, k * math.pi * 4, 0):VectorToWorldSpace(fx.dir)
-			return (if root then root.Position else fx.at) + out * r * 0.45
+			return if root then root.Position else fx.at
 		end
-		fx:every(0.025, math.floor(fx.time / 0.025), function(i)
-			local k = i * 0.025 / fx.time
-			for arm = 0, 1 do
-				local at = spot(k + arm * 0.25)
-				local out = at - spot(k + arm * 0.25 + 0.25)
-				fx:puff("fire", { at = at, amount = 4, dir = out, spread = 14, speed = { r, r * 3 }, scale = 1.5 })
-				fx:puff("ember", { at = at, amount = 1, dir = out, spread = 20, speed = { r * 2, r * 4 } })
-			end
-		end)
-		for turn = 0, 1 do
-			fx:after(turn * fx.time / 2, function()
-				local floor = Paint.ground(fx.caster:GetPivot().Position)
-				for i = 1, 9 do
-					flame(fx, floor + round(i + turn * 0.5, 9, r * (0.6 + 0.25 * turn)), 6, 0.45)
-				end
-				fx:sound("ember_swing", { volume = 0.6, pitch = 0.8 + turn * 0.1 })
+		for i = 0, 1 do
+			fx:after(i * turn, function()
+				local wide = r * (0.6 + 0.3 * i)
+				crescent(fx, {
+					arc = math.pi * 1.9,
+					side = 1,
+					tall = 6,
+					time = turn,
+					open = 1,
+					roll = 0.06,
+					where = function()
+						return middle(), wide
+					end,
+				})
+				fx:sound("ember_swing", { volume = 0.6, pitch = 0.8 + i * 0.1 })
 			end)
 		end
-		fx:mark("scorch", { at = Paint.ground(fx.at), size = r * 1.8, time = 2, color = COAL })
+		fx:every(0.025, math.floor(fx.time / 0.025), function(i)
+			local out = CFrame.Angles(0, -i * 0.025 / turn * math.pi * 1.9, 0):VectorToWorldSpace(-fx.dir)
+			fx:puff(
+				"jet",
+				{ at = middle() + out * r * 0.5, amount = 4, dir = out, spread = 16, speed = { r, r * 1.8 } }
+			)
+		end)
+		fx:mark("scorch", { at = Paint.ground(fx.at), size = r * 1.2, time = 1, color = COAL })
 		fx:light({ on = fx.caster.PrimaryPart, range = 34 })
 		fx:shake(0.25, fx.at)
 	end,
@@ -730,7 +750,7 @@ Fire["Devour"] = {
 		for i = 1, math.min(1 + (fx.data.layers or 0), 5) do
 			local side = Vector3.new(math.random() - 0.5, math.random() * 0.8, math.random() - 0.5) * 9
 			fx:after((i - 1) * 0.05, function()
-				local part, out = burning(Vector3.one * 0.6, 0.9, 110)
+				local part, out = burning(Vector3.one * 0.2, 0.32, 110, "jet")
 				part.CFrame = CFrame.new(from)
 				fx:each(0.35, function(k): boolean?
 					local goal = Paint.where(fx.target) or fx.at
