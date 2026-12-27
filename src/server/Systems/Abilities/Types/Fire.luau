@@ -88,7 +88,7 @@ local function blast(c: Cast, spec: Cast.Area): { Model }
 end
 
 -- An enemy that burns to death throws a last flare back; so does a boss or a player each 3 s of burning.
-local BIG = 400 -- health of a boss
+local BIG = 3200 -- health of the weakest boss (Shared.Bosses)
 local burningSince: { [Model]: { from: number, last: number } } = setmetatable({}, { __mode = "k" }) :: any
 
 Harm.onDealt(function(attacker, target, _, kind)
@@ -214,7 +214,7 @@ Fire["One Spark"] = function(c)
 			c:zone({
 				at = middle,
 				radius = 5 + tall,
-				time = 3,
+				time = 5,
 				every = 0.25,
 				height = 14,
 				tag = "whirl",
@@ -346,7 +346,7 @@ Fire["Fan the Flames"] = function(c)
 	c:dash({ distance = 15, time = 0.28, up = 26, radius = 5, damage = 8, look = "leap" })
 	local blows = 0
 	c:buff({
-		time = 6,
+		time = 8, -- five blows take the slowest weapon 3.6 s
 		look = "fan",
 		onHit = function(target, _, kind)
 			if kind ~= "weapon" then
@@ -416,6 +416,14 @@ Fire["Backdraft"] = function(c)
 			lift = 34,
 			push = 10,
 			look = "updraft",
+			each = function(target) -- they hang near the top: time to see it and follow with the next ability
+				local humanoid = target:FindFirstChildOfClass("Humanoid")
+				local tough = Players:GetPlayerFromCharacter(target) or (humanoid and humanoid.MaxHealth >= BIG)
+				local hang = if tough then 0.4 else 1.2
+				c:after(0.3, function()
+					c:push(target, Vector3.zero, hang)
+				end)
+			end,
 		})
 	end)
 end

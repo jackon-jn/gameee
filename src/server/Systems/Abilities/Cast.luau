@@ -380,6 +380,11 @@ local function aimed(c: Cast, range: number, side: string): Model?
 			if (c.aim - root.Position).Magnitude < 6 then
 				off = math.min(off, 0.05)
 			end
+			-- Thrown into the air above the aim: the pointer is often still on the ground below, so only the direction counts.
+			local flat, ahead = move * Vector3.new(1, 0, 1), dir * Vector3.new(1, 0, 1)
+			if move.Y > 4 and move.Y < 16 and flat.Magnitude > 0.5 and ahead.Magnitude > 0.1 then
+				off = math.min(off, math.acos(math.clamp(flat.Unit:Dot(ahead.Unit), -1, 1)))
+			end
 			if off < score and (side ~= "enemy" or World.sees(c.root.Position, model, 1.5)) then
 				best, score = model, off
 			end
