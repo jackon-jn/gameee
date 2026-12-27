@@ -31,9 +31,9 @@ local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
 
--- Plum haze behind dark rock: the haze is lighter than the rock, so pillars and the keep read as shapes and fire is the
--- only warm colour. Its air is classic fog, not the Atmosphere: an Atmosphere scatters the open sky's blue into its haze
--- even down here. Ambience takes the Atmosphere out while the camera is inside, which turns FOG on.
+-- Wine-red haze behind dark rock: the haze is lighter than the rock, so pillars and the keep read as shapes, and it is
+-- not the Starlight Abyss's violet. Its air is classic fog, not the Atmosphere: an Atmosphere scatters the open sky's
+-- blue into its haze even down here. Ambience takes the Atmosphere out while the camera is inside, which turns FOG on.
 local EMBER = {
 	ambient = rgb(132, 112, 140),
 	outdoor = rgb(132, 112, 140),
@@ -45,7 +45,7 @@ local EMBER = {
 	rays = 0,
 	motes = 0,
 }
-Realms.FOG = { color = rgb(116, 76, 126), from = 60, to = 1250 }
+Realms.FOG = { color = rgb(124, 58, 78), from = 60, to = 1250 }
 
 -- The isles' warm bounce light: marble and gold in any hour's light, night included.
 local HALCYON = { ambient = rgb(176, 158, 132), outdoor = rgb(196, 176, 146), blend = 0.55, exposure = 0.12 }
