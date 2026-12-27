@@ -151,7 +151,7 @@ local BANDS = {
 	{ wide = 1, color = ORANGE, light = 0.35, alpha = 0 },
 	{ wide = 0.45, color = Color3.fromHex("ffd98a"), light = 0.7, alpha = 0.1 },
 }
-local JOINTS, TEAR = 8, 0.22
+local JOINTS, TEAR = 5, 0.22
 
 local function crescent(fx: Fx, c: Crescent)
 	local hub = Kit.part("Crescent")
@@ -207,13 +207,13 @@ local function crescent(fx: Fx, c: Crescent)
 		-- flames that stay behind, most of them where it tears
 		while shed <= age / 0.03 and gone < 1 do
 			local at, out = spot((0.12 + 0.76 * math.random()) * head, middle, r)
-			fx:puff("fire", {
+			fx:puff("jet", {
 				at = at,
 				amount = if gone > 0 then 3 else 1,
 				dir = out + UP * 0.6,
 				spread = 25,
 				speed = { 4, 14 },
-				scale = c.tall * 0.3 * clear(at),
+				scale = c.tall * 0.16 * clear(at),
 			})
 			fx:puff("ember", { at = at, amount = 1, dir = out, spread = 30, speed = { 12, 34 } })
 			shed += 1
@@ -616,7 +616,7 @@ Fire["Leaping Fire"] = {
 				return at + UP * 3.2 - fx.dir * r, r
 			end,
 		})
-		local part, out = burning(Vector3.new(half * 1.5, 1, 3), 2.2, half * 12)
+		local part, out = burning(Vector3.new(half * 1.5, 1, 2), 1.1, half * 14, "jet")
 		fx:each(fx.time, function(k): boolean?
 			local at = Paint.ground(start + fx.dir * (far * k - 4) + UP * 4)
 			part.CFrame = CFrame.lookAlong(at + UP, fx.dir)
