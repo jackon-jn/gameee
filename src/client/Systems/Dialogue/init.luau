@@ -14,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Banners = require(script.Parent.Banners)
+local HeldPaper = require(script.Parent.Parent.HeldPaper)
 local Feel = require(script.Parent.Parent.FireballFx.Feel)
 local Keys = require(script.Keys)
 local Minimap = require(script.Parent.Minimap)
@@ -129,6 +130,7 @@ function Dialogue.close()
 	end)
 	tween:Play()
 end
+HeldPaper.endTalk = Dialogue.close -- the map and the Memory Book end a talk, as the Bag does
 
 function Dialogue.isOpen(): boolean
 	return shown ~= nil

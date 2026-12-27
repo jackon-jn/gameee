@@ -84,6 +84,7 @@ type Sheet = {
 
 local player = Players.LocalPlayer
 local HeldPaper = {}
+HeldPaper.endTalk = nil :: (() -> ())? -- set by Dialogue, which this module cannot require (it requires the Memory Book)
 
 local sheets: { Sheet } = {}
 local active = false
@@ -662,6 +663,9 @@ function HeldPaper.new(name: string, onLost: () -> (), rolls: Color3?): Paper
 				local colour = armColour()
 				hand.palm.Color, hand.thumb.Color, hand.arm.Color = colour, colour, colour
 				if not active then
+					if HeldPaper.endTalk then
+						HeldPaper.endTalk() -- before the HUD fades: its close shows the hotbar and vitals again
+					end
 					begin(camera, root :: BasePart)
 					RunService:BindToRenderStep("HeldPaper", Enum.RenderPriority.Camera.Value + 1, step)
 				end
