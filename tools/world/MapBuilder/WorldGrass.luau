@@ -96,20 +96,13 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 						and math.max(math.abs(x), math.abs(z)) <= PLAY
 					then
 						local model, _, _, kind = H.sample(x, z)
-						local slope = math.max(
-							math.abs(height[i + 1][k] - height[i - 1][k]),
-							math.abs(height[i][k + 1] - height[i][k - 1])
-						) / 2
-						local wanted = not hills
-							or (
-								realm == "meadows"
-								and slope > GRASS_SLOPE
-								and math.abs(min.Y + height[i][k] * RES - model) <= NEAR
-							)
-						if wanted and (kind == H.S_PLAIN or kind == H.S_FOREST) then
-							local green = if realm == "meadows" then Kit.grassSlope(x, z) else GRASS_SLOPE
+						if kind == H.S_PLAIN or kind == H.S_FOREST then
+							local slope = math.max(
+								math.abs(height[i + 1][k] - height[i - 1][k]),
+								math.abs(height[i][k + 1] - height[i][k - 1])
+							) / 2
 							local patch = math.noise(x / 70, z / 70, 3.3) -- WorldTerrain's patch field
-							local keepGround = slope > green or (slope < FLAT and Kit.dirtPatch(x, z, patch))
+							local keepGround = slope > GRASS_SLOPE or (slope < FLAT and Kit.dirtPatch(x, z, patch))
 							local keepLeafy = patch < leafyAt
 							local low = math.min(
 								solid[i + 1][k],
@@ -119,14 +112,18 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 								solid[i][k] - 1
 							)
 							local changedHere = false
+							local bank = realm == "meadows" and slope > GRASS_SLOPE
+							local green = bank and slope <= Kit.grassSlope(x, z)
+							local skip = hills and not (bank and math.abs(min.Y + height[i][k] * RES - model) <= NEAR)
 							for j = top, math.max(low - 1, 1), -1 do
 								local m = mats[i][j][k]
 								if
 									occ[i][j][k] > 0
+									and not skip
 									and (
-										(m == M.Ground and not keepGround)
+										(m == M.Ground and (green or not keepGround))
 										or (m == M.LeafyGrass and not keepLeafy)
-										or (hills and m == M.Rock and slope <= green)
+										or (hills and green and m == M.Rock)
 									)
 								then
 									mats[i][j][k] = M.Grass
