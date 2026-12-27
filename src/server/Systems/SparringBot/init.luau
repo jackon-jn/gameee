@@ -1,6 +1,7 @@
 --!strict
 -- The sparring bot of the training yard: a body like a player's that uses the weapon and the ability a player puts on it
--- against that player, with normal damage or none. One bot for everyone: the last choice wins. Rules: Shared.SparringBot.
+-- against that player, with normal damage or none. One bot for everyone; a running fight
+-- belongs to the player who started it. Rules: Shared.SparringBot.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayer = game:GetService("StarterPlayer")
@@ -24,12 +25,14 @@ local SPOT = HubLayout.TRAINING_YARD.c + Vector2.new(6, 20) -- open floor south 
 local TICK = 0.1
 local CAST_EVERY = 3 -- seconds from one cast to the next, on top of its charge and channel time
 local HEAD_START = 1.5 -- seconds before the first blow after "Fight"
+local IDLE = 60 -- seconds its opponent may neither strike it nor guard before the bot is free for the next player
 
 local bot: Model? = nil
 local home = CFrame.identity
 local foe: Player? = nil -- who it fights; nil: it rests at its spot
 local weapon, ability, hurts = "", "", true
 local startAt, castAt = 0, 0
+local activeAt = 0 -- when its opponent last struck it or held a guard
 
 local function rootOf(model: Model?): BasePart?
 	local root = model and model:FindFirstChild("HumanoidRootPart")
@@ -74,7 +77,7 @@ local function spawnBot(): Model
 	prompt.Name = Rules.PROMPT
 	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Set up"
-	prompt.ObjectText = "Sparring Bot"
+	prompt.ObjectText = if foe then `Sparring Bot, busy with {foe.DisplayName}` else "Sparring Bot"
 	prompt.MaxActivationDistance = 12
 	prompt.RequiresLineOfSight = false
 	prompt.Parent = rootOf(model)
@@ -106,20 +109,6 @@ local function rest()
 	end
 end
 
-local function set(player: Player, newWeapon: string, newAbility: string, newHurts: boolean)
-	local root = rootOf(player.Character)
-	if not root or (root.Position - home.Position).Magnitude > Rules.LEASH then
-		return
-	end
-	rest()
-	weapon, ability, hurts = newWeapon, newAbility, newHurts
-	if weapon ~= "" or ability ~= "" then
-		foe = player
-		startAt = os.clock() + HEAD_START
-		castAt = startAt
-	end
-end
-
 -- Where the opponent stands, while it is alive and near the yard.
 local function target(): Vector3?
 	local character = if foe then foe.Character else nil
@@ -131,6 +120,24 @@ local function target(): Vector3?
 	return nil
 end
 
+local function set(player: Player, newWeapon: string, newAbility: string, newHurts: boolean)
+	local root = rootOf(player.Character)
+	if not root or (root.Position - home.Position).Magnitude > Rules.LEASH then
+		return
+	end
+	if foe and foe ~= player and target() then
+		return -- somebody else's fight
+	end
+	rest()
+	weapon, ability, hurts = newWeapon, newAbility, newHurts
+	if weapon ~= "" or ability ~= "" then
+		foe = player
+		startAt = os.clock() + HEAD_START
+		castAt = startAt
+		activeAt = os.clock()
+	end
+end
+
 local function step(model: Model)
 	local root, humanoid = rootOf(model), humanoidOf(model)
 	if not root or model:GetAttribute("Stunned") then
@@ -139,7 +146,10 @@ local function step(model: Model)
 	humanoid.WalkSpeed = StarterPlayer.CharacterWalkSpeed
 		* MovementConfig.speedShare(humanoid:GetAttribute("SpeedShare"))
 	local at = target()
-	if foe and not at then
+	if foe and foe.Character and foe.Character:GetAttribute("Blocking") then
+		activeAt = os.clock()
+	end
+	if foe and (not at or os.clock() - activeAt > IDLE) then
 		rest()
 		return
 	end
@@ -175,6 +185,9 @@ end
 function SparringBot.start()
 	Harm.filter(function(attacker, victim, damage, _kind)
 		local owner = attacker and Harm.master(attacker)
+		if foe and victim == bot and owner == foe.Character then
+			activeAt = os.clock() -- only the opponent's side counts: the bot goes on striking somebody who left the keyboard
+		end
 		if not owner or owner:GetAttribute("SparHurts") == nil then
 			return damage
 		end
