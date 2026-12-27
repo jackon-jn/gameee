@@ -4,6 +4,7 @@
 --   WorldSea "rows" a b       -- terrain chunk rows a..b (0 = the band under the old beach, 8 = the far edge)
 --   WorldSea "rows" a b c d   -- only chunk columns c..d of 32 (west to east), to try a change on a small piece
 --   WorldSea "dress"      -- the lintel (terrain) and Workspace.Map.OpenWorld.Sea (Tome, wreck, chests); safe to rerun
+--   WorldSea "arch"       -- only the arch's crosspiece (dress writes it too)
 --   WorldSea "rows" 2 6 25 30 -- just the chunks of the Inkdeep (then "dress" for its chests, and WorldDeep)
 --   WorldSea "check"      -- raycast samples against SeaLayout.groundAt
 --   WorldSea "apron"      -- water EDGE_APRON studs on past the north, west and east edges of the terrain square (#53)
@@ -28,6 +29,17 @@ local PROBE = Vector3.new(0, -900, 0) -- from y 400 past the deepest floor
 
 local MATS: { [string]: Enum.Material } = { sand = M.Sand, grass = M.Grass, rock = M.Slate, wall = M.Basalt }
 local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
+
+-- the sea arch's crosspiece: {along from the middle toward the second leg, length, width, bottom, top (above the sea),
+-- yaw, pitch}
+local LINTEL = {
+	{ -57, 34, 40, 60, 82, 0.07, 0.09 },
+	{ -34, 30, 33, 63.5, 83, -0.16, 0.13 },
+	{ -11, 30, 26, 68, 82, 0.11, 0.05 },
+	{ 12, 28, 30, 69, 83.5, -0.09, -0.04 },
+	{ 35, 30, 37, 64, 80, 0.17, -0.13 },
+	{ 57, 34, 39, 60.5, 80, -0.06, -0.09 },
+}
 
 return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: number?): string
 	local W = Kit.shared("WorldLayout")
@@ -162,17 +174,42 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 		return `apron: {edge} studs north, west and east`
 	end
 
-	if mode == "dress" then
-		-- the arch lintel: a stone block from leg to leg, under the legs' tops
+	if mode == "arch" or mode == "dress" then
+		-- "arch" is this part alone: a step on a built map need not rebuild OpenWorld.Sea (and its far copies)
+		-- the arch's crosspiece: blocks in a shallow curve, thick where they grow out of the legs, under their tops
 		local legA, legB = S.ARCH.legs[1], S.ARCH.legs[2]
 		local mid = (legA.c + legB.c) / 2
 		local along = legB.c - legA.c
-		local lintelY = sea + (S.ARCH.lintelBottom + S.ARCH.lintelTop) / 2
-		terrain:FillBlock(
-			CFrame.lookAt(Vector3.new(mid.X, lintelY, mid.Y), Vector3.new(legB.c.X, lintelY, legB.c.Y)),
-			Vector3.new(S.ARCH.lintelWidth, S.ARCH.lintelTop - S.ARCH.lintelBottom, along.Magnitude + legA.r + legB.r),
-			M.Slate
-		)
+		local dir = Vector3.new(along.X, 0, along.Y).Unit
+		-- clear the old box outside the legs first (column by column, so their rock is never cut): a re-run, and a place
+		-- that still has the straight block, end the same. One voxel of margin takes its half-filled cells too.
+		local frame = CFrame.lookAt(Vector3.new(mid.X, 0, mid.Y), Vector3.new(legB.c.X, 0, legB.c.Y))
+		local halfWide = S.ARCH.lintelWidth / 2 + 4
+		local halfLong = (along.Magnitude + legA.r + legB.r) / 2 + 4
+		local low = math.floor((sea + S.ARCH.lintelBottom - 4) / 4) * 4
+		local high = math.ceil((sea + S.ARCH.lintelTop + 4) / 4) * 4
+		local reach = math.ceil((halfWide + halfLong) / 4) * 4
+		for x = math.floor(mid.X / 4) * 4 - reach + 2, mid.X + reach, 4 do
+			for z = math.floor(mid.Y / 4) * 4 - reach + 2, mid.Y + reach, 4 do
+				local q = frame:PointToObjectSpace(Vector3.new(x, 0, z))
+				local at = Vector2.new(x, z)
+				local free = (at - legA.c).Magnitude > legA.r + 3 and (at - legB.c).Magnitude > legB.r + 3
+				if free and math.abs(q.X) <= halfWide and math.abs(q.Z) <= halfLong then
+					terrain:FillBlock(CFrame.new(x, (low + high) / 2, z), Vector3.new(4, high - low, 4), M.Air)
+				end
+			end
+		end
+		for _, block in LINTEL do
+			local at = Vector3.new(mid.X, sea + (block[4] + block[5]) / 2, mid.Y) + dir * block[1]
+			terrain:FillBlock(
+				CFrame.lookAt(at, at + dir) * CFrame.Angles(0, block[6], 0) * CFrame.Angles(block[7], 0, 0),
+				Vector3.new(block[3], block[5] - block[4], block[2]),
+				M.Slate
+			)
+		end
+		if mode == "arch" then
+			return `arch: {#LINTEL} blocks`
+		end
 
 		local area = Kit.area("OpenWorld", "jackon-jn")
 		local old = area:FindFirstChild("Sea")
