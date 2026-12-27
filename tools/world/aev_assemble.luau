@@ -1,8 +1,8 @@
 --!strict
 -- Builds ServerStorage.AevKit from the raw Aevrathos kit imports in ServerStorage.AevKitRaw: one Model per asset,
 -- its pivot at the asset's base centre (Blender origin, front = Blender +Y = local -Z), material, MaterialVariant
--- and tint from aev_materials, exact collision so arches, porches and stairs stay open. aev_greybox places the
--- models. Run in Edit through execute_luau:
+-- and tint from aev_materials, exact collision so arches, porches and stairs stay open.
+-- Run in Edit through execute_luau:
 --   return require(game.ServerStorage.WorldTools.aev_assemble:Clone())
 -- Each kit's reference mesh centre and asset origins come from the table its art/<kit>/build.py prints.
 local SS = game:GetService("ServerStorage")

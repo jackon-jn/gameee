@@ -84,21 +84,17 @@ Two behaviours need the new map to keep a rule rather than a name: `WeatherCentr
 
 Kit folders, each with one `build.py` (lines): `town` 918, `props` 608 (+`run.sh`), `nature` 550, `backdrop` 543, `vistas_built` 463, `arena_kit` 456, `wilds_features` 424, `frontier_kit` 397, `vistas_wild` 376, `district_props` 364, `gazebo_kit` 345, `hub_landmarks` 306, `field_kit` 302, `wilds_props` 261, `hub_kit` 238, `plaza_centre` 198. Output is `art/export/<kit>.glb` (19 files incl. `libtest`, `uvtest`, `backdrop_near/far`). Each `build.py` hard-codes `sys.path.insert(0, r"C:\dev\gameee\art\lib")`. `art/README.md` maps suffix to Roblox material (for example Stone to Limestone, Roof to ClayRoofTiles) and says the Studio script sets `Material` and `Color`; the GLB carries only a preview colour.
 
-**Path to Studio.** Blender `build.py` -> `art/export/<kit>.glb` -> manual upload as a Model asset (asset ids are recorded in commit messages and script comments, not in a manifest) -> imported into `ServerStorage.GameeeKitRaw` -> `tools/world/assemble_kit.luau` (503) builds `ServerStorage.GameeeKit`: one Model per asset, upright, pivot at base centre, material/colour/collision from the suffix -> `swap_*.luau` replace greybox parts with `GameeeKit` clones, keep every tagged part as an invisible binding part, and move the greybox to `ServerStorage.GreyboxBackup`.
+**Path to Studio.** Blender `build.py` -> `art/export/<kit>.glb` -> manual upload as a Model asset (asset ids are recorded in commit messages and script comments, not in a manifest) -> imported into `ServerStorage.GameeeKitRaw` -> `tools/world/assemble_kit.luau` (503) builds `ServerStorage.GameeeKit`: one Model per asset, upright, pivot at base centre, material/colour/collision from the suffix -> one-off swap scripts replaced greybox parts with `GameeeKit` clones, kept every tagged part as an invisible binding part, and moved the greybox to `ServerStorage.GreyboxBackup`.
 
 **`tools/world` groups** (all run by hand in Edit mode; synced to `ServerStorage.WorldTools` by the local project):
 
 | Group | Scripts |
 |---|---|
 | Kit assembly | `assemble_kit` |
-| Swap greybox for kit | `swap_hub`, `swap_hub_landmarks`, `swap_landmarks`, `swap_town`, `swap_gazebo`, `swap_arena`, `swap_frontier`, `swap_bridge`, `swap_nature`, `swap_props`, `swap_wilds`, `swap_wilds_features`, `swap_wilds_rest` |
-| Greybox / layout (Unwritten hub) | `unwritten_archive`, `unwritten_greybox` (1447), `unwritten_dress` (1070), `unwritten_match_refs`, `unwritten_refs_pass2`, `unwritten_south_*` (3), `dress_b4`, `passes` |
-| Re-theme / concept match | `gazebo_retheme` (1112), `hub_concept_match`, `hub_green_hills` |
-| Place scatter | `place_backdrop`, `place_groundcover`, `place_ridges`, `place_vistas`, `vista_upgrade` |
-| Terrain / ground | `continent_terrain`, `ground_hub`, `roads`, `rune_ground` |
+| One-off builders of the old map (greybox, re-themes, kit swaps, scatter, terrain) | 39 scripts, deleted 2026-12-28; in git history |
 | QA | `qa_scan` (1102: coplanar faces, floating/sunk props, clearance, binding counts; fixes only move or archive) |
 
-Convention worth keeping: every archive script moves instead of deleting, writes the old tags into an `ArchivedTags` attribute and strips the live tag (so no system finds archived parts), and asserts "already archived" to stay single-run (`unwritten_archive.luau`).
+Convention worth keeping: every archive script moves instead of deleting, writes the old tags into an `ArchivedTags` attribute and strips the live tag (so no system finds archived parts), and asserts "already archived" to stay single-run.
 
 ## 5. Measured state of the live place (read in Studio by the lead, 2026-12-15, place version 196 from `game.PlaceVersion` in Edit)
 
@@ -141,11 +137,11 @@ What the renders show (`art/renders/`):
 
 **Archived (moved, never deleted):**
 - Save a place version first (this audit's baseline is version 196).
-- `Map.SpawnHub`, `Map.Wilds`, `Map.Week1_MythWorld` and the two empty week folders move to `ServerStorage.MapArchive.PreAevrathos_20261215`; strip their tags into `ArchivedTags` (as `unwritten_archive.luau` does) so no system reads archived parts.
+- `Map.SpawnHub`, `Map.Wilds`, `Map.Week1_MythWorld` and the two empty week folders move to `ServerStorage.MapArchive.PreAevrathos_20261215`; strip their tags into `ArchivedTags` so no system reads archived parts.
 - Terrain of the play area is copied into `TerrainRegion` inside that archive, then cleared where the new map uses it.
 - `GameeeKit`, `GameeeKitRaw` and `GreyboxBackup` stay where they are (the plan says nothing new references them).
 
-**Retired:** hand-edited re-theme scripts (`gazebo_retheme`, `hub_concept_match`, `hub_green_hills`, the `unwritten_*` set, `swap_*` for old kits) as tools; they stay in git history. New greybox and placement scripts replace them (`tools/world/aev_greybox.luau` in the plan). The 16 old kit `build.py` files are superseded by the factory modules but kept until the new set passes its gates.
+**Retired:** hand-edited re-theme scripts as tools; they stay in git history. New greybox and placement scripts replace them. The 16 old kit `build.py` files are superseded by the factory modules but kept until the new set passes its gates.
 
 **Risks:**
 

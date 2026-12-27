@@ -21,7 +21,7 @@ Heights: hub plateau at y = 20; river at y = 4; meadows roll between y = 10 and 
 
 ### Spawn hub (centre at the origin; v2 = place version 225)
 
-Coordinates are the ones in `tools/world/aev_layout.luau` (`L.POI`), the source of truth; this table is a summary. v2 shrank the flat plateau to `HUB_FLAT = 96` (v1 was 118 and read as a small hub on an empty plateau) and pulled every building in.
+Coordinates come from the layout script of that rebuild (deleted 2026-12-28; in git history). v2 shrank the flat plateau to `HUB_FLAT = 96` (v1 was 118 and read as a small hub on an empty plateau) and pulled every building in.
 
 | Piece | Position (x, z) | Notes |
 |---|---|---|
@@ -54,7 +54,7 @@ Walking distances from the spawn grid (v2, measured): kiosk 22, gate 130, bridge
 | Boss arena | (60, -760) | ruined ring colosseum in a hollow, flat floor 120 across, `Waystone` Arena outside its gate (60, -640) |
 | Broken castle bridge | (260, -920) | `FrontierSeal` "Coming Soon": the castle beyond is Week 2 |
 
-Edges (Gate 1, v230): `L.WALLS` in aev_layout, 14 invisible 12-thick `FrontierSeal` segments 240 tall: west x = -310 (meadows) and -215 (hub island), south z = 222, north z = -960 for x ≥ -60 and -810 west of it, east 30 studs past the river centreline so the water behind the broken-bridge seal ends at the wall; plus 6 `ShowSign` seals (`L.SIGNS`). The NE avenue runs (21, -37) → (37, -84) on the bearing gate → castle, and no tree stands within 20 of (38, -84) → (80, -196); west forest under twilight fog, east cliffs, south the fenced hub cliff. Path: one dirt road with stone kerbs from the gate to the arena, signposts at every fork, landmarks always ahead (castle and waterfall straight on, world tree to the right, volcano to the left).
+Edges (Gate 1, v230): 14 invisible 12-thick `FrontierSeal` segments 240 tall: west x = -310 (meadows) and -215 (hub island), south z = 222, north z = -960 for x ≥ -60 and -810 west of it, east 30 studs past the river centreline so the water behind the broken-bridge seal ends at the wall; plus 6 `ShowSign` seals. The NE avenue runs (21, -37) → (37, -84) on the bearing gate → castle, and no tree stands within 20 of (38, -84) → (80, -196); west forest under twilight fog, east cliffs, south the fenced hub cliff. Path: one dirt road with stone kerbs from the gate to the arena, signposts at every fork, landmarks always ahead (castle and waterfall straight on, world tree to the right, volcano to the left).
 
 ### Far landmarks (`Skyline`, Persistent)
 
@@ -86,7 +86,7 @@ Master materials (the 11 in the directive) become **MaterialVariants** in Materi
 
 ## 7. Order of work
 
-1. Archive the old map (§2). 2. Terrain + greybox of §3 with every tag (tools/world/aev_greybox.luau). 3. Three audits in parallel, synthesis, fixes, Fable Gate 1. 4. Spike S1, material library. 5. Factory lib + module families (stone/architecture, timber/houses, roofs, gazebo + hero props, nature). 6. Zone by zone: hub (terrain+light → buildings → props+foliage → VFX/SFX), then meadows, then far landmarks. 7. QA scan, playtests, Fable Gate 2, PR (merge only on the user's word).
+1. Archive the old map (§2). 2. Terrain + greybox of §3 with every tag. 3. Three audits in parallel, synthesis, fixes, Fable Gate 1. 4. Spike S1, material library. 5. Factory lib + module families (stone/architecture, timber/houses, roofs, gazebo + hero props, nature). 6. Zone by zone: hub (terrain+light → buildings → props+foliage → VFX/SFX), then meadows, then far landmarks. 7. QA scan, playtests, Fable Gate 2, PR (merge only on the user's word).
 
 ## 7a. Fable Gate 1 (2026-12-15)
 
@@ -104,5 +104,4 @@ Done with them: four encounter clearings kept free of trees (`L.CLEARINGS`), the
 ## 8. Tool notes learned while building v1-v2
 
 - Run world tools as `require(game.ServerStorage.WorldTools.<name>:Clone())`: Studio caches a required module across execute_luau calls, so a plain require runs the old code after Rojo syncs an edit.
-- Terrain written by `FillBlock` has its walkable surface about 2 studs above the block top; `aev_terrain` uses `LIFT = 2` so buildings stand on the ground rather than in it.
-- Rebuild order: `T.clear(); T.box(1,3); T.box(4,6); T.box(7,9); T.outer()`, then `aev_greybox`.
+- Terrain written by `FillBlock` has its walkable surface about 2 studs above the block top; the terrain builder uses `LIFT = 2` so buildings stand on the ground rather than in it.

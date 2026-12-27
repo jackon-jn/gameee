@@ -47,7 +47,7 @@ local KINDS: { [string]: Kind } = {
 	Statue = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = true, hard = true },
 	House = { solid = true, tilt = false, embed = 0.5, sink = 0.08, core = 0.45, fix = false, hard = true },
 	Tower = { solid = true, tilt = false, embed = 0.5, sink = 0.08, core = 0.45, fix = false, hard = true },
-	-- hub and field kits: ground_hub places and grounds them, so these only report
+	-- hub and field kits: placed and grounded by hand, so these only report
 	Waystone = { solid = true, tilt = false, embed = 0.1, sink = 1, core = 0.35, fix = false },
 	-- plinth 2 tall, 1.5 of it buried at the uphill inset corner; up to 2.5 at the extreme corner on the steepest passes
 	FrontierPylon = { solid = true, tilt = false, embed = 0.1, sink = 2.5, core = 0.3, fix = false },
@@ -72,7 +72,7 @@ local KINDS: { [string]: Kind } = {
 	Anvil = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
 	QuenchBarrel = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
 	ToolRack = { solid = true, tilt = false, embed = 0.1, sink = 0.1, core = 0.4, fix = false, hard = true },
-	-- wilds props (swap_wilds settles them by raycast; these keep them in the QA passes)
+	-- wilds props (these keep them in the QA passes)
 	Barricade = { solid = true, tilt = false, embed = 0.15, sink = 0.15, core = 0.4, fix = true },
 	RuinCover = { solid = true, tilt = false, embed = 0.15, sink = 0.15, core = 0.4, fix = true },
 	Bones = { solid = false, tilt = true, embed = 0.05, sink = 0.5, core = 0.3, fix = true },
