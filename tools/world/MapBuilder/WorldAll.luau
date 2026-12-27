@@ -1,6 +1,7 @@
 --!strict
 -- Runs the small World* builders in order (terrain and foliage are chunked, so run those by hand first:
--- WorldTerrain "clear" / "rows a b" / "dress", WorldFoliage "clear" / "rows a b").
+-- WorldTerrain "clear" / "rows a b" / "dress", WorldFoliage "clear" / "rows a b"). Never run it after the plateau step.
+-- SpecialSites stands on that finished ground, so it is not in this list: map step 18b is the only way to build it.
 local ORDER = {
 	"WorldUnderground",
 	"WorldWell",

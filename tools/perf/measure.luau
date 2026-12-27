@@ -1,10 +1,10 @@
 --!strict
--- Frame budget measurement (docs/spec/PHASE1.md, Frame budget): visits the five camera points, waits for streaming,
+-- Frame budget measurement (docs/spec/PHASE1.md, Frame budget): visits the six camera points, waits for streaming,
 -- and prints triangles, draw calls, FPS and memory for each quality tier.
 --
 -- How to run: start Play, get through the book menu until the character stands in the world, keep the Studio window in
 -- front, then run this whole file with execute_luau in the Client datamodel (the command bar works too). It returns at once
--- and prints "PERF" lines as it goes (about 4 minutes); "PERF done" ends the run. For rows that can be compared, set
+-- and prints "PERF" lines as it goes (about 5 minutes); "PERF done" ends the run. For rows that can be compared, set
 -- the server's workspace attributes `DebugClock` = 16.5 and `DebugWeather` = "Clear" first (Studio only). "Clear" ends a running weather but does not stop the next one of the
 -- timetable: check the workspace attribute `NextWeatherAt` before a run.
 --
@@ -19,6 +19,7 @@ local SceneAnalysisService = game:GetService("SceneAnalysisService")
 local TIERS = { "Ultra", "Balanced", "Performance" }
 local POINTS = { -- where the camera's subject stands (x, z) and the way it looks (north is -Z)
 	{ name = "hill", at = Vector2.new(-985, 0), look = Vector2.new(1, 0) },
+	{ name = "hillwest", at = Vector2.new(-985, 0), look = Vector2.new(-1, 0) }, -- the catacombs and the far west
 	{ name = "plaza", at = Vector2.new(0, 100), look = Vector2.new(0, -1) },
 	{ name = "street", at = Vector2.new(-165, 0), look = Vector2.new(-1, 0) },
 	{ name = "westmeadow", at = Vector2.new(-640, 20), look = Vector2.new(-1, 0) },
