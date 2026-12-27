@@ -54,7 +54,8 @@ local PLACEMENTS: { Placement } = {
 		yawDeg = 0,
 		looks = { Marble = { material = Enum.Material.Marble, variant = "Aev_WhiteMarble" } },
 	},
-	-- decorative, out of reach until the sky gate is built; Hover keeps them out of the floating-part check
+	-- the Sky Archipelago of the hub's portal menu: WorldSky builds its gate, RealmArt paints it; Hover keeps it out
+	-- of the floating-part check
 	{
 		id = "SkyIslands",
 		kit = "sky",

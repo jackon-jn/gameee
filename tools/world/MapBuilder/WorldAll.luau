@@ -3,6 +3,7 @@
 -- WorldTerrain "clear" / "rows a b" / "dress", WorldFoliage "clear" / "rows a b"). Never run it after the plateau step.
 -- SpecialSites stands on that finished ground, so it is not in this list: map step 18b is the only way to build it.
 local ORDER = {
+	-- after this list: WorldHearth, then RealmArt (18h)
 	"WorldUnderground",
 	"WorldWell",
 	"WorldTrapRuins",
