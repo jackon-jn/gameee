@@ -520,6 +520,28 @@ if kinds ~= 3 then
 	table.insert(wrong, `{kinds} kinds of roof`)
 end
 check("the three houses differ, stand on the ground, wear painted looks, and a second run changes nothing", wrong)
+-- the open world's Waystones and signposts: the dark photo goes, tint and marble stay, a second run finds nothing
+local world = Kit.area("OpenWorld", "jackon-jn")
+local stand, dress = roblox.Instance.new("Folder"), roblox.Instance.new("Folder")
+local signs, sign = roblox.Instance.new("Folder"), roblox.Instance.new("Model")
+stand.Name, dress.Name, signs.Name, sign.Name = "Waystones", "KitDress", "Roads", "BiomeSignpost"
+stand.Parent, dress.Parent, signs.Parent, sign.Parent = world, world, dress, signs
+local shaft = mesh(stand, "HStone", "Aev_CarvedStone", Vector3.one, CFrame.identity)
+shaft.Color = roblox.Color3.fromRGB(190, 182, 170)
+local marble = mesh(stand, "HMarble", "Aev_WeatheredMarble", Vector3.one, CFrame.identity)
+local rock = mesh(sign, "Rock", "", Vector3.one, CFrame.identity)
+local looks = load("tools/world/MapBuilder/CapitalLooks.luau")
+local first, again = looks(Kit, "roads"), looks(Kit, "roads")
+check(
+	`the roads' stones and signposts lose the dark photo ({first})`,
+	if shaft.MaterialVariant == "Cap_CastleAshlar"
+			and shaft.Color == roblox.Color3.fromRGB(190, 182, 170)
+			and marble.MaterialVariant == "Aev_WeatheredMarble"
+			and rock.Color == roblox.Color3.fromRGB(196, 188, 176)
+			and again == "repainted: "
+		then {}
+		else { again }
+)
 -- a house without its light model is repainted all the same
 houses.HouseD_20_Glow:Destroy()
 houses.HouseD_20:SetAttribute("Twin", nil) -- so the builder takes it for a new one
