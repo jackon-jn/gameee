@@ -4,10 +4,8 @@
 -- Sylvana realms, outside the hub square and inside the play square, every visible Ground or LeafyGrass voxel becomes
 -- Grass under WorldTerrain's rule: Ground stays on dirt patches (Kit.dirtPatch, on flat ground) and on banks
 -- steeper than 45 degrees, LeafyGrass stays in its noise patches, and roads, ravines, mud and sand are left alone.
--- Open meadow (no forest floor) is one green: no noise patch of either stays there, both read as stains (2026-12-28).
--- Only materials are written, column by column (occupancy and water stay as they are), so shapes and shorelines never
--- change and the painted slots, which read as Grass here (the arrival hill, the plateau), keep their colour. Safe to
--- run again (a second run changes nothing). Above the snow line (SNOW_Y) nothing is repainted.
+-- Only the SolidMaterial channel is written (occupancy and water stay as they are), so shapes and shorelines never
+-- change. Safe to run again (a second run changes nothing). Above the snow line (SNOW_Y) nothing is repainted.
 -- WorldTerrain stays the source of truth: it measures slope per 8-stud node, this pass per 4-stud voxel, so a later
 -- WorldTerrain rebuild can repaint a few borderline columns (bank feet, road edges) the other way.
 -- Run in Edit, in row bands so no call runs long (rows of 128-stud chunks, 1 = north edge, as in WorldTerrain):
@@ -106,8 +104,9 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 								solid[i][k - 1],
 								solid[i][k] - 1
 							)
+							-- open meadow is one green: on it both patches read as stains (seen in Play, 2026-12-28)
 							if realm == "meadows" and kind == H.S_PLAIN then
-								keepGround, keepLeafy = slope > GRASS_SLOPE, false
+								keepGround, keepLeafy = keepGround and slope >= FLAT, false
 							end
 							local turned: { [Enum.Material]: boolean } = {}
 							for j = top, math.max(low - 1, 1), -1 do
@@ -123,6 +122,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 							if next(turned) then
 								columns += 1
 							end
+							-- by column, not by chunk: painted slots read as Grass here and a written chunk would lose them
 							if write then
 								local foot = min + Vector3.new(i - 1, math.max(low - 1, 1) - 1, k - 1) * RES
 								local column =

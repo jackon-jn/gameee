@@ -112,9 +112,9 @@ function Kit.dirtPatch(x: number, z: number, patch: number): boolean
 	return patch + 0.15 * math.noise(x / 17, z / 17, 1.7) > 0.45
 end
 
--- What a village shows in the first 30 s: a paved square round its waystone (painted terrain; VillageGround widens it
--- and adds the lanes), a counter in front of each stall keeper, a bench beside each work spot and a notice board by the
--- meeting place. `box` paints and parents like the builder's own; `ground` gives the standing height at a world X, Z.
+-- What a village shows in the first 30 s: a paved square round its waystone, a counter in front of each stall keeper,
+-- a bench beside each work spot and a notice board by the meeting place. `box` paints and parents like the builder's
+-- own; `ground` gives the standing height at a world X, Z. The square is painted; VillageGround widens it, adds lanes.
 function Kit.furnish(
 	village: any,
 	ground: (number, number) -> number,
