@@ -211,7 +211,7 @@ return function(Kit: any): string
 		for i = 0, n - 1 do
 			local worn = WORN[i % #WORN + 1]
 			local part = Vector3.new(size.X * worn, size.Y * WORN[(i + 2) % #WORN + 1], long + 1.5)
-			local at = cf * CFrame.new(0, rng:NextNumber(-0.8, 0.8), long * (i + 0.5) - size.Z / 2)
+			local at = cf * CFrame.new(0, rng:NextNumber(-0.7, 0.7), long * (i + 0.5) - size.Z / 2)
 			local roll = CFrame.Angles(0, rng:NextNumber(-0.08, 0.08), rng:NextNumber(-0.2, 0.2))
 			box(name, part, at * roll, BANDS[i % #BANDS + 1])
 		end
@@ -459,7 +459,7 @@ return function(Kit: any): string
 	-- a needle with an eye that looks at the road from Ashford: two narrowing tiers, the eye's two sides, its point
 	local toRoad = CFrame.new(n.X, y, n.Y) * CFrame.Angles(0, math.atan2(P.ROAD_FROM.X - n.X, P.ROAD_FROM.Y - n.Y), 0)
 	layered("Needle", Vector3.new(34, 50, 32), toRoad * CFrame.new(0, 22, 0), 1)
-	layered("Needle", Vector3.new(24, 44, 22), toRoad * CFrame.new(1, 66, 0) * CFrame.Angles(0, 0.5, 0.03), 2)
+	layered("Needle", Vector3.new(24, 44, 22), toRoad * CFrame.new(1, 65.7, 0) * CFrame.Angles(0, 0.5, 0.03), 2)
 	layered("Needle", Vector3.new(27, 9, 17), toRoad * CFrame.new(1, 88, 0) * CFrame.Angles(0, 0, 0.04), 3)
 	for _, side in { -1, 1 } do
 		local leg = toRoad * CFrame.new(1 + side * 9, 107, 0) * CFrame.Angles(0, 0, side * 0.08)
