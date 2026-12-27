@@ -2,9 +2,9 @@
 -- UI tokens (colours, fonts, sizes) and small builders every client screen is made from. The look (2026-12-24) is a
 -- grimoire of dark glass: deep green see-through panels with one quiet edge, light serif text, bright gold kept for what
 -- is selected, and one red wax seal to close a window. Only a window has a frame: two thin lines of old gold and a
--- diamond on each corner (Theme.ornaments). Rarity colours are not here: FishData.RARITIES is their one source. Paper is for what is paper in the world (the held map and book, the
--- intro's tome) and for dialogue, narrator lines and readables (Theme.paper): those pages carry the "Paper" attribute,
--- and Theme.label inks itself on them.
+-- diamond on each corner (Theme.ornaments). Rarity colours are not here: FishData.RARITIES is their one source. Paper
+-- is for what is paper in the world (the held map and book, the intro's tome) and for dialogue, narrator lines and
+-- readables (Theme.paper): those pages carry the "Paper" attribute, and Theme.label inks itself on them.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")

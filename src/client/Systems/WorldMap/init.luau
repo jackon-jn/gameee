@@ -208,7 +208,7 @@ local scale = 0.05
 local minScale = 0.05
 local zoomTarget: number? = nil
 local isOpen = false
-local eachFrame: (dt: number) -> () -- set by build
+local eachFrame: (dt: number) -> () -- set by start
 local frames: RBXScriptConnection? = nil -- only while the map is open
 local dragInput: InputObject? = nil -- the press that is dragging the paper
 local dragAt: Vector2? = nil -- where it last was on the screen
