@@ -17,7 +17,7 @@ local ROCK = { rgb(190, 178, 164), rgb(158, 148, 144), rgb(118, 112, 128) }
 local CRAG = { rgb(133, 125, 123), rgb(118, 112, 128), rgb(100, 95, 109) }
 local EDGE = C.PLATFORM / 2
 
--- Nothing here but the kerb is solid, so nothing past the kerb may look like a step: seen from above, no face flatter
+-- Nothing outside the kerb is solid, so nothing past it may look like a step: seen from above, no face flatter
 -- than 45 degrees shows outside the 104 studs of grass. All tops of the rock end under it.
 -- Hanging rock, each a four-sided point: x, z, width, depth, turn, first quarter (what the big one hides is not built).
 local POINTS = {
@@ -109,7 +109,7 @@ local function make(
 	return part
 end
 
--- A corner wedge that hangs from `foot`, flat side up. `turn`, in quarters, says which corner the tip hangs under:
+-- A corner wedge that hangs from `foot`, flat side up. `quarter` says which corner the tip hangs under:
 -- 0 inner right, 1 outer right, 2 outer left, 3 inner left, when `foot` looks out over the edge.
 -- A plain wedge hangs the same way: a flat tongue with its tip at the right (1) or the left (3).
 local function fang(
