@@ -12,7 +12,8 @@ local STEP = 0.2 -- of the way each time, so it takes about half a second
 local share: { [Model]: number } = {}
 local bars: { [Humanoid]: Enum.HumanoidHealthDisplayType } = setmetatable({}, { __mode = "k" }) :: any -- as they were
 
-local function each(act: (Model) -> ())
+-- Every body an ability can touch.
+function Fade.each(act: (Model) -> ())
 	for _, player in Players:GetPlayers() do
 		if player.Character then
 			act(player.Character)
@@ -44,7 +45,7 @@ function Fade.start()
 	task.spawn(function()
 		while true do
 			task.wait(EVERY)
-			each(function(body)
+			Fade.each(function(body)
 				if body:GetAttribute("Hidden") and not share[body] then
 					share[body] = 0
 				end
