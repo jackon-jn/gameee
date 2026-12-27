@@ -430,7 +430,7 @@ local function announceOmen()
 	local id = workspace:GetAttribute("Omen")
 	local omen = if type(id) == "string" then OmenConfig.byId(id) else nil
 	if omen then
-		Banners.toast(omen.title, omen.body, Theme.GOLD, true, 30)
+		Banners.toast(omen.title, omen.body, Theme.GOLD, true, 120)
 	end
 end
 
@@ -503,9 +503,7 @@ function Banners.start()
 		announceOmen()
 	end
 	Net.onClient("Referral.Paid", function(side: string, gold: number)
-		while not player:GetAttribute("IntroDone") do -- sent at load, under the title screen
-			player:GetAttributeChangedSignal("IntroDone"):Wait()
-		end
+		-- sent at load, under the title screen: the queue in `toast` holds it
 		if side == "Invited" then
 			Banners.toast("A friend's welcome", `+{gold} gold for joining by invite`, Theme.GOLD, true)
 		else
