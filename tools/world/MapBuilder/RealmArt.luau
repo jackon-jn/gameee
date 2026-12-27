@@ -121,19 +121,21 @@ local function point(parent: Instance, name: string, foot: CFrame, size: Vector3
 end
 
 -- Every cave has its own pillar, from `foot` up to `top`. Embermaw: a bundle of basalt, two upright columns with a
--- blade and a spike of rock broken off beside them.
+-- blade and a spike of rock broken off beside them. All four face the middle, and those two turn their upright sides to
+-- it and reach over it: a slope or a gap there would open a shaft that nobody gets out of.
 local function bundle(parent: Instance, foot: Vector3, top: number, wide: number, seed: number, tones: Paint)
 	for i, share in { 1, 0.78, 0.56, 0.34 } do
 		local a = seed + i * 1.57
 		local w = wide * between(seed, i, 0.58, 0.76)
 		local tall = (top - foot.Y) * (share - between(seed, i + 4, 0, 0.1) * (1 - share)) + 2
-		local spot = foot + V3(math.cos(a), 0, math.sin(a)) * wide * 0.4
+		local spot = foot + V3(math.cos(a), 0, math.sin(a)) * wide * (if i < 3 then 0.4 else 0.2)
+		local turn = if i < 3 then between(seed, i + 8, -0.3, 0.3) elseif i == 3 then -math.pi / 2 else math.pi * 0.75
 		make(
 			if i < 3 then "Part" elseif i == 3 then "WedgePart" else "CornerWedgePart",
 			parent,
 			"Giant",
 			V3(w, tall, w * 0.9),
-			CFrame.new(spot + V3(0, tall / 2 - 1, 0)) * CFrame.Angles(0, between(seed, i + 8, 0, 1.5), 0),
+			CFrame.new(spot + V3(0, tall / 2 - 1, 0)) * CFrame.Angles(0, turn - a, 0),
 			tones[({ 2, 3, 2, 2 })[i]],
 			true
 		)
@@ -567,25 +569,31 @@ return function(Kit: any, only: string?): string
 			end
 			-- stands in the gap between a pylon and the first pillar, as seen from the arrival
 			local fall = CFrame.new(X + s * 300, FLOOR + 75, -3048)
-			local sheet = block(shell, "Fall", V3(42, 150, 3), fall, rgb(170, 52, 30))
-			local core = block(shell, "FallCore", V3(14, 150, 3), fall * CFrame.new(s * 6, 0, 0.6), COAL)
+			-- the sheet spreads on its way down and the core runs out in it, each leaning its own way: no edge stays straight
+			local face = CFrame.Angles(0, s * math.pi / 2, 0)
+			local broad = fall * CFrame.new(s * -2, 18, 0) * CFrame.Angles(0, 0, s * 0.045) * face
+			local narrow = fall * CFrame.new(s * 6, 9, 0.6) * CFrame.Angles(0, 0, math.pi - s * 0.05) * face
+			local sheet = wedge(shell, "Fall", V3(3, 190, 58), broad, rgb(170, 52, 30))
+			local core = wedge(shell, "FallCore", V3(3, 168, 30), narrow, COAL)
 			sheet.Material, core.Material = M.Neon, M.Neon
 			block(shell, "FallLip", V3(58, 44, 22), fall * CFrame.new(0, 94, 6) * CFrame.Angles(0.2, 0, s * 0.08), mid)
 			-- it ends in a pool that burns like the lake; low rocks break the pool's edge
 			local foot = V3(X + s * 300, FLOOR, -3034)
 			glow(core, foot + V3(0, 9, 8), COAL, 3) -- low, so it lights the floor and the rocks
 			local low, high = foot - V3(31, 3, 16), foot + V3(31, 1, 16)
-			Kit.box(shell, "Lava", low, high, "Lava").Color = rgb(150, 40, 30)
+			local pool = Kit.box(shell, "Lava", low, high, "Lava")
+			pool.Color, pool.CanTouch = rgb(150, 40, 30), false
 			local zone = Kit.box(shell, "LavaZone", low, high + V3(0, 0.9, 0), "Lava", false)
 			zone.Transparency, zone.CanQuery, zone.CanTouch, zone.CastShadow = 1, false, false, false
 			Kit.tag(zone, "Lava")
-			for i, r in { { -25, 14, 26, 7 }, { 3, 17, 22, 3.5 }, { 27, 12, 20, 9 } } do
+			for i, r in { { -28, -12, 24, 36 }, { 3, 17, 18, 3.5 }, { 27, -12, 26, 54 } } do
+				local turn = if s * r[1] < 0 then math.pi / 2 else 0 -- the two at the wall slope down over the sheet's corners
 				local rim = fang(
 					shell,
 					"PoolRim",
-					CFrame.new(foot + V3(s * r[1], -1, r[2])) * CFrame.Angles(0, i * 2 + s, 0),
-					V3(r[3], r[4], r[3] * 0.6),
-					if i % 2 == 0 then mid else dark,
+					CFrame.new(foot + V3(s * r[1], -1, r[2])) * CFrame.Angles(0, turn + 0.2, 0),
+					V3(r[3], r[4], r[3]),
+					if i % 2 == 0 then dark else mid,
 					true
 				)
 				rim.CastShadow = false
@@ -721,7 +729,7 @@ return function(Kit: any, only: string?): string
 			-- broad on the terrace, where the arrival stands before a wide bare floor
 			local wide = if i < 6 then 2.4 else 1
 			local size = V3(between(i, 62, 13, 23) * wide, 0.4, between(i, 63, 11, 20))
-			block(
+			local flag = block(
 				terrace,
 				"Flag",
 				size,
@@ -729,6 +737,7 @@ return function(Kit: any, only: string?): string
 					* CFrame.Angles(0, between(i, 65, -0.2, 0.2), 0),
 				({ rgb(210, 176, 168), rgb(166, 134, 142), rgb(188, 154, 154) })[1 + i % 3]
 			)
+			paint(flag, flag.Color, i < 6) -- laid stone where they are broad: bare, those are plain sheets
 		end
 		for i = 0, 7 do
 			local s = if i % 2 == 0 then -1 else 1
@@ -1211,7 +1220,7 @@ return function(Kit: any, only: string?): string
 		end)
 		repaint(kit, { -- `AbyStar_Glow`, the star map's own small amber stars, stays as it is
 			{ "Crystal", STARGLASS[2] },
-			{ "Rock", NAVY[2] },
+			{ "Rock", NAVY[1] },
 			{ "Marble", rgb(204, 204, 230) },
 			{ "DarkStone", rgb(92, 94, 142) },
 			{ "Rune", rgb(92, 94, 142) },
@@ -1296,7 +1305,7 @@ return function(Kit: any, only: string?): string
 		for i, m in { { 108, -31 }, { 93, 24 }, { 48, -68 }, { 26, -240 }, { 62, -194 } } do
 			local size = V3(between(i, 128, 13, 19), between(i, 129, 4, 8), between(i, 130, 9, 14))
 			local foot = CFrame.new(centre + V3(m[1], -1, m[2])) * CFrame.Angles(0, i * 2.1, 0)
-			fang(ground, "LowRock", foot, size, NAVY[1 + i % 2], true).CastShadow = false
+			fang(ground, "LowRock", foot, size, NAVY[1], true).CastShadow = false
 		end
 		local lake = centre + V3(500, 0, -420)
 		for leg, w in
