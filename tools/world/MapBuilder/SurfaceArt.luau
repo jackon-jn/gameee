@@ -3107,8 +3107,9 @@ return function(Kit: any, only: string?): string
 			cord(ledge, {
 				v3(r[1], 17, r[2]),
 				v3(r[1] + 0.6, 17 - r[3] * 0.5, r[2] - 0.5),
-				v3(r[1] - 0.2, 17 - r[3], r[2] - 0.2),
-				v3(r[1] + 0.3, 17 - r[3] * 1.4, r[2] + 0.1),
+				v3(r[1] - 0.2, 17 - r[3] * 0.85, r[2] - 0.2),
+				v3(r[1] + 0.5, 17 - r[3] * 1.15, r[2] + 0.2),
+				v3(r[1] + 0.1, 17 - r[3] * 1.4, r[2] + 0.5),
 			}, 0.7, 0.16, rgb(98, 80, 62))
 		end
 		-- the idol, back left: a squat figure with a moss hood and an offering bowl
@@ -3116,15 +3117,21 @@ return function(Kit: any, only: string?): string
 		local function part(name: string, size: Vector3, x: number, y: number, z: number, color: Color3, hit: boolean?)
 			block(name, size * k, idol * CFrame.new(x * k, y * k, z * k), color, hit)
 		end
-		part("IdolSeat", v3(3.6, 1, 3.2), 0, 0.4, 0, tone(STONE, 0.9), true)
-		part("IdolBody", v3(2.8, 2.4, 2.4), 0, 2, 0, tone(STONE, 1.3), true)
-		part("IdolHead", v3(2.2, 1.9, 2), 0, 4.1, -0.1, tone(STONE, 1.5))
-		rock(v3(3, 1.4, 2.8) * k, idol * CFrame.new(0, 5.2 * k, 0.1), tone(IVY, 1.1))
-		for _, x in { -0.5, 0.5 } do
-			part("IdolEye", v3(0.5, 0.16, 0.1), x, 4.1, -1.12, rgb(48, 50, 52))
-			part("IdolArm", v3(0.8, 1.6, 1.6), x * 2.9, 1.8, -0.8, tone(STONE, 1.15))
+		local function worn(size: Vector3, at: CFrame, color: Color3, hit: boolean?) -- weathered stone, no straight edge
+			rock(size * k, idol * CFrame.new(at.Position * k) * at.Rotation, color, hit)
 		end
-		part("IdolBowl", v3(1.5, 0.5, 1.5), 0, 1.3, -1.7, rgb(176, 142, 96))
+		worn(v3(4.2, 1.7, 3.8), CFrame.new(0, 0.3, 0) * CFrame.Angles(0, 0.5, 0), tone(STONE, 1.02), true)
+		worn(v3(3.4, 3.3, 2.7), CFrame.new(0, 2, 0.1) * CFrame.Angles(0.06, 2.6, 0), tone(STONE, 1.5), true)
+		part("IdolHead", v3(2.1, 1.9, 1.9), 0, 4.2, -0.1, tone(STONE, 1.66))
+		part("IdolBrow", v3(2.3, 0.42, 0.5), 0, 4.62, -1.06, tone(STONE, 1.46))
+		slope("IdolNose", v3(0.5, 1, 0.5) * k, idol * CFrame.new(0, 4.1 * k, -1.24 * k), tone(STONE, 1.76))
+		worn(v3(3.2, 1.7, 3), CFrame.new(0.1, 5.2, 0.15) * CFrame.Angles(0, 1, 0.08), tone(IVY, 1.1))
+		for _, x in { -0.5, 0.5 } do
+			part("IdolEye", v3(0.56, 0.2, 0.1), x, 4.24, -1.06, rgb(40, 42, 46))
+			worn(v3(1.1, 2.4, 1.3), CFrame.new(x * 3, 2, -0.6) * CFrame.Angles(0.5, 0, x * 0.5), tone(STONE, 1.6))
+			worn(v3(1.5, 0.9, 2), CFrame.new(x * 2.3, 0.95, -1.4) * CFrame.Angles(0, x * -0.9, 0), tone(STONE, 1.24)) -- knees
+		end
+		drum("IdolBowl", 0.6 * k, 1.6 * k, idol * CFrame.new(0, 1.6 * k, -1.8 * k), rgb(176, 142, 96))
 	end
 
 	-- a squared timber or stone from `a` to `b` of the frame `at`
