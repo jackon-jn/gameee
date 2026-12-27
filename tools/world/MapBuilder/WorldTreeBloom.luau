@@ -122,7 +122,8 @@ return function(Kit: any, mode: string?): string
 						local cframe = joint * CFrame.new(0, -long / 2, 0)
 						local size = V3(wide, long, wide * 0.35)
 						local block = Kit.part(folder, "BlossomStrand", size, cframe, "HRoof", false)
-						block.Material, block.MaterialVariant = Enum.Material.LeafyGrass, ""
+						-- not LeafyGrass: PbrMaps lays the dark terrain photo over it
+						block.Material, block.MaterialVariant = Enum.Material.SmoothPlastic, ""
 						dress(block, tone:Lerp(Color3.new(), 0.24 - 0.05 * k)) -- lighter towards the tip, out of the crown's shade
 					end
 					joint *= CFrame.new(0, OVERLAP - long, 0) * CFrame.Angles(

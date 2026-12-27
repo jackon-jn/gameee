@@ -267,13 +267,13 @@ return function(Kit: any, Site: any): any
 				for j = 2, 4 do -- strands of moss hang from the ribs
 					local long = 5 + (i * 3 + j * 5 + s) % 6
 					local at = CFrame.new(points[j + 1] - V3(0, long / 2 + 1, 0)) * CFrame.Angles(math.pi, i + j, 0)
-					skin(Kit.wedge(m, "Moss", V3(0.35, long, 2.4), at, "HRock", false), MOSS, Enum.Material.Grass)
+					skin(Kit.wedge(m, "Moss", V3(0.35, long, 2.4), at, "HRock", false), MOSS)
 				end
 			end
 		end
 		for _, d in m:GetChildren() do
 			if d.Name == "Moss" then
-				skin(d :: BasePart, MOSS, Enum.Material.Grass)
+				skin(d :: BasePart, MOSS)
 			end
 		end
 	end

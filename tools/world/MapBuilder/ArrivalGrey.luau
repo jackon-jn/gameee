@@ -3,6 +3,7 @@
 -- market street, the cart and the signpost. Ground read by raycast. Run MapBuilder("ArrivalGrey"); it rebuilds Workspace.Map.ArrivalPlan.Grey and touches nothing else.
 local P = require(script.Parent.HubParts)
 local CapitalParts = require(script.Parent.CapitalParts)
+local ivy = require(script.Parent.ArrivalIvy)
 
 local V3 = Vector3.new
 local C = Color3.fromRGB
@@ -258,29 +259,10 @@ return function(Kit: any): string
 		end
 		box("ArchBand", V3(1.6, 3, 33), at * CFrame.new(-4, spring + 4.8, -3.6 * flip), DRESSED)
 	end
-	-- Ivy: three stems that climb from the foot and lean, each a thin vine under small turned clumps that overlap, widest
-	-- where it spreads under the top, with a tip that hangs from the crown. Big flat pieces read as zigzag paint from the
-	-- hill, loose ones as paper. Stem: z at the foot, z at the top, its height as a share of the wall's, its clumps.
 	function FACES.L(at: CFrame, top: number, flip: number)
 		course(at, 30)
 		slit(at, top - 22, 8 * flip)
-		local rng = Random.new(math.round(math.abs(at.Z)))
-		local function leaf(size: Vector3, y: number, z: number, turn: number)
-			local cf = at * CFrame.new(-4 - rng:NextNumber(0.2, 0.8), y, z * flip) * CFrame.Angles(turn * flip, 0, 0)
-			box("LeafMass", size, cf * CFrame.Angles(0, 0, rng:NextNumber(-0.12, 0.12)), LEAF).CastShadow = false
-		end
-		for _, stem in { { -12, -16, 0.6, 9 }, { -9, -8, 0.92, 14 }, { -3, 0, 0.5, 8 } } do
-			local from, to, high, clumps = stem[1], stem[2], top * stem[3], stem[4]
-			leaf(V3(0.6, high, 2.2), high / 2, (from + to) / 2, math.atan2(to - from, high))
-			for n = 1, clumps do
-				local share = (n - 0.5) / clumps
-				local wide = 1.2 + 2.6 * math.sin(math.pi * math.min(share ^ 1.6 + 0.12, 1)) -- how far the clumps stray
-				local size = rng:NextNumber(3.2, 5.2) * (if share > 0.9 then 0.7 else 1)
-				local z = from + (to - from) * share + rng:NextNumber(-wide, wide)
-				leaf(V3(0.9, size * 1.3, size), 1 + share * high, z, rng:NextNumber(0, math.pi))
-			end
-			leaf(V3(0.7, 8, 1.6), high * 0.72 - 5, to - 3.4, 0.1)
-		end
+		ivy(Kit, into, at, top, flip, LEAF.tones)
 	end
 
 	-- A roofed timber walk in place of the merlons, 12 high.

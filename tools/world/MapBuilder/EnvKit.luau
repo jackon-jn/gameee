@@ -61,10 +61,11 @@ local function look(
 end
 local M = Enum.Material
 local LOOKS = { -- as the Parts they replace; the builders vary the colour where their Parts do
+	-- leaves are SmoothPlastic: PbrMaps lays the dark terrain photo over plain Grass and LeafyGrass
 	Trunk = look(M.Wood, 132, 116, 102),
-	Needles = look(M.LeafyGrass, 56, 98, 66),
+	Needles = look(M.SmoothPlastic, 56, 98, 66),
 	Bone = look(M.Limestone, 176, 172, 148),
-	Blossom = look(M.LeafyGrass, 232, 170, 214),
+	Blossom = look(M.SmoothPlastic, 232, 170, 214),
 	Clover = look(M.SmoothPlastic, 40, 122, 76),
 	Line = look(M.SmoothPlastic, 206, 255, 246),
 	Rim = look(M.SmoothPlastic, 206, 255, 246),
