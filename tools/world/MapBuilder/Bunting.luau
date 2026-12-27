@@ -47,7 +47,7 @@ local PLACES: { Place } = {
 			innNorth = { at = V2(-1297, 357), wall = true },
 			innSouth = { at = V2(-1297, 368), wall = true },
 			bakery = { at = V2(-1220, 342), wall = true },
-			green = { at = V2(-1262, 308) }, -- beside the road, which bends at (-1267, 319)
+			green = { at = V2(-1254, 302) }, -- 11 studs off both roads that meet here: a mount passes
 			stalls = { at = V2(-1249, 389) },
 		},
 		strings = { { "innNorth", "green" }, { "green", "bakery" }, { "innSouth", "stalls" } },

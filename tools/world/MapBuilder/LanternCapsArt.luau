@@ -25,10 +25,11 @@ local GILLS = { 3, 1 } -- how many caps of each group, from the tallest, have a 
 return function(Kit: any, mode: string?): string
 	assert(mode == nil or mode == "revert", "LanternCapsArt: no mode | revert")
 	local Site = (require :: any)(script.Parent.SiteTools)(Kit)
-	local at: Vector2 = V2()
+	local at: Vector2 = nil :: any
 	for _, wild in Kit.shared("WorldLayout").WILD_SITES do
 		at = if wild.id == "LanternCaps" then wild.at else at
 	end
+	assert(at, "LanternCapsArt: no wild site LanternCaps")
 	local folder = Site.folder("OpenWorld", "LanternCapsArt")
 	local archive = Site.archive("LanternCapsArt")
 	local back = archive.restore()

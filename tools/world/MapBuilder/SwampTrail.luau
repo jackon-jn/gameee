@@ -16,9 +16,14 @@ local PAYERS = 9 -- oaks of 7,840 triangles
 local STEEPEST = 28 -- degrees
 -- stretches of the path in studs from its start: how many trees with a crown, and how many bare ones
 local TREES = { { 15, 120, 5, 6 }, { 120, 260, 5, 7 }, { 260, 800, 7, 12 }, { 945, 1410, 6, 13 } }
-local CAP, CAP_NIGHT = Color3.fromRGB(64, 226, 232), Color3.fromRGB(38, 150, 160)
+-- a mushroom group's cap by day, its glow at night and its stalk; the groups take these in turn
+local CAPS: { { Color3 } } = {
+	{ Color3.fromRGB(42, 118, 116), Color3.fromRGB(38, 146, 142), Color3.fromRGB(158, 168, 150) }, -- teal
+	{ Color3.fromRGB(48, 98, 126), Color3.fromRGB(40, 118, 156), Color3.fromRGB(152, 160, 158) }, -- petrol
+	{ Color3.fromRGB(78, 94, 128), Color3.fromRGB(70, 96, 158), Color3.fromRGB(166, 160, 156) }, -- slate
+}
+local PUFFS = { Color3.fromRGB(74, 116, 172), Color3.fromRGB(70, 146, 158) } -- the glowing flowers among the clovers
 local TRUNK = Color3.fromRGB(132, 116, 102) -- darker than the kit's bark: these stand in the wet
-local STALK = Color3.fromRGB(206, 238, 236)
 local MUSHROOMS: { { at: Vector2, scale: number, light: number? } } = { -- light: how far it lights the night
 	{ at = V2(752, 1112), scale = 1.5, light = 26 },
 	{ at = V2(711, 1204), scale = 1.3 },
@@ -193,18 +198,17 @@ return function(Kit: any, mode: string?): string
 	-- clovers, and what blooms at their feet
 	local clovers = Kit.folder(folder, "Clovers")
 	Art.clovers(clovers, L.CLOVERS, path, off)
-	Site.place(
-		clovers,
-		"Flowers_Glow",
-		CFrame.new(888, Site.ground(888, 1474) - 0.2, 1474),
-		Vector3.one * 2,
-		function(p)
+	for i, color in PUFFS do
+		local x, z = 881 + i * 7, 1479 - i * 5
+		local size = 2.4 - i * 0.4
+		local cf = CFrame.new(x, Site.ground(x, z) - 0.2, z) * CFrame.Angles(0, i * 2, 0)
+		Site.place(clovers, "Flowers_Glow", cf, Vector3.one * size, function(p)
 			p.CanCollide, p.CanTouch, p.CanQuery = false, false, false
 			if p.Name == "PetalGlow" then
-				p.Color = Color3.fromRGB(92, 150, 255)
+				p.Color = color
 			end
-		end
-	)
+		end)
+	end
 	Art.ribcage(folder, swamp.ribs, off)
 
 	local mushrooms = Kit.folder(folder, "Mushrooms")
@@ -214,15 +218,16 @@ return function(Kit: any, mode: string?): string
 	end
 	for i, group in MUSHROOMS do
 		local at, scale = group.at, group.scale
+		local day, night, stalk = table.unpack(CAPS[(i - 1) % #CAPS + 1])
 		local foot = CFrame.new(at.X, Site.footing(at.X, at.Y, 2) - 0.2, at.Y) * CFrame.Angles(0, i * 1.9, 0)
 		Site.place(mushrooms, "Mushrooms_A", foot, V3(scale, scale * 1.15, scale), function(p)
 			local cap = p.Name == "RoofRed"
-			soft(p, if cap then CAP else STALK)
+			soft(p, if cap then day else stalk)
 			if cap then
 				if group.light then
-					Kit.light(p, CAP, group.light, 1.6)
+					Kit.light(p, night, group.light, 1.6)
 				end
-				Kit.tag(p, "NightGlow", { GlowColor = CAP_NIGHT })
+				Kit.tag(p, "NightGlow", { GlowColor = night })
 			end
 		end)
 	end

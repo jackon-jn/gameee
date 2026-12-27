@@ -126,7 +126,8 @@ return function(Kit: any): any
 			home.Name, home.Value, home.Parent = "ArchivedFrom", model.Parent, model
 			model.Parent = folder
 		end
-		-- A piece whose own builder has made it again since is dropped: two of them would stand in one place.
+		-- A piece whose own builder has made it again since is dropped: two of them would stand in one place. One whose
+		-- old parent is gone has no place to go back to: it stays here.
 		function archive.restore(): number
 			local back = 0
 			for _, model in folder:GetChildren() do
@@ -139,12 +140,12 @@ return function(Kit: any): any
 						again = again or apart.Magnitude < 1
 					end
 				end
-				if parent and not again then
+				if again then
+					model:Destroy()
+				elseif parent and parent:IsDescendantOf(game) then
 					home:Destroy()
 					model.Parent = parent
 					back += 1
-				else
-					model:Destroy()
 				end
 			end
 			return back
