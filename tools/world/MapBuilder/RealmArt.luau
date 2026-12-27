@@ -438,20 +438,20 @@ return function(Kit: any, only: string?): string
 
 		tint(place, { "Floor" }, dark)
 		tint(place, { "Ceiling" }, rgb(108, 74, 96)) -- lighter than the crown that stands against it
-		tint(place, { "Terrace", "Causeway", "Court" }, rgb(120, 96, 114), true)
+		tint(place, { "Terrace" }, rgb(102, 80, 97), true)
+		tint(place, { "Causeway", "Court" }, rgb(136, 109, 129), true)
 		tint(place, { "Stairs", "Arrival" }, rgb(124, 100, 122), true)
 		tint(place, { "Post", "Brazier", "Tablet", "HallColumn" }, mid, true)
-		tint(place, { "Front", "Lintel" }, rgb(50, 38, 62), true)
-		tint(place, { "Roof", "Throne" }, rgb(50, 38, 62), true)
+		tint(place, { "Front", "Lintel", "Roof", "Throne" }, rgb(34, 25, 43), true)
 		tint(place, { "Maw" }, rgb(26, 18, 38))
 		tint(place, { "Body", "Lid" }, rgb(96, 58, 52))
 		tint(place, { "Band" }, rgb(172, 132, 72))
 		tint(place, { "WallGlow", "LavaGlow" }, COAL)
 		each(at("Embermaw/Shell"), { "Wall" }, function(p)
-			paint(p, if p.CFrame.Position.Z < -3000 then rgb(140, 96, 118) else rgb(74, 56, 86))
+			paint(p, if p.CFrame.Position.Z < -3000 then rgb(158, 110, 134) else rgb(82, 62, 95))
 		end)
 		each(at("Embermaw/Citadel"), { "Wall" }, function(p)
-			paint(p, rgb(64, 50, 76), true)
+			paint(p, rgb(44, 33, 53), true)
 		end)
 		each(place, { "Lava" }, function(p)
 			p.Color = rgb(150, 40, 30)
@@ -686,7 +686,7 @@ return function(Kit: any, only: string?): string
 				size,
 				CFrame.new(X + between(i, 64, -4, 4), DECK + 0.1 + i % 2 * 0.04, z)
 					* CFrame.Angles(0, between(i, 65, -0.2, 0.2), 0),
-				({ rgb(206, 172, 164), rgb(146, 116, 128), rgb(176, 144, 146) })[1 + i % 3]
+				({ rgb(210, 176, 168), rgb(166, 134, 142), rgb(188, 154, 154) })[1 + i % 3]
 			)
 		end
 		for i = 0, 7 do
@@ -708,7 +708,7 @@ return function(Kit: any, only: string?): string
 		end
 		for _, s in { -1, 1 } do
 			block(terrace, "Pylon", V3(13, 15, 14), CFrame.new(X + s * 36, DECK + 7, -2342), dark, true)
-			block(terrace, "Pylon", V3(9, 44, 10), CFrame.new(X + s * 36, DECK + 34, -2342), mid, true)
+			block(terrace, "Pylon", V3(9, 44, 10), CFrame.new(X + s * 36, DECK + 34, -2342), rgb(56, 43, 65), true)
 			block(terrace, "PylonHead", V3(13, 5, 13), CFrame.new(X + s * 35, DECK + 57, -2342), lit)
 			for i = 1, if s < 0 then 4 else 2 do
 				local deg = math.rad(i * 25 - 16)
@@ -747,8 +747,8 @@ return function(Kit: any, only: string?): string
 		drop(place, { "Fang", "Ember" })
 		local out = art(place)
 		tint(place, { "Jamb", "Brow", "Abutment" }, rgb(66, 50, 78))
-		tint(place, { "Bridge", "Sill" }, rgb(98, 78, 104), true)
-		tint(place, { "Stairs", "Parapet" }, rgb(124, 100, 122), true)
+		tint(place, { "Bridge", "Sill", "Stairs" }, rgb(84, 66, 88), true) -- darker than its caps and the frame
+		tint(place, { "Parapet" }, rgb(124, 100, 122), true)
 		tint(place, { "Brazier", "Tablet" }, mid, true)
 		tint(place, { "Veil" }, rgb(48, 30, 66))
 
@@ -1130,9 +1130,9 @@ return function(Kit: any, only: string?): string
 		local under = Kit.shared("WorldLayout").UNDER.starlightAbyss
 		local FLOOR, CEILING = under.floorY, under.ceilY
 		local centre = V3(under.c.X, FLOOR, under.c.Y)
-		tint(place, { "Floor" }, rgb(138, 142, 196))
+		tint(place, { "Floor" }, rgb(116, 120, 172))
 		tint(place, { "Ceiling" }, rgb(58, 60, 116))
-		tint(place, { "Wall" }, rgb(110, 114, 164))
+		tint(place, { "Wall" }, rgb(113, 117, 168))
 		tint(place, { "LuminousLake" }, rgb(136, 206, 250))
 		tint(place, { "RuinColumn", "RuinWall" }, NAVY[1], true)
 		tint(place, { "RuinAltar" }, rgb(196, 188, 206), true)
@@ -1220,7 +1220,7 @@ return function(Kit: any, only: string?): string
 				"Worn",
 				size,
 				CFrame.new(spot) * CFrame.Angles(0, between(i, 134, 0, 3), 0),
-				({ rgb(168, 172, 222), rgb(112, 116, 172), rgb(152, 138, 194) })[1 + i % 3]
+				({ rgb(172, 176, 226), rgb(144, 148, 202), rgb(152, 138, 194) })[1 + i % 3]
 			)
 		end
 		local lake = centre + V3(500, 0, -420)
@@ -1336,7 +1336,7 @@ return function(Kit: any, only: string?): string
 				glass = { rgb(240, 222, 255), rgb(186, 146, 240), rgb(108, 80, 164) },
 				rock = { rgb(150, 126, 196), rgb(108, 90, 152), rgb(68, 56, 104) },
 				floor = rgb(112, 92, 158),
-				wall = rgb(150, 128, 200),
+				wall = rgb(130, 110, 178),
 				flag = rgb(204, 188, 236),
 				veil = rgb(40, 24, 66),
 				stands = {
@@ -1350,9 +1350,9 @@ return function(Kit: any, only: string?): string
 				giants = { { -92, -70, 20 }, { 118, 20, 26 }, { -140, 96, 24 }, { 84, -168, 18 } },
 			},
 			CrimsonMire = {
-				glass = { rgb(255, 206, 196), rgb(232, 104, 116), rgb(150, 50, 78) },
+				glass = { rgb(255, 206, 196), rgb(240, 124, 134), rgb(150, 50, 78) },
 				rock = { rgb(186, 122, 138), rgb(134, 84, 104), rgb(82, 50, 72) },
-				floor = rgb(170, 112, 128),
+				floor = rgb(134, 84, 104),
 				wall = rgb(118, 70, 90),
 				flag = rgb(222, 172, 176),
 				veil = rgb(58, 18, 32),
@@ -1486,7 +1486,7 @@ return function(Kit: any, only: string?): string
 		local tones: { [string]: Paint } = {
 			RootHollow = { rgb(204, 164, 116), rgb(156, 118, 84), rgb(104, 78, 68) },
 			NoctisCrypt = { rgb(152, 142, 188), rgb(108, 98, 146), rgb(68, 60, 102) },
-			SunVault = IVORY,
+			SunVault = { IVORY[1], IVORY[2], rgb(120, 112, 108) }, -- darker than IVORY: its floor lies in lamp light
 			DragonForge = { rgb(150, 108, 104), rgb(106, 74, 78), rgb(68, 48, 58) },
 			AbyssalDeep = NAVY,
 		}
@@ -1610,11 +1610,13 @@ return function(Kit: any, only: string?): string
 				end
 			end
 			for _, m in both do
-				tint(m, { "Step", "Stairs", "TabletPlinth", "Brazier", "Column" }, tone[2], true)
+				tint(m, { "Step", "Stairs" }, if m == site then tone[3] else tone[2], true)
+				tint(m, { "TabletPlinth", "Brazier" }, tone[2], true)
+				tint(m, { "Column" }, tone[3], true)
 				tint(m, { "Monolith", "Ceiling" }, tone[3])
 				tint(m, { "WallN", "WallE", "WallS", "WallW", "HallScreen", "Altar" }, tone[1], true)
 				tint(m, { "HallScreenCap" }, tone[3])
-				tint(m, { "Floor" }, tone[2]:Lerp(tone[3], 0.35), true)
+				tint(m, { "Floor" }, tone[3], true)
 				tint(m, { "Tablet" }, IVORY[2])
 				tint(m, { "Inlay", "AltarInlay" }, accents[id])
 				local h, s, v = accents[id]:ToHSV()
