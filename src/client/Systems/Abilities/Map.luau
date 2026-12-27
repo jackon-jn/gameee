@@ -137,7 +137,9 @@ local function showDetail()
 	end
 	line(detail, 4, ability.text, 15)
 	line(detail, 5, `Against players: {ability.versus}`, 14)
-	line(detail, 6, `Myth: {ability.myth}`, 14)
+	if ability.myth ~= "" then
+		line(detail, 6, `Myth: {ability.myth}`, 14)
+	end
 	line(detail, 7, `How to earn it: {ability.earn}`, 14)
 end
 
