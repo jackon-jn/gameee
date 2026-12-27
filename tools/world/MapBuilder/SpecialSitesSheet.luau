@@ -192,9 +192,47 @@ function Sheet.new(frame: CFrame, rows: { Row })
 			piece(0, long, 0, height)
 		end
 	end
-	-- Something to use: a tablet, a chest, a bench.
-	function S.spot(name: string, use: string, x: number, y: number, z: number, w: number, h: number, d: number)
-		S.box(name, "Use", "accent", x, y, z, w, h, d, { use = use })
+	-- A fluted drum of a column from one point to another: three square shafts through each other, 30 degrees apart.
+	-- Wide and low it is a crown of leaves.
+	function S.flute(name: string, role: Role, tone: string, from: Vector3, to: Vector3, width: number, extra: Extra?)
+		local way = to - from
+		local up = if math.abs(way.Unit.Y) > 0.9 then Vector3.zAxis else Vector3.yAxis
+		for k = 0, 2 do
+			local cf = CFrame.lookAt((from + to) / 2, to, up) * CFrame.Angles(0, 0, math.rad(k * 30))
+			add(name, role, tone, "Block", Vector3.new(width * 0.8, width * 0.8, way.Magnitude), cf, extra)
+		end
+	end
+	-- Something to use: a tablet, a bench, an ore.
+	function S.spot(
+		name: string,
+		use: string,
+		x: number,
+		y: number,
+		z: number,
+		w: number,
+		h: number,
+		d: number,
+		tone: string?
+	)
+		S.box(name, "Use", tone or "accent", x, y, z, w, h, d, { use = use })
+	end
+	-- A chest, the same at every place, so everybody knows it: a box with a lid and two bands.
+	function S.chest(name: string, x: number, y: number, z: number, wood: string, band: string)
+		S.spot(name, "SeaChest", x, y, z, 4, 3, 3, wood)
+		S.box("ChestLid", "Wall", band, x, y + 1.9, z, 4.2, 0.4, 3.2, { loose = true })
+		for _, side in { -1.2, 1.2 } do
+			S.box("ChestBand", "Wall", band, x + side, y, z, 0.6, 3.15, 3.2, { loose = true })
+		end
+	end
+	-- A plant of three sharp leaves; nobody bumps into it.
+	function S.tuft(name: string, tone: string, x: number, y: number, z: number, tall: number, turn: number)
+		for k = 0, 2 do
+			S.tip(name, "Wall", tone, x, y, z, tall * 0.4, tall * (1 - k * 0.15), tall * 0.4, {
+				turn = turn + k * 120,
+				lean = 24,
+				loose = true,
+			})
+		end
 	end
 	return S
 end

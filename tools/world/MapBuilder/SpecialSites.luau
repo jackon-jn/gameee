@@ -73,7 +73,7 @@ return function(Kit: any, mode: string?): string
 			end
 			part.Color = if art then site.tones[row.tone] else GREYBOX[row.role]
 			part.CanTouch = false
-			if row.name == "TrailFlag" then
+			if row.name == "TrailFlag" or math.min(row.size.X, row.size.Y, row.size.Z) <= 1.5 then
 				part.CastShadow = false
 			elseif row.name == "TrailPost" then
 				Kit.small(folder, part)

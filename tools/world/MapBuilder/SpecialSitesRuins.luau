@@ -96,72 +96,286 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	return { name = "HilltopShrine", centre = centre, radius = 90, tones = OLD_STONE, rows = rows }
 end
 
+local TEMPLE = {
+	base = rgb(98, 92, 86),
+	body = rgb(166, 152, 126),
+	cap = rgb(206, 194, 164),
+	accent = rgb(150, 66, 52),
+	inlay = rgb(66, 60, 60),
+	path = rgb(146, 134, 112),
+	turf = rgb(98, 120, 56),
+	moss = rgb(116, 128, 82),
+	leaf = rgb(92, 134, 54),
+	leafDark = rgb(62, 96, 48),
+	leafLight = rgb(132, 164, 72),
+	bark = rgb(92, 72, 58),
+	barkLight = rgb(126, 102, 78),
+	lamp = rgb(255, 190, 110),
+}
+
 -- A stepped temple north of the road's bend with a great tree through its back; a fallen root is the way out.
 local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	local rows: { Sheet.Row } = {}
 	local frame = frameAt(ground, centre, V2(0, 1))
 	local S = Sheet.new(frame, rows)
 
-	S.box("TempleWay", "Route", "path", 0, -0.4, 27, 14, 0.8, 24)
+	-- Ground and tiers. Every tier has a pale lip, so its edge shows against the wall under it.
+	S.box("TempleWay", "Route", "path", 0, -0.4, 27, 18, 0.8, 24)
+	for i, p in { { -15, 25, 9, 8 }, { 16.5, 21, 10, 7 }, { -20, 34, 8, 9 }, { 24, 29, 8, 8 } } do
+		S.box("ForecourtSlab", "Walk", if i % 2 == 0 then "path" else "body", p[1], -0.8, p[2], p[3], 1.1, p[4], {
+			turn = i * 13 - 30,
+		})
+	end
 	S.wedge("GrandStair", "Walk", "cap", 0, 0, 61, 22, 30, 44)
-	S.box("LowerTier", "Walk", "body", 0, -1, 103, 110, 11, 80)
-	S.box("MiddleTier", "Walk", "body", 0, 10, 103, 86, 10, 60)
-	S.box("UpperTier", "Walk", "cap", 0, 20, 103, 58, 10, 40)
-	S.box("StairCheek", "Wall", "base", -13.5, 0, 57, 5, 14, 12)
-	S.box("StairCheek", "Wall", "base", 13.5, 0, 57, 5, 9, 12)
-	S.wedge("BrokenCorner", "Walk", "moss", 50, 0, 57, 22, 10, 13, { turn = -8 })
-	S.wedge("BrokenCorner", "Walk", "moss", 36, 10, 68, 15, 10, 13, { turn = 6 })
-
-	-- The sanctuary: in at the front, out through the east side to the root.
-	local floor = 30
-	local a, b = V3(-17, floor, 95), V3(17, floor, 95)
-	local c, d = V3(17, floor, 119), V3(-17, floor, 119)
-	S.wall("SanctuaryWall", "body", a, b, 18, 3, { at = 17, w = 10, h = 13 })
-	S.wall("SanctuaryWall", "body", b, c, 18, 3)
-	S.wall("SanctuaryWall", "base", c, d, 15, 3)
-	S.wall("SanctuaryWall", "body", d, a, 16, 3, { at = 11, w = 9, h = 12 })
-	S.box("Lintel", "Wall", "cap", 1, 48, 95, 39, 4, 6, { lean = 1.5 })
-	S.box("RoofSlab", "Mass", "base", 8, 48, 108, 22, 3, 28, { tilt = -3 })
-	for i, p in { { 16, 15 }, { 9, 9 }, { 3, 4 } } do
-		S.box("RoofComb", "Mass", "body", p[1], 51, 101 + i, 6, p[2], 4, { lean = (i - 2) * 3 })
+	for i = 0, 13 do -- the steps are only drawn: 0.4 proud of the slope people walk on
+		S.box("StairLine", "Wall", "body", 0, 0.2 + i * 2.1, 40.2 + i * 3.08, 21.8, 0.8, 1, { loose = true })
 	end
-	S.spot("TempleTablet", "Readable", 13, floor, 101, 5, 5, 2)
-	S.spot("TempleChest", "SeaChest", 9, floor, 113, 4, 3, 3)
-	-- The hill rises where the root ends: its top comes out on the highest ground across that end, so nobody walks into
-	-- earth. 2.3 is half its thickness on this slope.
-	local hill = -math.huge
-	for z = 109, 119 do
-		local p = frame * V3(-95, 0, z)
-		hill = math.max(hill, ground(p.X, p.Z) - frame.Y)
-	end
-	S.beam("RootBridge", "Route", "bark", V3(-27, 28, 108), V3(-94, hill + 0.2 - 2.3, 114), 8, 5)
-
-	-- The tree: a leaning trunk out of the back of the temple and a crown in four flat masses.
-	S.drum("TreeTrunk", "Mass", "bark", 34, 8, 122, 66, 11, { lean = 6, tilt = -3 })
-	S.beam("TreeRoot", "Mass", "bark", V3(35, 26, 119), V3(52, 8, 88), 6, 5)
-	S.beam("TreeRoot", "Mass", "bark", V3(38, 24, 124), V3(68, -2, 134), 7, 6)
-	S.beam("TreeRoot", "Mass", "bark", V3(31, 34, 118), V3(20, 19, 82), 5, 4)
-	S.drum("TreeCrown", "Mass", "leaf", 22, 64, 122, 12, 46, { lean = 5, loose = true })
-	S.drum("TreeCrown", "Mass", "moss", 44, 73, 130, 11, 38, { lean = -6, loose = true })
-	S.drum("TreeCrown", "Mass", "leaf", 10, 75, 110, 9, 30, { lean = 8, loose = true })
-	S.drum("TreeCrown", "Mass", "moss", 33, 83, 116, 10, 27, { tilt = 6, loose = true })
-
-	-- The forecourt: a row of columns with a different break in each.
+	S.box("LowerTier", "Walk", "body", 0, -1, 103, 110, 9.8, 80)
+	S.box("TierLip", "Walk", "cap", 0, 8.8, 103, 112, 1.2, 82)
+	S.box("MiddleTier", "Walk", "body", 0, 10, 103, 86, 8.8, 60)
+	S.box("TierLip", "Walk", "cap", 0, 18.8, 103, 88, 1.2, 62)
+	S.box("UpperTier", "Walk", "body", 0, 20, 103, 58, 10, 40)
+	S.box("UpperFloor", "Walk", "path", 0, 29.4, 103, 58.4, 0.6, 39.6)
 	for i, p in
-		{ { -24, 40, 21 }, { 31, 45, 8 }, { -41, 49, 14 }, { 47.5, 39.3, 23 }, { -60, 52, 5 }, { 70.5, 46.5, 17 } }
+		{
+			{ -45, 1.5, 63, 13, 5.5 },
+			{ -26, 1.5, 63, 13, 5.5 },
+			{ 25, 1.5, 63, 13, 5.5 },
+			{ -34, 12, 73, 11, 5 },
+			{ -20, 12, 73, 11, 5 },
+			{ 21, 12, 73, 10, 5 },
+			{ -21, 22, 83, 11, 5.5 },
+			{ 21, 22, 83, 11, 5.5 },
+		}
+	do
+		S.box("TierPanel", "Wall", "base", p[1], p[2], p[3], p[4], p[5], 0.8, { loose = true })
+		if i % 3 ~= 2 then
+			S.box("PanelInlay", "Wall", "inlay", p[1], p[2] + 1.2, p[3], p[4] - 4, p[5] - 2.4, 1.2, { loose = true })
+		end
+	end
+	for _, side in { -1, 1 } do
+		S.box("StairCheek", "Wall", "base", 14 * side, -1, 46, 5, 8, 8)
+		S.box("StairCheek", "Wall", "base", 14 * side, -1, 57, 5, if side < 0 then 15 else 11, 14)
+		S.box("CheekCap", "Wall", "cap", 14.3 * side, 7, 45.8, 6, 1.4, 9)
+	end
+	S.box("CheekCap", "Wall", "cap", -14.3, 14, 57, 6, 1.4, 14.6)
+	S.drum("FireBowl", "Wall", "inlay", 14.3, 8.4, 44.4, 1.6, 4.6, { loose = true, flame = 4, lamp = 28 })
+	S.wedge("BrokenCorner", "Walk", "turf", 50, 0, 56, 22, 10, 13, { turn = -8 })
+	S.wedge("BrokenCorner", "Walk", "turf", 36, 10, 66.6, 17, 10, 12, { turn = 6 })
+	S.wedge("TurfBank", "Walk", "turf", -60, -1, 95, 40, 8, 12, { turn = 90 })
+	S.wedge("TurfBank", "Walk", "turf", 60.5, -1, 93, 28, 6, 13, { turn = -90 })
+	S.wedge("TurfBank", "Walk", "turf", 60, -1, 122, 30, 9, 12, { turn = -90 })
+	for i, p in
+		{
+			{ -46, 10, 84, 13, 9 },
+			{ 49, 10, 80, 10, 14 },
+			{ -36, 20, 112, 9, 14 },
+			{ 37, 20, 90, 10, 12 },
+			{ 24, 30, 117, 9, 10 },
+			{ -24, 30, 90, 8, 9 },
+		}
+	do
+		S.box("MossPlate", "Walk", if i % 2 == 0 then "turf" else "moss", p[1], p[2] - 0.5, p[3], p[4], 0.8, p[5], {
+			turn = i * 25,
+		})
+	end
+	-- Blocks that came off the edges, each against the wall it fell from.
+	for i, p in
+		{
+			{ -49, -1, 60, 8, 5, 6 },
+			{ -43, -1, 60.5, 6, 4, 5 },
+			{ -48.5, 4, 60.5, 5, 4, 4.6 },
+			{ 30, -1, 60.5, 7, 4.5, 5 },
+			{ -38, 10, 70.5, 6, 4, 5 },
+			{ 53, 10, 69, 5, 4, 7 },
+			{ 25, 20, 81, 7, 4, 4 },
+		}
+	do
+		S.box("FallenBlock", "Wall", if i % 2 == 0 then "body" else "cap", p[1], p[2], p[3], p[4], p[5], p[6], {
+			turn = Sheet.pick(i, 6, -14, 14),
+			lean = Sheet.pick(i, 7, -5, 5),
+		})
+	end
+
+	-- The sanctuary: in at the front, out through the east side to the root. The roof lies only on the tree's side; the
+	-- other half came down, so light and camera get in.
+	local floor = 30
+	S.wall("SanctuaryWall", "body", V3(-8, floor, 95), V3(18.5, floor, 95), 18, 3, { at = 8, w = 10, h = 13 })
+	S.wall("SanctuaryWall", "body", V3(-18.5, floor, 95), V3(-8, floor, 95), 12, 3)
+	S.wall("SanctuaryWall", "body", V3(17, floor, 96.5), V3(17, floor, 117.5), 18, 3)
+	S.wall("SanctuaryWall", "body", V3(4, floor, 119), V3(18.5, floor, 119), 18, 3)
+	S.wall("SanctuaryWall", "body", V3(-6, floor, 119), V3(4, floor, 119), 13, 3)
+	S.wall("SanctuaryWall", "body", V3(-18.5, floor, 119), V3(-6, floor, 119), 6, 3)
+	S.wall("SanctuaryWall", "body", V3(-17, floor, 117.5), V3(-17, floor, 101), 15, 3, { at = 9.5, w = 9, h = 12 })
+	S.wall("SanctuaryWall", "body", V3(-17, floor, 101), V3(-17, floor, 96.5), 8, 3)
+	S.box("Lintel", "Wall", "cap", 5.5, 48, 95, 29, 4, 6, { lean = 1.5 })
+	S.box("Lintel", "Wall", "cap", -17, 45, 108.5, 5, 2, 17)
+	for _, side in { -1, 1 } do
+		S.box("DoorFrame", "Wall", "base", 6 * side, floor, 93.3, 2, 13, 0.8, { loose = true })
+		S.box("PorticoFoot", "Wall", "base", 11 * side, floor, 90.8, 6, 1.6, 6.4)
+		S.box("PorticoPier", "Wall", "body", 11 * side, floor, 92.2, 6, if side > 0 then 18 else 10, 3)
+	end
+	S.box("DoorFrame", "Wall", "base", 0, 43, 93.3, 14, 2, 0.8, { loose = true })
+	S.flute("PorticoColumn", "Wall", "cap", V3(11, 31.6, 90), V3(11, 40, 90), 4.4)
+	S.flute("PorticoColumn", "Wall", "cap", V3(11, 40, 90), V3(11, 48.4, 90), 4)
+	S.flute("PorticoColumn", "Wall", "cap", V3(-11, 31.6, 90), V3(-11, 38, 90), 4.4)
+	S.box("RoofSlab", "Mass", "base", 11, 48.4, 108, 17, 4, 27, { tilt = -2 })
+	S.box("RoofEdge", "Wall", "base", -0.5, 48.4, 100, 8, 3, 10, { lean = 3, tilt = -2 })
+	S.box("RoofEdge", "Wall", "base", 1, 48.8, 116, 5, 3, 9, { lean = 5, turn = 8 })
+	S.box("RoofFallen", "Wall", "base", -36.5, 19.6, 88, 15, 3, 11, { turn = 24, lean = -11 })
+	for i, p in { { 15.5, 16, 7 }, { 9.5, 10, 6 }, { 4.5, 5, 4 } } do
+		S.box("RoofComb", "Mass", "body", p[1], 51.8, 101 + i, p[3], p[2], 5, { lean = (i - 2) * 3 })
+		S.box("CombCap", "Wall", "cap", p[1], 51.8, 101 + i, p[3] + 1.4, 1.6, 6.4, { lean = (i - 2) * 3, up = p[2] })
+	end
+	for i, p in { { -12.6, 114.5, 5.5, 4, 6 }, { -13.6, 98.2, 4.6, 3, 4 }, { -7, 115.6, 4, 2.4, 3.4 } } do
+		S.box("Rubble", "Wall", if i == 2 then "cap" else "body", p[1], floor, p[2], p[3], p[4], p[5], { turn = i * 9 })
+	end
+	S.box("Altar", "Wall", "cap", -1, floor, 115, 8, 3.2, 5)
+	S.box("AltarInlay", "Wall", "accent", -1, floor + 0.8, 112.4, 5, 1.2, 0.4, { loose = true })
+	S.drum("FireBowl", "Wall", "inlay", -1, floor + 3.2, 115, 1.4, 3.4, { loose = true, flame = 3, lamp = 26 })
+	S.spot("TempleTablet", "Readable", 14.4, floor, 103, 2, 5.5, 5, "cap")
+	for i = 0, 2 do
+		S.box("TabletLine", "Wall", "accent", 13.3, floor + 1.4 + i * 1.2, 103, 0.4, 0.5, 3.6 - i % 2, { loose = true })
+	end
+	S.chest("TempleChest", 9, floor, 116, "accent", "inlay")
+
+	-- The way out: a root 12 wide with one bend, level with the floor where it starts. It falls evenly to the highest
+	-- ground across its end and runs on under the turf there: no step, and nobody walks into earth.
+	local hill = -math.huge
+	for x = -98, -93 do
+		for z = 94, 108 do
+			local p = frame * V3(x, 0, z)
+			hill = math.max(hill, ground(p.X, p.Z) - frame.Y)
+		end
+	end
+	local bends = { V2(-28.9, 111), V2(-54, 111), V2(-66, 109.2), V2(-95, 101) }
+	local long = { 0, 0, 0, 0 }
+	for i = 2, 4 do
+		long[i] = long[i - 1] + (bends[i] - bends[i - 1]).Magnitude
+	end
+	local function spine(i: number): Vector3
+		return V3(bends[i].X, floor + (hill - floor) * long[i] / long[4], bends[i].Y)
+	end
+	for i = 1, 3 do
+		local way = (spine(i + 1) - spine(i)).Unit
+		local right = way:Cross(Vector3.yAxis).Unit
+		local over = right:Cross(way)
+		local from = spine(i) - way * (if i == 1 then 0 else 1.6)
+		local to = spine(i + 1) + way * (if i == 3 then 7 else 1.6)
+		S.beam("RootBridge", "Route", "bark", from - over * 2.5, to - over * 2.5, 12, 5)
+		for _, side in { -1, 1 } do
+			local off = right * (side * 7.6) - over * (0.9 + i * 0.1)
+			S.beam("RootRail", "Wall", "barkLight", from + off, to + off, 3.4, 4.6)
+		end
+	end
+
+	-- The tree stays the tallest thing here: a leaning trunk out of the back of the temple and a crown in four masses,
+	-- dark below and light on top.
+	S.drum("TreeTrunk", "Mass", "bark", 34, 8, 122, 34, 13, { lean = 6, tilt = -3 })
+	S.drum("TreeTrunk", "Mass", "bark", 34, 8, 122, 34, 9, { lean = 6, tilt = -3, up = 32 })
+	local function limb(name: string, from: Vector3, to: Vector3, wide: number, thick: number)
+		S.beam(name, "Mass", "barkLight", from, to, wide, thick)
+	end
+	limb("TreeRoot", V3(35, 26, 119), V3(52, 8, 88), 6, 5)
+	limb("TreeRoot", V3(38, 24, 124), V3(68, -2, 134), 7, 6)
+	limb("TreeRoot", V3(31, 34, 118), V3(20, 19, 82), 5, 4.4)
+	limb("TreeRoot", V3(33, 22, 126), V3(18, 6, 145), 7, 6)
+	limb("TreeBranch", V3(29, 56, 121), V3(14, 74, 114), 4.6, 4.6)
+	limb("TreeBranch", V3(28, 58, 121), V3(43, 77, 128), 4.6, 4.6)
+	for _, c in
+		{
+			{ 22, 64, 122, 12, 40, 1.5 },
+			{ 44, 73, 130, 11, 33, -1.5 },
+			{ 10, 75, 110, 9, 27, 1.5 },
+			{ 33, 83, 116, 10, 25, 1 },
+		}
+	do
+		local at, tall, wide, slant = V3(c[1], c[2], c[3]), c[4], c[5], c[6]
+		local soft = { loose = true }
+		S.flute("TreeCrown", "Mass", "leaf", at, at + V3(-slant, tall, slant), wide, soft)
+		S.flute("CrownUnder", "Mass", "leafDark", at - V3(-slant, 4, 1), at + V3(0, 3, 0), wide * 0.72, soft)
+		S.flute(
+			"CrownTop",
+			"Mass",
+			"leafLight",
+			at + V3(slant, tall - 2, 0),
+			at + V3(0, tall + 4, 1),
+			wide * 0.66,
+			soft
+		)
+	end
+	for _, v in { { 30, 60, 104, 17 }, { 14, 64, 104, 11 }, { 40, 67, 118, 20 }, { 5, 72, 104, 14 } } do
+		S.box("Vine", "Wall", "leafDark", v[1], v[2] - v[4], v[3], 0.8, v[4], 0.8, { loose = true })
+	end
+	for _, v in { { -27, 83.4, 7 }, { -24.5, 83.4, 5 }, { 15, 83.4, 6 }, { 28, 83.4, 8 } } do -- over the upper edge
+		S.box("Creeper", "Wall", "leaf", v[1], 30.2 - v[3], v[2] - 0.6, 2, v[3], 0.8, { loose = true })
+	end
+
+	-- The forecourt: a row of fluted columns with a different break in each, one of them in pieces where it fell.
+	for i, p in
+		{ { -26, 38, 21 }, { 30.5, 46.5, 8 }, { -41, 47, 14 }, { 47.5, 39.3, 23 }, { -60, 52, 5 }, { 70.5, 46.5, 17 } }
 	do
 		S.box("ColumnFoot", "Wall", "base", p[1], -1, p[2], 9, 3.5, 9, { turn = i * 9 })
-		S.drum("ForecourtColumn", "Wall", "body", p[1], 2, p[2], p[3], 6, { lean = Sheet.pick(i, 5, -3, 3) })
+		local at = V3(p[1], 2, p[2])
+		local way = V3(Sheet.pick(i, 5, -0.05, 0.05), 1, Sheet.pick(i, 8, -0.04, 0.04))
+		local drums = math.max(1, math.round(p[3] / 7))
+		for k = 1, drums do
+			local tall = p[3] / drums
+			local tone = if (i + k) % 3 == 0 then "cap" else "body"
+			S.flute("ForecourtColumn", "Wall", tone, at + way * (tall * (k - 1)), at + way * (tall * k), 6 - k * 0.3)
+		end
+		local top = at + way * p[3]
+		if p[3] > 20 then
+			S.box("ColumnCap", "Wall", "cap", top.X, top.Y - 0.2, top.Z, 7.6, 2, 7.6, { turn = i * 9 })
+		else
+			S.wedge("ColumnBreak", "Wall", "body", top.X, top.Y - 0.2, top.Z, 3.8, 2.2, 4, { turn = i * 70 })
+		end
 	end
-	S.drum("FallenDrum", "Wall", "cap", 38, 2.5, 30, 10, 6, { turn = 52, lean = 90 })
-	S.drum("FallenDrum", "Wall", "body", -50, 2.5, 36, 8, 6, { turn = 15, lean = 90 })
+	for i, q in { { -58.3, 49.2, -54.8, 43.7 }, { -54.3, 42.9, -50.8, 37.6 }, { -50.7, 36.4, -45.9, 31.8 } } do
+		S.flute("FallenDrum", "Wall", if i == 2 then "cap" else "body", V3(q[1], 1.9, q[2]), V3(q[3], 1.9, q[4]), 5.4)
+	end
+	S.flute("FallenDrum", "Wall", "cap", V3(34, 2, 32), V3(41, 2, 27.5), 5.8)
+
+	-- The guardian by the way: its head came down long ago.
 	S.box("StatueFoot", "Wall", "base", -78, -1, 58, 14, 6, 14, { turn = 12 })
-	S.box("BrokenStatue", "Mass", "body", -78, 5, 58, 8, 13, 7, { turn = 12, lean = -4 })
-	S.box("StatueHead", "Mass", "cap", -69, -1, 37, 8, 8, 8, { turn = 40, lean = 24 })
-	S.box("LampPost", "Wall", "base", 14, 0, 35, 1.6, 9, 1.6)
-	S.box("Lamp", "Wall", "lamp", 14, 9, 35, 2.2, 2.6, 2.2, { loose = true, lamp = 28 })
-	S.box("Lamp", "Wall", "lamp", 0, 42, 116, 2.2, 2.6, 2.2, { loose = true, lamp = 26 })
-	return { name = "TempleRuins", centre = centre, radius = 170, tones = OLD_STONE, rows = rows }
+	S.box("StatueStep", "Wall", "cap", -78, 5, 58, 12, 1.4, 12, { turn = 12 })
+	local G = Sheet.new(frame * CFrame.new(-78, 6.4, 58) * CFrame.Angles(0, math.rad(12), 0), rows)
+	G.box("BrokenStatue", "Mass", "body", 0, 0, 1, 9, 5, 8)
+	G.box("BrokenStatue", "Mass", "body", 0, 4.6, 2, 6.4, 8, 5, { lean = -4 })
+	G.box("StatueKnee", "Wall", "cap", -2.6, 0, -3.4, 3.4, 5.6, 3)
+	G.box("StatueKnee", "Wall", "cap", 2.6, 0, -3.4, 3.4, 5, 3)
+	G.box("StatueArm", "Wall", "cap", 4.6, 4.8, 1.4, 2.4, 6.4, 3.4, { lean = -6 })
+	G.wedge("StatueNeck", "Wall", "cap", 0.6, 12.4, 2, 4, 1.8, 3.6)
+	local H = Sheet.new(
+		frame * CFrame.new(-69, -1.4, 37) * CFrame.Angles(0, math.rad(28), 0) * CFrame.Angles(0, 0, math.rad(24)),
+		rows
+	)
+	H.box("StatueHead", "Mass", "cap", 0, 0, 0, 7, 8, 7)
+	H.box("StatueHair", "Wall", "body", 0, 6.4, 0.4, 8, 2.4, 7.8)
+	H.box("StatueBrow", "Wall", "body", 0, 5.2, -3.6, 6, 1, 1, { loose = true })
+	H.box("StatueNose", "Wall", "body", 0, 2.8, -3.8, 1.4, 2.8, 1, { loose = true })
+	for _, side in { -1.8, 1.8 } do
+		H.box("StatueEye", "Wall", "inlay", side, 4, -3.5, 1.5, 0.9, 0.4, { loose = true })
+	end
+
+	-- Plants.
+	for i, p in
+		{
+			{ -36, 0, 60, 5 },
+			{ 38, 0, 58, 4 },
+			{ -57, 0, 74, 5 },
+			{ -72, 0, 50, 4 },
+			{ 57, 10, 96, 5 },
+			{ 30, 20, 78, 4 },
+			{ -44, 10, 77, 5 },
+			{ 23, 30, 110, 4 },
+			{ 42, 10, 142, 5 },
+			{ -31, 20, 98, 3.5 },
+		}
+	do
+		S.tuft("Fern", if i % 3 == 0 then "leafDark" else "leaf", p[1], p[2] - 0.3, p[3], p[4], i * 37)
+	end
+	return { name = "TempleRuins", centre = centre, radius = 170, tones = TEMPLE, rows = rows }
 end
 
 local CRYPT = {
