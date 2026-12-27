@@ -6,6 +6,7 @@ local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
 
 local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -22,6 +23,7 @@ local TOAST_SECONDS = 4.5
 local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
 -- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
 local PHONE_PLACE = UDim2.new(0.5, 0, 0, -44)
+local WIDTH, BESIDE = 460, 280 -- px: a toast at most, and what the quest cards take of each side of the screen
 local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which start 12 px under the strip
 local UNDER_CARD = UDim2.fromScale(0.5, 0.37) -- while a chapter or place card shows
 local CARD_Y, CARD_TALL = 0.24, 0.14 -- of the screen: its middle, and its height
@@ -65,7 +67,10 @@ local function placeToasts()
 	if stack then
 		TweenService:Create(stack, FADE, { Position = toastPlace() }):Play()
 		local limit = stack:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
-		limit.MaxSize = Vector2.new(if onPhone() then PHONE_WIDTH else 460, math.huge)
+		local view = workspace.CurrentCamera.ViewportSize.X
+		local map = -2 * chipCentre - 4 -- the map's left edge and a gap, from the right screen edge
+		local width = if onPhone() then PHONE_WIDTH else CombatUIConfig.lineWidth(view, BESIDE, map, WIDTH)
+		limit.MaxSize = Vector2.new(width, math.huge)
 	end
 end
 
