@@ -5,7 +5,6 @@
 -- lighthouse on a cliff a sea-wind column (an Updraft volume, Playground client) lifts a swimmer from the cliff foot to
 -- the top, marked by a ring on the water and mist rising up it; on a beach shore the lighthouse stands at the top of the
 -- sand, where a swimmer walks ashore anyway.
-local LIGHT = Color3.fromRGB(255, 205, 130)
 local WIND_WIDTH = 28
 local WIND_POWER = 80 -- studs/s up: a 300-stud cliff in about 4 s
 
@@ -33,12 +32,13 @@ return function(Kit: any): string
 		old:Destroy()
 	end
 	local root = Kit.folder(area, "Coast")
+	local lighthouse = (require :: any)(script.Parent.Lighthouse)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	params.IgnoreWater = true
 
-	local out = {}
+	local out, towers = {}, 0
 	for i, site in SITES do
 		-- out = the way to the sea, pos(s) = the point s studs from the centre on this side
 		local outDir = ({ Vector3.zAxis, Vector3.xAxis, -Vector3.zAxis, -Vector3.xAxis })[site.side]
@@ -67,20 +67,11 @@ return function(Kit: any): string
 			end
 			local c = pos(s - 14)
 			local y = math.min(ground(s - 22), ground(s - 14), ground(s - 6)) -- the plinth reaches the lowest corner
-			Kit.part(model, "Plinth", Vector3.new(26, 8, 26), CFrame.new(c.X, y + 2, c.Z), "DarkAshlar", true)
 			-- a beach tower stands taller, so its lantern still shows over the slope from far inland (Gate 1: at the
 			-- cliff height it was hidden from 800 studs in)
-			local lift = if onCliff then 0 else 86
-			Kit.column(model, "Tower", Vector3.new(c.X, y + 6, c.Z), 62 + lift, 15, "Marble", true)
-			Kit.column(model, "Band", Vector3.new(c.X, y + 30, c.Z), 2, 16, "HGold", false)
-			if lift > 0 then
-				Kit.column(model, "Band", Vector3.new(c.X, y + 30 + lift, c.Z), 2, 16, "HGold", false)
-			end
-			Kit.column(model, "Gallery", Vector3.new(c.X, y + 68 + lift, c.Z), 2.5, 21, "DarkAshlar", false)
-			Kit.column(model, "Lantern", Vector3.new(c.X, y + 70.5 + lift, c.Z), 9, 10, "Crystal", false)
-			local flame = Kit.ball(model, "Flame", Vector3.new(c.X, y + 75 + lift, c.Z), 6, "Firelight", false)
-			Kit.light(flame, LIGHT, 60, 2)
-			Kit.ball(model, "Dome", Vector3.new(c.X, y + 79.5 + lift, c.Z), 11, "HGold", false)
+			local at = Vector3.new(c.X, y, c.Z)
+			towers += 1
+			lighthouse(Kit, model, CFrame.lookAt(at, at + outDir), if onCliff then 62 else 148, towers)
 			if not onCliff then
 				table.insert(out, `{model.Name} on the beach ({math.round(c.X)},{math.round(y)},{math.round(c.Z)})`)
 				continue
@@ -109,6 +100,7 @@ return function(Kit: any): string
 			-- mist rising up the column at about the wind's speed: a swimmer sees where it is from well out on the water,
 			-- as far as the column is streamed in (the ring alone read only close by, seen in Studio)
 			local mist = Instance.new("ParticleEmitter")
+			ring:AddTag("StandingFx") -- its mist rises all day: client Rays thins it out on a phone
 			mist.Texture = "rbxasset://textures/particles/smoke_main.dds"
 			mist.Color = ColorSequence.new(Color3.fromRGB(205, 240, 250))
 			mist.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 7), NumberSequenceKeypoint.new(1, 16) })

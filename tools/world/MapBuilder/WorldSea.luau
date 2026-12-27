@@ -217,7 +217,7 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 		spine.Shape = Enum.PartType.Cylinder
 		Kit.part(tome, "Ribbon", Vector3.new(8, 140, 0.8), base * CFrame.new(0, H - 60, -14), "BanCrimson", false)
 		local clasp = Kit.part(tome, "Clasp", Vector3.new(24, 20, 24), base * CFrame.new(0, H + 16, 4), "HGold", false)
-		Kit.light(clasp, Color3.fromRGB(255, 200, 120), 60, 2)
+		Kit.light(clasp, Color3.fromRGB(255, 200, 120), 28, 2)
 
 		-- The Driftwood wreck: a broken hull on its side on the key's south-east beach.
 		local drift = S.ISLANDS[2]

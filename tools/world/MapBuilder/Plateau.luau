@@ -77,11 +77,17 @@ return function(Kit: any): string
 	-- the meshes used below, checked before anything is cleared, moved or painted
 	local kit =
 		assert(game:GetService("ServerStorage"):FindFirstChild("GameeeKit"), "Plateau: no ServerStorage.GameeeKit")
-	for _, name in { "GrassTuft_B", "Boulder_B" } do
-		assert(kit:FindFirstChild(name), `Plateau: no kit model {name}`)
-	end
+	assert(kit:FindFirstChild("DeadTree_A"), "Plateau: no kit model DeadTree_A")
 	local rockModel = assert(kit:FindFirstChild("Boulder_C"), "Plateau: no kit model Boulder_C")
 	local boulder = assert(rockModel:FindFirstChildWhichIsA("MeshPart", true), "Plateau: Boulder_C has no mesh")
+	-- the small stone at a signpost's foot: 80 triangles where the boulder has 200
+	local pebble = kit.WarningPost_A:FindFirstChild("Rock", true)
+	local plants = game:GetService("ServerStorage").FoliageKit
+	local fern = plants.FernBush:FindFirstChild("Fern", true)
+	assert(
+		pebble and fern and plants:FindFirstChild("GoldenTallGrass"),
+		"Plateau: no WarningPost_A rock, FernBush or GoldenTallGrass in the kits"
+	)
 	area:ClearAllChildren()
 
 	local params = RaycastParams.new()
@@ -113,8 +119,8 @@ return function(Kit: any): string
 	local function box(name: string, size: Vector3, cf: CFrame, color: Color3?): Part
 		local p = Instance.new("Part")
 		p.Name, p.Size, p.CFrame, p.Anchored = name, size, cf, true
-		p.Color = color or BANDS[2]
-		p.Material = if color then Enum.Material.SmoothPlastic else Enum.Material.Sandstone
+		-- flat painted colour, no photo grain: the bands are the detail
+		p.Color, p.Material = color or BANDS[2], Enum.Material.SmoothPlastic
 		p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
 		p.Parent = holder
 		count += 1
@@ -129,15 +135,21 @@ return function(Kit: any): string
 	local function wedge(name: string, size: Vector3, cf: CFrame, color: Color3): WedgePart
 		local p = Instance.new("WedgePart")
 		p.Name, p.Size, p.CFrame, p.Anchored = name, size, cf, true
-		p.Color, p.Material = color, Enum.Material.Sandstone
+		p.Color, p.Material = color, Enum.Material.SmoothPlastic
 		p.Parent = holder
 		count += 1
 		return p
 	end
-	local function stone(name: string, size: Vector3, cf: CFrame, color: Color3): Part
-		local p = box(name, size, cf, color)
-		p.Material = Enum.Material.Sandstone
-		return p
+	-- a rock of any size: a kit stone's mesh stretched to it, so a stack of them has no square face
+	local function crag(name: string, size: Vector3, cf: CFrame, color: Color3, mesh: BasePart?)
+		local p = (mesh or pebble):Clone()
+		p.Name, p.Size, p.CFrame, p.Anchored = name, size, cf, true
+		p.Color, p.Material, p.MaterialVariant, p.Parent = color, Enum.Material.SmoothPlastic, "", holder
+		count += 1
+	end
+	local function bouldered(x: number, z: number, size: Vector3, yaw: number, lean: number, color: Color3)
+		local cf = CFrame.new(x, ground(x, z) + size.Y / 2 - 2, z) * CFrame.Angles(0, yaw, lean)
+		crag("Boulder", size * 1.15, cf, color)
 	end
 	-- a rock as stacked courses that narrow and turn as they rise, with carved lines and a worn cap; its place seeds
 	-- the shape, so no two look alike and a second run builds the same one
@@ -162,9 +174,10 @@ return function(Kit: any): string
 			turn += rng:NextNumber(-0.22, 0.22)
 			local off = CFrame.new(rng:NextNumber(-0.05, 0.05) * w, base + tall / 2, rng:NextNumber(-0.05, 0.05) * d)
 			last = cf * off * CFrame.Angles(0, turn, 0)
-			stone(name, Vector3.new(w, tall + 0.2, d), last, color)
+			box(name, Vector3.new(w, tall + 0.2, d), last, color)
 			if i % 2 == 1 then
-				stone("CarvedLine", Vector3.new(w * 0.6, 0.5, d + 0.3), last * CFrame.new(0, -tall / 2, 0), CARVED)
+				box("CarvedLine", Vector3.new(w * 0.6, 0.5, d + 0.3), last * CFrame.new(0, -tall / 2, 0), CARVED).CastShadow =
+					false
 			end
 			base += tall
 		end
@@ -198,11 +211,11 @@ return function(Kit: any): string
 		for i = 0, n - 1 do
 			local worn = WORN[i % #WORN + 1]
 			local part = Vector3.new(size.X * worn, size.Y * WORN[(i + 2) % #WORN + 1], long + 1.5)
-			local at = cf * CFrame.new(0, rng:NextNumber(-0.8, 0.8), long * (i + 0.5) - size.Z / 2)
+			local at = cf * CFrame.new(0, rng:NextNumber(-0.7, 0.7), long * (i + 0.5) - size.Z / 2)
 			local roll = CFrame.Angles(0, rng:NextNumber(-0.08, 0.08), rng:NextNumber(-0.2, 0.2))
-			stone(name, part, at * roll, BANDS[i % #BANDS + 1])
+			box(name, part, at * roll, BANDS[i % #BANDS + 1])
 		end
-		stone("CarvedLine", Vector3.new(size.X + 0.2, 0.6, size.Z * 0.7), cf, CARVED)
+		box("CarvedLine", Vector3.new(size.X + 0.2, 0.6, size.Z * 0.7), cf, CARVED).CastShadow = false
 	end
 	local function cairnAt(x: number, z: number, s: number)
 		local top = ground(x, z) - 0.5
@@ -210,7 +223,7 @@ return function(Kit: any): string
 			{ Vector3.new(14, 8, 12), Vector3.new(11, 7, 9), Vector3.new(7.5, 6.5, 8), Vector3.new(4.5, 7.5, 4) }
 		do
 			local cf = CFrame.new(x, top + size.Y * s / 2, z) * CFrame.Angles(0, i * 0.8, 0.05 * (i % 2))
-			stone("CairnStone", size * s, cf, BANDS[i % #BANDS + 1])
+			crag("CairnStone", size * s * 1.15, cf, BANDS[i % #BANDS + 1])
 			top += size.Y * s
 		end
 	end
@@ -308,11 +321,13 @@ return function(Kit: any): string
 	local FLOOR_SLOT, CLIFF_SLOT = 23, 24
 	terrain:SetMaterialSlot(FLOOR_SLOT, Enum.Material.Sand, "", Color3.fromRGB(216, 182, 112))
 	terrain:SetMaterialSlot(CLIFF_SLOT, Enum.Material.Sandstone, "", Color3.fromRGB(180, 132, 78))
-	-- the oasis: a green bank round the pool and a pale bed under its shallow edge
-	-- 23, 24, 26, 27 are the plateau's; 25 is the arrival hill's (VisualDirection.ARRIVAL_GRASS_SLOT).
+	-- the oasis: a green bank round the pool, dry grass where it ends, and a pale bed under its shallow edge
+	-- 23, 24, 26, 27, 28 are the plateau's; 25 is the arrival hill's (VisualDirection.ARRIVAL_GRASS_SLOT).
 	local BANK_SLOT: number, SHALLOW_SLOT = Kit.shared("VisualDirection").BANK_GRASS_SLOT, 26
 	terrain:SetMaterialSlot(BANK_SLOT, Enum.Material.Grass, "", Kit.shared("VisualDirection").BANK_GRASS)
 	terrain:SetMaterialSlot(SHALLOW_SLOT, Enum.Material.Sand, "", Color3.fromRGB(236, 224, 184))
+	local DRY_SLOT = 28
+	terrain:SetMaterialSlot(DRY_SLOT, Enum.Material.Sand, "", Color3.fromRGB(178, 160, 88))
 	local H = (require :: any)(script.Parent.WorldHeight)(Kit)
 	local cache: { [number]: number } = {}
 	local function height(x: number, z: number): number
@@ -335,6 +350,10 @@ return function(Kit: any): string
 			end
 		end
 		return 0
+	end
+	-- how far out (in P.pool) the green bank ends: uneven, so grass runs into the sand in tongues and islands
+	local function bankEdge(x: number, z: number): number
+		return 1.45 + 0.55 * math.noise(x / 13, z / 13, 6.1)
 	end
 	local painted, CHUNK = 0, 128
 	for x0 = 1920, 3520 - CHUNK, CHUNK do
@@ -368,14 +387,19 @@ return function(Kit: any): string
 						if occ[i][j][k] > 0 then
 							top = j
 							local m = mats[i][j][k]
-							local paint = if m == Enum.Material.Sand
+							local paint = if m == Enum.Material.Sand or ids[i][j][k] == BANK_SLOT
 								then FLOOR_SLOT
 								elseif m == Enum.Material.Sandstone or m == Enum.Material.Limestone then CLIFF_SLOT
 								else nil
 							if paint == FLOOR_SLOT then
 								local pool = P.pool(x, z)
-								paint = if pool >= 1 and pool < 1.45
+								paint = if pool >= 1 and pool < bankEdge(x, z)
 									then BANK_SLOT
+									elseif pool >= 1 and pool < bankEdge(x, z) + 0.36 + 0.2 * math.noise(
+										x / 9,
+										z / 9,
+										2.3
+									) then DRY_SLOT
 									elseif pool >= 0.7 and pool < 1 then SHALLOW_SLOT
 									else paint
 							end
@@ -432,13 +456,20 @@ return function(Kit: any): string
 	needle.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 	needle:AddTag("Skyline")
 	local y = ground(n.X, n.Y)
-	for i, size in { Vector3.new(44, 61, 42), Vector3.new(30, 59, 28), Vector3.new(18, 55, 18) } do
-		local cf = CFrame.new(n.X + i * 2, y + (i - 1) * 52 + size.Y / 2 - 3, n.Y) * CFrame.Angles(0, i * 0.7, 0.04)
-		layered("Needle", size, cf, i)
+	-- a needle with an eye that looks at the road from Ashford: two narrowing tiers, the eye's two sides, its point
+	local toRoad = CFrame.new(n.X, y, n.Y) * CFrame.Angles(0, math.atan2(P.ROAD_FROM.X - n.X, P.ROAD_FROM.Y - n.Y), 0)
+	layered("Needle", Vector3.new(34, 50, 32), toRoad * CFrame.new(0, 22, 0), 1)
+	layered("Needle", Vector3.new(24, 44, 22), toRoad * CFrame.new(1, 65.7, 0) * CFrame.Angles(0, 0.5, 0.03), 2)
+	layered("Needle", Vector3.new(27, 9, 17), toRoad * CFrame.new(1, 88, 0) * CFrame.Angles(0, 0, 0.04), 3)
+	for _, side in { -1, 1 } do
+		local leg = toRoad * CFrame.new(1 + side * 9, 107, 0) * CFrame.Angles(0, 0, side * 0.08)
+		layered("Needle", Vector3.new(8, 36, 13), leg, 2 + side)
 	end
+	layered("Needle", Vector3.new(25, 15, 15), toRoad * CFrame.new(0, 129, 0) * CFrame.Angles(0, 0, -0.05), 1)
+	layered("Needle", Vector3.new(14, 42, 11), toRoad * CFrame.new(-1, 152, 0) * CFrame.Angles(0, 0.3, 0.07), 4)
 
 	-- a drum flush with the mesa top, so the far copy of the needle does not float
-	local drum = stone(
+	local drum = box(
 		"NeedleDrum",
 		Vector3.new(60, 130, 130),
 		CFrame.new(n.X, y - 31, n.Y) * CFrame.Angles(0, 0, math.pi / 2),
@@ -475,51 +506,66 @@ return function(Kit: any): string
 	holder = cairn
 	cairnAt(2630, 420, 1)
 	holder = area
-	stand("Boulder", 2590, 224, Vector3.new(15, 13, 12), 0.5, 0.2)
-	stand("Boulder", 2603, 232, Vector3.new(9, 8, 10), -0.4, -0.15)
-	stand("Boulder", 2578, 236, Vector3.new(6, 5, 6), 1.1)
+	bouldered(2590, 224, Vector3.new(15, 13, 12), 0.5, 0.2, BANDS[2])
+	bouldered(2603, 232, Vector3.new(9, 8, 10), -0.4, -0.15, BANDS[3])
+	bouldered(2578, 236, Vector3.new(6, 5, 6), 1.1, 0, BANDS[5])
 
 	-- a bare tree on the bank, seen from the arch and from the oasis
 	local t = at.DeadTree
 	slot("DeadTree", t.X, t.Y, 0)
-	local dark = Color3.fromRGB(72, 52, 38)
-	local bole = stand("Trunk", t.X, t.Y, Vector3.new(7, 32, 7), 0.3, 0.07)
-	bole.Color = dark
-	for i, limb in { { 9, 15, 0.9 }, { 4, 12, -1.1 } } do
-		local joint = bole.CFrame * CFrame.new(0, limb[1], 0) * CFrame.Angles(0, i * 2.4, limb[3])
-		box("Branch", Vector3.new(3, limb[2], 3), joint * CFrame.new(0, limb[2] / 2, 0), dark)
+	local bare = (kit:FindFirstChild("DeadTree_A") :: Model):Clone()
+	bare:ScaleTo(bare:GetScale() * 1.1)
+	bare:PivotTo(CFrame.new(t.X, ground(t.X, t.Y) - 1, t.Y) * CFrame.Angles(0, 0.3, 0.05))
+	for _, p in bare:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Color, p.Material, p.MaterialVariant = Color3.fromRGB(142, 112, 88), Enum.Material.SmoothPlastic, ""
+			count += 1
+		end
 	end
+	bare.Parent = holder
 	holder = area
 	local o = P.OASIS
-	box("SealStone", Vector3.new(6, 13, 4), CFrame.new(o.X + 66, ground(o.X + 66, o.Y - 12) + 5, o.Y - 12), CARVED).Material =
-		Enum.Material.Sandstone
+	local seal = CFrame.new(o.X + 66, ground(o.X + 66, o.Y - 12) + 5, o.Y - 12)
+	box("SealStone", Vector3.new(6, 13, 4), seal, CARVED)
+	-- its head broke off in one long slant, and a low spur leans on its foot
+	wedge("SealCap", Vector3.new(4, 4.6, 6), seal * CFrame.new(0, 8.8, 0) * CFrame.Angles(0, -math.pi / 2, 0), CARVED)
+	wedge(
+		"SealCap",
+		Vector3.new(3.2, 7, 2.6),
+		seal * CFrame.new(4.3, -2.4, 0) * CFrame.Angles(0, -math.pi / 2, 0),
+		BANDS[4]
+	)
 	for i = 0, 2 do
 		local line = CFrame.new(o.X + 66, ground(o.X + 66, o.Y - 12) + 4 + i * 2.5, o.Y - 12)
 		box("SealLine", Vector3.new(4.5 - i, 0.5, 4.3), line, BANDS[1])
 	end
-	-- date palms in two clumps and a single one, unlike heights: a trunk that bends, seven drooping leaves
+	-- date palms in two clumps and a single one, unlike heights: a trunk of square rings, each turned a little, that bends, seven drooping leaves
 	local bark, leaf = Color3.fromRGB(128, 88, 52), Color3.fromRGB(104, 148, 84)
 	for i, spot in P.PALMS do
 		local x, z = o.X + spot[1], o.Y + spot[2]
 		slot("DatePalm", x, z, i)
-		local long = (math.min(spot[3], 30) + 2) / 4
+		local long = (math.min(spot[3], 30) + 2) / 5
 		local joint = CFrame.new(x, ground(x, z) - 2, z) * CFrame.Angles(0, i * 1.7, 0)
-		for k = 0, 3 do
-			joint *= CFrame.Angles(0, 0, 0.08)
-			local size = Vector3.new(2.4 - k * 0.25, long + 0.4, 2.4 - k * 0.25)
-			box("PalmTrunk", size, joint * CFrame.new(0, long / 2, 0), bark)
+		for k = 0, 4 do
+			-- it leans out low down and straightens up under the crown
+			joint *= CFrame.Angles(0, 0, if k < 3 then 0.13 else -0.1)
+			local wide = 2.6 - k * 0.27
+			local ring = joint * CFrame.new(0, long / 2, 0) * CFrame.Angles(0, 0, math.pi / 2)
+			local color = if k % 2 == 0 then bark else Color3.fromRGB(150, 108, 68)
+			box("PalmTrunk", Vector3.new(long + 0.5, wide, wide), ring * CFrame.Angles(k * 0.8, 0, 0), color)
 			joint *= CFrame.new(0, long, 0)
 		end
 		for j = 1, 7 do
 			local root = CFrame.new(joint.Position)
 				* CFrame.Angles(0, j * 2 * math.pi / 7 + i, 0)
 				* CFrame.Angles(0.35, 0, 0)
-			box("PalmCrown", Vector3.new(2.4, 0.3, 5.2), root * CFrame.new(0, 0, -2.5), leaf)
+			local green = if j % 3 == 0 then Color3.fromRGB(134, 170, 92) else leaf
+			box("PalmCrown", Vector3.new(2.4, 0.3, 5.2), root * CFrame.new(0, 0, -2.5), green)
 			-- the hanging tip: two wedges laid flat, mirrored into a point
 			local out = root * CFrame.new(0, 0, -5) * CFrame.Angles(-0.95, 0, 0)
 			for _, side in { -1, 1 } do
 				local cf = out * CFrame.new(side * 0.6, 0, -3) * CFrame.Angles(0, 0, -side * math.pi / 2)
-				wedge("PalmCrown", Vector3.new(0.3, 1.2, 6), cf, leaf).Material = Enum.Material.SmoothPlastic
+				wedge("PalmCrown", Vector3.new(0.3, 1.2, 6), cf, green)
 			end
 		end
 	end
@@ -528,12 +574,15 @@ return function(Kit: any): string
 		local x, z = o.X + spot[1], o.Y + spot[2]
 		slot("ClothShade", x, z, i * 1.3)
 		local roof = ground(x, z) + 9 + i
-		box(
-			"Shade",
-			Vector3.new(18 - i * 2, 0.6, 13),
-			CFrame.new(x, roof, z) * CFrame.Angles(0.12, i * 1.3, 0.05),
-			Color3.fromRGB(196, 170, 130)
-		)
+		-- four lengths of cloth that sag in the middle, every second one pale
+		local w, cloth = 18 - i * 2, CFrame.new(x, roof, z) * CFrame.Angles(0.12, i * 1.3, 0.05)
+		for k = 0, 3 do
+			local outer = k == 0 or k == 3
+			local lie = CFrame.new((k - 1.5) * w / 4, if outer then 0 else -0.6, 0)
+				* CFrame.Angles(0, 0, if k == 0 then -0.18 elseif k == 3 then 0.18 else 0)
+			local color = if k % 2 == 0 then Color3.fromRGB(196, 170, 130) else Color3.fromRGB(226, 206, 168)
+			box("Shade", Vector3.new(w / 4, 0.3, 13), cloth * lie, color)
+		end
 		stand("ShadePost", x - 6, z, Vector3.new(0.8, 12, 0.8), 0)
 		local post = stand("ShadePost", x + 6, z + 3, Vector3.new(0.8, 12, 0.8), 0)
 		-- a lamp on the stall's post: dim cloth by day, glows at night (client Ambience, tag NightGlow)
@@ -553,60 +602,64 @@ return function(Kit: any): string
 		while P.pool(o.X + dir.X * d, o.Y + dir.Y * d) < 1.12 do
 			d += 2
 		end
-		for i = -1, 1 do
-			local x, z = o.X + dir.X * (d + i), o.Y + dir.Y * (d + i) + i * 2.5
-			local reed = stand("Reed", x, z, Vector3.new(1, clump[2] + 2 - math.abs(i), 1), i, i * 0.15)
-			reed.Color = Color3.fromRGB(118, 150, 60)
+		for i = -2, 2 do
+			local x, z = o.X + dir.X * (d + i * 0.7), o.Y + dir.Y * (d + i * 0.7) + i * 1.1
+			local tall = clump[2] + 3 - math.abs(i) * 0.9
+			local reed = stand("Reed", x, z, Vector3.new(0.4, tall, 0.7), i * 1.3, i * 0.16)
+			reed.Color = if i % 2 == 0 then Color3.fromRGB(118, 150, 60) else Color3.fromRGB(164, 172, 84)
+			reed.CanCollide, reed.CastShadow = false, false
 		end
 	end
 
-	-- the bank's edge: dry tufts and small stones in uneven clumps over the line where green meets sand
+	-- the bank's edge: dry tufts in threes and small stones, thrown wide over the line where green meets sand
 	local rng = Random.new(29)
-	local function scatter(name: string, angle: number, tall: number, color: Color3)
+	local function edge(angle: number): CFrame
 		local dir = Vector2.new(math.cos(angle), math.sin(angle))
 		local d = 20
-		while P.pool(o.X + dir.X * d, o.Y + dir.Y * d) < 1.45 do
+		while P.pool(o.X + dir.X * d, o.Y + dir.Y * d) < bankEdge(o.X + dir.X * d, o.Y + dir.Y * d) do
 			d += 2
 		end
-		d += rng:NextNumber(-2, 3)
+		d += rng:NextNumber(-8, 10)
+		while P.pool(o.X + dir.X * d, o.Y + dir.Y * d) < 1.08 do -- not in the water
+			d += 1
+		end
 		local x, z = o.X + dir.X * d, o.Y + dir.Y * d
-		local model = (kit:FindFirstChild(name) :: Model):Clone()
-		model:ScaleTo(model:GetScale() * tall / model:GetExtentsSize().Y)
-		model:PivotTo(CFrame.new(x, ground(x, z) - 0.2, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0))
-		for _, p in model:GetDescendants() do
-			if p:IsA("BasePart") then
-				p.Color, p.CanCollide, p.CastShadow = color, false, false
-				count += 1
+		return CFrame.new(x, ground(x, z) - 0.2, z) * CFrame.Angles(0, rng:NextNumber(0, 6.28), 0)
+	end
+	holder = shrubs -- phones drop them far away with the dry shrubs
+	for _, angle in { 0.05, 0.95, 1.9, 2.75, 3.3, 3.9, 4.85, 5.7 } do
+		for _ = 1, 3 do
+			local tuft = plants.GoldenTallGrass:Clone()
+			tuft:ScaleTo(tuft:GetScale() * rng:NextNumber(2.6, 4.8) / tuft:GetExtentsSize().Y)
+			tuft:PivotTo(edge(angle + rng:NextNumber(-0.09, 0.09)))
+			for _, p in tuft:GetDescendants() do
+				if p:IsA("BasePart") then
+					p.Color, p.CanCollide, p.CastShadow = Color3.fromRGB(146, 150, 76), false, false
+					count += 1
+				end
 			end
+			tuft.Parent = shrubs
 		end
-		model.Parent = shrubs -- phones drop them far away with the dry shrubs
+		local tall = rng:NextNumber(0.9, 2.2)
+		local size = Vector3.new(1.7, 1, 1.3) * tall
+		crag("Boulder", size, edge(angle + 0.15) * CFrame.new(0, tall * 0.4, 0), Color3.fromRGB(184, 150, 108))
 	end
-	for _, angle in { 0.05, 0.8, 1.05, 1.9, 2.75, 3.15, 3.9, 4.75, 5.05, 5.9 } do
-		scatter("GrassTuft_B", angle, rng:NextNumber(1.8, 3.4), Color3.fromRGB(176, 146, 82))
-		if rng:NextNumber() < 0.6 then
-			scatter(
-				"Boulder_B",
-				angle + rng:NextNumber(0.08, 0.2),
-				rng:NextNumber(0.9, 2.2),
-				Color3.fromRGB(184, 150, 108)
-			)
-		end
-	end
+	holder = area
 
-	local olive, rock = Color3.fromRGB(122, 112, 66), BANDS[3]
+	local olive, dry, rock = Color3.fromRGB(122, 112, 66), Color3.fromRGB(152, 138, 82), BANDS[3]
 	for i, mark in MARKS do
 		local kind, x, z, s = mark[1] :: string, mark[2] :: number, mark[3] :: number, mark[4] :: number
 		if kind == "shrub" then
 			holder = shrubs
 			for j = 0, 1 do
-				local size = Vector3.new(6 * s, (5 - j) * s, 1.6 * s)
-				stand("Shrub", x + j, z - j, size, i + j * 1.7, 0.2 - j * 0.4).Color = olive
+				local size = Vector3.new((5.5 - j) * s, (4 - j) * s, 4.6 * s)
+				local cf = CFrame.new(x + j * 2.5, ground(x + j, z - j) + size.Y * 0.3, z - j * 2)
+				crag("Shrub", size, cf * CFrame.Angles(0, i + j * 1.7, 0), if j == 0 then olive else dry, fern)
 			end
 			holder = area
 		elseif kind == "boulder" then
-			local big = stand("Boulder", x, z, Vector3.new(8, 7, 6.5) * s, i, 0.18)
-			big.Color = BANDS[i % #BANDS + 1]
-			stand("Boulder", x + 5 * s, z + 3 * s, Vector3.new(4, 4.5, 4.5) * s, i * 2, -0.2).Color = rock
+			bouldered(x, z, Vector3.new(8, 7, 6.5) * s, i, 0.18, BANDS[i % #BANDS + 1])
+			bouldered(x + 5 * s, z + 3 * s, Vector3.new(4, 4.5, 4.5) * s, i * 2, -0.2, rock)
 		elseif kind == "rib" then
 			local yaw = toOasis(x, z)
 			for j = 0, 2 do
@@ -664,27 +717,36 @@ return function(Kit: any): string
 	local salt = at.SaltPan
 	stand("SaltPan", salt.X, salt.Y, Vector3.new(64, 3, 46), 0.5).Color = Color3.fromRGB(235, 232, 225)
 	local east = at.EastLookout
-	-- a sandstone rock: Boulder_C's mesh stretched to size, so a stack of them has no square face
-	local function crag(name: string, size: Vector3, cf: CFrame, color: Color3)
-		local p = boulder:Clone()
-		p.Name, p.Size, p.CFrame, p.Anchored = name, size, cf, true
-		p.Color, p.Material, p.Parent = color, Enum.Material.Sandstone, holder
-		count += 1
-	end
 	-- aside, so the view east over the sea stays open
 	local beside = Vector2.new(east.X + 6, east.Y + 22)
 	local side = CFrame.new(beside.X, ground(beside.X, beside.Y), beside.Y)
-	crag("LookoutStone", Vector3.new(9, 15, 8), side * CFrame.new(0, 5, 0) * CFrame.Angles(0, 0.7, 0.08), BANDS[3])
-	crag("LookoutStone", Vector3.new(6, 9, 7), side * CFrame.new(3, 2, -3) * CFrame.Angles(0.1, 2.4, -0.1), BANDS[4])
+	crag(
+		"LookoutStone",
+		Vector3.new(9, 15, 8),
+		side * CFrame.new(0, 5, 0) * CFrame.Angles(0, 0.7, 0.08),
+		BANDS[3],
+		boulder
+	)
+	crag(
+		"LookoutStone",
+		Vector3.new(6, 9, 7),
+		side * CFrame.new(3, 2, -3) * CFrame.Angles(0.1, 2.4, -0.1),
+		BANDS[4],
+		boulder
+	)
 	-- "stand here": a low stone drum out of the sloping sand, level with the ground just behind it, kerb to the sea
 	local top = ground(east.X - 5, east.Y)
 	local disc = CFrame.new(east.X, top - 3, east.Y) * CFrame.Angles(0, 0, math.pi / 2)
-	local paving = box("LookoutPaving", Vector3.new(6, 18, 18), disc, CARVED)
-	paving.Shape, paving.Material = Enum.PartType.Cylinder, Enum.Material.Sandstone
+	-- three rings of paving in unlike tones, each a finger higher than the one round it
+	for i, ring in
+		{ { wide = 18, color = BANDS[3] }, { wide = 14.5, color = CARVED }, { wide = 13.5, color = BANDS[1] } }
+	do
+		local size = Vector3.new(6, ring.wide, ring.wide)
+		box("LookoutPaving", size, disc * CFrame.new(0.1 * (i - 1), 0, 0), ring.color).Shape = Enum.PartType.Cylinder
+	end
 	for i = -2, 2 do
 		local turn = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, i * 0.34, 0)
-		local lip = box("LookoutLip", Vector3.new(2, 1.6, 3.3), turn * CFrame.new(8, 0.8, 0), BANDS[3])
-		lip.Material = Enum.Material.Sandstone
+		box("LookoutLip", Vector3.new(2, 1.3 + 0.35 * (i % 2), 3.1), turn * CFrame.new(8, 0.7, 0), BANDS[2 + i % 2])
 	end
 	-- what the lookout looks at: sea stacks. Each is rocks standing in one another, wide at the foot, with a broken
 	-- double top. A rock: {bottom, height as shares of the stack; width, dx, dz as shares of its width; band}
@@ -711,7 +773,7 @@ return function(Kit: any): string
 				Vector3.new(spot.at.X + width * r[4], base + high * (r[1] + r[2] / 2), spot.at.Y + width * r[5])
 			local lean =
 				CFrame.Angles(turns:NextNumber(-0.08, 0.08), turns:NextNumber(0, 6.28), turns:NextNumber(-0.08, 0.08))
-			crag("SeaStack", size, CFrame.new(rockAt) * lean, BANDS[r[6]])
+			crag("SeaStack", size, CFrame.new(rockAt) * lean, BANDS[r[6]], boulder)
 		end
 		holder = area
 	end
@@ -755,12 +817,23 @@ return function(Kit: any): string
 		model.Parent = area
 		holder = model
 		local base = CFrame.new(chest.at.X, ground(chest.at.X, chest.at.Y), chest.at.Y)
-		local wood = Color3.fromRGB(130, 95, 60)
+		local wood, iron = Color3.fromRGB(130, 95, 60), Color3.fromRGB(74, 62, 58)
 		local body = box("Body", Vector3.new(4, 2.4, 2.6), base * CFrame.new(0, 1.2, 0), wood)
-		box("Lid", Vector3.new(4, 0.9, 2.6), base * CFrame.new(0, 2.85, 0), wood):SetAttribute(
-			"Hinge",
-			Vector3.new(0, 0.45, 1.3)
-		)
+		-- a barrel lid: a round lying half in the body, hinged on its back edge
+		local lid = box("Lid", Vector3.new(4.2, 2.6, 2.6), base * CFrame.new(0, 2.4, 0), Color3.fromRGB(150, 110, 70))
+		lid.Shape = Enum.PartType.Cylinder
+		lid:SetAttribute("Hinge", Vector3.new(0, 0, 1.3))
+		for _, trim in
+			{
+				{ Vector3.new(4.4, 0.5, 3), Vector3.new(0, 0.25, 0) },
+				{ Vector3.new(0.5, 2.3, 2.8), Vector3.new(-1.5, 1.2, 0) },
+				{ Vector3.new(0.5, 2.3, 2.8), Vector3.new(1.5, 1.2, 0) },
+				{ Vector3.new(0.9, 1.1, 0.3), Vector3.new(0, 1.8, -1.4) },
+			}
+		do
+			local band = box("Trim", trim[1], base * CFrame.new(trim[2]), iron)
+			band.CanCollide, band.CastShadow = false, false
+		end
 		model.PrimaryPart = body
 		local prompt = Instance.new("ProximityPrompt")
 		prompt.KeyboardKeyCode = Enum.KeyCode.T
