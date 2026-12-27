@@ -46,7 +46,7 @@ local PLACES: { Place } = {
 		spots = {
 			innNorth = { at = V2(-1297, 357), wall = true },
 			innSouth = { at = V2(-1297, 368), wall = true },
-			bakery = { at = V2(-1220, 342), wall = true },
+			bakery = { at = V2(-1220, 338), wall = true }, -- the thatch's edge: at 342 the string cut through the roof
 			green = { at = V2(-1254, 302) }, -- 11 studs off both roads that meet here: a mount passes
 			stalls = { at = V2(-1249, 389) },
 		},
@@ -64,6 +64,9 @@ return function(Kit: any, mode: string?): string
 			continue
 		end
 		local ends: { [string]: Vector3 } = {}
+		local past = RaycastParams.new() -- the flags themselves are in the way of the check below
+		past.FilterType = Enum.RaycastFilterType.Exclude
+		past.FilterDescendantsInstances = { folder }
 
 		-- Where a string is tied at `name`, coming from `other`: on the wall there, or on a pole of our own.
 		local function tie(name: string, other: string): Vector3
@@ -102,7 +105,7 @@ return function(Kit: any, mode: string?): string
 			local low = (a + z) / 2 - Vector3.yAxis * DROP
 			for _, from in { a, z } do
 				local way = low - from
-				local hit = workspace:Raycast(from + way.Unit * 2, way - way.Unit * 2)
+				local hit = workspace:Raycast(from + way.Unit * 2, way - way.Unit * 2, past)
 				if hit then
 					table.insert(notes, `{pair[1]}-{pair[2]} CROSSES {hit.Instance:GetFullName()}`)
 				end
