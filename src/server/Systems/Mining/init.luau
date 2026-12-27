@@ -277,6 +277,9 @@ local function swing(player: Player)
 end
 
 local function addTree(model: Instance)
+	if not model:IsDescendantOf(workspace) then
+		return -- a tree the world builder put away in ServerStorage keeps its tag: nobody sees it, nobody chops it
+	end
 	local id, radius = model:GetAttribute("Kind"), model:GetAttribute("Radius")
 	local kind = if type(id) == "string" then MiningConfig.KINDS[id] else nil
 	if not model:IsA("Model") or not kind or kind.tool ~= "Axe" then
