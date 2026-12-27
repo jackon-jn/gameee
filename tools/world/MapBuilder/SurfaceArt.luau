@@ -10,7 +10,7 @@
 -- Everything is a flat painted colour in three values (dark foot, body, light cap): no photo textures. The shapes come
 -- from a sine roll, not from Random, so a second run and a run outside Studio draw the same picture.
 type Colours = { [string]: Color3 }
--- a gate or lane: from, to (from a wild site's own frame, else in the world), the least width between what is solid on its
+-- a gate or lane: from, to (from a wild site's own frame, else in the world), today's least width between what is solid on its
 -- two sides, and the height of its floor where that is not the ground
 type Way = { from: Vector3, to: Vector3, least: number, floor: number? }
 -- `own`: a place no other builder makes; `art`: where its art stands when a model above the place itself is Persistent
@@ -3886,8 +3886,8 @@ return function(Kit: any, only: string?): string
 			draw = noctis,
 			-- two stretches: the ramp's rocks, then the road beside the old broken wall
 			ways = {
-				{ from = v3(-2620, 0, 424), to = v3(-2540, 0, 424), least = 24 },
-				{ from = v3(-2540, 0, 424), to = v3(-2400, 0, 424), least = 24 },
+				{ from = v3(-2620, 0, 424), to = v3(-2540, 0, 424), least = 25.5 },
+				{ from = v3(-2540, 0, 424), to = v3(-2400, 0, 424), least = 40.5 },
 			},
 			art = { "OpenWorld", "POIs", "Noctis" }, -- streams with the street; only NoctisNeedles is always loaded
 		},
@@ -3895,7 +3895,7 @@ return function(Kit: any, only: string?): string
 			path = { "SandstonePlateau" },
 			seed = 2,
 			draw = plateau,
-			ways = { { from = v3(3217, 0, 90.5), to = v3(3255, 0, 101.5), least = 24 } },
+			ways = { { from = v3(3217, 0, 90.5), to = v3(3255, 0, 101.5), least = 35 } },
 		},
 		Snowfield = { path = { "OpenWorld", "POIs", "SnowCamp" }, seed = 3, draw = snowfield, own = true },
 		TrapWest = { path = { "OpenWorld", "POIs", "TrapRuinsWest" }, seed = 5, draw = trapWest },
@@ -3904,15 +3904,15 @@ return function(Kit: any, only: string?): string
 			path = { "OpenWorld", "WildSites", "CinderScar" },
 			seed = 7,
 			draw = cinderScar,
-			ways = { { from = v3(-15, 0, -78), to = v3(-5.7, 0, -29.5), least = 16 } },
+			ways = { { from = v3(-15, 0, -78), to = v3(-5.7, 0, -29.5), least = 19.5 } },
 		},
 		Barrow = {
 			path = { "OpenWorld", "WildSites", "BarrowCamp" },
 			seed = 8,
 			draw = barrow,
 			ways = {
-				{ from = v3(-14.5, 0, -54), to = v3(-8.3, 0, -31), least = 14 },
-				{ from = v3(14.5, 0, -54), to = v3(8.3, 0, -31), least = 14 },
+				{ from = v3(-14.5, 0, -54), to = v3(-8.3, 0, -31), least = 17 },
+				{ from = v3(14.5, 0, -54), to = v3(8.3, 0, -31), least = 16 },
 			},
 		},
 		Ossuary = {
@@ -3920,21 +3920,21 @@ return function(Kit: any, only: string?): string
 			seed = 9,
 			draw = ossuary,
 			ways = {
-				{ from = v3(-10, 0, -40), to = v3(-10, 0, 50), least = 12 },
-				{ from = v3(10, 0, -40), to = v3(10, 0, 50), least = 12 },
+				{ from = v3(-10, 0, -40), to = v3(-10, 0, 50), least = 14.5 },
+				{ from = v3(10, 0, -40), to = v3(10, 0, 50), least = 14 },
 			},
 		},
 		Roost = {
 			path = { "OpenWorld", "WildSites", "WyvernRoost" },
 			seed = 10,
 			draw = roost,
-			ways = { { from = v3(0, 0, -85), to = v3(0, 0, -40), least = 16 } },
+			ways = { { from = v3(0, 0, -85), to = v3(0, 0, -40), least = 22 } },
 		},
 		Undercroft = {
 			path = { "OpenWorld", "WildSites", "HollowrootGate" },
 			seed = 11,
 			draw = undercroft,
-			ways = { { from = v3(0, 0, -40), to = v3(0, 0, -8), least = 15 } },
+			ways = { { from = v3(0, 0, -40), to = v3(0, 0, -8), least = 17 } },
 		},
 		Falls = { path = { "OpenWorld", "POIs", "Falls" }, seed = 12, draw = waterfalls },
 		Sunder = { path = { "OpenWorld", "POIs", "SunderBridge" }, seed = 13, draw = sunder, own = true },
@@ -3952,7 +3952,7 @@ return function(Kit: any, only: string?): string
 			seed = 23,
 			draw = inkwell,
 			own = true,
-			ways = { { from = v3(1879, 0, 5109), to = v3(1891, 0, 5132), least = 14, floor = -8 } },
+			ways = { { from = v3(1879, 0, 5109), to = v3(1891, 0, 5132), least = 17, floor = -8 } },
 		},
 		WorldTree = { path = { "OpenWorld", "LandmarkGreybox", "WorldTreeGreybox" }, seed = 24, draw = worldTree },
 	}

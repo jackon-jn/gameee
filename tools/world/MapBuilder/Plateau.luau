@@ -581,7 +581,7 @@ return function(Kit: any): string
 			local lie = CFrame.new((k - 1.5) * w / 4, if outer then 0 else -0.6, 0)
 				* CFrame.Angles(0, 0, if k == 0 then -0.18 elseif k == 3 then 0.18 else 0)
 			local color = if k % 2 == 0 then Color3.fromRGB(196, 170, 130) else Color3.fromRGB(226, 206, 168)
-			box("Shade", Vector3.new(w / 4 + 0.15, 0.3, 13), cloth * lie, color)
+			box("Shade", Vector3.new(w / 4, 0.3, 13), cloth * lie, color)
 		end
 		stand("ShadePost", x - 6, z, Vector3.new(0.8, 12, 0.8), 0)
 		local post = stand("ShadePost", x + 6, z + 3, Vector3.new(0.8, 12, 0.8), 0)
