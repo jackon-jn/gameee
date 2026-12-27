@@ -123,22 +123,6 @@
    "replaces": "SealCrystal: the links of the four chains"
   },
   {
-   "name": "Env_Butte",
-   "file": "assets/exports/Env_Butte.fbx",
-   "check_class": "hero_prop",
-   "triangles": 1308,
-   "meshes": {
-    "Env_Butte_Mauve": 1308
-   },
-   "size_in_file": [
-    25.45,
-    21.48,
-    18.47
-   ],
-   "studs_in_world": "about 250 wide, 200 tall",
-   "replaces": "HorizonPillars: each rock mass (17 kit rocks)"
-  },
-  {
    "name": "Env_MillbrookCottage",
    "file": "assets/exports/Env_MillbrookCottage.fbx",
    "check_class": "hero_prop",

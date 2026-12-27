@@ -1,6 +1,6 @@
 """Meshes of the environment pass: they replace what the landmark builders make from Parts (asset_manifest.json).
   blender -b --factory-startup --python assets/blender/env_kit.py                      every piece
-  blender -b --factory-startup --python assets/blender/env_kit.py -- Env_Rib Env_Butte  only these
+  blender -b --factory-startup --python assets/blender/env_kit.py -- Env_Rib Env_Vertebra  only these
 Writes assets/exports/<piece>.fbx and asset_manifest.json, and for asset_check.py one .blend a piece in build/env_kit
 (not in git). Nothing here uploads anything. As art/README.md: Z up, one mesh per material, <piece>_<material>. Big
 pieces are modelled small, under the 25 studs asset_check.py allows; their builder stretches them to `studs`."""
@@ -15,7 +15,7 @@ EXPORTS, BUILD = os.path.join(ROOT, "assets", "exports"), os.path.join(ROOT, "bu
 MANIFEST = os.path.join(ROOT, "asset_manifest.json")
 common.PALETTE.update({  # preview only: Studio's colours stand in tools/world/MapBuilder/EnvKit.luau
     "Trunk": (132, 116, 102), "Needles": (64, 106, 72), "Bone": (176, 172, 148), "Blossom": (232, 170, 214),
-    "Clover": (40, 122, 76), "Line": (206, 255, 246), "Rim": (206, 255, 246), "Iron": (46, 44, 54), "Mauve": (150, 128, 158),
+    "Clover": (40, 122, 76), "Line": (206, 255, 246), "Rim": (206, 255, 246), "Iron": (46, 44, 54),
     "Thatch": (206, 170, 98), "Straw": (228, 198, 124), "Plaster": (236, 222, 194), "Timber": (98, 68, 46),
     "Footing": (150, 142, 130), "Pane": (255, 206, 128),
 })
@@ -161,47 +161,6 @@ def chain_link(a):
     geo._done(bm)
 
 
-def butte(a):
-    """A rock mass with a broken double top: beds of rock that step in and out, upright cracks, scree at its foot."""
-    bm = a.bm("Mauve")
-
-    def tower(at, r, high, segs, beds, seed, squash):
-        rng = random.Random(seed)
-        crack = [rng.uniform(0.9, 1.08) * (0.86 if rng.random() < 0.28 else 1) for _ in range(segs)]
-        rings, z = [], 0.0
-        heights = [rng.uniform(0.75, 1.25) for _ in range(beds)]
-        for k, h in enumerate(heights):
-            t = k / beds
-            grow = 1.34 - 0.62 * t ** 0.5 + rng.uniform(-0.035, 0.035)  # a wide foot, then nearly upright
-            h = high * h / sum(heights)
-            for q, up in ((grow, 0.0), (grow * 0.965, 0.8)):  # a bed, then the ledge to the next
-                ring = []
-                for j in range(segs):
-                    ang = TAU * j / segs
-                    rough = noise.noise(Vector((math.cos(ang) * 1.3, math.sin(ang) * 1.3, seed + (z + up * h) * 0.13)))
-                    q2 = r * q * crack[j] * (1 + 0.16 * rough)
-                    tilt = 0.9 * noise.noise(Vector((math.cos(ang) * 1.5, math.sin(ang) * 1.5, seed + 7.7))) * t
-                    ring.append(Vector((at[0] + q2 * math.cos(ang), at[1] + q2 * math.sin(ang) * squash,
-                                        max(0.0, z + up * h + tilt))))
-                rings.append(ring)
-            z += h
-        top = rings[-1]
-        mid = sum(top, Vector()) / segs
-        rings.append([p.lerp(mid, 0.45) + Vector((0, 0, 0.55 + 0.5 * noise.noise(p))) for p in top])
-        geo._loft(bm, rings)
-        geo._done(bm)
-    tower((2.2, 0.0), 6.1, 21.2, 18, 8, 3, 0.86)
-    tower((-4.6, 0.8), 5.0, 16.4, 15, 6, 8, 0.95)
-    tower((5.6, 4.2), 3.7, 9.6, 11, 4, 21, 0.9)
-    for x, y, r, seed in ((-10.2, -4.4, 2.3, 1), (-6.3, -7.4, 1.5, 2), (1.6, -7.9, 1.9, 3), (9.8, -4.6, 1.6, 4),
-                          (11.0, 3.4, 2.4, 5), (-9.2, 6.6, 1.7, 6)):
-        rock = bmesh.ops.create_icosphere(bm, subdivisions=1, radius=r)["verts"]
-        for v in rock:
-            v.co *= 1 + 0.45 * noise.noise(v.co * 0.8 + Vector((seed * 7.3, 0, 0)))
-            v.co.z = max(v.co.z * 0.85, -0.3 * r)
-        geo._done(bm, 0, (x, y, 0.3 * r))
-
-
 def cottage(a):
     """Millbrook's first cottage (Millbrook.luau, COTTAGES[1]): 15 x 13, eaves at 10, door to +y. A sagging thatch in two
     courses with a rolled eave, crooked timbers, shutters, a stone foot and a chimney."""
@@ -310,7 +269,6 @@ PIECES = {
     "Env_BlossomStrand": (blossom_strand, "hero_prop", 5.0, 70, "45 to 70 wide, 220 to 420 long", "WorldTreeBloom: 48 strands"),
     "Env_CloverLeaf": (clover_leaf, "prop", 6.0, 60, "6 to 16 across", "SwampArt.clovers: 40 leaflets"),
     "Env_ChainLink": (chain_link, "prop", 8.0, 35, "7.5 x 13 x 2", "SealCrystal: the links of the four chains"),
-    "Env_Butte": (butte, "hero_prop", 5.0, 12, "about 250 wide, 200 tall", "HorizonPillars: each rock mass (17 kit rocks)"),
     "Env_MillbrookCottage": (cottage, "hero_prop", 8.0, 30, "18 x 17 x 23, use as it is", "Millbrook: the MeshSlot MillbrookCottage (docs/spec/MESH_PLACEHOLDERS.md)"),
 }
 

@@ -45,11 +45,6 @@ local PIECES: { [string]: Piece } = {
 		triangles = { Iron = 96 },
 		builder = "SealCrystal",
 	},
-	Env_Butte = {
-		size = V3(25.45, 21.48, 18.47),
-		triangles = { Mauve = 1308 },
-		builder = "HorizonPillars",
-	},
 	Env_MillbrookCottage = {
 		size = V3(18.7, 22.5, 17.74),
 		triangles = { Plaster = 20, Footing = 480, Timber = 812, Pane = 48, Thatch = 408, Straw = 188 },
@@ -74,7 +69,6 @@ local LOOKS = { -- as the Parts they replace; the builders vary the colour where
 	Line = look(M.SmoothPlastic, 206, 255, 246),
 	Rim = look(M.SmoothPlastic, 206, 255, 246),
 	Iron = look(M.Metal, 26, 24, 32),
-	Mauve = look(M.Sandstone, 132, 150, 205),
 	-- the cottage, as Millbrook's finishes
 	Plaster = look(M.Plaster, 246, 234, 208),
 	Footing = look(M.Limestone, 174, 162, 144),
@@ -101,17 +95,15 @@ return function(Kit: any, mode: string?): string
 		model.Name = name
 		for suffix, triangles in piece.triangles do
 			local part, l = parts[suffix], (LOOKS :: any)[suffix]
-			local solid = suffix == "Mauve" -- the cliffs; the builders add plain blocks where a mesh must stop a player
 			part.Name = suffix
 			part.Anchored = true
 			part.Material, part.MaterialVariant, part.Color = l.material, "", l.color
-			part.CanCollide, part.CanTouch, part.CanQuery = solid, false, solid
+			-- the builders add plain blocks where a mesh must stop a player
+			part.CanCollide, part.CanTouch, part.CanQuery = false, false, false
 			pcall(function() -- Studio may refuse these to a script; it still works then
 				local mesh = part :: any
-				if not solid then
-					mesh.CollisionFidelity = Enum.CollisionFidelity.Box
-				end
-				if suffix == "Mauve" or suffix == "Blossom" then -- seen from over 1,000 studs: keep the whole shape
+				mesh.CollisionFidelity = Enum.CollisionFidelity.Box
+				if suffix == "Blossom" then -- seen from over 1,000 studs: keep the whole shape
 					mesh.RenderFidelity = Enum.RenderFidelity.Precise
 				end
 			end)
@@ -192,10 +184,8 @@ return function(Kit: any, mode: string?): string
 		local builder = PIECES[name].builder
 		if builder and not done[builder] then
 			done[builder] = true
-			local built = (workspace :: any).Map.OpenWorld:FindFirstChild(builder)
-			local all = builder == "HorizonPillars" and built and built:FindFirstChild("Butte2")
 			local build = (require :: any)(script.Parent:FindFirstChild(builder))
-			table.insert(report, `{builder}: {build(Kit, if all then "all" else nil)}`)
+			table.insert(report, `{builder}: {build(Kit)}`)
 		end
 	end
 	local waiting = {}
