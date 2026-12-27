@@ -602,7 +602,7 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 		})
 	end
 	S.box("QuayWay", "Route", "path", 0, top - 0.4, 3, 12, 0.8, 41.8)
-	S.wedge("SwimRamp", "Walk", "ash", -16, -10, -34, 16, 10 + top, 20)
+	S.wedge("SwimRamp", "Walk", "ashSide", -16, -10, -34, 16, 10 + top, 20)
 
 	-- The jetty: a deck with new and old planks between two edge beams.
 	S.box("Jetty", "Walk", "deck", 0, top - 2.7, -53, 16, 1.2, 58)
@@ -623,7 +623,7 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	for _, side in { -1, 1 } do
 		S.box("DeckEdge", "Wall", "timber", 8 * side, top - 3.2, -53, 1.2, 2.1, 58.6, { loose = true })
 	end
-	S.wedge("JettySlip", "Walk", "ash", -15, -10, -55.4, 16, 8.5 + top, 14, { turn = 90 })
+	S.wedge("JettySlip", "Walk", "ashSide", -15, -10, -55.4, 16, 8.5 + top, 14, { turn = 90 })
 	-- No post in the way up from the water (16 clear on both slopes) or at the skiff's berth. Black up to the wet line.
 	for i, p in { { -8.4, -64.8 }, { -8.4, -79 }, { 8.4, -30 }, { 8.4, -44 }, { 8.4, -58 } } do
 		local tall = Sheet.pick(i, 11, 2, 5)
@@ -693,7 +693,7 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 			turn = 31,
 			loose = true,
 			glow = true,
-			lamp = if i == 1 then 60 else 46,
+			lamp = 60,
 			flame = 6,
 		})
 		T.tip("Flame", "Danger", "lamp", 0, up + 3 + wide * 0.5, 0, wide * 0.5, wide * 0.6, wide * 0.5, {
