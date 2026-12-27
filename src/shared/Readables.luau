@@ -277,6 +277,140 @@ Readables.PAGES.HillSignpost = {
 		"Someone has scratched underneath: it is farther than it looks.",
 	},
 }
+Readables.PAGES.RuneTable = {
+	action = "Read",
+	title = "Cut into the Pale Stone",
+	lines = {
+		"Three lines, each cut by a different hand.",
+		"The first is worn almost smooth. The second has been gone over twice.",
+		"The third is sharp, and stops halfway.",
+	},
+}
+Readables.PAGES.TempleTablet = {
+	action = "Read",
+	title = "Rules of the House",
+	lines = {
+		"Shoes off at the inner step.",
+		"Speak beside the stone, not across it.",
+		"Whoever trims the tree leaves the highest branch.",
+		"Nobody has trimmed it for a long while.",
+	},
+}
+Readables.PAGES.DoorSeal = {
+	action = "Read",
+	title = "The Crimson Seal",
+	lines = {
+		"Pressed once, while the wax was still soft.",
+		"Three thin cuts cross it, all made from this side.",
+		"Whoever made them stopped at three.",
+	},
+}
+Readables.PAGES.LockStone = {
+	action = "Read",
+	title = "Notice beside the Lock",
+	lines = {
+		"The side tomb holds three names. One is missing.",
+		"Do not ask the door which. It has been asked.",
+	},
+}
+Readables.PAGES.MissingName = {
+	action = "Read",
+	title = "Tomb Wall",
+	lines = {
+		"HALDE, who kept the key.",
+		"ORREN, who lent it.",
+		"Under them the stone is scraped flat, and a sooty thumbprint shows that somebody still checks.",
+	},
+}
+Readables.PAGES.SmallGrave = {
+	action = "Read",
+	title = "Small Marker",
+	lines = {
+		"No name. One line: liked the shade of the tall one.",
+		"The two flowers were not picked in the same week.",
+	},
+}
+Readables.PAGES.LockPlate = {
+	action = "Read",
+	title = "Iron Plate",
+	lines = {
+		"SHUT BY ORDER OF THE SHIFT.",
+		"The lower gallery began to answer the picks.",
+		"Nobody goes down until it stops.",
+		"Scratched under it: it has not stopped. It has got more polite.",
+	},
+}
+Readables.PAGES.AditTablet = {
+	action = "Read",
+	title = "Adit Notice",
+	lines = {
+		"Props are checked on the first day of each week.",
+		"Violet stone is weighed before anyone eats.",
+		"A chalk tally runs below. It ends in the middle of a week, with a full basket ticked.",
+	},
+}
+Readables.PAGES.CalderaTablet = {
+	action = "Read",
+	title = "Cut on Both Faces",
+	lines = {
+		"This face: the fire under the keep is fed.",
+		"The other face: the fire under the keep feeds.",
+		"The same hand cut both.",
+	},
+}
+Readables.PAGES.OutpostLog = {
+	action = "Read",
+	title = "Watch Log",
+	lines = {
+		"Day 12. Glow as usual. Stew thin.",
+		"Day 30. Glow higher on the east lip.",
+		"Day 31. East lip.",
+		"Day 32. Moving our beds to the west side of the tower.",
+	},
+}
+Readables.PAGES.HarbourLog = {
+	action = "Read",
+	title = "Harbour Log",
+	lines = {
+		"Skiffs out: two. Skiffs back: two.",
+		"Passengers out: five. Passengers back: three.",
+		"The ferryman has initialled it without comment.",
+	},
+}
+Readables.PAGES.LandingSign = {
+	action = "Read",
+	title = "Signpost",
+	lines = {
+		"Cinderhold: east and uphill. Bring water.",
+		"Home: behind you, across the sea.",
+		"Scratched underneath, newer: the last skiff does not wait.",
+	},
+}
+Readables.PAGES.CartNote = {
+	action = "Read",
+	title = "Note on the Cart",
+	lines = {
+		"Axle broke here. Gone to the landing for another.",
+		"Leave the slag.",
+		"Added in different ink: who would take slag?",
+	},
+}
+-- The pages of the special places. tools/world/MapBuilder/SpecialSites.luau gives each the part of the same name.
+Readables.SITE_PAGES = {
+	"RuneTable",
+	"TempleTablet",
+	"DoorSeal",
+	"LockStone",
+	"MissingName",
+	"SmallGrave",
+	"LockPlate",
+	"AditTablet",
+	"CalderaTablet",
+	"OutpostLog",
+	"HarbourLog",
+	"LandingSign",
+	"CartNote",
+}
 Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = Readables.worldMapLines({}) }
 
 return Readables

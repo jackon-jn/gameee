@@ -116,6 +116,32 @@ export type Passerby = {
 
 -- People who only talk: no request, no choices.
 Townsfolk.PASSERSBY = {
+	foreman = {
+		id = "foreman",
+		name = "Hesk",
+		title = "the Foreman",
+		skin = Color3.fromRGB(176, 128, 96),
+		shirt = Color3.fromRGB(96, 84, 70),
+		trousers = Color3.fromRGB(50, 46, 42),
+		chat = {
+			"Shift's over. It has been over for a good while.",
+			"Take what's lying in the yard. Leave the door be.",
+			"If you hear tapping, that isn't one of mine.",
+		},
+	},
+	ferryman = {
+		id = "ferryman",
+		name = "Oda",
+		title = "the Ferryman",
+		skin = Color3.fromRGB(214, 172, 138),
+		shirt = Color3.fromRGB(62, 84, 98),
+		trousers = Color3.fromRGB(54, 50, 46),
+		chat = {
+			"Tide's fine. It's the walk from here I wouldn't fancy.",
+			"Mind the planks. The third one has opinions.",
+			"I count them out and I count them back. Mostly.",
+		},
+	},
 	hilltraveller = {
 		id = "hilltraveller",
 		name = "Wim",
