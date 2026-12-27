@@ -229,19 +229,19 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 			)
 		end
 	end
-	-- The bridge carries the walk over it: deck 16 wide, a kerb on each edge, a ramp at each end.
+	-- The bridge carries the walk over it: 16 clear between the kerbs, a ramp at each end.
 	local cross = polar(CHANNEL, WALK_R)
-	S.box("BasaltBridge", "Route", "path", cross.X, y + BRIDGE - 2, cross.Y, 16, 2, 28, { turn = out + 90 })
+	S.box("BasaltBridge", "Route", "path", cross.X, y + BRIDGE - 2, cross.Y, 19, 2, 28, { turn = out + 90 })
 	for side = -1, 1, 2 do
 		local at = cross + polar(CHANNEL + 90, side * 23)
-		local foot = Sheet.lie(ground, centre + at, polar(CHANNEL + 90, 1), 16, 18).lowest - 0.3
-		S.wedge("BridgeRamp", "Route", "path", at.X, foot, at.Y, 16, y + BRIDGE - foot, 18, {
+		local foot = Sheet.lie(ground, centre + at, polar(CHANNEL + 90, 1), 19, 18).lowest - 0.3
+		S.wedge("BridgeRamp", "Route", "path", at.X, foot, at.Y, 19, y + BRIDGE - foot, 18, {
 			turn = if side == 1 then out + 90 else out - 90,
 		})
-		local kerb = cross + polar(CHANNEL, side * 7.25)
+		local kerb = cross + polar(CHANNEL, side * 8.75)
 		S.box("BridgeKerb", "Wall", "rockTop", kerb.X, y + BRIDGE, kerb.Y, 1.5, 1.5, 28, { turn = out + 90 })
 		for edge = -1, 1, 2 do
-			local post = cross + polar(CHANNEL, edge * 9) + polar(CHANNEL + 90, side * 12)
+			local post = cross + polar(CHANNEL, edge * 10.5) + polar(CHANNEL + 90, side * 12)
 			local tall = if side == edge then 17 else 14
 			S.box("BridgePost", "Wall", "rock", post.X, y - 2, post.Y, 3, tall, 3, { turn = out + side * 5 })
 			at3(post, y - 2, { turn = out + side * 5 }).wedge("PostTop", "Wall", "rockTop", 0, tall, 0, 3, 2.4, 3, {
@@ -470,22 +470,16 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	local S = Sheet.new(CFrame.lookAt(at, at - V3(1, 0, 0)), rows)
 	local top = -2
 
-	S.box("Quay", "Walk", "body", 0, -15, 0, 44, top + 15, 48)
-	S.wedge("SwimRamp", "Walk", "cap", -13.5, -10, -34, 15, 10 + top, 20)
+	S.box("Quay", "Walk", "body", 0, -15, 0, 48, top + 15, 48)
+	S.wedge("SwimRamp", "Walk", "cap", -16, -10, -34, 16, 10 + top, 20)
 	S.box("QuayEdge", "Wall", "base", 15, top, -22, 16, 1.6, 4)
 	S.box("QuayWay", "Route", "path", 0, top - 0.4, 3, 12, 0.8, 42)
 	S.box("Jetty", "Walk", "cap", 0, top - 2.7, -53, 16, 1.2, 58)
-	S.wedge("JettySlip", "Walk", "body", -15, -10, -54.5, 12.4, 8.5 + top, 14, { turn = 90 })
-	for k = 0, 3 do
-		for side = -1, 1, 2 do
-			if side > 0 and k == 3 then
-				continue -- the skiff's berth
-			end
-			local tall = Sheet.pick(k * 2 + side, 11, 2, 5)
-			S.box("JettyPost", "Wall", "base", side * 8.4, -30, -30 - k * 14, 2.6, 30 + top + tall, 2.6, {
-				lean = Sheet.pick(k * 2 + side, 12, -1, 1),
-			})
-		end
+	S.wedge("JettySlip", "Walk", "body", -15, -10, -55.4, 16, 8.5 + top, 14, { turn = 90 })
+	-- No post in the way up from the water (16 clear on both slopes) or at the skiff's berth.
+	for i, p in { { -8.4, -46 }, { -8.4, -64.8 }, { -8.4, -79 }, { 8.4, -30 }, { 8.4, -44 }, { 8.4, -58 } } do
+		local tall = Sheet.pick(i, 11, 2, 5)
+		S.box("JettyPost", "Wall", "base", p[1], -30, p[2], 2.6, 30 + top + tall, 2.6)
 	end
 	S.spot("Mooring", "Skiff mooring", 4.5, top - 1.5, -71, 2, 3, 2) -- the skiff itself: SwimConfig.MOORINGS
 	S.spot("LandingChest", "SeaChest", 3, top - 1.5, -78, 4, 3, 3)
