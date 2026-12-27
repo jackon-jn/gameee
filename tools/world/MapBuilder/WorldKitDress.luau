@@ -361,6 +361,9 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 		end
 		local arches = 0
 		for i, id in RUIN_PADS do
+			if id == "TrapRuinsWest" then
+				continue -- its row stays, the row's number seeds the others; SurfaceArt's trapWest draws this ruin's arch
+			end
 			local pad = pads[id]
 			local rng = Random.new(1300 + i)
 			local a0 = rng:NextNumber(0, math.pi * 2)

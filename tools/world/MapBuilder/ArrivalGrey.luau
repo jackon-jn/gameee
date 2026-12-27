@@ -1,6 +1,6 @@
 --!strict
--- The first walk, finished looks: the west gate and its wall, the clock tower, the stone arch, the lake's bridge, the
--- market street, the cart and the signpost. Ground read by raycast. Run MapBuilder("ArrivalGrey"); it rebuilds Workspace.Map.ArrivalPlan.Grey and touches nothing else.
+-- The first walk, finished looks: the west gate and its wall, the clock tower, the lake's bridge, the market
+-- street, the cart and the signpost. Ground read by raycast. Run MapBuilder("ArrivalGrey"); it rebuilds Workspace.Map.ArrivalPlan.Grey and touches nothing else.
 local P = require(script.Parent.HubParts)
 local CapitalParts = require(script.Parent.CapitalParts)
 
@@ -479,26 +479,8 @@ return function(Kit: any): string
 	column("Bell", clock + Vector3.yAxis * 126, 2, 10, BRONZE)
 	lantern(clock + Vector3.yAxis * 122, 2.4, 40)
 
-	-- Stone arch over the path, the lake's bridge, the market street up to the gate, a fruit cart. The path and the
-	-- water are terrain (ArrivalTerrain).
-	into = folder
-	local arch = ground(-815, 3)
-	for _, side in { -1, 1 } do
-		local foot = ground(-815, 3 + side * 13)
-		column("ArchPier", foot, 18, 5, STONE, true)
-		box("ArchFoot", V3(6.6, 2.4, 6.6), CFrame.new(foot + Vector3.yAxis * 1.2), DRESSED)
-		box("ArchCap", V3(6.4, 1.4, 6.4), CFrame.new(foot + Vector3.yAxis * 16.3), DRESSED)
-		bracket("ArchHaunch", V3(4, 5, 8), CFrame.new(arch + V3(0, 14.5, side * 6.5)) * yaw(side), STONE)
-		slope("ArchBack", V3(5, 3, 15.5), CFrame.new(arch + V3(0, 22.5, side * 7.75)) * yaw(-side), STONE)
-		for _, leaf in { { 17, 1, 3.6 }, { 13.6, 1.7, 2.8 }, { 10.8, 1, 2 } } do
-			local cf = CFrame.new(foot + V3(-0.7, leaf[1] + side, side * leaf[2])) * CFrame.Angles(0.8, 0, 0)
-			trim("Ivy", V3(5.6, leaf[3], leaf[3]), cf, LEAF)
-		end
-	end
-	box("Arch", V3(5, 4, 31), CFrame.new(arch + Vector3.yAxis * 19), STONE)
-	box("ArchKey", V3(6.2, 6.4, 2.6), CFrame.new(arch + Vector3.yAxis * 19.4), DRESSED)
-	trim("Ivy", V3(5.4, 1.4, 11), CFrame.new(arch + V3(0, 22.6, -9)) * CFrame.Angles(-0.19, 0, 0), LEAF)
-
+	-- The lake's bridge, the market street up to the gate, a fruit cart. The path and the water are terrain
+	-- (ArrivalTerrain). Nothing stands over the path: a player runs from the hill to the gate without a stop.
 	-- An arched deck of six segments over broad piers, so the hill reads arches and not a plank.
 	local water = V3(-676, H.LAKE.y + 0.5, 6)
 	local DECK, RUN = 20, 20 -- deck and ramp width; a ramp's least run
@@ -581,8 +563,8 @@ return function(Kit: any): string
 			lamp = true,
 			goods = {
 				good("box", -0.55, V3(3, 1.2, 2), C(168, 124, 84)),
-				good("ball", -0.75, V3(1.3, 1.9, 1.3), C(186, 46, 36)),
-				good("ball", -0.35, V3(1.3, 1.9, 1.3), C(204, 70, 40)),
+				good("box", -0.75, V3(1.2, 1.9, 1.2), C(186, 46, 36)),
+				good("box", -0.35, V3(1.2, 1.9, 1.2), C(204, 70, 40)),
 				good("box", 0.5, V3(3, 1.6, 2), C(112, 150, 62)),
 			},
 		},
@@ -687,12 +669,8 @@ return function(Kit: any): string
 				trim("Goods", size, spot * CFrame.new(0, size.Y / 2, 0), finish)
 			elseif shape == "roll" then
 				Kit.small(folder, round("Goods", size.X, size.Y, spot * CFrame.new(0, size.Y / 2, 0), finish))
-			elseif shape == "jar" then
+			else -- "jar"
 				Kit.small(folder, column("Goods", spot.Position, size.Y, size.X, finish))
-			else
-				local ball =
-					Kit.ball(folder, "Goods", spot.Position + Vector3.yAxis * size.Y / 2, size.X, finish.look, false)
-				Kit.small(folder, paint(ball, finish))
 			end
 		end
 		if stall.lamp then
@@ -718,7 +696,8 @@ return function(Kit: any): string
 	box("CartLoad", V3(8.4, 1.6, 4.6), bed * CFrame.new(0, 1, 0), { look = "CreamPlaster", tones = { C(150, 44, 34) } })
 	local APPLES: Finish = { look = "CreamPlaster", tones = { C(188, 46, 36), C(206, 74, 42), C(170, 38, 36) } }
 	local function apple(at: Vector3, size: number)
-		Kit.small(folder, paint(Kit.ball(folder, "Apple", at, size, "CreamPlaster", false), APPLES))
+		-- a turned cube: a ball costs 26 times its triangles and is 3 px here
+		trim("Apple", Vector3.one * (size * 0.85), CFrame.new(at) * CFrame.Angles(0.5, at.X, 0.4), APPLES)
 	end
 	for _, a in { { -3, -4 }, { -1.5, -4.6 }, { 0.5, -4.2 } } do -- apples spilt on the path side
 		apple(cart + V3(a[1], 0.6, a[2]), 1.2)

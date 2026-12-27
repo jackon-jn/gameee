@@ -140,6 +140,31 @@ for _, part in workspace:GetDescendants() do
 	end
 end
 
+-- 0. the first run: Arrivals' five lines from the hill to the foot of the lake's bridge hold nothing solid
+local LANES = { from = H.HILL.at.X, low = -1 - 4, high = 13 + 4 } -- Arrivals' outer lines and 4 studs beside them
+local bridge, inWay = math.huge, {}
+for _, part in named.BridgeRamp do
+	bridge = math.min(bridge, part.CFrame.X - part.Size.Z / 2)
+end
+for name, list in named do
+	for _, part in list do
+		local at, r = part.CFrame.Position, math.max(part.Size.X, part.Size.Z) / 2
+		if
+			name ~= "Terrain"
+			and part.CanCollide
+			and at.X + r > LANES.from
+			and at.X - r < bridge
+			and at.Z + r > LANES.low
+			and at.Z - r < LANES.high
+			and not string.find(name, "^Bridge")
+			and at.Y - part.Size.Y / 2 < H.groundY(at.X, at.Z) + 6
+		then
+			table.insert(inWay, `{name} at {math.round(at.X)}, {math.round(at.Z)}`)
+		end
+	end
+end
+check(`nothing solid on the first run from x {LANES.from} to the bridge at x {math.round(bridge)}`, inWay)
+
 -- 1. the wall, read from north to south: its roofs, and the tops of its towers' neighbours
 local towers = named.TowerEave
 table.sort(towers, function(a, b)
