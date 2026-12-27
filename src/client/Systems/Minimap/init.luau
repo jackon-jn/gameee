@@ -590,7 +590,7 @@ local function makeInput()
 	end
 	local zoom = action("MinimapZoom", Enum.KeyCode.Z, Enum.KeyCode.DPadRight)
 	zoom.Pressed:Connect(function()
-		if UserInputService:GetFocusedTextBox() then
+		if UserInputService:GetFocusedTextBox() or not player:GetAttribute("IntroDone") then -- the title's D-pad
 			return
 		end
 		zoomHeld += 1
@@ -610,7 +610,7 @@ local function makeInput()
 		end
 	end)
 	action("DropBeacon", Enum.KeyCode.N, Enum.KeyCode.DPadDown).Pressed:Connect(function()
-		if UserInputService:GetFocusedTextBox() == nil then
+		if UserInputService:GetFocusedTextBox() == nil and player:GetAttribute("IntroDone") then
 			Minimap.dropBeacon()
 		end
 	end)

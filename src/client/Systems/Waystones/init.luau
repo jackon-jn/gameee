@@ -19,6 +19,7 @@ local Banners = require(script.Parent.Banners)
 local Beams = require(script.Beams)
 local CameraShot = require(script.Parent.Parent.CameraShot)
 local LightShaft = require(script.Parent.Parent.LightShaft)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
@@ -63,6 +64,9 @@ local function line(list: Instance, text: string, order: number, color: Color3?)
 end
 
 local function openPanel(fromId: string, stones: { any }, events: { string }, friends: { any })
+	if Players.LocalPlayer:GetAttribute("Cinematic") then -- no window opens in a camera shot
+		return
+	end
 	Theme.claimPanel(closePanel) -- closes whichever panel was open, this one included
 	local screen = Theme.screen("Waystones", 16)
 	gui = screen
@@ -95,7 +99,7 @@ local function openPanel(fromId: string, stones: { any }, events: { string }, fr
 	local title = Theme.label(panel, "Waystones", { size = Theme.TEXT_TITLE, title = true, color = Theme.PARCHMENT })
 	title.Position = UDim2.fromOffset(14, 10)
 	title.Size = UDim2.new(1, -72, 0, 36)
-	Theme.sealButton(panel).Activated:Connect(closePanel)
+	MenuKeys.window(Theme.sealButton(panel), closePanel)
 	Theme.ornaments(panel)
 
 	local list = Instance.new("ScrollingFrame")

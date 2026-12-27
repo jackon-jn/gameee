@@ -33,6 +33,7 @@ local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Icons = require(script.Parent.Parent.Icons)
 local MapArt = require(script.Parent.Parent.MapArt)
 local HeldPaper = require(script.Parent.Parent.HeldPaper)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local MemoryBook = require(script.Parent.MemoryBook)
@@ -566,7 +567,7 @@ local function setLayer(name: string)
 end
 
 local function setOpen(want: boolean)
-	if want == isOpen or not gui then
+	if want == isOpen or not gui or (want and player:GetAttribute("Cinematic")) then -- no menu opens in a camera shot
 		return
 	end
 	if want then
@@ -1995,7 +1996,7 @@ local function makeInput()
 
 	closeContext = Instance.new("InputContext")
 	closeContext.Name = "WorldMapClose"
-	closeContext.Priority = 100
+	closeContext.Priority = MenuKeys.PRIORITY -- lower, B dashes as well and the D-pad reaches the minimap
 	closeContext.Sink = true
 	closeContext.Enabled = false
 	local shut = Instance.new("InputAction")
@@ -2026,6 +2027,9 @@ local function makeInput()
 	end
 	zoomAction("ZoomIn", ZOOM_STEP, { Enum.KeyCode.ButtonR1, Enum.KeyCode.Equals })
 	zoomAction("ZoomOut", 1 / ZOOM_STEP, { Enum.KeyCode.ButtonL1, Enum.KeyCode.Minus })
+	MenuKeys.dpad(closeContext, function()
+		GuiService.SelectedObject = closeButton
+	end)
 	closeContext.Parent = ReplicatedStorage
 	shut.Pressed:Connect(function()
 		if noteBox:IsFocused() then

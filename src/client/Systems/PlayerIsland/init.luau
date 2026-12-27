@@ -6,6 +6,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Banners = require(script.Parent.Banners)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Theme = require(script.Parent.Parent.Theme)
 local Build = require(script.Build)
 local Shop = require(script.Shop)
@@ -22,7 +23,7 @@ local function closeMenu()
 end
 
 local function openMenu(list: any)
-	if type(list) ~= "table" then
+	if type(list) ~= "table" or Players.LocalPlayer:GetAttribute("Cinematic") then -- no window opens in a camera shot
 		return
 	end
 	Theme.claimPanel(closeMenu) -- closes whichever panel was open, this one included
@@ -39,7 +40,7 @@ local function openMenu(list: any)
 	local title = Theme.label(panel, "Sky Islands", { size = 26, title = true, color = Theme.PARCHMENT })
 	title.Position = UDim2.fromOffset(12, 8)
 	title.Size = UDim2.new(1, -110, 0, 34)
-	Theme.sealButton(panel).Activated:Connect(closeMenu)
+	MenuKeys.window(Theme.sealButton(panel), closeMenu)
 	Theme.ornaments(panel)
 	local scroll = Instance.new("ScrollingFrame")
 	scroll.BackgroundTransparency = 1
