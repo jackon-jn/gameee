@@ -34,7 +34,8 @@ local MUSHROOMS: { { at: Vector2, scale: number, light: number?, power: number? 
 	{ at = V2(1276, 1649), scale = 1.4 },
 	{ at = V2(1291, 1634), scale = 1.1 },
 }
-local COSMETIC = { WindSway = true, Slim = true, FarCull = true, FarCullPlants = true } -- tags that only dress a prop
+-- tags that do not keep a prop in the way: they dress it, or (`ChopTree`) stand on every grown tree of the map
+local COSMETIC = { WindSway = true, Slim = true, FarCull = true, FarCullPlants = true, ChopTree = true }
 
 return function(Kit: any, mode: string?): string
 	assert(mode == nil or mode == "revert", "SwampTrail: no mode | revert")
@@ -69,6 +70,7 @@ return function(Kit: any, mode: string?): string
 			repaint(tonumber(x) :: number, tonumber(z) :: number, M.Ground, SOFT[was])
 		end
 		paint:Destroy()
+		task.wait() -- a ray in the same frame still sees the old path
 	end
 	if mode == "revert" then
 		folder:Destroy()
