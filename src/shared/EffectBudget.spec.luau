@@ -56,7 +56,7 @@ return function()
 	assert(EffectBudget.godRays(6, phone) == caps.beams.phone - 6, "god rays share the rest")
 	assert(EffectBudget.godRays(busyPhone, phone) == 0 and EffectBudget.godRays(busyPc, pc) == 0, "never below none")
 
-	-- The waystones take what is left, so they never add to that worst moment.
+	-- The waystones take what is left, so they never add to that worst moment. (So does the circle over a boss: SkyCircle.)
 	for _, scale in { phone, pc } do
 		local all = EffectBudget.godRays(0, scale)
 		for busy = 0, all + 2 do

@@ -63,6 +63,7 @@ EffectBudget.BEAMS = {
 	Eclipse = { pc = 7, phone = 3 }, -- the black sun's rays
 	Water = { pc = 6, phone = 3 }, -- daylight in the sea
 	Waystones = { pc = 6, phone = 3 }, -- over the nearest stones not found yet; fewer when beams run short (below)
+	SkyCircle = { pc = 3, phone = 2 }, -- over the nearest boss's ground (one beam each)
 } :: { [string]: Pair }
 
 -- The surf, per second for each stud a second of speed, except the first and the last.
