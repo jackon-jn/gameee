@@ -1,5 +1,5 @@
 --!strict
--- The dialogue banner (docs/MVP-SPEC.md "Dialogue box"): a sheet of paper at the bottom centre with the speaker's name,
+-- The dialogue banner (docs/MVP-SPEC.md "Dialogue box"): a sheet of paper at the top centre with the speaker's name,
 -- the line inked in letter by letter, and one line saying what T does. No choice buttons: T is the answer (Keys), holding
 -- it is the second one, walking away from `anchor` (or ButtonB) declines. On a phone the banner itself is T.
 -- Dialogue.show replaces whatever it showed before.
@@ -11,7 +11,9 @@ local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
+local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
+local Banners = require(script.Parent.Banners)
 local Feel = require(script.Parent.Parent.FireballFx.Feel)
 local Keys = require(script.Keys)
 local Minimap = require(script.Parent.Minimap)
@@ -21,6 +23,10 @@ local Theme = require(script.Parent.Parent.Theme)
 local LETTERS_PER_SECOND = 70
 local WIDTH, BIG_WIDTH = 680, 716
 local TOUCH_WIDTH, TOUCH_MIN_WIDTH, TOUCH_MARGIN = 560, 360, 180 -- the margins keep the thumb stick and jump free
+local TOP = 80 -- px: the boss bar's foot is at 52, and a name plate may stand on the paper's upper edge
+-- With a mouse or gamepad: what the quest cards and the menu row under the map take of each side of the screen, and the
+-- width under which the cards step aside for the box.
+local CARDS, MENU_ROW, MIN_WIDTH = 280, 242, 480
 local IN, OUT = 0.1, 0.2 -- seconds to appear and to leave
 local OPENING = 0.15 -- the press that opened the box is not an answer to it
 local SLIP = 12 -- pixels a finger may move and still count as T
@@ -66,7 +72,8 @@ local function stopTyping()
 	line.MaxVisibleGraphemes = -1
 end
 
--- On touch a phone has no room above the hotbar and vitals, so the box takes their place (they hide while it is open).
+-- On a phone a long line reaches down to the potions and the skill arc, so the hotbar, the vitals and the arc hide while
+-- the box is open.
 local function setStackHidden(hidden: boolean)
 	local gui = player:FindFirstChildOfClass("PlayerGui")
 	local hotbar = gui and gui:FindFirstChild("Hotbar")
@@ -80,6 +87,14 @@ local function setStackHidden(hidden: boolean)
 		vitals.Visible = not hidden
 	end
 	player:SetAttribute("SkillsAside", hidden) -- CombatHud hides the arc (it requires Bag, which requires this)
+end
+
+-- Toasts stand under the box. It grows with its text and opens with a scale, so this runs on every change of its size.
+local function pushToasts()
+	if shown then
+		local tall = box.AbsoluteSize.Y / math.max(scale.Scale, 0.1)
+		Banners.makeRoom(math.round(screen.AbsolutePosition.Y + TOP + tall), "dialogue")
+	end
 end
 
 function Dialogue.close()
@@ -98,6 +113,8 @@ function Dialogue.close()
 	keys.Enabled = false
 	ProximityPromptService.MaxPromptsVisible = promptsShown
 	setStackHidden(false)
+	CardsAside.set(player, "dialogue", false)
+	Banners.makeRoom(nil, "dialogue")
 	if GuiService.ReducedMotionEnabled then
 		screen.Enabled = false
 		return
@@ -123,7 +140,6 @@ end
 
 local function layout()
 	local touch = touching()
-	local below = if touch then CombatUIConfig.HOTBAR.touchBottom else CombatUIConfig.lineTop(false)
 	local wide = screen.AbsoluteSize.X
 	-- The canvas is shorter than the screen by the top bar: ask the camera for the screen's height.
 	local camera = workspace.CurrentCamera
@@ -131,12 +147,19 @@ local function layout()
 	Theme.resize(nameLabel, if big then Theme.TEXT_TITLE else Theme.TEXT_HEADING)
 	Theme.resize(line, if big then Theme.TEXT_HEADING else Theme.TEXT_BODY)
 	Theme.resize(hint, if big then Theme.TEXT_BODY else Theme.TEXT_SMALL)
-	local width = if touch
-		then math.clamp(wide - 2 * TOUCH_MARGIN, TOUCH_MIN_WIDTH, TOUCH_WIDTH)
-		else CombatUIConfig.lineWidth(wide, wide * 0.04, Minimap.menuInset(), if big then BIG_WIDTH else WIDTH)
-	box.Position = UDim2.new(0.5, 0, 1, -below)
+	local most = if big then BIG_WIDTH else WIDTH
+	local width = CombatUIConfig.lineWidth(wide, CARDS, Minimap.menuInset(), most)
+	local aside = touch or width < MIN_WIDTH
+	if touch then
+		width = math.clamp(wide - 2 * TOUCH_MARGIN, TOUCH_MIN_WIDTH, TOUCH_WIDTH)
+	elseif aside then
+		width = CombatUIConfig.lineWidth(wide, MENU_ROW, Minimap.menuInset(), most)
+	end
+	box.Position = UDim2.new(0.5, 0, 0, TOP)
 	box.Size = UDim2.fromOffset(width, 0)
+	CardsAside.set(player, "dialogue", aside)
 	setStackHidden(touch)
+	pushToasts()
 end
 
 -- The one line that says what a press does.
@@ -296,11 +319,12 @@ function Dialogue.start()
 	screen.Enabled = false
 
 	box = Theme.paper(screen, "Box")
-	box.AnchorPoint = Vector2.new(0.5, 1)
+	box.AnchorPoint = Vector2.new(0.5, 0)
 	box.Active = true
 	box.AutomaticSize = Enum.AutomaticSize.Y
 	scale = Instance.new("UIScale")
 	scale.Parent = box
+	box:GetPropertyChangedSignal("AbsoluteSize"):Connect(pushToasts)
 	local pad = Instance.new("UIPadding")
 	pad.PaddingTop, pad.PaddingBottom = UDim.new(0, Theme.SPACE.m), UDim.new(0, Theme.SPACE.m)
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, Theme.SPACE.l), UDim.new(0, Theme.SPACE.l)

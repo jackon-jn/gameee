@@ -16,6 +16,23 @@ export type Entry = {
 }
 
 ToastRule.MAX = 3 -- on screen at once; a phone has room for one
+ToastRule.SECONDS = 4.5 -- on screen
+local TALL, GAP = 54, 8 -- px: a toast with two lines, and between two
+local GLANCE = 1.5 -- s: long enough to read a count that went up
+
+-- How many toasts fit in `room` px: at least one.
+function ToastRule.fit(room: number): number
+	return math.clamp((room + GAP) // (TALL + GAP), 1, ToastRule.MAX)
+end
+
+-- Until when a toast stays whose count goes up at `now`: a full time again, or while others wait a glance, and never past
+-- twice its time, so that they get their turn.
+function ToastRule.till(born: number, till: number, now: number, waiting: number): number
+	if waiting == 0 then
+		return now + ToastRule.SECONDS
+	end
+	return math.max(till, math.min(now + GLANCE, born + 2 * ToastRule.SECONDS))
+end
 
 -- `narrated`: the narrator's first line has gone up and come down. Every wait ends by itself: the title lets a player on
 -- without a save after a while, a save that never loads ends in a kick, and the server ends each first arrival.

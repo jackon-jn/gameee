@@ -246,7 +246,7 @@ local function showFable(text: string)
 	local middle = math.max((group.Parent :: ScreenGui).AbsoluteSize.Y * 0.22, STRIP_TOP + tall / 2)
 	group.Position = UDim2.new(0.5, 0, 0, middle)
 	clearCards(middle - tall / 2)
-	Banners.makeRoom((group.Parent :: ScreenGui).AbsolutePosition.Y + middle + tall / 2)
+	Banners.makeRoom((group.Parent :: ScreenGui).AbsolutePosition.Y + middle + tall / 2, "strip")
 	Sounds.play("ChronicleBell")
 	Sounds.duck(2)
 	TweenService:Create(group, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
@@ -254,7 +254,7 @@ local function showFable(text: string)
 	local fade = TweenService:Create(group, TweenInfo.new(FADE), { GroupTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
-	Banners.makeRoom(nil)
+	Banners.makeRoom(nil, "strip")
 	CardsAside.set(player, "chronicler", false)
 end
 
@@ -305,7 +305,7 @@ local function drain()
 		putAway((shotProse :: TextLabel).Parent :: Frame)
 		local group = strip :: CanvasGroup
 		group.GroupTransparency = 1
-		Banners.makeRoom(nil)
+		Banners.makeRoom(nil, "strip")
 		warn(`Chronicler: {problem}`)
 	end
 end

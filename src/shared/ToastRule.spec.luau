@@ -109,6 +109,17 @@ return function()
 	assert(#queue == 1 and queue[1].count == 70, "two equal finds that wait are not one")
 	drain(1)
 
+	-- how many stand in the room there is: a phone's talk box leaves one, a PC at least two
+	assert(ToastRule.fit(0) == 1 and ToastRule.fit(54) == 1 and ToastRule.fit(115) == 1, "always one")
+	assert(ToastRule.fit(116) == 2 and ToastRule.fit(177) == 2 and ToastRule.fit(178) == 3, "54 px each, 8 between")
+	assert(ToastRule.fit(4000) == ToastRule.MAX, "never more than MAX")
+
+	-- a count that goes up, born at 0 and due at 4.5
+	assert(ToastRule.till(0, 4.5, 4, 0) == 8.5, "nobody waits: a full time again")
+	assert(ToastRule.till(0, 4.5, 4, 1) == 5.5, "somebody waits: a glance at the new number")
+	assert(ToastRule.till(0, 4.5, 1, 1) == 4.5, "a glance never makes it shorter")
+	assert(ToastRule.till(0, 8.8, 8.7, 1) == 9, "endless ore gives the next toast its turn after twice the time")
+
 	-- held, phone, up, waiting, lasts
 	assert(not ToastRule.atOnce(true, false, 0, 0), "a held toast waits, an answer too")
 	assert(ToastRule.atOnce(false, false, 3, 4), "on a PC an answer to a key press passes the queue")
