@@ -53,7 +53,10 @@ return function(Kit: any): string
 	local CREAM: Finish = { look = "CreamCanvas", tones = { rgb(234, 222, 194), rgb(222, 209, 180) } }
 	local BREAD: Finish = { look = "Plaster", tones = { rgb(196, 138, 76), rgb(180, 121, 64), rgb(210, 154, 90) } }
 	local IRON: Finish = { look = "Iron", tones = { rgb(170, 164, 160) } } -- over a dark map
-	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
+	-- by day panes are the capital's blue grey and lamps its pale horn (CapitalStreet): GlowConfig's dark glass read as black
+	-- holes in Play; NightGlow keeps whatever the day look is
+	local PANE: Finish = { look = "Glass", tones = { rgb(62, 74, 92) } }
+	local LAMP: Finish = { look = "Glass", tones = { rgb(214, 194, 158) } }
 	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
 
 	local count = 0
@@ -157,7 +160,7 @@ return function(Kit: any): string
 	local function lantern(cf: CFrame, lit: boolean?)
 		trim("LampArm", Vector3.new(0.25, 0.25, 1.7), cf * CFrame.new(0, 0.95, -0.7), IRON)
 		trim("LampCap", Vector3.new(1.3, 0.35, 1.3), cf * CFrame.new(0, 0.75, -1.3), IRON)
-		local glass = box("LampGlass", Vector3.new(0.9, 1.3, 0.9), cf * CFrame.new(0, 0, -1.3), PANE, false)
+		local glass = box("LampGlass", Vector3.new(0.9, 1.3, 0.9), cf * CFrame.new(0, 0, -1.3), LAMP, false)
 		P.night(glass, Glow.NIGHT_LAMP)
 		if lit then
 			Kit.light(glass, P.WARM, 44, 1.4)
@@ -464,7 +467,7 @@ return function(Kit: any): string
 				WHEAT
 			)
 			trim("Candle", Vector3.new(0.3, 0.8, 0.3), set * CFrame.new(0, 3.5, 0), CREAM)
-			P.night(trim("CandleFlame", Vector3.new(0.25, 0.4, 0.25), set * CFrame.new(0, 4.1, 0), PANE), Glow.FLAME)
+			P.night(trim("CandleFlame", Vector3.new(0.25, 0.4, 0.25), set * CFrame.new(0, 4.1, 0), LAMP), Glow.FLAME)
 		end,
 		function(frame, x) -- washing on a line, and the milk churns by the wall
 			for _, z in { -6, 6 } do

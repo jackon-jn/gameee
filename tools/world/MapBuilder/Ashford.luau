@@ -43,7 +43,10 @@ return function(Kit: any): string
 	local AWNING: Finish = { look = "Cloth", tones = { rgb(212, 124, 60), rgb(198, 108, 52) } }
 	local RUST: Finish = { look = "Timber", plain = true, tones = { rgb(156, 80, 50), rgb(144, 72, 46) } }
 	local COAL: Finish = { look = "Basalt", tones = { rgb(46, 43, 44), rgb(58, 54, 54) } }
-	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
+	-- by day panes are the capital's blue grey and lamps its pale horn (CapitalStreet): GlowConfig's dark glass read as black
+	-- holes in Play; NightGlow keeps whatever the day look is
+	local PANE: Finish = { look = "Glass", tones = { rgb(62, 74, 92) } }
+	local LAMP: Finish = { look = "Glass", tones = { rgb(214, 194, 158) } }
 	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
 
 	local into: Instance = folder -- the slot model being built
@@ -134,7 +137,7 @@ return function(Kit: any): string
 	end
 	-- A copper cage lamp with a heavy stone cap; with a range it is a real light.
 	local function lantern(frame: CFrame, at: Vector3, size: number, range: number?)
-		local glass = box(frame, "LampGlass", Vector3.new(size, size * 1.4, size), at, PANE, nil, false)
+		local glass = box(frame, "LampGlass", Vector3.new(size, size * 1.4, size), at, LAMP, nil, false)
 		P.night(glass, Glow.NIGHT_LAMP)
 		if range then
 			Kit.light(glass, P.WARM, range, 1.1)
@@ -550,7 +553,7 @@ return function(Kit: any): string
 	trim(wall, "MissingHammer", Vector3.new(0.5, 2.4, 0.1), Vector3.new(1.4, 3.6, -0.92), MARK)
 	trim(wall, "MissingHammer", Vector3.new(1.7, 0.8, 0.1), Vector3.new(1.4, 4.9, -0.92), MARK)
 	trim(wall, "Candle", Vector3.new(0.4, 0.8, 0.4), Vector3.new(1.4, 2, -1.2), MARK)
-	P.night(trim(wall, "CandleFlame", Vector3.new(0.2, 0.4, 0.2), Vector3.new(1.4, 2.6, -1.2), PANE), Glow.FLAME)
+	P.night(trim(wall, "CandleFlame", Vector3.new(0.2, 0.4, 0.2), Vector3.new(1.4, 2.6, -1.2), LAMP), Glow.FLAME)
 	trim(wall, "AxeHandle", Vector3.new(0.35, 3.1, 0.3), Vector3.new(3.4, 4, -1.2), TIMBER)
 	trim(wall, "AxeBlade", Vector3.new(1.5, 1.1, 0.3), Vector3.new(3.8, 5, -1.25), IRON)
 	hammer(wall, Vector3.new(5, 4.6, -1.2), 1.7, 0.06)

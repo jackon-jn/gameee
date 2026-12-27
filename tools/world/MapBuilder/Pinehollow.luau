@@ -139,6 +139,8 @@ return function(Kit: any): string
 		local at = CFrame.new(hangFrom - Vector3.new(0, drop + 1.4, 0)) * CFrame.Angles(0, drop * 3, 0)
 		local glass = box("SeedLantern", Vector3.new(1.6, 2.2, 1.6), at, AMBER, false)
 		P.night(glass, Glow.NIGHT_LAMP)
+		trim("LanternFoot", Vector3.new(2, 0.4, 2), at * CFrame.new(0, -1.2, 0), BARK) -- a seed's husk and its point
+		trim("LanternFoot", Vector3.one * 0.9, at * CFrame.new(0, -1.5, 0) * CFrame.Angles(0.8, 0, 0.6), BARK)
 		trim("LanternLeaf", Vector3.new(2.7, 0.6, 2), at * CFrame.new(0.2, 1.3, 0) * CFrame.Angles(0, 0.5, 0.16), ROOF)
 		if range then
 			Kit.light(glass, P.WARM, range, 1.4)
