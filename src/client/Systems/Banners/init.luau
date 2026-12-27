@@ -3,6 +3,7 @@
 -- (top-right on phones) with the time of day and the weather, and the next weather's countdown under it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 
 local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
@@ -376,8 +377,13 @@ function Banners.card(title: string, subtitle: string?, quiet: boolean?)
 end
 
 function Banners.chapter(title: string, subtitle: string)
-	-- one after the other, and not behind the dialogue box that a chapter often starts from
-	while not Banners.cardFree() or Players.LocalPlayer:GetAttribute("DialogueUp") do
+	-- one after the other, not behind the dialogue box that a chapter often starts from, and not over the Bag, the held
+	-- map or book, or photo mode (they switch world prompts off)
+	while
+		not Banners.cardFree()
+		or Players.LocalPlayer:GetAttribute("DialogueUp")
+		or not ProximityPromptService.Enabled
+	do
 		task.wait(0.25)
 	end
 	Banners.card(title, subtitle)

@@ -239,7 +239,8 @@ local function showProse(item: Queued, text: string): boolean
 	return held >= HOLD / 2
 end
 
--- The same for a strip. It stands complete at once, so one that has to go early always comes again.
+-- The same for a strip, which stands complete at once. One that has to go early comes again, but not one that had half
+-- its time, and not "Night falls" or "Dawn breaks" (ShotRules.AMBIENT, dropped by writeAll).
 local function showFable(item: Queued, text: string): boolean
 	local group = strip :: CanvasGroup
 	(stripLabel :: TextLabel).Text = text
@@ -262,7 +263,7 @@ local function showFable(item: Queued, text: string): boolean
 	fade.Completed:Wait()
 	Banners.makeRoom(nil, "strip")
 	CardsAside.set(player, "chronicler", false)
-	return not cut
+	return left <= HOLD / 2
 end
 
 -- A line about a moment or a place that is long gone.
