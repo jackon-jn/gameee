@@ -247,7 +247,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	end
 	local C, P = at3(mid, y, { turn = out }), at3(source, y, { turn = out })
 	local bed =
-		{ { -2, -61 }, { 2.6, -45 }, { -1.4, -27 }, { 3.2, -5 }, { -2.4, 10 }, { 1.4, 32 }, { -3, 47 }, { 0.5, 62 } }
+		{ { -2, -61 }, { 2.6, -45 }, { -1.4, -27 }, { 3.2, -5 }, { -2.4, 10 }, { 1.4, 32 }, { -3, 47 }, { 0.5, 59.6 } }
 	for i = 2, #bed do
 		crack(C, 2, bed[i - 1], bed[i], Sheet.pick(i, 19, 0.8, 1.5))
 	end
@@ -258,7 +258,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		{
 			{ { 4, 20 }, { 1, 8 } },
 			{ { 1, 8 }, { -5, -3 } },
-			{ { -5, -3 }, { -1, -18 } },
+			{ { -5, -3 }, { 0.5, -20.4 } },
 			{ { 1, 8 }, { 12, -6 } },
 			{ { -5, -3 }, { -15, 3 } },
 			{ { -4.5, 20 }, { -9, 9 } },
@@ -643,7 +643,7 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	-- The beacon stands in the water against the jetty's north side, so it has the sky behind it from the sea; its foot
 	-- comes up beside the deck. The low fire is on the quay. Both go up in three steps, each narrower, with a ledge on
 	-- every step and a pale band under the bowl: by day the shaft is dark against the sky, by night the band takes the light.
-	for i, p in { { 15, -44, 80, 12, 16, -30, top - 1 }, { 17, 6, 34, 8, 11, top - 6, top + 5 } } do
+	for i, p in { { 15, -44, 80, 12, 16, -30, top - 0.7 }, { 17, 6, 34, 8, 11, top - 6, top + 5 } } do
 		local x, z, tall, wide, foot, low, high = p[1], p[2], p[3], p[4], p[5], p[6], p[7]
 		local turn, up = i * 14 - 14, top + tall - high + 1
 		S.box("TowerFoot", "Mass", "rock", x, low, z, foot, high - low, foot, { turn = turn })
@@ -685,7 +685,18 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 				)
 			end
 		end
-		T.box("TowerHoop", "Wall", "iron", 0, up * (0.5 + i * 0.07), 0, wide * 0.9, 1.4, wide * 0.9, { turn = i * 5 - 4 })
+		T.box(
+			"TowerHoop",
+			"Wall",
+			"iron",
+			0,
+			up * (0.5 + i * 0.07),
+			0,
+			wide * 0.9,
+			1.4,
+			wide * 0.9,
+			{ turn = i * 5 - 4 }
+		)
 		local band = math.max(4, up * 0.12)
 		T.box("BowlBand", "Mass", "wallCap", 0, up - band, 0, wide * 0.8, band, wide * 0.8, { turn = 4 })
 		T.box("FireBowl", "Mass", "iron", 0, up - 0.4, 0, wide + 2.6, 4, wide + 2.6, { turn = 4 })

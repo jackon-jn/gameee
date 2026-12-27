@@ -309,6 +309,8 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.box("Lintel", "Wall", "cap", -17, 45, 108.5, 5, 2, 17)
 	for _, side in { -1, 1 } do
 		S.box("DoorFrame", "Wall", "base", 5.9 * side, floor, 93.3, 2, 13, 0.8, { loose = true })
+		-- One pale stone in each jamb, at two heights: stepping in, the near walls are not one shade.
+		S.box("DoorStone", "Wall", "cap", 5.75 * side, floor + 6 + side, 95, 2, 4.4, 2.6, { loose = true })
 		S.box("PorticoFoot", "Wall", "base", 11 * side, floor, 90.8, 6, 1.6, 6.4)
 		S.box("PorticoPier", "Wall", "body", 11 * side, floor, 92.2, 5.2, if side > 0 then 18 else 10, 3)
 	end
@@ -326,6 +328,9 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	end
 	for i, p in { { -12.6, 114.5, 5.5, 4, 6 }, { -14.2, 98.2, 4.6, 3, 4 }, { -7, 115.6, 4, 2.4, 3.4 } } do
 		S.box("Rubble", "Wall", if i == 2 then "cap" else "body", p[1], floor, p[2], p[3], p[4], p[5], { turn = i * 9 })
+	end
+	for i, p in { { 0.6, 99.4, 8.6, 5 }, { -0.8, 105, 7.6, 4.6 }, { -0.6, 109.8, 9, 3.6 } } do
+		S.box("AisleFlag", "Walk", "cap", p[1], floor - 0.3, p[2], p[3], 0.6, p[4], { turn = i * 5 - 11 })
 	end
 	S.box("Altar", "Wall", "cap", -1, floor, 115, 8, 3.2, 5)
 	S.box("AltarInlay", "Wall", "accent", -1, floor + 0.8, 112.4, 5, 1.2, 0.4, { loose = true })
@@ -644,13 +649,13 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	-- Two hooded watchers by the door: one still stands, the other lost its upper half.
 	for _, side in { -1, 1 } do
 		S.box("WatcherFoot", "Wall", "base", 23.5 * side, 2, 24.8, 7.4, 3, 6.4)
-		S.box("Watcher", "Wall", "cap", 23.5 * side, 5, 25.2, 5.4, if side < 0 then 13 else 7, 4.4, { lean = 1 - side })
+		S.box("Watcher", "Wall", "cap", 23.5 * side, 5, 26, 5.4, if side < 0 then 13 else 7, 6, { lean = 1 - side })
 		S.wedge("WatcherRobe", "Wall", "body", 23.5 * side, 5, 22.4, 5, if side < 0 then 8 else 5, 2.4, {
 			loose = true, -- solid, it would leave a slot of 1.4 at the buttress
 		})
 	end
-	S.box("WatcherHood", "Wall", "cap", -23.5, 17.6, 24.8, 4.6, 4.8, 5)
-	S.wedge("WatcherHood", "Wall", "body", -23.5, 22.4, 24.8, 4.6, 2.6, 5)
+	S.box("WatcherHood", "Wall", "cap", -23.5, 17.6, 25.7, 4.6, 4.8, 6.8)
+	S.wedge("WatcherHood", "Wall", "body", -23.5, 22.4, 25.7, 4.6, 2.6, 6.8)
 	S.box("WatcherFace", "Wall", "iron", -23.5, 18, 22.2, 2.8, 3.4, 0.4, { loose = true })
 	S.box("WatcherBlade", "Wall", "iron", -23.5, 6, 21, 1.4, 10, 0.8, { loose = true })
 	S.box("WatcherHand", "Wall", "bone", -23.5, 14.6, 21.4, 3.6, 1.8, 1.8, { loose = true })
@@ -668,8 +673,8 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.box("TowerSpire", "Wall", "cap", 81, 71, 70.2, 10.8, 1.8, 3.2)
 	S.box("TowerSpire", "Wall", "cap", 81, 74.4, 61.6, 10.8, 1.8, 2.8)
 	for _, y in { 11, 32 } do
-		S.box("TallTower", "Wall", "iron", 81, y, 58.4, 3.4, 10, 0.5, { loose = true })
-		S.box("TallTower", "Wall", "iron", 88.6, y, 66, 0.5, 10, 3.4, { loose = true })
+		S.box("TallTower", "Wall", "iron", 81, y, 66, 3.4, 10, 15.7, { loose = true })
+		S.box("TallTower", "Wall", "iron", 81, y, 66, 15.7, 10, 3.4, { loose = true })
 	end
 	S.box("BrokenTower", "Mass", "body", -50, -1, 0, 16, 47, 16, { turn = 25, lean = 6 })
 	S.wedge("BrokenTower", "Mass", "base", -50, -1, 0, 16, 15, 16, { turn = 25, lean = 6, up = 47 })
@@ -713,8 +718,10 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 
 	-- Two unequal stones where the way comes in, then the graves: no two stand the same way, and 16 clear between any
 	-- two of them.
-	S.box("GateStone", "Wall", "body", 33, -1, -67.5, 6, 17, 4, { turn = -8, tilt = 3 })
-	S.box("GateStone", "Wall", "cap", 36, -1, -44.5, 5, 11, 4, { turn = 13, tilt = -8 })
+	S.box("GateStone", "Wall", "body", 33, -1, -67.5, 6, 13.6, 4, { turn = -8, tilt = 3 })
+	S.wedge("GateStoneTop", "Wall", "body", 33, -1, -67.5, 6, 3.8, 4, { turn = -8, tilt = 3, up = 13.6 })
+	S.box("GateStone", "Wall", "cap", 36, -1, -44.5, 5, 7.8, 4, { turn = 13, tilt = -8 })
+	S.wedge("GateStoneTop", "Wall", "cap", 36, -1, -44.5, 5, 3.4, 4, { turn = 193, tilt = 8, up = 7.8 })
 	S.box("GateFoot", "Wall", "base", 33, -1.4, -67.5, 9, 3, 7, { turn = -8 })
 	S.box("GateFoot", "Wall", "base", 36, -1.4, -44.5, 8, 2.6, 7, { turn = 13 })
 	S.box("GateMark", "Wall", "bone", 33, 9, -64.9, 2.4, 2.4, 0.5, { turn = -8, lean = 45, loose = true })
@@ -890,7 +897,10 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.wedge("TombRamp", "Walk", "cap", 66.5, -0.2, -2, 16, 2.2, 5, { turn = -90 })
 	local small = V3(81, floorAt(81, 77), 77)
 	S.box("SmallFoot", "Wall", "base", small.X, small.Y - 1, small.Z, 5, 1.8, 4)
-	S.spot("SmallGrave", "Readable", small.X, small.Y + 0.6, small.Z - 1.2, 3, 3.4, 1.6, "cap")
+	S.spot("SmallGrave", "Readable", small.X, small.Y + 0.6, small.Z - 1.2, 3, 2.3, 1.6, "cap")
+	S.wedge("SmallGraveHead", "Wall", "cap", small.X - 0.5, small.Y + 2.9, small.Z - 1.2, 1.6, 1.7, 2, { turn = 90 })
+	S.wedge("SmallGraveHead", "Wall", "cap", small.X + 1, small.Y + 2.9, small.Z - 1.2, 1.6, 1.7, 1, { turn = -90 })
+	S.box("NameCut", "Wall", "base", small.X, small.Y + 2, small.Z - 0.4, 1.9, 0.6, 0.4, { loose = true })
 	for i, x in { 76.8, 85.4 } do
 		S.tuft("GraveFlower", "bone", x, floorAt(x, 78.5) - 0.2, 78.5, 1.1 + i * 0.2, i * 50)
 	end
@@ -936,21 +946,10 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.box("CartWay", "Route", "path", 0, -0.4, -36, 10, 1.14, 126)
 	S.box("MineYard", "Walk", "body", 0, -0.6, 8, 64, 0.8, 36)
 	for i, p in { { -24, -13, 18, 11 }, { 23, -12, 16, 12 }, { -37, 6, 14, 20 }, { 38, -6, 14, 12 }, { -8, 18, 12, 9 } } do
-		S.box(
-			"YardDirt",
-			"Walk",
-			if i % 2 == 0 then "path" else "body",
-			p[1],
-			-0.6,
-			p[2],
-			p[3],
-			1.07,
-			p[4],
-			{
-				turn = i * 34,
-				loose = true,
-			}
-		)
+		S.box("YardDirt", "Walk", if i % 2 == 0 then "path" else "body", p[1], -0.6, p[2], p[3], 1.07, p[4], {
+			turn = i * 34,
+			loose = true,
+		})
 	end
 
 	-- The rock lies in four beds, every one turned a little against the one below: ledges, not one box.
@@ -1134,21 +1133,30 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	-- The old adit: the one part of the mine still open. The front half has lost its roof, so the light falls in; the
 	-- timber sets still stand. In under the crooked beam, past the ore, out at the back.
 	local x0, x1, z0, z1 = 48, 68, 14, 42
-	S.box("AditFloor", "Walk", "path", 58, -0.5, 28, 20, 0.8, 28)
+	S.box("AditFloor", "Walk", "path", 58, -0.5, 27.7, 20, 0.8, 28.6)
 	S.wall("AditWall", "body", V3(x0, -1, z0), V3(x0, -1, z1), 12, 5)
 	S.wall("AditWall", "body", V3(x1, -1, z0), V3(x1, -1, z1), 14, 5)
 	S.wall("AditWall", "base", V3(x0, 0, z1), V3(x1, 0, z1), 15, 5, { at = 8.5, w = 8, h = 10 })
 	for i, p in
 		{
-			{ 44, 11.7, 9, 13, 8, 4 },
-			{ 71.6, 14, 10, 17, 11, -5 },
-			{ 73, 25, 9, 11, 13, -7 },
-			{ 72, 37, 9, 14, 14, 4 },
+			{ 44, 11.7, 9, 10.6, 5.8, 8, 4 },
+			{ 71.6, 14, 10, 11.6, 6.6, 11, -5 },
+			{ 73, 25, 9, 11, 5.4, 13, -7 },
+			{ 72, 37, 9, 12.4, 4.6, 14, 4 },
 		}
-	do
-		S.box("AditRock", "Wall", if i % 2 == 0 then "cap" else "body", p[1], -1.5, p[2], p[3], p[4], p[5], {
-			turn = i * 37,
-			lean = p[6],
+	do -- a dark foot, and a broken top that falls away from the way in: too high to jump on, like the walls
+		local tone, turn = if i % 2 == 0 then "cap" else "body", i * 37
+		local side = if p[1] < x0 then 1 else -1
+		S.box("AditRock", "Wall", tone, p[1], -1.5, p[2], p[3], p[4], p[6], { turn = turn, lean = p[7] })
+		S.wedge("AditRock", "Wall", tone, p[1], -1.5, p[2], p[3], p[5], p[6], {
+			turn = turn + 90 - 90 * side,
+			lean = p[7] * side,
+			up = p[4],
+		})
+		S.box("AditRockFoot", "Wall", "base", p[1], -1.5, p[2], p[3] + 1.2, 3.4, p[6] + 1.2, {
+			turn = turn,
+			lean = p[7],
+			loose = true,
 		})
 	end
 	for i, z in { 13, 27.6 } do
@@ -1167,10 +1175,11 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 			{ lean = i * 9 - 13 }
 		)
 	end
-	S.box("AditRoof", "Mass", "body", 58, 13.6, 35.5, 32, 7, 17, { turn = -4 })
-	S.box("AditRoof", "Mass", "cap", 61, 20, 37, 20, 6, 13, { turn = 9 })
-	S.box("Turf", "Wall", "turf", 50, 20, 36, 11, 1.7, 13, { turn = 12 })
-	S.box("RoofFallen", "Wall", "body", 52.6, -0.6, 22.8, 5.4, 4.6, 7, { turn = 14, lean = -9 })
+	S.box("AditRoof", "Mass", "body", 54, 13.6, 35.5, 24, 7, 17, { turn = -4 })
+	S.wedge("AditRoof", "Mass", "body", 70, 13.6, 36.6, 17, 7, 8, { turn = -94 })
+	S.wedge("AditRoof", "Mass", "cap", 54, 20, 35.5, 16.2, 7, 25, { turn = -94 })
+	S.box("Turf", "Wall", "turf", 50, 23.3, 35, 11, 1.7, 13, { turn = -4, lean = -15.6 })
+	S.wedge("RoofFallen", "Wall", "body", 51.4, -0.6, 22.8, 7, 4.8, 5.4, { turn = -76 }) -- against its wall: over 7 clear to the posts
 	S.spot("AditOre", "Amethyst ore", 63.2, 0, 37, 5, 6, 5)
 	S.box("AditOreRock", "Wall", "base", 63.4, -0.4, 35.2, 5, 3, 5, { turn = 12 })
 	S.spot("AditTablet", "Readable", 43, 2.4, 6, 4.4, 3.6, 1, "cap")
@@ -1179,7 +1188,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 
 	-- The yard: iron to take today, the chest, and one starglass at the chained door for later.
 	for i, p in { { 25, 16 }, { 22, -2 }, { -24, 14 } } do
-		S.spot("YardOre", "Iron ore", p[1], -0.5, p[2], 5, 4.4 + i % 2, 5, "rust")
+		S.wedge("YardOre", "Use", "rust", p[1], -0.5, p[2], 5, 4.9 + i % 2, 5, { turn = i * 100, use = "Iron ore" })
 		S.box("OreRock", "Wall", "base", p[1] + 1.4, -0.8, p[2] + 1.6, 6.4, 3, 5.4, { turn = i * 33 })
 	end
 	S.spot("DoorOre", "Starglass ore", -30, -0.5, 31.5, 5, 8, 5, "star")
