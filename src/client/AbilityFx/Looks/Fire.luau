@@ -1,6 +1,7 @@
 --!strict
--- How the four Fire abilities look: PROTOTYPE. Plain parts and the drawn flames that already exist, enough to read what
+-- How the Fire abilities look: PROTOTYPE. Plain parts and the drawn flames that already exist, enough to read what
 -- happens. The final models, motion and sounds replace this file.
+local Debris = game:GetService("Debris")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Abilities = require(ReplicatedStorage.Shared.Abilities)
@@ -16,6 +17,7 @@ local UP = Vector3.yAxis
 local WHITE = Color3.fromHex("fffaf0")
 local GOLD = Color3.fromHex("ffc94a")
 local ORANGE = Color3.fromHex("ff7a2e")
+local RED = Color3.fromHex("b3230f")
 local COAL = Color3.fromHex("2a1512")
 local BLUE = Color3.fromHex("4aa8ff")
 
@@ -321,6 +323,195 @@ Fire["Rekindle"] = {
 	end,
 	lit = lit,
 }
+
+-- The bruiser ---------------------------------------------------------------------------------------------------------
+
+-- His own body burns, arms and legs first, and a low rim of flames shows how far he burns others. More with each Heat.
+local LIMBS = { "Right Arm", "Left Arm", "Right Leg", "Left Leg" }
+local function body(fx: Fx)
+	local floor = Kit.part("Rim")
+	local all: { ParticleEmitter } = {}
+	local function burn(
+		on: Instance,
+		tall: number,
+		shape: Enum.ParticleEmitterShape,
+		style: Enum.ParticleEmitterShapeStyle
+	)
+		local emitter = Kit.emitter(Paint.PUFF.fire, Paint.colors("Fire").main, tall)
+		emitter.Shape, emitter.ShapeStyle, emitter.Rate = shape, style, 0
+		emitter.Enabled = true
+		emitter.Parent = on
+		table.insert(all, emitter)
+	end
+	burn(floor, 0.9, Enum.ParticleEmitterShape.Disc, Enum.ParticleEmitterShapeStyle.Surface)
+	for _, name in LIMBS do
+		local limb = fx.caster:FindFirstChild(name)
+		if limb then
+			burn(limb, 0.55, Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume)
+		end
+	end
+	fx:each(nil, function()
+		local root = fx.caster.PrimaryPart
+		local heat = (fx.caster:GetAttribute("Heat") :: number?) or 0
+		if root then
+			local reach = 2 * (7 + heat)
+			floor.Size = Vector3.new(reach, 0.1, reach)
+			floor.CFrame = CFrame.new(Paint.ground(root.Position))
+			for i, emitter in all do
+				emitter.Rate = heat * (if i == 1 then 12 else 4)
+			end
+		end
+		return nil
+	end, function()
+		for _, emitter in all do
+			emitter.Enabled = false
+			Debris:AddItem(emitter, emitter.Lifetime.Max)
+		end
+		Debris:AddItem(floor, all[1].Lifetime.Max)
+	end)
+	local root = fx.caster.PrimaryPart
+	if root then
+		fx:stream("ember", { on = root, rate = 14, dir = UP, spread = 40 })
+		fx:light({ on = root, range = 18 })
+	end
+	fx:hum(nil, 0.35)
+end
+
+Fire["Leaping Fire"] = {
+	leap = function(fx)
+		-- a trail of fire along the way he went
+		local from, long = Paint.ground(fx.at), fx.radius
+		for i = 1, math.clamp(math.ceil(long / 3), 2, 8) do
+			fx:after(fx.time * i * 3 / math.max(long, 3), function()
+				flame(fx, from + fx.dir * math.min(long, i * 3), 5, 0.6)
+			end)
+		end
+		fx:puff("ember", { at = from + UP * 2, amount = 14, dir = -fx.dir, spread = 30 })
+		fx:sound("snap", { volume = 0.5 })
+	end,
+}
+
+local breathed: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- how far the last breath went
+
+local DRAGON: { Piece } = {
+	{ at = CFrame.new(0, 0.1, -0.4), size = Vector3.new(1.7, 1.2, 1.8), color = RED, dull = true }, -- skull
+	{ at = CFrame.new(0, 0.2, -1.9), size = Vector3.new(1.2, 0.6, 1.6), color = RED, dull = true }, -- upper jaw
+	{
+		at = CFrame.new(0, -0.55, -1.6) * CFrame.Angles(-0.35, 0, 0),
+		size = Vector3.new(1.1, 0.35, 1.7),
+		color = COAL,
+		dull = true,
+	},
+	{ at = CFrame.new(0, -0.15, -1.4), size = Vector3.new(0.8, 0.4, 1.4), color = GOLD }, -- fire in the mouth
+	{ at = CFrame.new(0.65, 0.5, -1), size = Vector3.new(0.35, 0.25, 0.4), color = WHITE },
+	{ at = CFrame.new(-0.65, 0.5, -1), size = Vector3.new(0.35, 0.25, 0.4), color = WHITE },
+	{
+		at = CFrame.new(0.6, 0.9, 0.6) * CFrame.Angles(0.5, 0, 0),
+		size = Vector3.new(0.3, 0.3, 1.6),
+		color = GOLD,
+		dull = true,
+	},
+	{
+		at = CFrame.new(-0.6, 0.9, 0.6) * CFrame.Angles(0.5, 0, 0),
+		size = Vector3.new(0.3, 0.3, 1.6),
+		color = GOLD,
+		dull = true,
+	},
+}
+
+Fire["Hand Dragon"] = {
+	dragon = function(fx)
+		breathed[fx.caster] = nil
+		model(fx, DRAGON, function()
+			return hand(fx), 0.7 + (breathed[fx.caster] or 8) / 35
+		end)
+		fx:sound("summon", { volume = 0.7 })
+		fx:hum(nil, 0.5)
+	end,
+	breath = function(fx)
+		local r = fx.radius
+		breathed[fx.caster] = r
+		local from = hand(fx)
+		local at = if from then from.Position + fx.dir * 2.5 else fx.at
+		local speed: any = { r * 1.4, r * 2.2 }
+		fx:puff("flame", { at = at, amount = 12, dir = fx.dir, spread = 28, speed = speed, scale = 1 + r * 0.05 })
+		fx:puff("ember", { at = at, amount = 5, dir = fx.dir, spread = 30, speed = speed })
+	end,
+	jaws = function(fx)
+		-- two rows of teeth made of fire close over the cone
+		local r = fx.radius
+		local face = CFrame.lookAlong(Paint.ground(fx.at) + UP * 3, fx.dir)
+		for side = -1, 1, 2 do
+			local teeth: { Piece } = {}
+			for i = -2, 2 do
+				table.insert(teeth, {
+					at = CFrame.new(i * r * 0.14, side * r * 0.12, -r * (0.75 - 0.05 * i * i)),
+					size = Vector3.new(r * 0.09, r * 0.22, r * 0.09),
+					color = if i % 2 == 0 then GOLD else ORANGE,
+				})
+			end
+			local started = os.clock()
+			model(fx, teeth, function()
+				local k = math.min(1, (os.clock() - started) / 0.14)
+				return face * CFrame.Angles(side * 0.7 * (1 - k * k), 0, 0), 1
+			end, 0.32)
+		end
+		fx:light({ range = 26 })
+		fx:shake(0.25, fx.at)
+		fx:sound("snap", { volume = 0.9, pitch = 0.7 })
+	end,
+}
+
+Fire["White Heat"] = {
+	cast = function(fx)
+		-- the fire draws in to his chest and turns white
+		local root = fx.caster.PrimaryPart
+		local started = os.clock()
+		model(fx, { { at = CFrame.new(0, 0.3, -1), size = Vector3.one, color = WHITE, round = true } }, function()
+			return if root then root.CFrame else nil, 0.4 + 4 * (os.clock() - started)
+		end, 0.3)
+	end,
+	white = function(fx)
+		local floor, r = Paint.ground(fx.at), fx.radius
+		for ring = 1, 2 do
+			for i = 1, ring * 7 do
+				flame(fx, floor + round(i + ring * 0.5, ring * 7, r * ring / 2.1), 9, 0.7)
+			end
+		end
+		fx:mark("scorch", { at = floor, size = r * 2, time = 3, color = COAL })
+		fx:puff("ember", { at = floor + UP * 2, amount = 40, area = r, dir = UP, spread = 30 })
+		fx:light({ range = 45 })
+		fx:shake(0.4, fx.at)
+		fx:sound("trap_go", { volume = 0.8, pitch = 1 })
+	end,
+}
+
+Fire["Devour"] = {
+	devour = function(fx)
+		-- the flames of one body leave it and fly into his chest, one ball for each layer
+		local from = point(fx.data.from, fx.at)
+		for i = 1, 1 + (fx.data.layers or 0) do
+			local started = os.clock() + i * 0.05
+			local side = Vector3.new(math.random() - 0.5, math.random(), math.random() - 0.5) * 9
+			local spark = {
+				at = CFrame.new(),
+				size = Vector3.one * 1.3,
+				color = if i % 2 == 0 then GOLD else ORANGE,
+				round = true,
+			}
+			model(fx, { spark }, function()
+				local k = math.clamp((os.clock() - started) / 0.35, 0, 1)
+				local goal = Paint.where(fx.target) or fx.at
+				return CFrame.new(from:Lerp(goal, k * k) + side * math.sin(k * math.pi)), 1.1 - 0.5 * k
+			end, 0.4 + i * 0.05)
+		end
+		fx:sound("summon", { volume = 0.35, pitch = 1.4 })
+	end,
+}
+
+for _, name in { "Leaping Fire", "Hand Dragon", "White Heat", "Devour" } do
+	Fire[name].body, Fire[name].lit = body, lit
+end
 
 for _, looks in Fire do
 	for look, draw in COMMON do

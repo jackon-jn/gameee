@@ -445,6 +445,8 @@ local function equip(player: Player, names: any, save: boolean)
 	end
 end
 
+Abilities.equip = equip -- the test place switches between sets
+
 local function slotOk(slot: any): boolean
 	return type(slot) == "number" and slot % 1 == 0 and slot >= 1 and slot <= List.SLOTS
 end

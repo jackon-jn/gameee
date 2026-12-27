@@ -10,7 +10,7 @@ return function()
 	local seen: { [string]: boolean } = {}
 	for _, kind in Abilities.TYPES do
 		local data = Abilities.BY_TYPE[kind]
-		assert(#data.abilities == 4, `{kind} has {#data.abilities} abilities`)
+		assert(#data.abilities >= 4 and #data.abilities % 4 == 0, `{kind} has {#data.abilities} abilities`)
 		local styles: { [string]: number } = {}
 		for _, ability in data.abilities do
 			local name = `{kind}: {ability.name}`
