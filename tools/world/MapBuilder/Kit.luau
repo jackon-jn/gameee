@@ -37,7 +37,7 @@ do
 	for k, v in hero do
 		LOOKS[k] = v
 	end
-	LOOKS.HRune = LOOKS.InlayTeal -- carved rune details stay matte (PBRMaterialRegistry)
+	LOOKS.HRune = look(M.Slate, "Aev_RuneStone2", 86, 116, 112) -- InlayTeal's matte tint on a carved stone photo
 end
 
 -- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance). The whole

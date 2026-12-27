@@ -348,7 +348,7 @@ return function(Kit: any): string
 							* CFrame.Angles(0.3, turn, 0.2)
 						local look, color = "Rock", STONE
 						if i % 2 == 0 then
-							look, color = "Moss", GREEN
+							look, color = "Turf", GREEN
 						end
 						boulder("Chimney", Vector3.new(3.6, 2.6, 3), cf, look, color, false)
 					end
@@ -361,7 +361,7 @@ return function(Kit: any): string
 						"Mound",
 						Vector3.new(8.5, 3, 7.5),
 						CFrame.new(at + Vector3.new(0, 0.6, 0)),
-						"Moss",
+						"Turf",
 						GREEN,
 						true
 					)

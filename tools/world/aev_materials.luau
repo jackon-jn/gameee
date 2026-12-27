@@ -52,10 +52,12 @@ local LOOKS: { [string]: Look } = {
 	Wood = look(M.WoodPlanks, "Cap_WoodPlanks", C(200, 190, 180)), -- floors and posts: plank texture
 	Bark = look(M.Wood, "Aev_OakBark", C(190, 170, 150)), -- oak, gnarled and sanctuary trunks
 	BarkBirch = look(M.Wood, "Aev_BirchBark", C(240, 236, 226)), -- Sylvana silver birches
-	Leaf = look(M.LeafyGrass, nil, C(104, 156, 66)),
-	LeafDark = look(M.LeafyGrass, nil, C(62, 108, 54)),
-	LeafGold = look(M.LeafyGrass, nil, C(232, 184, 72)), -- world tree
-	Moss = look(M.LeafyGrass, nil, C(78, 112, 58)), -- village ivy and roof moss
+	-- leaves are smooth: plain Grass and LeafyGrass wear the terrain's photo (PbrMaps), near-black on a crown
+	Leaf = look(M.SmoothPlastic, nil, C(104, 156, 66)),
+	LeafDark = look(M.SmoothPlastic, nil, C(62, 108, 54)),
+	LeafGold = look(M.SmoothPlastic, nil, C(232, 184, 72)), -- world tree
+	Moss = look(M.SmoothPlastic, nil, C(78, 112, 58)), -- village ivy and roof moss
+	Turf = look(M.LeafyGrass, nil, C(78, 112, 58)), -- ground laid on stone: that photo suits it, under a light tint
 	Grass = look(M.Grass, nil, C(110, 160, 70)),
 	Rock = look(M.Rock, "Cap_MossyCliff", C(179, 174, 162)),
 	Water = look(M.Glass, nil, C(70, 150, 170)),

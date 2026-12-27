@@ -561,20 +561,19 @@ local function checkVillage(name: string, folder: any)
 	check(`nothing within {WAYSTONE_CLEAR} studs of the Waystone`, bad)
 	check("nothing on the roads", onRoad)
 
-	-- a part that names no variant wears the terrain's photo (PbrMaps' base material overrides); moss and leaves may
+	-- a part that names no variant wears the terrain's photo (PbrMaps' base material overrides), near-black on a leaf;
+	-- only turf laid on stone may
 	bad = {}
-	local leafy = 0
 	for _, part in parts do
 		local material = part.Material.Name
 		if part.MaterialVariant == "" and part.Transparency < 1 then
-			if PLAIN_STONE[material] or material == "Sandstone" then
+			local leaf = (material == "Grass" or material == "LeafyGrass") and part.Name ~= "Bank"
+			if PLAIN_STONE[material] or material == "Sandstone" or leaf then
 				table.insert(bad, `{part.Name} {material}`)
-			elseif material == "Grass" or material == "LeafyGrass" then
-				leafy += 1
 			end
 		end
 	end
-	check(`no stone wears the terrain's photo ({leafy} plain leaf and moss parts)`, bad)
+	check("no stone and no leaf wears the terrain's photo", bad)
 	bad = {}
 	for _, part in parts do
 		local size, cf = part.Size / 2, part.CFrame
