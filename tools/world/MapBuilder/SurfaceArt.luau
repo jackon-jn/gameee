@@ -114,7 +114,7 @@ local CLEAR = { -- studs a solid piece keeps from what a player uses
 local ORE = 14 -- studs a solid piece of the place keeps from an ore vein, so a miner can walk round it
 local BODY = 3 -- a player's chest above the ground
 local BIG, THICK = 8, 2.5 -- a piece this long and this thick looks like something that stops you
-local SOFT = { "Pine", "Leaf", "Water", "Foam", "Drift", "Mist", "Canvas", "Cloth" } -- nobody expects these to
+local SOFT = { "Pine", "Leaf", "Grass", "Water", "Foam", "Drift", "Mist", "Canvas", "Cloth" } -- nobody expects these to
 local PERCH_ROOT, STANDOFF = 2.5, 4.5 -- as in WorldSites
 local HEADROOM = 14 -- a gate is measured up to this height
 -- triangles of the kit meshes the art uses; a Part's follow from its shape
@@ -132,6 +132,7 @@ local MESH = {
 	Campfire_A_Ash = 44,
 	Campfire_A_Rock = 264,
 	Campfire_A_Bark = 192,
+	GoldenTallGrass_Grass = 66,
 }
 local GRAIN = { [Enum.Material.Sandstone] = true, [Enum.Material.Mud] = true, [Enum.Material.Marble] = true }
 
@@ -1136,7 +1137,7 @@ return function(Kit: any, only: string?): string
 					* CFrame.new(side + lean, low + c[2] / 2, roll(-0.8, 0.8))
 					* CFrame.Angles(0, roll(-0.3, 0.3), 0)
 				local turn = CFrame.Angles(roll(-0.06, 0.06), 0, roll(-0.06, 0.06))
-				rock(v3(c[1] * 1.1, c[2] * 1.4, c[1] * 0.88), cf * turn, bands[i], true)
+				rock(v3(c[1] * 1.1, c[2] * 1.75, c[1] * 0.88), cf * turn, bands[i], true)
 				low += c[2]
 			end
 		end
@@ -1287,6 +1288,9 @@ return function(Kit: any, only: string?): string
 				true
 			)
 			y += size.Y * 0.74
+			if s > 2 and i < 5 then -- snow on the ledges of the great one: bare, it looked like chimney smoke
+				rock(v3(size.X * 0.9, size.Y * 0.4, size.Z * 0.9), CFrame.new(x, y + size.Y * 0.06, z), SNOW)
+			end
 		end
 		rock(v3(4, 1.5, 3.8) * s * (2 / n + 0.3), CFrame.new(x, y + 0.5 * s, z), SNOW)
 		return v3(x, y, z)
@@ -1939,16 +1943,26 @@ return function(Kit: any, only: string?): string
 			local up = pier * CFrame.new(0, h * 0.24, 0) * CFrame.Angles(0, i * 1.3, 0)
 			block("Pier", v3(5, h * 0.6, 5), pier * CFrame.new(0, h * -0.2, 0), tone(STONE, 0.78 + 0.05 * i), true)
 			rock(v3(5.6, h * 0.62, 5.6), up, tone(STONE, 1.02 + 0.05 * i), true)
-			if i < 3 then
-				block("PierCap", v3(6.6, 1.8, 6.6), pier * CFrame.new(0, h / 2, 0), tone(STONE, 1.24))
+			if i < 3 then -- the first has lost its cap: it leans on the foot
+				local cap = if i == 1
+					then base * CFrame.new(-5.2, 1.6, 1) * CFrame.Angles(0, 0.3, 0.7)
+					else pier * CFrame.new(0, h / 2, 0)
+				block("PierCap", v3(6.6, 1.8, 6.6), cap, tone(STONE, 1.24), i == 1)
 			end
 			block("PierFoot", v3(7, 1.6, 7), base * CFrame.new(0, 0.5, 0), tone(STONE, 0.66), true)
 		end
 		-- up close: red roots have broken through the floor round the chests
 		local ROOT = rgb(104, 48, 52)
-		for i, r in { { -11, 13, 0.4, 5, 3 }, { 12, 14, 2.9, 5, 2.6 }, { -2, 18, 1.6, 6, 3.4 }, { 15, 2, 3.6, 4, 2 } } do
+		for i, r in
+			{
+				{ -11, 13, 0.4, 5, 3, 4.2, 0.5 },
+				{ 12, 14, 2.9, 6, 2.4, 3.2, 0.3 },
+				{ -2, 18, 1.6, 6, 3.8, 5.2, 0.46 },
+				{ 15, 2, 3.6, 3, 1.8, 3, 0.8 },
+			}
+		do
 			local at = keep * CFrame.new(r[1], -1.6, r[2]) * CFrame.Angles(0, r[3], 0) * CFrame.Angles(0, 0, 0.5)
-			limb(at, r[4], 4.2, r[5], 0.25, CFrame.Angles(if i % 2 == 1 then 0.3 else -0.25, 0, -0.5), ROOT)
+			limb(at, r[4], r[6], r[5], 0.25, CFrame.Angles(if i % 2 == 1 then 0.3 else -0.25, 0, -r[7]), ROOT)
 		end
 		local heart = rock(v3(3, 2.4, 3), keep * CFrame.new(1, 0.6, 15), rgb(190, 84, 78))
 		Kit.light(heart, rgb(232, 96, 84), 22, 1.4)
@@ -3392,6 +3406,30 @@ return function(Kit: any, only: string?): string
 			block("ShipCrate", v3(4 - i * 0.5, 3.4 - i * 0.4, 3.6), at, tone(GREY, 0.94), true)
 			block("ShipCrate", v3(4.3 - i * 0.5, 0.6, 3.9), at * CFrame.new(0, 0.6, 0), tone(GREY, 0.66))
 		end
+		-- the dune over the wreck: rocks the sand has half buried, dry grass in their lee and one dead tree on the
+		-- shoulder. The top itself stays bare: people glide from it.
+		local cx, cz = -2400, 5050
+		for i, r in { { 86, 34, 32 }, { 97, 14, 15 }, { 30, 74, 20 }, { 76, -46, 17 }, { 112, -36, 13 } } do
+			local size = v3(r[3] * 1.2, r[3] * 0.8, r[3])
+			boulder(cx + r[1], cz + r[2], size, tone(rgb(142, 122, 104), 0.84 + 0.06 * (i % 3)), 0.16, true)
+		end
+		for i, t in
+			{
+				{ 76, 14, 1.7 },
+				{ 70, 22, 1.3 },
+				{ 44, 86, 1.6 },
+				{ 36, 91, 1.2 },
+				{ 104, 38, 2 },
+				{ 46, 34, 1.5 },
+				{ 38, 42, 1.1 },
+			}
+		do
+			local at = CFrame.new(cx + t[1], foot(cx + t[1], cz + t[2], t[3]), cz + t[2])
+			piece("GoldenTallGrass", at * CFrame.Angles(0, i * 1.7, 0), t[3], { Grass = rgb(146, 144, 76) })
+		end
+		local tx, tz = cx + 34, cz - 32
+		local tree = CFrame.new(tx, foot(tx, tz, 2), tz) * CFrame.Angles(0.1, 0.6, -0.24)
+		piece("DeadTree_A", tree, 1.3, { Bark = tone(WOOD, 0.72) }, true)
 	end
 
 	-- Astral & Abyssal Enclave: one great ring of two halves, pale star stone and black basalt, broken where they meet
