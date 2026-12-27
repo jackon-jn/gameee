@@ -12,6 +12,7 @@ return function(Kit: any): any
 	params.FilterDescendantsInstances = { workspace.Terrain }
 	params.IgnoreWater = true
 	local H = (require :: any)(script.Parent.WorldHeight)(Kit)
+	Site.H = H
 
 	function Site.ground(x: number, z: number): number
 		local hit = workspace:Raycast(V3(x, 900, z), V3(0, -1800, 0), params)

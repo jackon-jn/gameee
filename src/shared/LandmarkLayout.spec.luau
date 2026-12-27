@@ -27,4 +27,23 @@ return function()
 		assert(toRoads(p) >= 30, `pillar {i}: {toRoads(p)} from the road`)
 		assert(crystal.tops[i] >= 40, `pillar {i}: its chain hangs low over the road`)
 	end
+
+	local swamp = LandmarkLayout.SWAMP
+	local trail: { Vector2 } = swamp.points
+	assert(toRoads(trail[1]) < 12 and toRoads(trail[#trail]) < 12, "the swamp trail starts and ends on a road")
+	for _, lake in WorldLayout.LAKES do
+		local free = distance(trail, lake.c.X, lake.c.Y) - lake.r - swamp.width / 2
+		assert(free >= 10, `the swamp trail runs {free} from the water of {lake.id}`)
+	end
+	for _, boss in WorldLayout.MINIBOSSES do
+		local free = distance(trail, boss.home.X, boss.home.Y) - boss.roam
+		assert(free >= 10, `the swamp trail runs {free} from where {boss.id} roams`)
+	end
+	assert(distance(trail, swamp.ribs.X, swamp.ribs.Y) < 1, "the trail runs through the ribs")
+	assert(LandmarkLayout.swampMist(swamp.ribs.X, swamp.ribs.Y) == 1, "mist: full between the ribs")
+	assert(LandmarkLayout.swampMist(0, 0) == 0, "mist: none in the capital")
+	for i, clover in LandmarkLayout.CLOVERS do
+		local off = distance(trail, clover.at.X, clover.at.Y)
+		assert(off >= swamp.clear + 1, `clover {i} stands {off} from the middle of the path`)
+	end
 end

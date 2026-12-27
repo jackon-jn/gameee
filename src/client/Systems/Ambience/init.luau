@@ -21,6 +21,7 @@ local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local LightingPresetConfig = require(ReplicatedStorage.Shared.LightingPresetConfig)
 local Moods = require(script.Moods)
 local Palettes = require(script.Palettes)
+local LandmarkLayout = require(ReplicatedStorage.Shared.LandmarkLayout)
 local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
@@ -407,6 +408,7 @@ function Ambience.start()
 	motePart.Parent = camera
 	local nextStar = 0
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
+	local swampWeight = 0 -- eases the same way, along the swamp trail
 	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
 	local seaWeight = 0 -- the same, for the coast
 	local plateauWeight = 0 -- the same, for the sandstone plateau
@@ -644,13 +646,18 @@ function Ambience.start()
 		if plateauWeight > 0.001 then
 			look = Moods.apply(look, "Plateau", plateauWeight)
 		end
-		local lair = 0
+		local lair, swamp = 0, 0
 		if camPos.Y > WorldLayout.UNDER_Y / 2 then -- overworld only: the Crimson Mire cave lies under Thornmaw's home
+			swamp = LandmarkLayout.swampMist(camPos.X, camPos.Z) * clearSky
 			local camXZ = Vector2.new(camPos.X, camPos.Z)
 			for _, boss in WorldLayout.MINIBOSSES do
 				local d = (camXZ - boss.home).Magnitude
 				lair = math.max(lair, math.clamp((LAIR_FAR - d) / (LAIR_FAR - LAIR_NEAR), 0, 1))
 			end
+		end
+		swampWeight += math.clamp(swamp - swampWeight, -zoneStep, zoneStep)
+		if swampWeight > 0.001 then
+			look = Moods.apply(look, "Swamp", swampWeight)
 		end
 		lairWeight += math.clamp(lair - lairWeight, -zoneStep, zoneStep)
 		if lairWeight > 0.001 then

@@ -19,6 +19,49 @@ LandmarkLayout.CRYSTAL = {
 	tops = { 52, 40, 56, 44 }, -- the pillars' heights
 }
 
+-- The swamp trail: from the Riverbend road past Mirror Tarn's west shore, through the ribs, to the World Tree road.
+LandmarkLayout.SWAMP = {
+	points = {
+		V2(700, 1105),
+		V2(695, 1200),
+		V2(730, 1305),
+		V2(820, 1362),
+		V2(892, 1415),
+		V2(900, 1480),
+		V2(896, 1560),
+		V2(905, 1650),
+		V2(930, 1730),
+		V2(1010, 1768),
+		V2(1080, 1772),
+		V2(1150, 1770),
+		V2(1230, 1730),
+		V2(1290, 1650),
+		V2(1380, 1590),
+		V2(1460, 1540),
+		V2(1530, 1500),
+	},
+	width = 16,
+	clear = 9, -- nothing a rider can bump into stands this near the middle of the path
+	ribs = V2(1080, 1772), -- the ribcage's middle; it lies along X
+	moodFar = 150, -- studs from the path where its mist begins, and where it is full
+	moodNear = 40,
+}
+
+-- The giant clovers beside the trail: place, stem height, radius of a leaf's lobe, and how near they stand:
+-- 2 beside the path with a lit rim, 1 beside the path, 0 behind.
+LandmarkLayout.CLOVERS = {
+	{ at = V2(913.5, 1481), height = 25, lobe = 3.2, kind = 2 },
+	{ at = V2(886, 1492), height = 23, lobe = 2.9, kind = 2 },
+	{ at = V2(911, 1463), height = 20, lobe = 2.3, kind = 1 },
+	{ at = V2(912, 1512), height = 28, lobe = 3.2, kind = 1 },
+	{ at = V2(944, 1487), height = 34, lobe = 4.4, kind = 0 },
+	{ at = V2(872, 1438), height = 26, lobe = 3.4, kind = 0 },
+	{ at = V2(874, 1532), height = 31, lobe = 4.0, kind = 0 },
+	{ at = V2(909, 1536), height = 33, lobe = 4.2, kind = 0 },
+	{ at = V2(924, 1482), height = 9, lobe = 1.7, kind = 0 },
+	{ at = V2(878, 1513), height = 10, lobe = 1.9, kind = 0 },
+}
+
 function LandmarkLayout.crystalPillars(): { Vector2 }
 	local c = LandmarkLayout.CRYSTAL
 	local out = {}
@@ -39,6 +82,13 @@ function LandmarkLayout.distance(points: { Vector2 }, x: number, z: number, clos
 		best = math.min(best, (p - a - ab * t).Magnitude)
 	end
 	return best
+end
+
+-- How far the swamp trail's mist is up at (x, z), 0..1.
+function LandmarkLayout.swampMist(x: number, z: number): number
+	local swamp = LandmarkLayout.SWAMP
+	local away = LandmarkLayout.distance(swamp.points, x, z)
+	return math.clamp((swamp.moodFar - away) / (swamp.moodFar - swamp.moodNear), 0, 1)
 end
 
 return LandmarkLayout

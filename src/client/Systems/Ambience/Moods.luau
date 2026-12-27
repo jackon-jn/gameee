@@ -58,6 +58,26 @@ Moods.BY_ZONE = {
 			look = { atmoColor = c(56, 40, 42), decay = c(44, 26, 30), cloudColor = c(60, 46, 46) },
 		},
 	},
+	-- The swamp trail. Not a zone box: Ambience fades it in by LandmarkLayout.swampMist. Cool, wet, green air low over the
+	-- tarn; the night is the common blue night, only mistier and a little greener.
+	Swamp = {
+		weight = 0.7,
+		look = {
+			tint = c(222, 244, 236),
+			atmoColor = c(150, 186, 178),
+			decay = c(92, 132, 128),
+			glare = 0.1,
+			saturation = -0.06,
+			haze = 2.4,
+			density = 0.38,
+			cover = 0.65,
+			brightnessMul = 0.92,
+		},
+		night = {
+			weight = 0.6,
+			look = { atmoColor = c(104, 144, 170), decay = c(72, 110, 138), haze = 2.1, density = 0.32 },
+		},
+	},
 	-- The south and east coasts. Not a zone box: Ambience fades it in toward the coast. A clear, bright sky with
 	-- white cumulus over a turquoise sea (owner's surfing reference, 2026-12-21). By day only: it fades out at night.
 	Sea = {
