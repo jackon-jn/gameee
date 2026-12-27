@@ -16,6 +16,7 @@ export type Row = {
 	cf: CFrame,
 	solid: boolean,
 	use: string?, -- what an interaction spot becomes
+	reach: number?, -- how far under a readable out of reach its prompt sits
 	lamp: number?, -- range of a small light in the piece
 	flame: number?, -- size of a flame on the piece
 	glow: boolean?, -- a thin inlay that glows by itself: the cracks in the lava, nothing else
@@ -27,6 +28,7 @@ export type Extra = {
 	up: number?, -- studs along its own leaning axis: what stands on top of another leaning piece
 	loose: boolean?, -- true: nobody walks on it or into it
 	use: string?,
+	reach: number?,
 	lamp: number?,
 	flame: number?,
 	glow: boolean?,
@@ -89,6 +91,7 @@ function Sheet.new(frame: CFrame, rows: { Row })
 			cf = frame * cf,
 			solid = not e.loose,
 			use = e.use,
+			reach = e.reach,
 			lamp = e.lamp,
 			flame = e.flame,
 			glow = e.glow,

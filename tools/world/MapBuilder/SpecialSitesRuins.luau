@@ -623,7 +623,7 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.beam("DoorChain", "Wall", "iron", V3(-12, 21, 30.4), V3(12, 4, 30.4), 1.2, 1.2, { loose = true })
 	S.beam("DoorChain", "Wall", "iron", V3(12, 21, 30.4), V3(-12, 4, 30.4), 1.2, 1.2, { loose = true })
 	S.drum("SealRim", "Wall", "bone", 0, 12, 31.8, 1.7, 14.8, { tilt = -90 })
-	S.drum("DoorSeal", "Use", "accent", 0, 12, 31.4, 2, 12, { tilt = -90, use = "Readable" })
+	S.drum("DoorSeal", "Use", "accent", 0, 12, 31.4, 2, 12, { tilt = -90, use = "Readable", reach = 9 })
 	for i = 0, 2 do -- the mark of the seal: three thin cuts through one middle
 		S.box("SealCut", "Wall", "bone", 0, 12, 29.3, 9.4, 0.7, 0.4, { lean = i * 60 + 30, up = -0.35, loose = true })
 	end
@@ -1144,7 +1144,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 			{ 73, 25, 9, 11, 5.4, 13, -7 },
 			{ 72, 37, 9, 12.4, 4.6, 14, 4 },
 		}
-	do -- a dark foot, and a broken top that falls away from the way in: too high to jump on, like the walls
+	do -- a dark foot, and a broken top that falls away from the way in
 		local tone, turn = if i % 2 == 0 then "cap" else "body", i * 37
 		local side = if p[1] < x0 then 1 else -1
 		S.box("AditRock", "Wall", tone, p[1], -1.5, p[2], p[3], p[4], p[6], { turn = turn, lean = p[7] })

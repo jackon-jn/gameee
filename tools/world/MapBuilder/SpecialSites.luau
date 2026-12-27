@@ -4,8 +4,8 @@
 -- SpecialSitesVolcano; this module only makes the parts.
 -- MB("SpecialSites") builds the greybox: grey walls, green floors, blue route, yellow things to use, red danger,
 -- purple landmark masses, orange frames. MB("SpecialSites", "art") builds the same pieces in the colours of each
--- place, with lamps.
--- Things to use are plain blocks with a `PlannedUse` attribute: no live tag goes on before the real object stands.
+-- place, with lamps, and makes the things to use live: the tags and attributes their systems read.
+-- In the greybox they are plain blocks that only name their use in a `PlannedUse` attribute.
 -- Replaces Workspace.Map.SpecialSites and touches nothing else. Map step 18b is the only way to build it: that step
 -- runs after the plateau step and before WorldZones, WorldGrass, WorldHearth and TriCut. WorldAll does not build it.
 local rgb = Color3.fromRGB
@@ -23,6 +23,71 @@ local TRIANGLES: { [string]: number } = { Block = 12, Wedge = 8, CornerWedge = 6
 -- Thin dressing: its shadow costs a draw and shows nothing.
 local NO_SHADOW = { TrailFlag = true, Fern = true, GraveGrass = true, GraveFlower = true, DryGrass = true }
 local OWNER = "jackon-jn"
+
+-- Kept for the walk and the triangle counts, but neither seen nor touched.
+local function hide(part: BasePart)
+	part.Transparency, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = 1, false, false, false, false
+end
+
+-- What each planned use becomes. The numbers behind them are in src/shared: SiteChests, Readables, MiningConfig,
+-- Townsfolk and SwimConfig.
+local function live(Kit: any, part: BasePart, row: any)
+	local use = row.use
+	if use == "Readable" or use == "Signpost" then
+		assert(Kit.shared("Readables").PAGES[row.name], `SpecialSites: no Readables page {row.name}`)
+		local read = part
+		if row.reach then -- the piece hangs out of reach: its prompt sits on a part of its own, `reach` studs under it
+			local at = CFrame.new(part.CFrame.Position - Vector3.new(0, row.reach, 0))
+			read = Kit.part(part.Parent, `{row.name}Prompt`, Vector3.one, at, "HPaper", false)
+			hide(read)
+		end
+		Kit.tag(read, "Readable", { Page = row.name })
+	elseif use == "Lava" then
+		-- The server's LavaZone rule reads a Part: an unseen one in the lava's own shape, standing 0.9 studs over it, so
+		-- feet on the lava are inside. A cylinder's own X axis is its height.
+		local round = (part :: any).Shape == Enum.PartType.Cylinder
+		local grow = if round then Vector3.new(1.8, 0, 0) else Vector3.new(0, 1.8, 0)
+		local zone = Kit.part(part.Parent, "LavaZone", part.Size + grow, part.CFrame, "HPaper", false)
+		if round then
+			zone.Shape = Enum.PartType.Cylinder
+		end
+		hide(zone)
+		Kit.tag(zone, "Lava")
+	elseif use == "PhotoSpot" or use == "CookingFire" then
+		Kit.tag(part, use)
+	elseif use == "StarLanding" then
+		Kit.tag(part, use, { Label = "the hilltop shrine" })
+	elseif use == "RuneRing" then
+		Kit.tag(part, use, { SpinSpeed = 6 })
+	elseif use == "NPC_Anchor" then
+		local person = Kit.shared("Townsfolk").PASSERSBY[string.lower(row.name)]
+		assert(person, `SpecialSites: nobody to stand at {row.name}`)
+		hide(part)
+		Kit.tag(part, use, { Role = "Townsfolk", Giver = person.id, Label = person.name })
+	elseif use == "Iron ore" or use == "Amethyst ore" or use == "Starglass ore" then
+		hide(part) -- the server stands the real rock here (MiningConfig.SPOTS), on the bed of stone beside it
+	else
+		-- The skiffs come from SwimConfig.MOORINGS: the post at the jetty stays a post.
+		assert(use == "Skiff mooring", `SpecialSites: nothing makes a {use}`)
+	end
+end
+
+-- The same Model, prompt and lid as every other chest (WorldSea), made of the parts of this place's chest.
+local function chest(Kit: any, folder: Instance, body: BasePart): Model
+	local model = Kit.model(folder, body.Name)
+	body.Parent = model
+	model.PrimaryPart = body
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = "Open"
+	prompt.ObjectText = "Chest"
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
+	prompt.HoldDuration = 0.4
+	prompt.MaxActivationDistance = 8
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = body
+	Kit.tag(model, "SeaChest", { ChestId = body.Name })
+	return model
+end
 
 return function(Kit: any, mode: string?): string
 	assert(mode == nil or mode == "art", `SpecialSites: unknown mode {mode}`)
@@ -66,6 +131,7 @@ return function(Kit: any, mode: string?): string
 		local far = Kit.model(folder, "Far")
 		far.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
 		local triangles, lights = 0, 0
+		local box: Model? = nil -- the chest whose lid and bands come next
 		for _, row in site.rows do
 			local make = if row.shape == "Wedge" then Kit.wedge else Kit.part
 			local home = if row.role == "Mass" or row.role == "Frame" then far else folder
@@ -80,8 +146,18 @@ return function(Kit: any, mode: string?): string
 			elseif row.name == "TrailPost" then
 				Kit.small(folder, part)
 			end
-			if row.use then
+			if row.use and not art then
 				part:SetAttribute("PlannedUse", row.use)
+			elseif row.use == "SeaChest" then
+				box = chest(Kit, folder, part)
+			elseif row.use then
+				live(Kit, part, row)
+			elseif box and row.name == "ChestLid" then
+				part.Name = "Lid" -- what the client swings open, about its front edge, so that it rises
+				part.Parent = box
+				part:SetAttribute("Hinge", Vector3.new(0, -row.size.Y / 2, -row.size.Z / 2))
+			elseif box and row.name == "ChestBand" then
+				part.Parent = box
 			end
 			if art and row.glow then
 				part.Material = Enum.Material.Neon
@@ -92,7 +168,7 @@ return function(Kit: any, mode: string?): string
 			if art and row.lamp then
 				local light = Kit.light(part, site.tones.lamp, row.lamp, 1)
 				if row.flame then
-					light:SetAttribute("PlannedUse", "TorchFlicker") -- the flicker goes on the light, not on the part
+					Kit.tag(light, "TorchFlicker") -- the flicker goes on the light, not on the part
 				end
 				lights += 1
 			end
