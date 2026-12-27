@@ -2,6 +2,7 @@
 -- Runs the small World* builders in order (terrain and foliage are chunked, so run those by hand first:
 -- WorldTerrain "clear" / "rows a b" / "dress", WorldFoliage "clear" / "rows a b").
 local ORDER = {
+	-- after this list: WorldHearth, then RealmArt (18h)
 	"WorldUnderground",
 	"WorldWell",
 	"WorldTrapRuins",

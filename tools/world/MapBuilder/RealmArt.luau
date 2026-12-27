@@ -580,7 +580,7 @@ return function(Kit: any, only: string?): string
 			zone.Transparency, zone.CanQuery, zone.CanTouch, zone.CastShadow = 1, false, false, false
 			Kit.tag(zone, "Lava")
 			for i, r in { { -25, 14, 26, 7 }, { 3, 17, 22, 3.5 }, { 27, 12, 20, 9 }, { -31, -4, 16, 5 } } do
-				fang(
+				local rim = fang(
 					shell,
 					"PoolRim",
 					CFrame.new(foot + V3(s * r[1], -1, r[2])) * CFrame.Angles(0, i * 2 + s, 0),
@@ -588,6 +588,7 @@ return function(Kit: any, only: string?): string
 					if i % 2 == 0 then mid else dark,
 					true
 				)
+				rim.CastShadow = false
 			end
 		end
 		for i = 0, 9 do
@@ -757,7 +758,7 @@ return function(Kit: any, only: string?): string
 				)
 			end
 		end
-		mouth(terrace, CFrame.new(X, DECK, -2154) * CFrame.Angles(0, math.pi, 0), 30, 34, EMBER)
+		mouth(terrace, CFrame.new(X, DECK, -2154) * CFrame.Angles(0, math.pi, 0), 28, 34, EMBER)
 
 		-- caged coals on chains: the points of light, crimson by the way and violet beyond
 		for i, c in
@@ -788,7 +789,7 @@ return function(Kit: any, only: string?): string
 		tint(place, { "Veil" }, rgb(126, 62, 154)) -- a deep violet that still shows at night
 
 		local sill = CFrame.new((at("EmbermawGate/Gate/Veil") :: BasePart).CFrame.Position + V3(0, -22.4, 8))
-		mouth(out, sill, 40, 46, EMBER)
+		mouth(out, sill * CFrame.new(0, 0, -2.2), 40, 46, EMBER) -- 4 studs behind the braziers
 		for _, s in { -1, 1 } do
 			-- two horns: the left one whole, the right one snapped off
 			local tall = if s < 0 then 62 else 22
@@ -1290,7 +1291,7 @@ return function(Kit: any, only: string?): string
 		for i, m in { { 104, -34 }, { 93, 24 }, { 48, -68 }, { 26, -240 }, { 62, -194 } } do
 			local size = V3(between(i, 128, 13, 19), between(i, 129, 4, 8), between(i, 130, 9, 14))
 			local foot = CFrame.new(centre + V3(m[1], -1, m[2])) * CFrame.Angles(0, i * 2.1, 0)
-			fang(ground, "LowRock", foot, size, NAVY[1 + i % 2], true)
+			fang(ground, "LowRock", foot, size, NAVY[1 + i % 2], true).CastShadow = false
 		end
 		local lake = centre + V3(500, 0, -420)
 		for leg, w in
@@ -1484,7 +1485,7 @@ return function(Kit: any, only: string?): string
 					block(
 						out,
 						"Seam",
-						V3(w * 0.6, tall, w * 0.5),
+						V3(w * 0.6, tall, w * 0.8),
 						foot * CFrame.new(0, tall / 2, 0),
 						look.glass[2],
 						true
