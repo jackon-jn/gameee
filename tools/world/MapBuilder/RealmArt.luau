@@ -569,13 +569,12 @@ return function(Kit: any, only: string?): string
 			end
 			-- stands in the gap between a pylon and the first pillar, as seen from the arrival
 			local fall = CFrame.new(X + s * 300, FLOOR + 75, -3048)
-			-- the sheet spreads on its way down and the core runs out in it, each leaning its own way: no edge stays straight
-			local face = CFrame.Angles(0, s * math.pi / 2, 0)
-			local broad = fall * CFrame.new(s * -2, 18, 0) * CFrame.Angles(0, 0, s * 0.045) * face
-			local narrow = fall * CFrame.new(s * 6, 9, 0.6) * CFrame.Angles(0, 0, math.pi - s * 0.05) * face
-			local sheet = wedge(shell, "Fall", V3(3, 190, 58), broad, rgb(170, 52, 30))
-			local core = wedge(shell, "FallCore", V3(3, 168, 30), narrow, COAL)
-			sheet.Material, core.Material = M.Neon, M.Neon
+			-- a dark skin of cooled lava, and one narrow stream that still runs down it
+			local broad = fall * CFrame.new(s, -15, -0.8) * CFrame.Angles(0, 0, s * 0.25)
+			wedge(shell, "Fall", V3(1.4, 124, 58), broad * CFrame.Angles(0, s * math.pi / 2, 0), rgb(118, 36, 34))
+			local narrow = fall * CFrame.new(s * 9, 9, -0.3) * CFrame.Angles(0, 0, s * -0.05)
+			local core = block(shell, "FallCore", V3(13, 168, 2), narrow, rgb(192, 56, 32))
+			core.Material = M.Neon
 			block(shell, "FallLip", V3(58, 44, 22), fall * CFrame.new(0, 94, 6) * CFrame.Angles(0.2, 0, s * 0.08), mid)
 			-- it ends in a pool that burns like the lake; low rocks break the pool's edge
 			local foot = V3(X + s * 300, FLOOR, -3034)
@@ -586,18 +585,18 @@ return function(Kit: any, only: string?): string
 			local zone = Kit.box(shell, "LavaZone", low, high + V3(0, 0.9, 0), "Lava", false)
 			zone.Transparency, zone.CanQuery, zone.CanTouch, zone.CastShadow = 1, false, false, false
 			Kit.tag(zone, "Lava")
-			for i, r in { { -28, -12, 24, 36 }, { 3, 17, 18, 3.5 }, { 27, -12, 26, 54 } } do
-				local turn = if s * r[1] < 0 then math.pi / 2 else 0 -- the two at the wall slope down over the sheet's corners
-				local rim = fang(
-					shell,
-					"PoolRim",
-					CFrame.new(foot + V3(s * r[1], -1, r[2])) * CFrame.Angles(0, turn + 0.2, 0),
-					V3(r[3], r[4], r[3]),
-					if i % 2 == 0 then dark else mid,
-					true
-				)
+			-- two unequal shards at the wall, upright sides to the stream: the tall one leans across it, so that the lava
+			-- goes behind the rock and comes out lower down
+			for i, r in { { -40, -3, 38, 142, 0.36 }, { 34, -4, 30, 94, -0.15 } } do
+				local turn = (if s * r[1] > 0 then math.pi / 2 else 0) - s * 0.2
+				local at = CFrame.new(foot + V3(s * r[1], -1, r[2])) * CFrame.Angles(0, 0, s * -r[5])
+				local tone = if i == 1 then rgb(112, 80, 118) else mid
+				local rim = fang(shell, "PoolRim", at * CFrame.Angles(0, turn, 0), V3(r[3], r[4], r[3]), tone, true)
 				rim.CastShadow = false
 			end
+			local kerb = CFrame.new(foot + V3(s * 3, -1, 17))
+				* CFrame.Angles(0, (if s < 0 then math.pi / 2 else 0) + 0.2, 0)
+			fang(shell, "PoolRim", kerb, V3(18, 3.5, 18), dark, true).CastShadow = false
 			-- crust before the pool: the bare floor is too dark to show the light
 			local crust = CFrame.new(foot + V3(s * 4, 0, 30)) * CFrame.Angles(0, s * 0.4, 0)
 			block(shell, "PoolCrust", V3(58, 0.6, 34), crust, rgb(136, 109, 129))
@@ -1036,17 +1035,29 @@ return function(Kit: any, only: string?): string
 				color
 			)
 		end
+		-- the landing reads as three greens, dark at the rim and pale round the lift: turn from the way, distance from the
+		-- middle, width, depth, skew, tone. Each a hair higher than the one before: two that overlap never flicker
+		for i, p in
+			{
+				{ 0.85, 61, 60, 34, 0.12, 3 },
+				{ -1.2, 53, 50, 38, 0.5, 3 },
+				{ 2.6, 58, 62, 40, 0.1, 3 },
+				{ 0.1, 40, 44, 24, 0.2, 1 },
+				{ -1.75, 46, 46, 36, -0.2, 1 },
+			}
+		do
+			local at = CFrame.lookAt(landing, landing + way) * CFrame.Angles(0, p[1], 0)
+			local size = V3(p[3], 0.3, p[4])
+			block(
+				ground,
+				"Patch",
+				size,
+				at * CFrame.new(0, i * 0.02 - 0.12, -p[2]) * CFrame.Angles(0, p[5], 0),
+				GRASS[p[6]]
+			)
+		end
 		for i = 1, 5 do
 			local a = i * 1.3 + 0.3
-			-- each a hair higher than the one before, so two that overlap never flicker
-			patch(
-				landing + V3(math.cos(a), 0, math.sin(a)) * between(i, 82, 44, 64),
-				between(i, 83, 12, 20),
-				between(i, 84, 8, 15),
-				i,
-				if i % 2 == 0 then GRASS[1] else GRASS[3],
-				-0.12 + i * 0.02
-			)
 			patch(
 				temple + V3(math.cos(a), 0, math.sin(a)) * between(i, 85, 82, 92),
 				between(i, 86, 12, 20),
@@ -1220,7 +1231,7 @@ return function(Kit: any, only: string?): string
 		end)
 		repaint(kit, { -- `AbyStar_Glow`, the star map's own small amber stars, stays as it is
 			{ "Crystal", STARGLASS[2] },
-			{ "Rock", NAVY[1] },
+			{ "Rock", rgb(130, 134, 186) }, -- its spires stand before the great crystal, which has to stay the lightest
 			{ "Marble", rgb(204, 204, 230) },
 			{ "DarkStone", rgb(92, 94, 142) },
 			{ "Rune", rgb(92, 94, 142) },
@@ -1261,8 +1272,10 @@ return function(Kit: any, only: string?): string
 		do
 			local foot = CFrame.new(centre + V3(m[1], -1, m[2])) * CFrame.Angles(0, i * 1.9, 0)
 			local lower = foot * CFrame.new(m[3] * 0.4, 0, m[3] * 0.1) * CFrame.Angles(0, 2.2, 0)
-			fang(rock, "Outcrop", foot, V3(m[3], m[4], m[3] * 0.6), NAVY[1], true)
-			fang(rock, "Outcrop", lower, V3(m[3] * 0.7, m[4] * 0.5, m[3] * 0.6), rgb(146, 144, 196), true)
+			-- the two by the way to the lake are a step darker: the great crystal stands behind them
+			local tone = if i == 2 or i == 3 then { NAVY[2], rgb(94, 96, 146) } else { NAVY[1], rgb(146, 144, 196) }
+			fang(rock, "Outcrop", foot, V3(m[3], m[4], m[3] * 0.6), tone[1], true)
+			fang(rock, "Outcrop", lower, V3(m[3] * 0.7, m[4] * 0.5, m[3] * 0.6), tone[2], true)
 		end
 		edge(rock, centre, 800, CEILING, 6, NAVY, 0, 0)
 		for i = 1, 20 do
@@ -1387,7 +1400,7 @@ return function(Kit: any, only: string?): string
 		-- crystals, matte, each stand with one small light; the greatest stands in the lake, and a few of violet and red
 		-- glass break up the blue
 		local glass = Kit.model(out, "Crystals")
-		local pale = { rgb(236, 246, 255), rgb(212, 236, 255), rgb(140, 180, 240) }
+		local pale = { rgb(236, 246, 255), rgb(188, 238, 255), rgb(140, 180, 240) }
 		local great = lake + V3(8, 0, -6)
 		glow(cluster(glass, CFrame.new(great), 150, 9, pale), great + V3(-20, 84, 14), pale[1], 4)
 		local violet = { rgb(214, 190, 252), VIOLET, rgb(98, 72, 160) }
@@ -1723,7 +1736,7 @@ return function(Kit: any, only: string?): string
 				tint(m, { "WallN", "WallE", "WallS", "WallW", "HallScreen", "Altar" }, tone[1], true)
 				tint(m, { "HallScreenCap" }, tone[3])
 				tint(m, { "Floor" }, tone[3], true)
-				tint(m, { "Tablet" }, IVORY[2])
+				tint(m, { "Tablet" }, tone[1])
 				tint(m, { "Inlay", "AltarInlay" }, accents[id])
 				local h, s, v = accents[id]:ToHSV()
 				tint(m, { "Runner" }, Color3.fromHSV(h, s * 0.5, v * 0.6))
