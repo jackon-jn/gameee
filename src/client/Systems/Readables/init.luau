@@ -1,14 +1,13 @@
 --!strict
 -- Readables client: shows the page of a triggered Readable prompt on a sheet of paper with a wax seal to close it.
 local CollectionService = game:GetService("CollectionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Data = require(ReplicatedStorage.Shared.Readables)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Readables = {}
@@ -25,9 +24,6 @@ local function close()
 	end
 	open = nil
 	current.conn:Disconnect()
-	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(current.frame) then
-		GuiService.SelectedObject = nil
-	end
 	current.frame:Destroy()
 end
 
@@ -76,8 +72,7 @@ local function openPage(part: BasePart, page: Data.Page)
 		line.TextWrapped = true
 		line.LayoutOrder = 1 + i
 	end
-	local closeButton = Theme.sealButton(panel)
-	closeButton.Activated:Connect(close)
+	MenuKeys.window(Theme.sealButton(panel), close)
 	Theme.ornaments(panel)
 
 	local conn = RunService.Heartbeat:Connect(function()
@@ -88,15 +83,15 @@ local function openPage(part: BasePart, page: Data.Page)
 		end
 	end)
 	open = { frame = panel, conn = conn }
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = closeButton
-	end
 end
 
 function Readables.start()
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, player: Player)
 		local part = prompt.Parent
 		if player ~= Players.LocalPlayer or not (part and part:IsA("BasePart")) then
+			return
+		end
+		if player:GetAttribute("Cinematic") then -- no window opens in a camera shot
 			return
 		end
 		if not CollectionService:HasTag(part, "Readable") then

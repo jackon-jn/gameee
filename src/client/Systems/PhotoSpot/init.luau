@@ -1,6 +1,7 @@
 --!strict
 -- Photo mode at each PhotoSpot: hides the UI, shows a book-page border and a caption (docs/MVP-SPEC.md, Photo spot).
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -8,6 +9,7 @@ local RunService = game:GetService("RunService")
 local StarterGui = game:GetService("StarterGui")
 
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -87,14 +89,15 @@ local function buildOverlay(caption: string, close: () -> ()): { ScreenGui }
 	text.Size = UDim2.fromScale(1, 1)
 	local button = Theme.sealButton(content)
 	button.Position = UDim2.new(1, -12, 0, 12)
-	button.Activated:Connect(close)
+	MenuKeys.window(button, close)
+	GuiService.SelectedObject = nil -- the stick must walk here: walking away ends the photo, and B closes it
 	return { border, content }
 end
 
 local function enter(spot: BasePart)
 	local character = player.Character
 	local root = character and character:FindFirstChild("HumanoidRootPart")
-	if active or not root or not root:IsA("BasePart") then
+	if active or not root or not root:IsA("BasePart") or player:GetAttribute("Cinematic") then -- not in a camera shot
 		return
 	end
 	local close: () -> ()
