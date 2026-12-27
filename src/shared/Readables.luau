@@ -198,7 +198,7 @@ Readables.PAGES = {
 -- The World Map kiosk lists the regions from the Frontier data, so it stays right when a week opens one. A region keeps
 -- its name to itself until the reader has a zone of it in `found` (ZonesDiscovered), as on the map.
 function Readables.worldMapLines(found: { [string]: boolean }): { string }
-	local seen = { cyber = true } -- the plateau has no zone to find; its name stands on the signs at its own border
+	local seen = { cyber = true } -- the plateau has no zone to find, so nothing could ever reveal its name
 	for _, zone in WorldLayout.ZONES do
 		if found[zone.id] then
 			seen[Frontier.regionAt((zone.min.X + zone.max.X) / 2, (zone.min.Z + zone.max.Z) / 2).id] = true

@@ -41,7 +41,7 @@ No road has more than 60 s of sprint (1,392 studs) without something within 160 
 | Road | Stops, in the order you meet them |
 |---|---|
 | Temple Ruins to the World Tree and Mistfall | KneelingGuardian (landmark: a hooded stone knight on one knee), TreeWindow (framed view of the World Tree), PilgrimCamp (camp fire) |
-| Hub to the Forest Well | FishCart (fish merchant), HollowOak (landmark) |
+| Hub to the Forest Well | FishCart (fish merchant: Jory the Fish Peddler), HollowOak (landmark) |
 | Hub to Pinehollow | PineGate (framed view of the village), FogBell (bell to ring) |
 | The shepherds' road | Roundhouse (notice board), StrandedBarge (landmark), Barrow Camp (already there), SplitStone (framed view) |
 

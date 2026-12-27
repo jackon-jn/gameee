@@ -2,6 +2,7 @@
 -- Headless spec for AudioMix (`lune run test`).
 local AudioMix = require(script.Parent.AudioMix)
 local Kingdoms = require(script.Parent.Kingdoms)
+local OpenWorld = require(script.Parent.OpenWorld)
 local WorldLayout = require(script.Parent.WorldLayout)
 
 return function()
@@ -152,6 +153,18 @@ return function()
 		assert((key == "Wilds") == (meadow[zone.id] == true), `zone {zone.id} sounds like {key}`)
 		assert(#AudioMix.REGIONS[key].beds > 0, `zone {zone.id} has a bed`)
 	end
+	-- every place with only a card is heard too; the delve halls have beds of their own, not the meadow over them
+	for _, place in WorldLayout.PLACES do
+		local at = (place.min + place.max) / 2
+		local heard = AudioMix.heardAt(at)
+		local key = AudioMix.regionKey(heard and heard.id, Kingdoms.realmAt(WorldLayout.ZONES, at), at)
+		assert(#AudioMix.REGIONS[key].beds > 0, `place {place.id} has a bed`)
+		if OpenWorld.DELVES[place.id] then
+			assert(key == place.id and AudioMix.REGIONS[key].silent, `the hall {place.id} sounds like {key}`)
+		end
+	end
+	local sky, isle = AudioMix.heardAt(Vector3.new(3800, 990, -801)), Vector3.new(3800, 990, -801)
+	assert(AudioMix.regionKey(sky and sky.id, nil, isle) == "SkyIsle", "the card over the sky isle keeps its bed")
 	assert(AudioMix.regionKey("NewZone", "RealmSylvana", Vector3.zero) == "RealmSylvana", "unknown: the kingdom's")
 	assert(AudioMix.regionKey("NewZone", nil, Vector3.zero) == "Wilds", "unknown in the wild")
 	assert(AudioMix.regionKey(nil, nil, Vector3.new(3800, 990, -801)) == "SkyIsle", "the sky isle")

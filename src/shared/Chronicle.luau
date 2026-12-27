@@ -138,8 +138,14 @@ Chronicle.ARRIVALS = {
 	SunscarPlateau = { sub = "The Wildlands", line = "The stone here is gold and holds the noon heat well past dark." },
 	SnowHeights = { sub = "The Wildlands", line = "Snow keeps every footprint until it decides otherwise." },
 	GreatWaterfall = { sub = "Solarian Dominion", line = "Stand close and you stop hearing your own boots." },
-	SnowCamp = { sub = "Under the Snow Heights", line = "Poles with red bands mark the path for days it cannot be seen." },
-	EmberLanding = { sub = "Draconic Ashlands", line = "Two fires for the boats, and black stone the rest of the way up." },
+	SnowCamp = {
+		sub = "Under the Snow Heights",
+		line = "Poles with red bands mark the path for days it cannot be seen.",
+	},
+	EmberLanding = {
+		sub = "Draconic Ashlands",
+		line = "Two fires for the boats, and black stone the rest of the way up.",
+	},
 	HarbourReach = { sub = "The Wildlands", line = "The sea went out one year. The ship is still waiting for it." },
 	TwinEnclave = { sub = "The Wildlands", line = "Half the ring is pale and half is black. They do not quite touch." },
 	SkyArchipelago = { sub = "Over the eastern sea", line = "Grass, old stone, and a long way down on every side." },
