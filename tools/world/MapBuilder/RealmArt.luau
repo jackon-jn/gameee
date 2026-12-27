@@ -29,6 +29,7 @@ local EMBER: Paint = { rgb(142, 114, 138), rgb(88, 68, 98), rgb(50, 40, 64) }
 local CRIMSON, VIOLET, COAL = rgb(200, 60, 80), rgb(150, 110, 220), rgb(255, 140, 70)
 local IVORY: Paint = { rgb(234, 228, 212), rgb(212, 203, 184), rgb(170, 160, 150) }
 local ROCK: Paint = { rgb(190, 178, 164), rgb(158, 148, 144), rgb(118, 112, 128) }
+local CRAG: Paint = { rgb(160, 150, 140), rgb(133, 125, 123), rgb(100, 95, 109) } -- under the isles, darker than their grass
 local HAZE: Paint = { rgb(180, 200, 226), rgb(156, 180, 214), rgb(138, 162, 204) } -- rock seen through a lot of air
 local GRASS: Paint = { rgb(172, 204, 110), rgb(150, 186, 92), rgb(122, 160, 86) }
 local LEAF: Paint = { rgb(246, 208, 122), rgb(236, 190, 96), rgb(196, 146, 76) }
@@ -164,7 +165,7 @@ local function hang(parent: Instance, centre: Vector3, radius: number, depth: nu
 	local foot = CFrame.new(centre)
 	for i, share in { 1, 0.62 } do
 		local turn = CFrame.Angles(0, seed + (i - 1) * math.pi / 4, 0)
-		point(parent, "Under", foot * turn * DOWN, V3(radius * 1.36, depth * share, radius * 1.36), ROCK, true)
+		point(parent, "Under", foot * turn * DOWN, V3(radius * 1.36, depth * share, radius * 1.36), CRAG, true)
 	end
 	for i = 1, 4 do
 		local a = seed + i * 1.7
@@ -175,7 +176,7 @@ local function hang(parent: Instance, centre: Vector3, radius: number, depth: nu
 			"Under",
 			foot * CFrame.new(off) * CFrame.Angles(0, a, 0) * DOWN,
 			V3(w, depth * between(seed, i + 9, 0.4, 0.8), w),
-			ROCK
+			CRAG
 		)
 	end
 end
@@ -438,7 +439,7 @@ return function(Kit: any, only: string?): string
 
 		tint(place, { "Floor" }, dark)
 		tint(place, { "Ceiling" }, rgb(108, 74, 96)) -- lighter than the crown that stands against it
-		tint(place, { "Terrace" }, rgb(102, 80, 97), true)
+		tint(place, { "Terrace" }, rgb(108, 85, 103), true)
 		tint(place, { "Causeway", "Court" }, rgb(136, 109, 129), true)
 		tint(place, { "Stairs", "Arrival" }, rgb(124, 100, 122), true)
 		tint(place, { "Post", "Brazier", "Tablet", "HallColumn" }, mid, true)
@@ -911,7 +912,7 @@ return function(Kit: any, only: string?): string
 		for i = 1, 8 do
 			local a = i * math.pi / 4
 			local foot = CFrame.new(landing - V3(0, 6, 0)) * CFrame.Angles(0, -a, 0) * CFrame.new(58, 0, 0) * DOWN
-			point(under, "Under", foot, V3(56, between(i, 80, 34, 96), 60), ROCK, true)
+			point(under, "Under", foot, V3(56, between(i, 80, 34, 96), 60), CRAG, true)
 		end
 
 		-- the temple's broken crown: ribs from the columns that still stand up to a stone ring in the middle
@@ -1333,7 +1334,7 @@ return function(Kit: any, only: string?): string
 	function places.pockets()
 		local looks: { [string]: Pocket } = {
 			AmethystHollow = {
-				glass = { rgb(240, 222, 255), rgb(186, 146, 240), rgb(108, 80, 164) },
+				glass = { rgb(240, 222, 255), rgb(206, 170, 250), rgb(108, 80, 164) },
 				rock = { rgb(150, 126, 196), rgb(108, 90, 152), rgb(68, 56, 104) },
 				floor = rgb(112, 92, 158),
 				wall = rgb(130, 110, 178),
@@ -1350,7 +1351,7 @@ return function(Kit: any, only: string?): string
 				giants = { { -92, -70, 20 }, { 118, 20, 26 }, { -140, 96, 24 }, { 84, -168, 18 } },
 			},
 			CrimsonMire = {
-				glass = { rgb(255, 206, 196), rgb(240, 124, 134), rgb(150, 50, 78) },
+				glass = { rgb(255, 206, 196), rgb(252, 146, 152), rgb(150, 50, 78) },
 				rock = { rgb(186, 122, 138), rgb(134, 84, 104), rgb(82, 50, 72) },
 				floor = rgb(134, 84, 104),
 				wall = rgb(118, 70, 90),
