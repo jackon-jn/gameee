@@ -337,12 +337,12 @@ function Palettes.at(clockTime: number): Look
 	return table.clone(NIGHT)
 end
 
--- The look `look` becomes under full `overlay`; `night` is Moods.nightAt. `atNight` stands in for `overlay` in the dark.
-function Palettes.overlayTarget(look: Look, overlay: Overlay, night: number, atNight: Overlay?): Look
+-- The look `look` becomes under full `overlay`, by day (`night` 0) or in the dark (1). Moods.weather knows the hours.
+function Palettes.overlayTarget(look: Look, overlay: Overlay, night: number): Look
 	local out: any = table.clone(look)
 	for key, value in overlay do
 		local now = out[key]
-		local dark = (atNight or overlay)[key]
+		local dark = value
 		if key == "brightness" then
 			dark = math.min(dark, now)
 		elseif key == "density" or key == "haze" then

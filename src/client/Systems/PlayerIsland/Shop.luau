@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local MenuKeys = require(script.Parent.Parent.Parent.MenuKeys)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local player = Players.LocalPlayer
@@ -203,6 +204,9 @@ function Shop.open(ownerId: number, rows: { any })
 	end
 	shownOwner = ownerId
 	if not gui then
+		if player:GetAttribute("Cinematic") then -- no window opens in a camera shot
+			return
+		end
 		Theme.claimPanel(Shop.close)
 		local screen = Theme.screen("IslandShop", 21) -- as the Bag
 		local panel = Theme.panel(screen, "Window")
@@ -225,7 +229,7 @@ function Shop.open(ownerId: number, rows: { any })
 		answer.Position = UDim2.fromOffset(12, 40)
 		answer.Size = UDim2.new(1, -80, 0, 18)
 		answer.TextScaled = true -- a long name shrinks to fit
-		Theme.sealButton(panel).Activated:Connect(Shop.close)
+		MenuKeys.window(Theme.sealButton(panel), Shop.close)
 		Theme.ornaments(panel)
 		local content = Instance.new("Frame")
 		content.BackgroundTransparency = 1

@@ -18,6 +18,7 @@ local SkillRules = require(ReplicatedStorage.Shared.SkillTree)
 local Banners = require(script.Parent.Banners)
 local Icons = require(script.Parent.Parent.Icons)
 local HeldPaper = require(script.Parent.Parent.HeldPaper)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local SkillTree = require(script.Parent.SkillTree)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
@@ -467,7 +468,7 @@ local function build()
 end
 
 function MemoryBook.setOpen(open: boolean)
-	if open == isOpen then
+	if open == isOpen or (open and Players.LocalPlayer:GetAttribute("Cinematic")) then -- no menu opens in a camera shot
 		return
 	end
 	if open then
@@ -476,6 +477,9 @@ function MemoryBook.setOpen(open: boolean)
 		end)
 	end
 	isOpen = open
+	if closeContext then
+		closeContext.Enabled = open -- before the rest: an error below must not leave it taking the world's keys
+	end
 	if open then
 		if not gui then
 			build()
@@ -502,9 +506,6 @@ function MemoryBook.setOpen(open: boolean)
 			GuiService.SelectedObject = nil -- else the gamepad keeps driving a hidden screen
 		end
 	end
-	if closeContext then
-		closeContext.Enabled = open
-	end
 end
 
 local function makeInput()
@@ -530,7 +531,7 @@ local function makeInput()
 
 	local shutContext = Instance.new("InputContext")
 	shutContext.Name = "MemoryBookClose"
-	shutContext.Priority = 100
+	shutContext.Priority = MenuKeys.PRIORITY -- lower, B dashes as well and the D-pad reaches the minimap
 	shutContext.Sink = true
 	shutContext.Enabled = false
 	local shut = Instance.new("InputAction")
@@ -542,6 +543,9 @@ local function makeInput()
 		binding.KeyCode = code
 		binding.Parent = shut
 	end
+	MenuKeys.dpad(shutContext, function()
+		GuiService.SelectedObject = closeButton
+	end)
 	shutContext.Parent = ReplicatedStorage
 	shut.Pressed:Connect(function()
 		MemoryBook.setOpen(false)
@@ -613,7 +617,8 @@ function MemoryBook.start()
 	end)
 	task.spawn(function()
 		Net.onClient("Journal.Board", function()
-			if not Players.LocalPlayer:GetAttribute("IntroDone") then
+			local player = Players.LocalPlayer
+			if not player:GetAttribute("IntroDone") or player:GetAttribute("Cinematic") then
 				return
 			end
 			currentTab = "Quests"
