@@ -469,7 +469,10 @@ local function checkGround(name: string, village: any, parts: { any })
 			end
 		end
 	end
-	check(`{#ground.mounds} mounds clear of ways, spots, water and parts, steepest slope {math.round(steepest)} degrees`, bad)
+	check(
+		`{#ground.mounds} mounds clear of ways, spots, water and parts, steepest slope {math.round(steepest)} degrees`,
+		bad
+	)
 end
 
 local function checkVillage(name: string, folder: any)

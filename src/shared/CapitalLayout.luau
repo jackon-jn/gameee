@@ -166,9 +166,9 @@ C.BLOCKS = {
 	{ id = "LampStable", kind = "Lamp", c = V2(-376, 22.5), size = V2(3, 3), height = 10.9 },
 	{ id = "LampMap", kind = "Lamp", c = V2(-414, -20), size = V2(3, 3), height = 10.9 },
 
-	-- goods: against a wall or a cart, or closing an alley too narrow to walk
+	-- goods: against a wall or a cart, or closing an alley too narrow to walk (never the lane at x -300: a rune stone
+	-- stands in it)
 	{ id = "StockGate", kind = "Stock", asset = "BarrelSet", c = V2(-182, 35), size = V2(8, 10), height = 5 },
-	{ id = "StockCobbler", kind = "Stock", asset = "BarrelSet", c = V2(-300, 35), size = V2(8, 10), height = 5 },
 	{ id = "StockBakery", kind = "Stock", asset = "CrateSet", c = V2(-376, -34), size = V2(8, 10), height = 5 },
 	{ id = "StockFish", kind = "Stock", asset = "CrateSet", c = V2(-346, 15), size = V2(9, 6), height = 5 },
 	{ id = "StockMarket", kind = "Stock", asset = "CrateSet", c = V2(-84, 84), size = V2(9, 6), height = 5 },

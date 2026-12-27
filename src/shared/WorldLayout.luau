@@ -287,6 +287,9 @@ W.PLACES = {
 	zone("EmberLanding", "The Ember Landing", "Overworld", V2(-3850, -1450), 120, -100, 200, false),
 	zone("HarbourReach", "Harbour Reach", "Overworld", V2(-2894, 2926), 130, -100, 400, false),
 	zone("TwinEnclave", "Astral & Abyssal Enclave", "Overworld", V2(-404, 2898), 130, -100, 400, false),
+	zone("LotusShore", "Lotus Shore", "Overworld", V2(905, 1650), 80, -100, 300, false),
+	zone("GreatRibs", "The Great Ribs", "Overworld", V2(1080, 1772), 80, -100, 300, false),
+	zone("ChainedCrystal", "Chained Crystal", "Overworld", V2(426, 1038), 80, -100, 400, false),
 	zone("MirrorTarn", "Mirror Tarn", "Overworld", V2(1050, 1600), 140, -100, 300, false),
 	zone("SilverMouth", "The Silvermouth", "Overworld", V2(3050, -1800), 270, -100, 300, false),
 	zone("SkyArchipelago", "The Sky Archipelago", "Overworld", V2(3800, -801), 300, 850, 1300, false), -- up in the air

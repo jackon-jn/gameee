@@ -3972,16 +3972,15 @@ return function(Kit: any, only: string?): string
 	end
 
 	---------------------------------------------------------------- the World Tree
-	-- Only the colour its five crowns glow in from afar (Ambience FarGlow). The old golds had a green cast (hue 48 to
-	-- 51), so the client's noon dimming made them khaki and its evening haze mauve. Amber keeps its hue through both:
-	-- lit at the top crown, in shade at the lowest.
+	-- Only the colour its five crowns glow in from afar (Ambience FarGlow): the blossom colours WorldTreeBloom gives the
+	-- crowns, pink at the top, lavender in the middle, sky blue at the lowest.
 	local function worldTree()
 		local tones = {
-			F = rgb(255, 176, 84),
-			B = rgb(248, 150, 60),
-			E = rgb(238, 134, 50),
-			C = rgb(226, 118, 44),
-			A = rgb(208, 100, 40),
+			F = rgb(250, 166, 214),
+			B = rgb(246, 158, 212),
+			E = rgb(214, 164, 242),
+			C = rgb(184, 160, 240),
+			A = rgb(128, 170, 230),
 		}
 		for letter, color in tones do
 			remark(site.Kit[`LmTreeCrown{letter}`].LeafGold, "GlowColor", color)

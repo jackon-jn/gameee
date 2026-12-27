@@ -166,6 +166,9 @@ return function()
 	local open = {
 		TwinEnclave = true,
 		MirrorTarn = true,
+		LotusShore = true,
+		GreatRibs = true,
+		ChainedCrystal = true,
 		MossHead = true,
 		MistfallRavine = true,
 		SunderGorge = true,

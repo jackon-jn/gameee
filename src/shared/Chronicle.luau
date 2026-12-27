@@ -151,6 +151,9 @@ Chronicle.ARRIVALS = {
 	SkyArchipelago = { sub = "Over the eastern sea", line = "Grass, old stone, and a long way down on every side." },
 	EmbermawGate = { sub = "Draconic Ashlands", line = "The path goes down, and the warm air comes up to meet it." },
 	MirrorTarn = { sub = "The Wildlands", line = "On still days the lake has the better copy of the sky." },
+	LotusShore = { sub = "The Wildlands", line = "The water keeps still here, so the flowers can listen." },
+	GreatRibs = { sub = "The Wildlands", line = "Something lay down here once, and the moss was kind to it." },
+	ChainedCrystal = { sub = "The Wildlands", line = "Four chains hold it. It turns all the same." },
 	SilverMouth = { sub = "Solarian Dominion", line = "The river slows down here and lets go of its silver." },
 	MossHead = {
 		sub = "The Wildlands",

@@ -30,7 +30,8 @@ local function hide(part: BasePart)
 end
 
 -- What a photo taken at each spot is captioned with.
-local CAPTIONS = { LookoutBench = "The Hilltop Shrine", SkeletonView = "Cinderhold", RidgeView = "The Road to Cinderhold" }
+local CAPTIONS =
+	{ LookoutBench = "The Hilltop Shrine", SkeletonView = "Cinderhold", RidgeView = "The Road to Cinderhold" }
 
 -- What each planned use becomes. The numbers behind them are in src/shared: SiteChests, Readables, MiningConfig,
 -- Townsfolk and SwimConfig.

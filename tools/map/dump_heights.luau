@@ -46,7 +46,10 @@ env = {
 	},
 }
 local Kit = { shared = shared }
-local H = luau.load(fs.readFile("tools/world/MapBuilder/WorldHeight.luau"), { debugName = "WorldHeight", environment = env })()(Kit)
+local H = luau.load(
+	fs.readFile("tools/world/MapBuilder/WorldHeight.luau"),
+	{ debugName = "WorldHeight", environment = env }
+)()(Kit)
 local W = shared("WorldLayout")
 
 local N = 1024
@@ -59,7 +62,14 @@ for r = 0, N - 1 do
 	for c = 0, N - 1 do
 		local x = -half + (c + 0.5) * step
 		local h, liq, kind, surf = H.sample(x, z)
-		cells[c + 1] = string.format("%.1f,%d,%d,%.1f,%s", h, kind or 0, surf or 0, if kind and kind > 0 then liq else 0, string.sub(H.realm(x, z), 1, 2))
+		cells[c + 1] = string.format(
+			"%.1f,%d,%d,%.1f,%s",
+			h,
+			kind or 0,
+			surf or 0,
+			if kind and kind > 0 then liq else 0,
+			string.sub(H.realm(x, z), 1, 2)
+		)
 	end
 	rows[#rows + 1] = table.concat(cells, " ")
 end
