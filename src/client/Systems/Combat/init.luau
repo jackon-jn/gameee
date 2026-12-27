@@ -27,6 +27,7 @@ local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local CombatHud = require(script.Parent.CombatHud)
 local Parkour = require(script.Parent.Parkour)
 local Body = require(script.Parent.Parent.AbilityFx.Body)
+local Burn = require(script.Parent.Parent.AbilityFx.Burn)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
@@ -273,6 +274,21 @@ local function packOf(char: Model): (WeaponPacks.Pack?, WeaponPacks.Held?)
 		return nil, nil
 	end
 	return pack, { char = char, root = s.look.root, left = s.look.left, scale = tierScale() }
+end
+
+-- The head of the far weapon in hand, where what is thrown with it leaves; nil for a close weapon or none.
+function Combat.head(char: Model): Vector3?
+	local s = states[char]
+	local name = s and s.name
+	if not (s and s.look and name and Weapons.DATA[name] and Weapons.DATA[name].shots) then
+		return nil
+	end
+	local pack, held = packOf(char)
+	if pack and held then
+		local hand = held.left or held.root
+		return hand.CFrame * (pack.head or Vector3.new(0, WeaponStyles.DATA[name].reach, 0))
+	end
+	return s.look.root.CFrame * WeaponFx.bolt.HEAD
 end
 
 local function setTrails(s: CharState, on: boolean)
@@ -1409,9 +1425,19 @@ local function throw(char: Model, name: string, step: number, way: Vector3, full
 		local head = if staff then staff.CFrame * WeaponFx.bolt.HEAD else from + way * 2
 		bolt = WeaponFx.bolt.throw(name, head, from, way, shot)
 	end
+	local fire, quench = Burn.shot(char, char == player.Character and ViewAngle.first())
+	if fire then
+		fire.CFrame = CFrame.new(from)
+	end
 	Shots.fly(char, shot, way, true, {
-		moved = bolt.move,
+		moved = function(at)
+			bolt.move(at)
+			if fire then
+				fire.CFrame = CFrame.new(if bolt.where then bolt.where() else at)
+			end
+		end,
 		done = function(at, targets, met)
+			quench()
 			bolt.stop(at, met)
 			if full and WeaponPowers.DATA[name].burst.storm then
 				storm(char, name, step, at)

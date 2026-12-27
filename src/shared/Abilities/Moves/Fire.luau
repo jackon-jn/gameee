@@ -18,7 +18,7 @@ Abilities["Flicked Sun"] = {
 	},
 }
 
--- The burning page is thrown underhand.
+-- The ball of fire is thrown underhand.
 Abilities["Gathering Flame"] = {
 	hit = 0.2, range = 100, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -52,7 +52,7 @@ Abilities["Wildfire"] = {
 	},
 }
 
--- Up with the sword over the head, down with all the weight on it.
+-- Up with the weapon over the head, down with all the weight on it.
 Abilities["Leaping Fire"] = {
 	hit = 0.08, track = 0.3, range = 60, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -65,7 +65,7 @@ Abilities["Leaping Fire"] = {
 	},
 }
 
--- The free arm is the neck of the dragon; the sword arm stays free, and a swing takes the pose over at once.
+-- The free arm is the neck of the dragon; the weapon arm stays free, and a swing takes the pose over at once.
 Abilities["Hand Dragon"] = {
 	hit = 0.12, track = 2.2, range = 36, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },
@@ -77,7 +77,7 @@ Abilities["Hand Dragon"] = {
 	},
 }
 
--- Two full turns, the sword arm stretched out.
+-- Two full turns, the weapon arm stretched out.
 Abilities["Fire Whirl"] = {
 	hit = 0.1, range = 18, keys = {
 		{ 0, 0, 5, 0, 0, 0, 5, 0, 0, 0, 0, 0, 0, 0, 0 },

@@ -17,6 +17,37 @@ local BLUE = Color3.fromHex("3f8cff")
 type Flame = { n: number, emitter: ParticleEmitter }
 local flames: { [Model]: Flame } = {}
 
+-- Fire on a box that the caller moves; it goes on burning where the box has been. The answer puts it out.
+function Burn.on(size: Vector3, tall: number, rate: number, preset: string?): (BasePart, () -> ())
+	local part = Kit.part("Burning")
+	part.Size = size
+	local all = {}
+	for i, name in { preset or "fire", "ember" } do
+		local emitter = Kit.emitter(Paint.PUFF[name], Paint.colors("Fire").main, if i == 1 then tall else 1)
+		emitter.Shape, emitter.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+		emitter.Rate = if i == 1 then rate else rate * 0.3
+		emitter.Enabled = true
+		emitter.Parent = part
+		all[i] = emitter
+	end
+	return part, function()
+		for _, emitter in all do
+			emitter.Enabled = false
+		end
+		Debris:AddItem(part, 2)
+	end
+end
+
+-- Fire that flies along with the shot of a far weapon while its owner's weapon burns. ponytail: only Fire has a look, a
+-- table by element when Water gets one.
+function Burn.shot(char: Model, small: boolean): (BasePart?, () -> ())
+	local owner = Players:GetPlayerFromCharacter(char)
+	if owner and owner:GetAttribute("Element") == "Fire" then
+		return Burn.on(Vector3.one * 0.4, if small then 0.35 else 0.8, 80, "jet")
+	end
+	return nil, function() end
+end
+
 local function douse(body: Model)
 	local flame = flames[body]
 	if flame then

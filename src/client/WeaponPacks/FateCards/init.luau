@@ -1,7 +1,6 @@
 --!strict
 -- The Fate Cards on this client (idea and beats: docs/anims/fatecards.md). A book deals gold tarot cards that circle its
 -- reader; every hit turns one to its face, and when all five lie open the last card is drawn, turns over and falls.
-local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local WeaponAnims = require(ReplicatedStorage.Shared.WeaponAnims)
@@ -66,7 +65,6 @@ local pack = {
 		full: boolean
 	): Throw.Bolt
 		local body = held.char.PrimaryPart
-		local reader = Players:GetPlayerFromCharacter(held.char)
 		local name, from = Worn.release(held.char)
 		local start = if from then from.Position else head.Position
 		return Throw.card(
@@ -75,8 +73,7 @@ local pack = {
 			if body then body.Position else start,
 			way,
 			if full then 6 else step,
-			held.scale,
-			reader ~= nil and reader:GetAttribute("Element") == "Fire"
+			held.scale
 		)
 	end,
 

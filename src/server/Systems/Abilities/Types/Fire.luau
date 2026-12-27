@@ -133,10 +133,10 @@ local function lightSmoke(c: Cast, at: Vector3, radius: number)
 	end
 end
 
--- The mage with the book -----------------------------------------------------------------------------------------------
--- Everything leaves the book and lands far away.
+-- The far mage, any far weapon -----------------------------------------------------------------------------------------------
+-- Everything leaves the caster or the weapon and lands far away.
 
--- A page becomes a small sun that spills on the ground: the fire runs from body to body and grows with each one.
+-- A small sun that spills on the ground: the fire runs from body to body and grows with each one.
 Fire["Flicked Sun"] = function(c)
 	local JUMP = 14
 	c:shot({
@@ -175,7 +175,7 @@ Fire["Flicked Sun"] = function(c)
 	})
 end
 
--- Something thrown out of the book is on its way; waits until it lands and returns where.
+-- Something thrown is on its way; waits until it lands and returns where.
 local function toss(c: Cast, look: string, range: number, speed: number): Vector3
 	local to = c:spot(range)
 	local time = math.clamp((to - c.root.Position).Magnitude / speed, 0.15, 0.8)
@@ -184,7 +184,7 @@ local function toss(c: Cast, look: string, range: number, speed: number): Vector
 	return to
 end
 
--- A burning page lands far away. For a second its fire draws in the air and everyone in it, then flares up.
+-- A ball of fire lands far away. For a second its fire draws in the air and everyone in it, then flares up.
 Fire["Gathering Flame"] = function(c)
 	local WIND, TIME = 20, 1
 	local at = toss(c, "toss", 100, 130)
@@ -224,7 +224,7 @@ Fire["Gathering Flame"] = function(c)
 	})
 end
 
--- Smoke pours out of the book over a wide piece of ground, then all of it catches in the same instant.
+-- A ball of smoke rolls out over a wide piece of ground, then all of it catches in the same instant.
 Fire["Flashover"] = function(c)
 	local R = 28
 	local at = toss(c, "smoke", 100, 150)
@@ -301,9 +301,9 @@ Fire["Wildfire"] = function(c)
 	end
 end
 
--- The mage with the sword ----------------------------------------------------------------------------------------------
+-- The close mage, any close weapon ----------------------------------------------------------------------------------------------
 -- He is the fire himself. Heat (0 to 5, attribute "Heat") rises with what he lands; while it is above 0 his body burns
--- everyone near him and his sword throws wider fire. Without a new victim for 3 s it falls by one each second.
+-- everyone near him and his weapon throws wider fire. Without a new victim for 3 s it falls by one each second.
 
 local HOTTEST = 5
 local heats: { [Model]: { n: number, fed: number } } = setmetatable({}, { __mode = "k" }) :: any
@@ -393,7 +393,7 @@ Fire["Leaping Fire"] = function(c)
 end
 
 -- One press: the dragon on the free hand breathes where the mouse points for two seconds and grows on what it burns,
--- while he swings his sword and casts; then its jaws snap shut by themselves.
+-- while he swings his weapon and casts; then its jaws snap shut by themselves.
 Fire["Hand Dragon"] = function(c)
 	local head = c:buff({ time = 2.6, look = "dragon" })
 	local grow = 0
@@ -419,7 +419,7 @@ Fire["Hand Dragon"] = function(c)
 	end
 end
 
--- Two full turns with the sword. The wind behind the fire drops everyone in front of the blade.
+-- Two full turns with the weapon. The wind behind the fire drops everyone in front of it.
 Fire["Fire Whirl"] = function(c)
 	local R, TURN = 18, 0.36
 	c:tell("whirl", { at = c.root.Position, radius = R, time = TURN * 2, dir = c:flat() })
@@ -548,7 +548,7 @@ Harm.onDealt(function(attacker, target, _, kind)
 	local c = Cast.new(attacker, "Flicked Sun", body.Position)
 	local at = body.Position
 	local radius = 8 * power
-	c:tell("page", { at = at, radius = radius })
+	c:tell("shot", { at = at, radius = radius })
 	for _, other in c:enemies(at, radius) do
 		burn(c, other, 30 * power, 1, at)
 	end

@@ -8,8 +8,8 @@ local Abilities = require(ReplicatedStorage.Shared.Abilities)
 
 local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
-local Stage = require(Client.WeaponPacks.FateCards.Stage)
-local Worn = require(Client.WeaponPacks.FateCards.Worn)
+local Combat = require(Client.Systems.Combat)
+local Burn = require(script.Parent.Parent.Burn)
 local Paint = require(script.Parent.Parent.Paint)
 
 type Fx = Paint.Fx
@@ -92,26 +92,7 @@ local function point(value: any, other: Vector3): Vector3
 	return if typeof(value) == "Vector3" then value else other
 end
 
--- Fire on a box that the caller moves; it goes on burning where the box has been. The answer puts it out.
-local function burning(size: Vector3, tall: number, rate: number, preset: string?): (BasePart, () -> ())
-	local part = Kit.part("Burning")
-	part.Size = size
-	local all = {}
-	for i, name in { preset or "fire", "ember" } do
-		local emitter = Kit.emitter(Paint.PUFF[name], Paint.colors("Fire").main, if i == 1 then tall else 1)
-		emitter.Shape, emitter.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
-		emitter.Rate = if i == 1 then rate else rate * 0.3
-		emitter.Enabled = true
-		emitter.Parent = part
-		all[i] = emitter
-	end
-	return part, function()
-		for _, emitter in all do
-			emitter.Enabled = false
-		end
-		Debris:AddItem(part, 2)
-	end
-end
+local burning = Burn.on
 
 -- A front of fire that runs over the ground: `half` to each side, `far` studs in `time` seconds.
 local function front(fx: Fx, half: number, far: number, time: number, tall: number)
@@ -224,23 +205,16 @@ local function crescent(fx: Fx, c: Crescent)
 	end)
 end
 
--- A page leaves the open book, burns, and flies to `to`.
-local function page(fx: Fx, to: Vector3, time: number, high: number, smokes: boolean?)
+-- A ball of fire, or of smoke, leaves the head of the held weapon (else the hand) and flies to `to`.
+local function throw(fx: Fx, to: Vector3, time: number, high: number, smokes: boolean?)
 	local palm = hand(fx)
-	local from = Worn.place(fx.caster) or (if palm then palm.Position else fx.at)
-	local part, out = burning(Vector3.one, if smokes then 1 else 1.4, 60)
-	local function where(k: number): Vector3
-		return from:Lerp(to, k) + UP * math.sin(k * math.pi) * high
-	end
-	Stage.fly("Sun", time, function(t)
-		local spin = CFrame.Angles(t * 16, 0, t * 5)
-		return CFrame.new(where(math.min(1, t / time))) * spin, 1.3
-	end)
+	local from = Combat.head(fx.caster) or (if palm then palm.Position else fx.at)
+	local part, out = burning(Vector3.one, if smokes then 0.7 else 1, 80, "jet")
 	if smokes then
-		fx:stream("smoke", { on = part, rate = 50, scale = 1.6, dir = UP, spread = 30, color = SMOKE })
+		fx:stream("smoke", { on = part, rate = 70, scale = 1.8, dir = UP, spread = 60, color = SMOKE })
 	end
 	fx:each(time, function(k): boolean?
-		part.CFrame = CFrame.new(where(k))
+		part.CFrame = CFrame.new(from:Lerp(to, k) + UP * math.sin(k * math.pi) * high)
 		return nil
 	end, out)
 	fx:puff("ember", { at = from, amount = 12, dir = to - from, spread = 30 })
@@ -363,8 +337,8 @@ Fire["Flicked Sun"].run = function(fx)
 	fx:sound("snap", { volume = 0.4, pitch = 0.8 + size * 0.1 })
 end
 
--- A page of the book has struck: whoever it met burns, and the fire is on all close by.
-Fire["Flicked Sun"].page = function(fx)
+-- The shot of a burning far weapon has struck: whoever it met burns, and the fire is on all close by.
+Fire["Flicked Sun"].shot = function(fx)
 	local floor, r = Paint.ground(fx.at), fx.radius
 	flame(fx, floor, 12, 0.6)
 	for i = 1, 6 do
@@ -379,7 +353,7 @@ end
 
 Fire["Gathering Flame"] = {
 	toss = function(fx)
-		page(fx, Paint.ground(fx.at) + UP, fx.time, 5)
+		throw(fx, Paint.ground(fx.at) + UP, fx.time, 5)
 		fx:sound("snap", { volume = 0.5, pitch = 1.2 })
 	end,
 	gather = function(fx)
@@ -455,7 +429,7 @@ Fire["Flashover"] = {
 	end,
 	smoke = function(fx)
 		local to = Paint.ground(fx.at) + UP * 2
-		page(fx, to, fx.time, 4 + (to - fx.caster:GetPivot().Position).Magnitude * 0.16, true)
+		throw(fx, to, fx.time, 4 + (to - fx.caster:GetPivot().Position).Magnitude * 0.16, true)
 		fx:sound("guard_up", { volume = 0.5, pitch = 0.8 })
 	end,
 	cloud = function(fx)
@@ -556,7 +530,7 @@ Fire["Leaping Fire"] = {
 		fx:sound("snap", { volume = 0.5 })
 	end,
 	landed = function(fx)
-		-- he comes down sword first, and the fire runs out from under him
+		-- he comes down weapon first, and the fire runs out from under him
 		local floor, r = Paint.ground(fx.at), fx.radius
 		for ring = 1, 2 do
 			fx:after(ring * 0.06 - 0.06, function()
@@ -706,7 +680,7 @@ Fire["Hand Dragon"] = {
 
 Fire["Fire Whirl"] = {
 	whirl = function(fx)
-		-- two turns with the sword out: each is one long cut of fire, the second wider, and flames fly off its point
+		-- two turns with the weapon out: each is one long cut of fire, the second wider, and flames fly off its point
 		local r = fx.radius
 		local turn = fx.time / 2
 		local function middle(): Vector3
