@@ -102,7 +102,7 @@ function Status.add(target: Model, kind: string, by: Model, n: number?): number
 		layer = { n = 0, ends = 0, by = by }
 		body.layers[kind] = layer
 	end
-	layer.n = math.min(Abilities.LAYERS, layer.n + (n or 1))
+	layer.n = math.min(if kind == "Fire" then 1 else Abilities.LAYERS, layer.n + (n or 1)) -- fire has one size
 	layer.ends = os.clock() + Abilities.LAYER_TIME
 	layer.by = by
 	show(target, body)
@@ -132,6 +132,18 @@ local function timed(target: Model, name: string, time: number, attribute: strin
 			end
 		end
 	end)
+end
+
+-- Who put the layer there.
+function Status.by(target: Model, kind: string): Model?
+	local body = bodies[target]
+	local layer = body and body.layers[kind]
+	return if layer then layer.by else nil
+end
+
+-- Cannot see: clients darken the screen, monsters lose their prey (attribute `Blinded`).
+function Status.blind(target: Model, time: number)
+	timed(target, "blind", time, "Blinded")
 end
 
 function Status.has(target: Model, name: string): boolean
@@ -304,7 +316,7 @@ local function tick(target: Model, body: Body)
 				Harm.deal(layer.by, target, 6 * layer.n, "ability")
 			end
 		elseif kind == "Fire" then
-			Harm.deal(layer.by, target, 0.4 + 0.45 * layer.n, "tick")
+			Harm.deal(layer.by, target, Abilities.BLOW / 2 * Status.TICK, "tick") -- half a blow each second
 		end
 	end
 	if Status.has(target, "poisoned") then
@@ -371,6 +383,10 @@ function Status.start()
 		end
 		if kind ~= "tick" and target:GetAttribute("Hidden") then
 			Status.reveal(target)
+		end
+		local layer = if kind ~= "tick" and bodies[target] then bodies[target].layers.Fire else nil
+		if layer then -- every blow by anyone keeps a fire alive
+			layer.ends = os.clock() + Abilities.LAYER_TIME
 		end
 	end)
 	task.spawn(function()

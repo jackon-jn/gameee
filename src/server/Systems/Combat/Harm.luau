@@ -212,4 +212,18 @@ function Harm.swung(character: Model, ranged: boolean, step: number, at: number)
 	end
 end
 
+-- Calls `fn` when a weapon's shot ends: where it left, where it ended and whom it struck (often nobody).
+type LandListener = (character: Model, from: Vector3, at: Vector3, targets: { Model }) -> ()
+local landers: { LandListener } = {}
+function Harm.onLand(fn: LandListener)
+	table.insert(landers, fn)
+end
+
+-- Combat tells it here.
+function Harm.landed(character: Model, from: Vector3, at: Vector3, targets: { Model })
+	for _, fn in landers do
+		task.spawn(fn, character, from, at, targets)
+	end
+end
+
 return Harm

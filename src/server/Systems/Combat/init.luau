@@ -444,8 +444,10 @@ local function throw(
 	if blow.full then
 		Powers.count(key, weapon, true) -- the power is spent when it leaves
 	end
+	local from = root.Position
 	Shots.fly(character, shot, way, true, {
 		done = function(at, targets)
+			Harm.landed(character, from, at, targets)
 			local first = not blow.struck
 			local raised = if blow.full and last then WeaponPowers.DATA[weapon].burst.storm else nil
 			if raised then

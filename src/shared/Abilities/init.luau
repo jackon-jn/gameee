@@ -62,6 +62,7 @@ Abilities.STYLES = {
 	"Utility",
 }
 Abilities.SLOTS = 4
+Abilities.BLOW = 12 -- one normal weapon blow: ability damage counts in these
 Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90
