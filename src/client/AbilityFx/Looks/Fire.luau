@@ -37,17 +37,11 @@ local function clear(at: Vector3): number
 	return math.clamp(((workspace.CurrentCamera.CFrame.Position - at).Magnitude - 6) / 18, 0, 1)
 end
 
+-- A lick of real fire on the ground, about `tall` studs high.
 local function flame(fx: Fx, at: Vector3, tall: number, time: number?)
 	tall = math.min(tall, 1.5 + 14 * clear(at))
-	fx:card("flame", {
-		at = at,
-		stand = true,
-		size = tall * (0.8 + 0.3 * math.random()),
-		tall = tall,
-		time = time,
-		fps = 15 + 7 * math.random(),
-		mirror = math.random() < 0.5,
-	})
+	local life = time or 0.6
+	fx:puff("fire", { at = at + UP * 0.5, amount = 3, scale = tall * 0.35, dir = UP, life = { life * 0.7, life } })
 end
 
 -- A model of a few blocks that follows `place` (its size as second answer) until the look ends.
@@ -141,6 +135,95 @@ local function front(fx: Fx, half: number, far: number, time: number, tall: numb
 	fx:mark("scorch", { at = start + fx.dir * far * 0.5, size = half * 2, time = 3, color = COAL })
 end
 
+-- A crescent of fire, pointed at both ends: dark red under orange under pale gold. `where(k)` gives the middle and the
+-- radius of its circle while it travels (k 0 to 1); it opens from one end like the cut, then tears into flames.
+type Crescent = {
+	arc: number,
+	side: number,
+	tall: number,
+	time: number,
+	open: number, -- share of the time until the whole cut is there
+	roll: number, -- how much one end is higher than the other
+	where: (number) -> (Vector3, number),
+}
+local BANDS = {
+	{ wide = 1.3, color = RED, light = 0, alpha = 0.15 },
+	{ wide = 1, color = ORANGE, light = 0.35, alpha = 0 },
+	{ wide = 0.45, color = Color3.fromHex("ffd98a"), light = 0.7, alpha = 0.1 },
+}
+local JOINTS, TEAR = 8, 0.22
+
+local function crescent(fx: Fx, c: Crescent)
+	local hub = Kit.part("Crescent")
+	hub.Size, hub.CFrame = Vector3.one, CFrame.new(fx.at)
+	local points, beams = {}, {}
+	for j = 0, JOINTS do
+		points[j] = Instance.new("Attachment")
+		points[j].Parent = hub
+	end
+	for i, band in BANDS do
+		beams[i] = {}
+		for j = 1, JOINTS do
+			local beam = Instance.new("Beam")
+			beam.Attachment0, beam.Attachment1 = points[j - 1], points[j]
+			beam.FaceCamera, beam.Segments, beam.LightInfluence = false, 6, 0
+			beam.Texture, beam.TextureMode = Kit.T.flameStrip, Enum.TextureMode.Wrap
+			beam.TextureLength, beam.TextureSpeed = c.tall * 1.6, -2.5 - i * 0.5
+			beam.Color, beam.LightEmission, beam.ZOffset = ColorSequence.new(band.color), band.light, i * 0.05
+			beam.Width0, beam.Width1 = 0, 0
+			beam.Parent = hub
+			beams[i][j] = beam
+		end
+	end
+	local function spot(k: number, middle: Vector3, r: number): (Vector3, Vector3)
+		local turn = c.side * c.arc * (0.5 - k)
+		local out = CFrame.Angles(0, turn, 0):VectorToWorldSpace(fx.dir)
+		return middle + out * r + UP * math.sin(turn) * r * c.roll, out
+	end
+	local shed = 0
+	local life = c.time + TEAR
+	fx:each(life, function(_, _, age): boolean?
+		local k = math.min(age / c.time, 1)
+		local gone = math.clamp((age - c.time) / TEAR, 0, 1)
+		local middle, r = c.where(k)
+		local head = math.clamp(k / c.open, 0.05, 1)
+		local bend = 4 / 3 * math.tan(c.arc * head / JOINTS / 4) * r
+		for j = 0, JOINTS do
+			local at, out = spot(j / JOINTS * head, middle, r)
+			local along = UP:Cross(out) * c.side * -1
+			local up = (UP + out * 0.75).Unit
+			points[j].WorldCFrame = CFrame.fromMatrix(at, along, up)
+		end
+		for i, band in beams do
+			for j, beam in band do
+				local function wide(n: number): number
+					return c.tall * BANDS[i].wide * math.sin(math.pi * (n / JOINTS) ^ 1.4) ^ 0.7 * (1 - gone * 0.7)
+				end
+				beam.Width0, beam.Width1 = wide(j - 1), wide(j)
+				beam.CurveSize0, beam.CurveSize1 = bend, bend
+				beam.Transparency = NumberSequence.new(math.max(BANDS[i].alpha, gone ^ 0.6))
+			end
+		end
+		-- flames that stay behind, most of them where it tears
+		while shed <= age / 0.03 and gone < 1 do
+			local at, out = spot((0.12 + 0.76 * math.random()) * head, middle, r)
+			fx:puff("fire", {
+				at = at,
+				amount = if gone > 0 then 3 else 1,
+				dir = out + UP * 0.6,
+				spread = 25,
+				speed = { 4, 14 },
+				scale = c.tall * 0.3 * clear(at),
+			})
+			fx:puff("ember", { at = at, amount = 1, dir = out, spread = 30, speed = { 12, 34 } })
+			shed += 1
+		end
+		return nil
+	end, function()
+		hub:Destroy()
+	end)
+end
+
 -- A page leaves the open book, burns, and flies to `to`.
 local function page(fx: Fx, to: Vector3, time: number, high: number, smokes: boolean?)
 	local palm = hand(fx)
@@ -218,7 +301,7 @@ local function ball(size: number, color: Color3): Look
 			{ at = CFrame.new(0, 0, size * 0.35), size = Vector3.one * size * 0.85, color = color, round = true },
 		}, rides(fx))
 		fx:stream(
-			"flame",
+			"fire",
 			{ on = fx.part, rate = 40, scale = 0.6 + size * 0.3, dir = -fx.dir, spread = 12, color = color }
 		)
 		fx:light({ on = fx.part, range = 14 })
@@ -273,10 +356,10 @@ end
 -- A page of the book has struck: whoever it met burns, and the fire is on all close by.
 Fire["Flicked Sun"].page = function(fx)
 	local floor, r = Paint.ground(fx.at), fx.radius
-	flame(fx, floor, 9, 0.6)
+	flame(fx, floor, 12, 0.6)
 	for i = 1, 6 do
 		fx:after(0.05, function()
-			flame(fx, floor + round(i, 6, r * 0.65), 5, 0.5)
+			flame(fx, floor + round(i, 6, r * 0.65), 8, 0.55)
 		end)
 	end
 	fx:puff("fire", { at = floor + UP * 1.5, amount = 14, area = r * 0.5, dir = UP, spread = 60, scale = 1.4 })
@@ -292,40 +375,39 @@ Fire["Gathering Flame"] = {
 	gather = function(fx)
 		local part = fx.part
 		part.CFrame = CFrame.new(Paint.ground(fx.at))
-		local flames = {}
-		for i = 1, 36 do
-			local piece = Kit.part("Flame")
-			piece.Shape = Enum.PartType.Ball
-			piece.Material = Enum.Material.Neon
-			piece.Color = if i % 3 == 0 then GOLD else ORANGE
-			piece.Transparency = 0.35
-			flames[i] = piece
+		-- a turning column of fire: burning points climb round it and leave their flames behind
+		local AMOUNT = 9
+		local points, stops = {}, {}
+		for i = 1, AMOUNT do
+			points[i], stops[i] = burning(Vector3.one * 1.5, 2.6 - i % 3 * 0.5, 30)
 		end
-		-- a leaning, turning column of fire that follows the hand; ponytail: plain balls until the real flame is made
 		fx:each(nil, function(_, dt, age)
 			local goal = fx.data.goal
 			if typeof(goal) == "Vector3" then
 				part.CFrame = CFrame.new(part.Position:Lerp(goal, math.min(1, dt * 12)))
 			end
 			local r = (fx.data.size or fx.radius) * math.min(1, age * 5)
-			for i, piece in flames do
-				-- each spark climbs and turns, wide at the foot and thin at the top
-				local k = (i / 36 + age * 0.9) % 1
-				local wide = r * 0.32 * (1 - 0.75 * k)
-				local a = age * 6 + i * 2.4 + k * 5
+			for i, piece in points do
+				-- wide at the foot and thin at the top
+				local k = (i / AMOUNT + age * 0.9) % 1
+				local a = age * 7 + i * 2.4 + k * 5
 				local sway = Vector3.new(math.cos(a), 0, math.sin(a)) * r * (0.8 - 0.65 * k)
-				local at = part.Position + sway + UP * (wide * 0.4 + k * r * 2)
-				piece.Size = Vector3.one * wide
-				piece.Transparency = 1 - 0.7 * clear(at)
-				piece.CFrame = CFrame.new(at)
+				piece.CFrame = CFrame.new(part.Position + sway + UP * (1 + k * r * 2))
 			end
 			return nil
 		end, function()
-			for _, piece in flames do
-				piece:Destroy()
+			for _, stop in stops do
+				stop()
 			end
 		end)
-		fx:stream("flame", { on = part, rate = 45, area = fx.radius, scale = 2.4, dir = UP, spread = 14 })
+		-- the ring that closes shows from how far it draws everyone in
+		fx:every(0.11, 8, function(i)
+			local out = 20 * (1 - i / 9)
+			for n = 1, 6 do
+				flame(fx, Paint.ground(part.Position) + round(n + i * 0.35, 6, out), 5 + i, 0.4)
+			end
+		end)
+		fx:stream("fire", { on = part, rate = 45, area = fx.radius, scale = 2.4, dir = UP, spread = 14 })
 		fx:stream("ember", { on = part, rate = 30, area = fx.radius * 1.6, dir = UP, spread = 30 })
 		fx:light({ on = part, range = 30 })
 		fx:sound("trap_set")
@@ -399,28 +481,29 @@ Fire["Wildfire"] = {
 
 -- The bruiser ---------------------------------------------------------------------------------------------------------
 
--- His own body burns, arms and legs first, and a low rim of flames shows how far he burns others. More with each Heat.
+-- His own body burns, arms and legs first, and embers rise from the ground as far as he burns others. More with each Heat.
 local LIMBS = { "Right Arm", "Left Arm", "Right Leg", "Left Leg" }
 local function body(fx: Fx)
 	local floor = Kit.part("Rim")
 	local all: { ParticleEmitter } = {}
 	local function burn(
 		on: Instance,
+		preset: any,
 		tall: number,
 		shape: Enum.ParticleEmitterShape,
 		style: Enum.ParticleEmitterShapeStyle
 	)
-		local emitter = Kit.emitter(Paint.PUFF.fire, Paint.colors("Fire").main, tall)
+		local emitter = Kit.emitter(preset, Paint.colors("Fire").main, tall)
 		emitter.Shape, emitter.ShapeStyle, emitter.Rate = shape, style, 0
 		emitter.Enabled = true
 		emitter.Parent = on
 		table.insert(all, emitter)
 	end
-	burn(floor, 0.9, Enum.ParticleEmitterShape.Disc, Enum.ParticleEmitterShapeStyle.Surface)
+	burn(floor, Paint.PUFF.ember, 1, Enum.ParticleEmitterShape.Disc, Enum.ParticleEmitterShapeStyle.Surface)
 	for _, name in LIMBS do
 		local limb = fx.caster:FindFirstChild(name)
 		if limb then
-			burn(limb, 0.55, Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume)
+			burn(limb, Paint.PUFF.fire, 0.55, Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume)
 		end
 	end
 	fx:each(nil, function()
@@ -489,31 +572,48 @@ Fire["Leaping Fire"] = {
 		fx:sound("trap_go", { volume = 0.6, pitch = 1.1 })
 	end,
 	sweep = function(fx)
-		-- every swing throws the fire off the blade: a fan of flames as wide as the cut that did it
-		local r, heat = fx.radius, fx.data.heat or 0
-		local arc = math.rad(math.min(fx.data.arc or 100, 340))
-		local side = if (fx.data.step or 1) % 2 == 0 then -1 else 1
-		local amount = 9 + heat * 2
-		for i = 0, amount - 1 do
-			local k = i / (amount - 1)
-			local out = CFrame.Angles(0, side * arc * (0.5 - k), 0):VectorToWorldSpace(fx.dir)
-			fx:after(k * 0.12, function()
-				fx:puff("fire", {
-					at = fx.at + out * 3.5,
-					amount = 5,
-					dir = out,
-					spread = 9,
-					speed = { r * 1.6, r * 4.2 },
-					scale = 1 + heat * 0.14,
-				})
-				fx:puff("ember", { at = fx.at + out * 4, amount = 2, dir = out, spread = 14, speed = { r * 2, r * 5 } })
-			end)
-		end
+		-- every swing throws the fire off the blade: one crescent as wide as the cut that did it
+		local r, heat, step = fx.radius, fx.data.heat or 0, fx.data.step or 1
+		local side = if step % 2 == 0 then -1 else 1
+		crescent(fx, {
+			arc = math.rad(math.min(fx.data.arc or 100, 220)),
+			side = side,
+			tall = 3 + heat * 0.45,
+			time = 0.24,
+			open = 0.45,
+			roll = 0.16 * side,
+			where = function(k)
+				return fx.at + UP * 0.3, 3.5 + (r - 3.5) * (1 - (1 - k) ^ 2)
+			end,
+		})
 		fx:light({ range = 14 + heat * 3 })
 		fx:sound("ember_swing", { volume = 0.35 + heat * 0.05, pitch = 1.1 - heat * 0.04 })
 	end,
 	wave = function(fx)
-		front(fx, fx.radius, fx.data.far or 40, fx.time, 12)
+		-- the same crescent at its largest, along the ground, with burning ground behind it
+		local half, far, start = fx.radius, fx.data.far or 40, Paint.ground(fx.at)
+		local arc = math.rad(130)
+		local r = half / math.sin(arc / 2)
+		crescent(fx, {
+			arc = arc,
+			side = 1,
+			tall = 9,
+			time = fx.time,
+			open = 0.12,
+			roll = 0,
+			where = function(k)
+				local at = Paint.ground(start + fx.dir * far * k + UP * 4)
+				return at + UP * 3.2 - fx.dir * r, r
+			end,
+		})
+		local part, out = burning(Vector3.new(half * 1.5, 1, 3), 2.2, half * 12)
+		fx:each(fx.time, function(k): boolean?
+			local at = Paint.ground(start + fx.dir * (far * k - 4) + UP * 4)
+			part.CFrame = CFrame.lookAlong(at + UP, fx.dir)
+			return nil
+		end, out)
+		fx:light({ on = part, range = 40 })
+		fx:mark("scorch", { at = start + fx.dir * far * 0.5, size = half * 2, time = 3, color = COAL })
 		fx:shake(0.35, fx.at)
 		fx:sound("trap_go", { volume = 0.8, pitch = 0.85 })
 	end,
@@ -562,7 +662,7 @@ Fire["Hand Dragon"] = {
 		local from = hand(fx, "Left")
 		local at = if from then from.Position + fx.dir * 2.5 else fx.at
 		local speed: any = { r * 1.4, r * 2.2 }
-		fx:puff("flame", { at = at, amount = 14, dir = fx.dir, spread = 18, speed = speed, scale = 1 + r * 0.05 })
+		fx:puff("fire", { at = at, amount = 14, dir = fx.dir, spread = 18, speed = speed, scale = 1 + r * 0.05 })
 		fx:puff("ember", { at = at, amount = 5, dir = fx.dir, spread = 20, speed = speed })
 	end,
 	jaws = function(fx)
@@ -625,22 +725,19 @@ Fire["Fire Whirl"] = {
 
 Fire["Devour"] = {
 	devour = function(fx)
-		-- the flames of one body leave it and fly into his chest, one ball for each layer
+		-- the flames of one body are pulled off it and stream into his chest, one tongue for each layer
 		local from = point(fx.data.from, fx.at)
-		for i = 1, 1 + (fx.data.layers or 0) do
-			local started = os.clock() + i * 0.05
-			local side = Vector3.new(math.random() - 0.5, math.random(), math.random() - 0.5) * 9
-			local spark = {
-				at = CFrame.new(),
-				size = Vector3.one * 1.3,
-				color = if i % 2 == 0 then GOLD else ORANGE,
-				round = true,
-			}
-			model(fx, { spark }, function()
-				local k = math.clamp((os.clock() - started) / 0.35, 0, 1)
-				local goal = Paint.where(fx.target) or fx.at
-				return CFrame.new(from:Lerp(goal, k * k) + side * math.sin(k * math.pi)), 1.1 - 0.5 * k
-			end, 0.4 + i * 0.05)
+		for i = 1, math.min(1 + (fx.data.layers or 0), 5) do
+			local side = Vector3.new(math.random() - 0.5, math.random() * 0.8, math.random() - 0.5) * 9
+			fx:after((i - 1) * 0.05, function()
+				local part, out = burning(Vector3.one * 0.6, 0.9, 110)
+				part.CFrame = CFrame.new(from)
+				fx:each(0.35, function(k): boolean?
+					local goal = Paint.where(fx.target) or fx.at
+					part.CFrame = CFrame.new(from:Lerp(goal, k * k) + side * math.sin(k * math.pi))
+					return nil
+				end, out)
+			end)
 		end
 		fx:sound("summon", { volume = 0.35, pitch = 1.4 })
 	end,

@@ -180,7 +180,7 @@ local function flourish(fx: Paint.Fx, look: string)
 		local burst: any = table.clone(common)
 		burst.size, burst.time, burst.fadeOut, burst.color = size, 0.24, 0.14, fx.c.main
 		fx:flat("impactBurst", burst)
-		if not small then
+		if not small and fx.c.main ~= Paint.colors("Fire").main then -- fire burns: it sends out no ring
 			local ring: any = table.clone(common)
 			ring.size, ring.time, ring.fadeOut, ring.color = size * 1.35, 0.32, 0.22, fx.c.accent
 			fx:flat("ringBroken", ring)

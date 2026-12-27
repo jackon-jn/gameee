@@ -106,7 +106,8 @@ function Throw.card(
 	local flames: ParticleEmitter? = nil -- the page of a fire mage burns as it flies
 	local tail = Kit.part("PageFire")
 	if fire then
-		local emitter = Kit.emitter(Paint.PUFF.fire, Paint.colors("Fire").main, if first then 0.6 else 1)
+		local emitter =
+			Kit.emitter(Paint.PUFF.fire, Paint.colors("Fire").main, if first then 0.7 else math.clamp(far / 20, 1.2, 3))
 		emitter.Rate, emitter.Enabled = 90, true
 		emitter.Parent = tail
 		flames = emitter

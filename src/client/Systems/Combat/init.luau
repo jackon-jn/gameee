@@ -990,7 +990,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 		s.used = os.clock()
 	end
 	s.last, s.clipW = row, clipW
-	stow(s, set, char, info.move > 0.3, info.special > 0.5, Body.phaseOf(char) ~= nil, info.dt)
+	stow(s, set, char, info.move > 0.3, info.special > 0.5, Body.casting(char) ~= nil, info.dt)
 	local armW = (1 - info.special) * (1 - info.flip) * s.out
 	if armW <= 0 then
 		return
