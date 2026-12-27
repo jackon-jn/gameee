@@ -41,6 +41,7 @@ local InventoryCameraController = require(script.InventoryCameraController)
 local InventoryDrag = require(script.InventoryDrag)
 local InventoryUIBuilder = require(script.InventoryUIBuilder)
 local LimbSlots = require(script.LimbSlots)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -740,6 +741,9 @@ function setOpen(open: boolean, instant: boolean?)
 		if not hum or player:GetAttribute("IntroDone") ~= true or not ProximityPromptService.Enabled then
 			return
 		end
+		if player:GetAttribute("Cinematic") then -- HudFade would show it when the shot ends
+			return
+		end
 		if Dialogue.isOpen() then -- its close shows the hotbar and vitals, which the island's build bar may have hidden
 			Dialogue.close()
 		end
@@ -1143,7 +1147,7 @@ function Bag.start()
 
 	shutContext = Instance.new("InputContext")
 	shutContext.Name = "BagShut"
-	shutContext.Priority = 2000
+	shutContext.Priority = MenuKeys.PRIORITY
 	shutContext.Sink = true
 	shutContext.Enabled = false
 	local shut = Instance.new("InputAction")
@@ -1153,6 +1157,7 @@ function Bag.start()
 	local shutBinding = Instance.new("InputBinding")
 	shutBinding.KeyCode = Enum.KeyCode.ButtonB
 	shutBinding.Parent = shut
+	MenuKeys.dpad(shutContext, focusFirst)
 	shutContext.Parent = ReplicatedStorage
 	shut.Pressed:Connect(function()
 		local cell = shownBeside

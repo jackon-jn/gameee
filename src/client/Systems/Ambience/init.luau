@@ -55,7 +55,6 @@ local function openAir(at: Vector3): number
 	return CloudAtmosphereConfig.groundShare(at.Y) * (1 - Underwater.share()) * (1 - CaveLayout.gloomAt(at))
 end
 
-local BLEND_SECONDS = 6 -- weather
 local HIDE_SECONDS = 1.2 -- fade to black and back, around the jump from the golden first minute to the real hour
 local ZONE_BLEND_SECONDS = 4 -- a region's mood
 local STUDY_AMBIENT = Color3.fromRGB(58, 48, 42)
@@ -557,20 +556,16 @@ function Ambience.start()
 
 		local active = currentWeather()
 		local heat = moodWeights.RealmDraconic or 0 -- too hot for snow
-		local step, zoneStep = dt / BLEND_SECONDS, dt / ZONE_BLEND_SECONDS
+		local step, zoneStep = dt / WeatherConfig.BLEND_SECONDS, dt / ZONE_BLEND_SECONDS
 		for id, weight in weights do
 			local target = if id == active then 1 else 0
 			weights[id] = weight + math.clamp(target - weight, -step, step)
-			local overlay = Palettes.OVERLAYS[id]
 			local share = weights[id]
 			if id == "Rain" then -- where it is too hot to snow, the Snow weather is rain
 				share = math.min(1, share + weights.Snow * math.clamp(heat, 0, 1))
 			end
-			if overlay and id ~= "Snow" and share > 0.001 and not onStage then -- snow's look goes on below
-				-- a storm's pale grey is for the day; its night is the rain's dark blue, so the lightning is the bright moment
-				local atNight = if id == "Storm" then Palettes.OVERLAYS.Rain else nil
-				look =
-					Palettes.lerp(look, Palettes.overlayTarget(look, overlay, Moods.nightAt(clockTime), atNight), share)
+			if id ~= "Snow" and share > 0.001 and not onStage then -- snow's look goes on below
+				look = Palettes.lerp(look, Moods.weather(look, id, clockTime), share)
 			end
 		end
 
@@ -582,11 +577,7 @@ function Ambience.start()
 		)
 		local snowing = snow * math.min(1, rain + weights.Storm)
 		if snowing > 0.001 and not onStage then
-			look = Palettes.lerp(
-				look,
-				Palettes.overlayTarget(look, Palettes.OVERLAYS.Snow, Moods.nightAt(clockTime)),
-				snowing
-			)
+			look = Palettes.lerp(look, Moods.weather(look, "Snow", clockTime), snowing)
 		end
 
 		-- A small zone with its own mood wins; otherwise the kingdom around the camera. Moods crossfade: the old one eases
@@ -648,13 +639,17 @@ function Ambience.start()
 		local inTown = if zone and LightingPresetConfig.LANTERN_TOWNS[zone.id] and not onStage then 1 else 0
 		capitalWeight += math.clamp(inCapital - capitalWeight, -zoneStep, zoneStep)
 		townWeight += math.clamp(inTown - townWeight, -zoneStep, zoneStep)
-		local calm = LightingPresetConfig.townCalm(
-			LightingPresetConfig.nightFloorShare(clockTime),
-			weights.Storm,
-			weights.Fog + weights.Snow + weights.Starfall
-		)
+		local calm =
+			LightingPresetConfig.townCalm(clockTime, weights.Storm, weights.Fog + weights.Snow + weights.Starfall)
 		if townWeight > 0.001 then -- the capital is a lantern town too
-			look = Moods.capital(look, capitalWeight * calm, townWeight * calm, rain * (1 - snow), weights.Storm)
+			look = Moods.capital(
+				look,
+				clockTime,
+				capitalWeight * calm,
+				townWeight * calm,
+				rain * (1 - snow),
+				weights.Storm
+			)
 		end
 		local blood = 0 -- the Blood Moon rises while the weight of a realm with moonScale (Noctis) is up
 		local tier = VisualDirection.TIERS[localPlayer:GetAttribute("QualityTier") :: string]

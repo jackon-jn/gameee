@@ -3,7 +3,8 @@
 -- bottom face, faded out between dusk and dawn; `ValleyMist` parts get a soft Box smoke emitter (parts that already
 -- carry an emitter, like the ravine mist, keep it). Twice a second only anchors within CULL_DISTANCE of the camera and
 -- allowed by the QualityTier attribute are switched on, nearest first while the beam budget lasts (shared/EffectBudget);
--- the rest cost nothing. On a phone only the nearest mist box runs, with fewer, larger and softer puffs.
+-- the rest cost nothing. On a phone only the nearest mist box runs, with fewer, larger and softer puffs, and only the
+-- nearest few emitters of the world's fires (Fires).
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
@@ -13,6 +14,7 @@ local UserInputService = game:GetService("UserInputService")
 local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
+local Fires = require(script.Fires)
 local LightShaft = require(script.Parent.Parent.LightShaft)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
 
@@ -141,6 +143,7 @@ end
 function Rays.start()
 	local rays = TaggedSet.watch("GodRay", addRay, remove)
 	local boxes = TaggedSet.watch("ValleyMist", addMist, remove)
+	Fires.start()
 	local camera = workspace.CurrentCamera :: Camera
 	local player = Players.LocalPlayer
 	local acc = 0
@@ -197,6 +200,7 @@ function Rays.start()
 				and (part.Position - origin).Magnitude <= cull
 				and (not phone or part == nearest)
 		end
+		Fires.step(origin, phone)
 	end)
 end
 

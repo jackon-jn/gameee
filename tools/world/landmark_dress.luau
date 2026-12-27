@@ -433,6 +433,7 @@ function sections.Air(): string
 		e.Rotation = NumberRange.new(0, 360)
 		e.LightInfluence = 1
 		e.Parent = a
+		a:AddTag("StandingFx") -- client Rays runs only the nearest few on a phone
 	end
 	local n = 0
 	for _, lobe in (LANDMARKS[3].greybox :: any).Impostor:GetChildren() do

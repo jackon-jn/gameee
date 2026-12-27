@@ -36,6 +36,14 @@ local function onIsland(): boolean
 	return root ~= nil and root.Position.Y > ISLAND_Y
 end
 
+-- No menu opens in a camera shot: the row and the "More" list can still be pressed while the HUD fades out for one. The
+-- Bag, the map and the Book look for themselves.
+local function toggleSettings()
+	if not player:GetAttribute("Cinematic") then
+		SettingsPanel.toggle()
+	end
+end
+
 -- The character view is the Bag's: a skills screen of its own can take P over later.
 local ENTRIES: { Entry } = {
 	{ name = "Bag", icon = "Satchel", key = "B", press = Bag.toggle, touch = true, code = Enum.KeyCode.B },
@@ -54,7 +62,7 @@ local ENTRIES: { Entry } = {
 		name = "Settings",
 		icon = "Dots",
 		key = "Tab",
-		press = SettingsPanel.toggle,
+		press = toggleSettings,
 		code = Enum.KeyCode.Tab,
 	},
 }
@@ -102,7 +110,11 @@ local function makeInput()
 			binding.KeyCode = entry.code
 			binding.Parent = action
 			action.Pressed:Connect(function()
-				if player:GetAttribute("IntroDone") ~= true or UserInputService:GetFocusedTextBox() then
+				if
+					player:GetAttribute("IntroDone") ~= true
+					or player:GetAttribute("Cinematic") -- HudFade would show the menu when the shot ends
+					or UserInputService:GetFocusedTextBox()
+				then
 					return
 				end
 				if entry.code == Enum.KeyCode.B and onIsland() then
@@ -132,7 +144,7 @@ local function moreItems(): { { name: string, press: () -> () } }
 			end,
 		})
 	end
-	table.insert(items, { name = "Settings", press = SettingsPanel.toggle })
+	table.insert(items, { name = "Settings", press = toggleSettings })
 	return items
 end
 

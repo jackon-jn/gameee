@@ -186,7 +186,7 @@ local function makeInput()
 	end
 	context.Parent = ReplicatedStorage
 	action.Pressed:Connect(function()
-		if UserInputService:GetFocusedTextBox() == nil then
+		if UserInputService:GetFocusedTextBox() == nil and player:GetAttribute("IntroDone") then -- not under the title
 			guide()
 		end
 	end)
