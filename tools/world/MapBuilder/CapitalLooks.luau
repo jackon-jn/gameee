@@ -127,7 +127,7 @@ end
 local function tones(from: number, to: number): string
 	return everywhere(function(part)
 		for _, pair in LEAF_TONES do
-			if part.MaterialVariant == "Aev_LeafCanopy" and part.Color == pair[from] then
+			if part.MaterialVariant == "Aev_LeafCanopy" and part.Color:ToHex() == pair[from]:ToHex() then
 				part.Color = pair[to]
 				return part.Name
 			end
@@ -200,7 +200,7 @@ return function(Kit: any, only: string?): string
 			if roads then
 				local light = row == "WhiteStone" or old == "Aev_CarvedStone"
 				finish = if row and not light then { look = row, tone = part.Color } else nil
-				if part.Name == "Rock" and part.Color ~= ROCK_TINT then
+				if part.Name == "Rock" and part.Color:ToHex() ~= ROCK_TINT:ToHex() then
 					part.Color = ROCK_TINT
 					counts["foot stones"] = (counts["foot stones"] or 0) + 1
 				end

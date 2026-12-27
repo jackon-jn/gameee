@@ -396,7 +396,10 @@ local function check(
 				and not d:FindFirstChild("Hearth")
 			then
 				fault("is neon", d)
-			elseif d.Material ~= SMOOTH and d.Material ~= Enum.Material.Neon or d.MaterialVariant ~= "" then
+			elseif
+				not (d.Material == Enum.Material.Limestone and d.MaterialVariant ~= "") -- Kit.masonry
+				and (d.Material ~= SMOOTH and d.Material ~= Enum.Material.Neon or d.MaterialVariant ~= "")
+			then
 				fault("has photo grain", d)
 			end
 		elseif d:IsA("Light") and d.Name ~= "FillLight" then -- step 22 adds that one: the soft spill of the light next to it
@@ -3051,6 +3054,12 @@ return function(Kit: any, only: string?): string
 			0.62,
 			{ Bark = rgb(84, 68, 58), Leaf = rgb(84, 116, 74) }
 		)
+		-- the same dressed stone as the road's viaduct beside it
+		for _, d in home:GetChildren() do
+			if d:IsA("BasePart") and d.Material == SMOOTH and Kit.isBridgeStone(d.Name) then
+				Kit.masonry(d, d.Color)
+			end
+		end
 	end
 
 	-- Hollowmere: the drowned chapel. Its bell tower leans out of the green water, the roof ridge breaks it beside it.
@@ -3997,6 +4006,7 @@ return function(Kit: any, only: string?): string
 		local WATCH, TILE = rgb(150, 138, 122), rgb(158, 88, 60)
 		local f = wild()
 		replace("^Merlon[LW]")
+		replace("^GateBanner")
 		repaint("^Wall[LFB]", WATCH)
 		repaint("^Tower%-?1%-?1$", tone(WATCH, 0.95))
 		repaint("^Keep[CPT]", tone(WATCH, 1.12))
@@ -4041,6 +4051,7 @@ return function(Kit: any, only: string?): string
 			local pier = f * CFrame.new(side * 11.9, 0, -40)
 			block("GatePier", v3(6, 28, 6.7), pier * CFrame.new(0, 13, 0), tone(WATCH, 1.04), true)
 			block("GateCap", v3(7.6, 2, 8.4), pier * CFrame.new(0, 28, 0), tone(WATCH, 1.18), true)
+			tornBanner(pier * CFrame.new(0, 23, -3.8), 4, 11, rgb(168, 78, 48))
 			for k = 0, if side == -1 then 1 else 0 do
 				local at = pier * CFrame.new(-side * (1.6 + k * 3.7), 31 + k * 3.7, 0)
 				local size = v3(5.4, 5.4, 6 - k * 0.4)

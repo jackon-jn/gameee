@@ -2,6 +2,7 @@
 -- The sandstone plateau's parts (#238), placed by src/shared/PlateauLayout into Workspace.Map.SandstonePlateau,
 -- cleared each run. Built from parts: banded sandstone, palms, old bones and stall lamps. Read off the built terrain, so run after WorldTerrain.
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("Plateau")
+--   ("Plateau", "rocks") draws only its standing and fallen rocks again and leaves everything else as it is
 -- what keeps each walk from being bare sand: kind, x, z, size. Uneven on purpose; "road" is the old road's stones
 local MARKS: { { any } } = {
 	{ "shrub", 2168, 390, 1.1 },
@@ -69,9 +70,19 @@ local BANDS = {
 	Color3.fromRGB(218, 168, 100),
 }
 local CARVED = Color3.fromRGB(122, 70, 46)
+-- a standing rock is one stone, pale at the top and ochre at the foot; softer beds of rust stand out between its courses
+local PALE, OCHRE, RUST = Color3.fromRGB(214, 172, 112), Color3.fromRGB(190, 134, 84), Color3.fromRGB(158, 98, 62)
+-- every part that layered() and beam() draw, and the drum: what mode "rocks" takes away and draws again
+local ROCK = {}
+for _, name in
+	{ "GateStone", "ArchLeg", "ArchSpan", "Needle", "NeedleDrum", "Fin", "FallenSpan", "FallenPillar", "BuriedPillar" }
+do
+	ROCK[name] = true
+end
+ROCK.WindRock, ROCK.RoadMarker, ROCK.CarvedLine = true, true, true
 local WORN = { 1, 0.9, 1.05, 0.86, 0.96 } -- how far each course has weathered back
 
-return function(Kit: any): string
+return function(Kit: any, mode: string?): string
 	local P = Kit.shared("PlateauLayout")
 	local area = Kit.area("SandstonePlateau", "jackon-jn")
 	-- the meshes used below, checked before anything is cleared, moved or painted
@@ -88,7 +99,19 @@ return function(Kit: any): string
 		pebble and fern and plants:FindFirstChild("GoldenTallGrass"),
 		"Plateau: no WarningPost_A rock, FernBush or GoldenTallGrass in the kits"
 	)
-	area:ClearAllChildren()
+	local inPlace = mode == "rocks"
+	assert(inPlace or mode == nil, `Plateau: no mode {mode}`)
+	local taken = 0
+	if inPlace then
+		for _, d in area:GetDescendants() do
+			if d:IsA("BasePart") and ROCK[d.Name] and not d:FindFirstAncestor("SpecialArt") then
+				d:Destroy()
+				taken += 1
+			end
+		end
+	else
+		area:ClearAllChildren()
+	end
 
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Include
@@ -103,6 +126,15 @@ return function(Kit: any): string
 	-- a place that waits for a mesh (docs/spec/MESH_PLACEHOLDERS.md): a `<name>Slot` model with the MeshSlot attribute
 	local holder: Instance = area
 	local function slot(name: string, x: number, z: number, look: number, parent: Instance?)
+		for _, d in if inPlace then area:GetChildren() else {} do
+			if
+				d.Name == name .. "Slot"
+				and (d.WorldPivot.Position * Vector3.new(1, 0, 1) - Vector3.new(x, 0, z)).Magnitude < 1
+			then
+				holder = d
+				return
+			end
+		end
 		local model = Instance.new("Model")
 		model.Name = name .. "Slot"
 		model:SetAttribute("MeshSlot", name)
@@ -110,11 +142,6 @@ return function(Kit: any): string
 		model.Parent = parent or area
 		holder = model
 	end
-	-- the only things phones drop far away (Quality/FarCull): the dry shrubs, which mark the way from close up
-	local shrubs = Instance.new("Folder")
-	shrubs.Name, shrubs.Parent = "Shrubs", area
-	shrubs:AddTag("FarCull")
-
 	local count = 0
 	local function box(name: string, size: Vector3, cf: CFrame, color: Color3?): Part
 		local p = Instance.new("Part")
@@ -151,50 +178,59 @@ return function(Kit: any): string
 		local cf = CFrame.new(x, ground(x, z) + size.Y / 2 - 2, z) * CFrame.Angles(0, yaw, lean)
 		crag("Boulder", size * 1.15, cf, color)
 	end
-	-- a rock as stacked courses that narrow and turn as they rise, with carved lines and a worn cap; its place seeds
-	-- the shape, so no two look alike and a second run builds the same one
+	-- a rock of thick, almost plumb courses: each a block with a slanted prow at both ends, so no end is square. The
+	-- courses step back at one end, where a slope carries the step, and thin beds of rust stand proud between them.
+	-- Its place seeds the shape, so no two look alike and a second run builds the same one.
 	local function layered(name: string, size: Vector3, cf: CFrame, seed: number)
-		local n = math.max(2, math.round(size.Y / 9))
 		local rng = Random.new(math.floor(cf.X * 31 + cf.Z) + seed)
+		local n = math.clamp(math.round(size.Y / 22), 1, 3)
 		local heights, sum = {}, 0
 		for i = 1, n do
-			heights[i] = rng:NextNumber(0.6, 1.4)
+			heights[i] = rng:NextNumber(0.75, 1.25)
 			sum += heights[i]
 		end
-		local taper = rng:NextNumber(0.25, 0.45)
-		local w, d, color = size.X, size.Z, BANDS[1]
-		local base, turn = -size.Y / 2, 0
-		local last = cf
-		for i = 0, n - 1 do
-			local tall = heights[i + 1] / sum * size.Y
-			local narrow = 1 - taper * i / (n - 1)
-			w = size.X * narrow * rng:NextNumber(0.86, 1.1)
-			d = size.Z * narrow * rng:NextNumber(0.86, 1.1)
-			color = BANDS[(i + seed) % #BANDS + 1]
-			turn += rng:NextNumber(-0.22, 0.22)
-			local off = CFrame.new(rng:NextNumber(-0.05, 0.05) * w, base + tall / 2, rng:NextNumber(-0.05, 0.05) * d)
-			last = cf * off * CFrame.Angles(0, turn, 0)
-			box(name, Vector3.new(w, tall + 0.2, d), last, color)
-			if i % 2 == 1 then
-				box("CarvedLine", Vector3.new(w * 0.6, 0.5, d + 0.3), last * CFrame.new(0, -tall / 2, 0), CARVED).CastShadow =
-					false
+		local cap = math.min(size.Y * 0.2, size.Z * 0.35)
+		local back = if rng:NextNumber() < 0.5 then -1 else 1 -- the end that steps back
+		local base, long, wide = -size.Y / 2, size.Z, size.X
+		local bed = math.clamp(size.Y * 0.03, 0.5, 2)
+		for i = 1, n do
+			local tall = heights[i] / sum * (size.Y - cap)
+			local color = OCHRE:Lerp(PALE, if n == 1 then seed % 2 else (i - 1) / (n - 1))
+			local step = if i == 1 then 0 else size.Z * rng:NextNumber(0.1, 0.2)
+			if step > 0 then
+				-- the slope on the step: its low side at the outer end of the course below
+				local run = CFrame.new(0, base + tall * 0.3, back * (size.Z / 2 - (size.Z - long) - step / 2))
+				local face = run * CFrame.Angles(0, if back == 1 then math.pi else 0, 0)
+				wedge(name, Vector3.new(wide * 0.8, tall * 0.6, step + 1), cf * face, color)
+			end
+			long -= step
+			wide *= if i == 1 then 1 else rng:NextNumber(0.84, 0.94)
+			local prow = math.min(wide * 0.5, long * 0.28)
+			local middle = cf
+				* CFrame.new(rng:NextNumber(-0.03, 0.03) * size.X, base + tall / 2, -back * (size.Z - long) / 2)
+				* CFrame.Angles(0, rng:NextNumber(-0.04, 0.04), 0)
+			local ends = if size.Y < 20 then { back } else { -1, 1 } -- a small rock has one prow
+			local body = middle * CFrame.new(0, 0, -back * (2 - #ends) * prow / 2)
+			box(name, Vector3.new(wide, tall, long - #ends * prow), body, color)
+			for _, side in ends do
+				-- a wedge on its side: it thins toward the end, and the two ends lean to opposite faces
+				local out = middle
+					* CFrame.new(0, 0, side * (long - prow) / 2)
+					* CFrame.Angles(0, if side == 1 then math.pi else 0, math.pi / 2)
+				wedge(name, Vector3.new(tall, wide, prow), out, color)
+			end
+			if i < n then
+				local line = Vector3.new(wide + 0.9, bed, long - 1.6 * prow)
+				box("CarvedLine", line, middle * CFrame.new(0, tall / 2, 0), RUST).CastShadow = false
 			end
 			base += tall
+			if i == n then
+				-- the crown: one long slope that falls toward the stepped end
+				local top = middle * CFrame.new(0, (tall + cap) / 2, 0)
+				local turn = CFrame.Angles(0, if back == 1 then math.pi else 0, 0)
+				wedge(name, Vector3.new(wide * 0.94, cap, long - 1.6 * prow), top * turn, color)
+			end
 		end
-		local cap = math.min(4, size.X * 0.25)
-		local top = last * CFrame.new(0, heights[n] / sum * size.Y / 2 + cap / 2, 0)
-		wedge(
-			name,
-			Vector3.new(d, cap, w / 2),
-			top * CFrame.new(-w / 4, 0, 0) * CFrame.Angles(0, math.pi / 2, 0),
-			color
-		)
-		wedge(
-			name,
-			Vector3.new(d, cap, w / 2),
-			top * CFrame.new(w / 4, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0),
-			color
-		)
 	end
 	-- layered, standing on the ground as stand() does
 	local function pillar(name: string, x: number, z: number, size: Vector3, yaw: number, lean: number?): CFrame
@@ -213,9 +249,9 @@ return function(Kit: any): string
 			local part = Vector3.new(size.X * worn, size.Y * WORN[(i + 2) % #WORN + 1], long + 1.5)
 			local at = cf * CFrame.new(0, rng:NextNumber(-0.7, 0.7), long * (i + 0.5) - size.Z / 2)
 			local roll = CFrame.Angles(0, rng:NextNumber(-0.08, 0.08), rng:NextNumber(-0.2, 0.2))
-			box(name, part, at * roll, BANDS[i % #BANDS + 1])
+			box(name, part, at * roll, OCHRE:Lerp(PALE, (i * 2 % 3) / 2))
 		end
-		box("CarvedLine", Vector3.new(size.X + 0.2, 0.6, size.Z * 0.7), cf, CARVED).CastShadow = false
+		box("CarvedLine", Vector3.new(size.X + 0.2, 0.6, size.Z * 0.7), cf, RUST).CastShadow = false
 	end
 	local function cairnAt(x: number, z: number, s: number)
 		local top = ground(x, z) - 0.5
@@ -227,6 +263,108 @@ return function(Kit: any): string
 			top += size.Y * s
 		end
 	end
+
+	local at: { [string]: Vector2 } = {}
+	for _, landmark in P.LANDMARKS do
+		at[landmark.id] = landmark.at
+	end
+	local function toOasis(x: number, z: number): number
+		return math.atan2(P.OASIS.X - x, P.OASIS.Y - z)
+	end
+	-- every rock of the plateau that layered() and beam() draw
+	local function rocks()
+		local g = at.GateStones
+		pillar("GateStone", g.X, g.Y - 24, Vector3.new(10, 34, 9), 0.4, 0.06)
+		pillar("GateStone", g.X + 8, g.Y + 26, Vector3.new(14, 22, 11), -0.7, -0.09)
+		pillar("GateStone", g.X + 22, g.Y + 33, Vector3.new(7, 11, 8), 0.2)
+
+		-- the arch spans the river bed: two legs on the banks and a slab across, lower at one end
+		local a = at.LeaningArch
+		local across = Vector3.new(0.55, 0, 0.83) -- square to that leg of the river bed
+		slot("SandstoneArch", a.X, a.Y, math.atan2(-across.X, -across.Z))
+		local mid = Vector3.new(a.X, ground(a.X, a.Y), a.Y)
+		local one, two = mid + across * 34, mid - across * 34
+		pillar("ArchLeg", one.X, one.Z, Vector3.new(16, 58, 16), 0.3, 0.1)
+		pillar("ArchLeg", two.X, two.Z, Vector3.new(20, 46, 18), -0.2, -0.14)
+		beam("ArchSpan", Vector3.new(13, 12, 84), CFrame.lookAt(mid, mid + across) + Vector3.new(0, 50, 0))
+
+		local n = at.Needle
+		slot("SandstoneNeedle", n.X, n.Y, 0)
+		-- the mark seen from Ashford, far past the streaming radius
+		local needle = holder :: Model
+		needle.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
+		needle:AddTag("Skyline")
+		local y = ground(n.X, n.Y)
+		-- a needle with an eye that looks at the road from Ashford: two narrowing tiers, the eye's two sides, its point
+		local toRoad = CFrame.new(n.X, y, n.Y)
+			* CFrame.Angles(0, math.atan2(P.ROAD_FROM.X - n.X, P.ROAD_FROM.Y - n.Y), 0)
+		layered("Needle", Vector3.new(34, 50, 32), toRoad * CFrame.new(0, 22, 0), 1)
+		layered("Needle", Vector3.new(24, 44, 22), toRoad * CFrame.new(1, 65.7, 0) * CFrame.Angles(0, 0.5, 0.03), 2)
+		layered("Needle", Vector3.new(27, 9, 17), toRoad * CFrame.new(1, 88, 0) * CFrame.Angles(0, 0, 0.04), 3)
+		for _, side in { -1, 1 } do
+			local leg = toRoad * CFrame.new(1 + side * 9, 107, 0) * CFrame.Angles(0, 0, side * 0.08)
+			layered("Needle", Vector3.new(8, 36, 13), leg, 2 + side)
+		end
+		layered("Needle", Vector3.new(25, 15, 15), toRoad * CFrame.new(0, 129, 0) * CFrame.Angles(0, 0, -0.05), 1)
+		layered("Needle", Vector3.new(14, 42, 11), toRoad * CFrame.new(-1, 152, 0) * CFrame.Angles(0, 0.3, 0.07), 4)
+
+		-- a drum under the mesa top, so the far copy of the needle does not float. The top is level for 40 studs from its
+		-- middle and falls away past that: a wider drum stands out of the slope as a slab
+		local drum = box(
+			"NeedleDrum",
+			Vector3.new(60, 76, 76),
+			CFrame.new(n.X, y - 31, n.Y) * CFrame.Angles(0, 0, math.pi / 2),
+			Color3.fromRGB(180, 132, 78) -- the cliff's own
+		)
+		drum.Shape = Enum.PartType.Cylinder
+
+		-- walls of rock that break the open ground at the mouth and the south pass and frame the way to the oasis: each
+		-- stands beside the line of sight, its long side along it
+		local function fin(x: number, z: number, height_: number)
+			slot("SandstoneFin", x, z, toOasis(x, z))
+			local yaw = toOasis(x, z)
+			pillar("Fin", x, z, Vector3.new(12, height_, 46), yaw, 0.07)
+			pillar("Fin", x + 8, z + 6, Vector3.new(9, height_ * 0.55, 26), yaw + 0.25, -0.1)
+		end
+		fin(2256, 214, 76)
+		fin(2783, 343, 84)
+		fin(2668, 280, 52)
+		fin(2748, 466, 46) -- stands up out of the bare sand above the south pass
+		-- one leg still stands, the span lies from its top to the ground
+		local foot = Vector2.new(2338, 300)
+		slot("SandstoneFallenArch", foot.X, foot.Y, toOasis(foot.X, foot.Y))
+		local leg = pillar("ArchLeg", foot.X, foot.Y, Vector3.new(15, 48, 17), 0.5, -0.08)
+		local upper = leg.Position + Vector3.new(0, 22, 0)
+		local lower = Vector3.new(foot.X + 46, ground(foot.X + 46, foot.Y + 30) + 2, foot.Y + 30)
+		beam("FallenSpan", Vector3.new(11, 10, (upper - lower).Magnitude), CFrame.lookAt((upper + lower) / 2, upper))
+		holder = area
+		for i, mark in MARKS do
+			local kind, x, z, s = mark[1] :: string, mark[2] :: number, mark[3] :: number, mark[4] :: number
+			if kind == "pillars" then
+				pillar("BuriedPillar", x, z, Vector3.new(5, 17, 5) * s, 0.5, 0.14)
+				pillar("BuriedPillar", x + 10, z + 7, Vector3.new(5, 9, 5) * s, -0.3, -0.22)
+				local lie = CFrame.new(x - 4, ground(x - 4, z + 10) + 0.8, z + 10) * CFrame.Angles(0, 1.1, 0)
+				beam("FallenPillar", Vector3.new(4, 4, 18) * s, lie)
+			elseif kind == "hoodoo" then
+				-- wind-cut: a narrow neck under a broad head
+				local base = ground(x, z)
+				layered("WindRock", Vector3.new(5, 14, 5) * s, CFrame.new(x, base + 7 * s - 1, z), i % #BANDS)
+				local head = CFrame.new(x + 0.6, base + 17 * s - 1, z) * CFrame.Angles(0.06, i, 0.05)
+				layered("WindRock", Vector3.new(11, 6, 9) * s, head, (i + 2) % #BANDS)
+			end
+		end
+		-- a standing stone of the old road: the mark between the south pass and the oasis, which the ground hides there
+		pillar("RoadMarker", 2806, 248, Vector3.new(6, 24, 5), 0.4, 0.05)
+	end
+	if inPlace then
+		rocks()
+		return `{count} parts of rock drawn, {taken} taken away`
+	end
+
+	-- the only things phones drop far away (Quality/FarCull): the dry shrubs, which mark the way from close up
+	local shrubs = Instance.new("Folder")
+	shrubs.Name, shrubs.Parent = "Shrubs", area
+	shrubs:AddTag("FarCull")
 
 	-- what stood here before goes to ServerStorage, never destroyed; only what jackon-jn owns (safe to run twice)
 	local ServerStorage = game:GetService("ServerStorage")
@@ -272,8 +410,8 @@ return function(Kit: any): string
 	-- the small places WorldPoi set on the old ground stand on the new one: each piece onto the lowest ground under it
 	local pois = world and world:FindFirstChild("MicroPois")
 	for _, poi in if pois and world:GetAttribute("Owner") == "jackon-jn" then pois:GetChildren() else {} do
-		local at = poi:GetPivot().Position
-		if P.weight(at.X, at.Z) > 0 then
+		local where = poi:GetPivot().Position
+		if P.weight(where.X, where.Z) > 0 then
 			for _, m in poi:GetChildren() do
 				if m:IsA("Model") then
 					local cf, size = m:GetBoundingBox()
@@ -429,76 +567,7 @@ return function(Kit: any): string
 		end
 	end
 
-	local at: { [string]: Vector2 } = {}
-	for _, landmark in P.LANDMARKS do
-		at[landmark.id] = landmark.at
-	end
-
-	local g = at.GateStones
-	pillar("GateStone", g.X, g.Y - 24, Vector3.new(10, 34, 9), 0.4, 0.06)
-	pillar("GateStone", g.X + 8, g.Y + 26, Vector3.new(14, 22, 11), -0.7, -0.09)
-	pillar("GateStone", g.X + 22, g.Y + 33, Vector3.new(7, 11, 8), 0.2)
-
-	-- the arch spans the river bed: two legs on the banks and a slab across, lower at one end
-	local a = at.LeaningArch
-	local across = Vector3.new(0.55, 0, 0.83) -- square to that leg of the river bed
-	slot("SandstoneArch", a.X, a.Y, math.atan2(-across.X, -across.Z))
-	local mid = Vector3.new(a.X, ground(a.X, a.Y), a.Y)
-	local one, two = mid + across * 34, mid - across * 34
-	pillar("ArchLeg", one.X, one.Z, Vector3.new(16, 58, 16), 0.3, 0.1)
-	pillar("ArchLeg", two.X, two.Z, Vector3.new(20, 46, 18), -0.2, -0.14)
-	beam("ArchSpan", Vector3.new(13, 12, 84), CFrame.lookAt(mid, mid + across) + Vector3.new(0, 50, 0))
-
-	local n = at.Needle
-	slot("SandstoneNeedle", n.X, n.Y, 0)
-	-- the mark seen from Ashford, far past the streaming radius
-	local needle = holder :: Model
-	needle.ModelStreamingMode = Enum.ModelStreamingMode.Persistent
-	needle:AddTag("Skyline")
-	local y = ground(n.X, n.Y)
-	-- a needle with an eye that looks at the road from Ashford: two narrowing tiers, the eye's two sides, its point
-	local toRoad = CFrame.new(n.X, y, n.Y) * CFrame.Angles(0, math.atan2(P.ROAD_FROM.X - n.X, P.ROAD_FROM.Y - n.Y), 0)
-	layered("Needle", Vector3.new(34, 50, 32), toRoad * CFrame.new(0, 22, 0), 1)
-	layered("Needle", Vector3.new(24, 44, 22), toRoad * CFrame.new(1, 65.7, 0) * CFrame.Angles(0, 0.5, 0.03), 2)
-	layered("Needle", Vector3.new(27, 9, 17), toRoad * CFrame.new(1, 88, 0) * CFrame.Angles(0, 0, 0.04), 3)
-	for _, side in { -1, 1 } do
-		local leg = toRoad * CFrame.new(1 + side * 9, 107, 0) * CFrame.Angles(0, 0, side * 0.08)
-		layered("Needle", Vector3.new(8, 36, 13), leg, 2 + side)
-	end
-	layered("Needle", Vector3.new(25, 15, 15), toRoad * CFrame.new(0, 129, 0) * CFrame.Angles(0, 0, -0.05), 1)
-	layered("Needle", Vector3.new(14, 42, 11), toRoad * CFrame.new(-1, 152, 0) * CFrame.Angles(0, 0.3, 0.07), 4)
-
-	-- a drum flush with the mesa top, so the far copy of the needle does not float
-	local drum = box(
-		"NeedleDrum",
-		Vector3.new(60, 130, 130),
-		CFrame.new(n.X, y - 31, n.Y) * CFrame.Angles(0, 0, math.pi / 2),
-		BANDS[3]
-	)
-	drum.Shape = Enum.PartType.Cylinder
-
-	-- walls of rock that break the open ground at the mouth and the south pass and frame the way to the oasis: each
-	-- stands beside the line of sight, its long side along it
-	local function toOasis(x: number, z: number): number
-		return math.atan2(P.OASIS.X - x, P.OASIS.Y - z)
-	end
-	local function fin(x: number, z: number, height_: number)
-		slot("SandstoneFin", x, z, toOasis(x, z))
-		local yaw = toOasis(x, z)
-		pillar("Fin", x, z, Vector3.new(12, height_, 46), yaw, 0.07)
-		pillar("Fin", x + 8, z + 6, Vector3.new(9, height_ * 0.55, 26), yaw + 0.25, -0.1)
-	end
-	fin(2256, 214, 76)
-	fin(2783, 343, 84)
-	fin(2668, 280, 52)
-	fin(2748, 466, 46) -- stands up out of the bare sand above the south pass
-	-- one leg still stands, the span lies from its top to the ground
-	local foot = Vector2.new(2338, 300)
-	slot("SandstoneFallenArch", foot.X, foot.Y, toOasis(foot.X, foot.Y))
-	local leg = pillar("ArchLeg", foot.X, foot.Y, Vector3.new(15, 48, 17), 0.5, -0.08)
-	local upper = leg.Position + Vector3.new(0, 22, 0)
-	local lower = Vector3.new(foot.X + 46, ground(foot.X + 46, foot.Y + 30) + 2, foot.Y + 30)
-	beam("FallenSpan", Vector3.new(11, 10, (upper - lower).Magnitude), CFrame.lookAt((upper + lower) / 2, upper))
+	rocks()
 
 	-- between the arch and the oasis: a cairn on the way to the south pass and boulders beside the river bed
 	local cairn = Instance.new("Model")
@@ -683,27 +752,13 @@ return function(Kit: any): string
 			end
 			box("Skull", Vector3.new(6, 5, 6), spine * CFrame.new(0, 1.5, -21), bone)
 			wedge("Skull", Vector3.new(4, 3, 6), spine * CFrame.new(0, 1, -27), bone)
-		elseif kind == "pillars" then
-			pillar("BuriedPillar", x, z, Vector3.new(5, 17, 5) * s, 0.5, 0.14)
-			pillar("BuriedPillar", x + 10, z + 7, Vector3.new(5, 9, 5) * s, -0.3, -0.22)
-			local lie = CFrame.new(x - 4, ground(x - 4, z + 10) + 0.8, z + 10) * CFrame.Angles(0, 1.1, 0)
-			beam("FallenPillar", Vector3.new(4, 4, 18) * s, lie)
-		elseif kind == "hoodoo" then
-			-- wind-cut: a narrow neck under a broad head
-			local base = ground(x, z)
-			layered("WindRock", Vector3.new(5, 14, 5) * s, CFrame.new(x, base + 7 * s - 1, z), i % #BANDS)
-			local head = CFrame.new(x + 0.6, base + 17 * s - 1, z) * CFrame.Angles(0.06, i, 0.05)
-			layered("WindRock", Vector3.new(11, 6, 9) * s, head, (i + 2) % #BANDS)
 		elseif kind == "cairn" then
 			cairnAt(x, z, s)
-		else
+		elseif kind == "road" then
 			stand("RoadStone", x, z, Vector3.new(5 * s, 4.5, 3.5 * s), i * 0.6, 0.06).Color =
 				Color3.fromRGB(196, 164, 120)
 		end
 	end
-
-	-- a standing stone of the old road: the mark between the south pass and the oasis, which the ground hides there
-	pillar("RoadMarker", 2806, 248, Vector3.new(6, 24, 5), 0.4, 0.05)
 
 	local ruin = Instance.new("Model")
 	ruin.Name, ruin.Parent = "Cistern", area
@@ -848,7 +903,7 @@ return function(Kit: any): string
 	holder = area
 	local rim = stand("CisternRim", c.X - 19, c.Y, Vector3.new(3, 5, 6), 0)
 	Kit.tag(rim, "Readable", { Page = "PlateauCistern" })
-	local mark = stand("GateMark", g.X + 6, g.Y + 7, Vector3.new(3, 6, 2), 0.9)
+	local mark = stand("GateMark", at.GateStones.X + 6, at.GateStones.Y + 7, Vector3.new(3, 6, 2), 0.9)
 	Kit.tag(mark, "Readable", { Page = "PlateauGate" })
 
 	local gone = {}

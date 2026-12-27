@@ -232,6 +232,20 @@ function Kit.stone(part: BasePart): boolean
 	return true
 end
 
+-- Masonry on a part that was flat paint: the registry's ashlar, `color` lifted by what the map takes away (its mean is
+-- about 0.6 grey), so the wall is as light as the paint was. A colour too light for that keeps its hue.
+function Kit.masonry(part: BasePart, color: Color3)
+	local r, g, b = color.R / 0.62, color.G / 0.6, color.B / 0.6
+	local over = math.max(1, r, g, b)
+	part.Material, part.MaterialVariant = Enum.Material.Limestone, PLAIN_STONE.Limestone.variant
+	part.Color = Color3.new(r / over, g / over, b / over)
+end
+
+-- the parts of Sunder Gorge's ruined bridge (SurfaceArt) that are stone: all but its slate roofs and its plants
+function Kit.isBridgeStone(name: string): boolean
+	return name == "PillarBreak" or name ~= "BridgeRoof" and (name:match("^Bridge") or name:match("^Pier")) ~= nil
+end
+
 local function finish(
 	p: BasePart,
 	parent: Instance,
