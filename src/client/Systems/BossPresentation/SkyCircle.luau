@@ -10,6 +10,7 @@ local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local LightShaft = require(script.Parent.Parent.Parent.LightShaft)
+local Steady = require(script.Parent.Parent.Parent.Steady)
 
 local HEIGHT = 160 -- studs over the ground
 -- Each ring touches the next one: radius, how far off the middle, which way it turns.
@@ -110,38 +111,40 @@ function SkyCircle.watch(bosses: { [Model]: number }, alive: (Model) -> boolean)
 	local circle: Circle? = nil
 	while true do
 		task.wait(EVERY)
-		local camera = workspace.CurrentCamera
-		local eye = if camera then camera.CFrame.Position else Vector3.zero
-		local boss: Model?, near, awake = nil, RANGE, false
-		for model in bosses do
-			local spec = Bosses.MINI[model:GetAttribute("BossId") :: string]
-			if spec and model:IsDescendantOf(workspace) and alive(model) then
-				local up = model:GetAttribute("Awake") ~= false
-				local far = (groundOf(model) - eye).Magnitude
-				if far < near and (up or couldWake(spec)) then
-					boss, near, awake = model, far, up
+		Steady.step("SkyCircle", function()
+			local camera = workspace.CurrentCamera
+			local eye = if camera then camera.CFrame.Position else Vector3.zero
+			local boss: Model?, near, awake = nil, RANGE, false
+			for model in bosses do
+				local spec = Bosses.MINI[model:GetAttribute("BossId") :: string]
+				if spec and model:IsDescendantOf(workspace) and alive(model) then
+					local up = model:GetAttribute("Awake") ~= false
+					local far = (groundOf(model) - eye).Magnitude
+					if far < near and (up or couldWake(spec)) then
+						boss, near, awake = model, far, up
+					end
 				end
 			end
-		end
-		if circle and circle.boss ~= boss then
-			circle.close()
-			circle = nil
-		end
-		if boss then
-			local shown = circle
-				or open(boss, groundOf(boss), Bosses.MINI[boss:GetAttribute("BossId") :: string].accent)
-			circle = shown
-			shown.turn = if awake then FAST else SLOW
-			local light = (if awake then AWAKE else LURKING) * math.min(1, (RANGE - near) / EDGE)
-			local most = LightShaft.room("SkyCircle", shown.rings)
-			for i, ring in shown.rings do
-				local want = if i <= most then math.round(light * 50) / 50 else 0
-				if want ~= shown.lights[i] then
-					shown.lights[i] = want
-					LightShaft.fade(ring, want, FADE)
+			if circle and circle.boss ~= boss then
+				circle.close()
+				circle = nil
+			end
+			if boss then
+				local shown = circle
+					or open(boss, groundOf(boss), Bosses.MINI[boss:GetAttribute("BossId") :: string].accent)
+				circle = shown
+				shown.turn = if awake then FAST else SLOW
+				local light = (if awake then AWAKE else LURKING) * math.min(1, (RANGE - near) / EDGE)
+				local most = LightShaft.room("SkyCircle", shown.rings)
+				for i, ring in shown.rings do
+					local want = if i <= most then math.round(light * 50) / 50 else 0
+					if want ~= shown.lights[i] then
+						shown.lights[i] = want
+						LightShaft.fade(ring, want, FADE)
+					end
 				end
 			end
-		end
+		end)
 	end
 end
 

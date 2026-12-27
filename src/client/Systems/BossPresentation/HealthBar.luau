@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
 local Minimap = require(script.Parent.Parent.Minimap)
+local Steady = require(script.Parent.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local EVERY = 0.25 -- s between looks for the boss to show
@@ -141,25 +142,28 @@ function HealthBar.watch(bosses: { [Model]: number }, nameOf: (string) -> string
 
 	while true do
 		task.wait(EVERY)
-		local model = pick(bosses, alive, showing)
-		if model ~= showing then
-			local before = showing
-			if before and here() and before:IsDescendantOf(workspace) and not alive(before) then
-				task.wait(FALLEN) -- it fell: the empty bar is the last thing it shows
-				model = pick(bosses, alive, nil)
+		Steady.step("HealthBar", function()
+			local model = pick(bosses, alive, showing)
+			if model ~= showing then
+				local before = showing
+				if before and here() and before:IsDescendantOf(workspace) and not alive(before) then
+					task.wait(FALLEN) -- it fell: the empty bar is the last thing it shows
+					model = pick(bosses, alive, nil)
+				end
+				if model then
+					open(model)
+				else
+					close()
+				end
 			end
-			if model then
-				open(model)
-			else
-				close()
+			if showing then
+				local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
+				box.Position = UDim2.new(if centre then 0 else 0.5, centre or 0, 0, TOP)
+				box.Size =
+					UDim2.fromOffset(if centre then width else math.min(WIDTH, screen.AbsoluteSize.X * SHARE), TALL)
+				CardsAside.set(player, "boss", centre ~= nil) -- only a phone's cards stand there
 			end
-		end
-		if showing then
-			local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
-			box.Position = UDim2.new(if centre then 0 else 0.5, centre or 0, 0, TOP)
-			box.Size = UDim2.fromOffset(if centre then width else math.min(WIDTH, screen.AbsoluteSize.X * SHARE), TALL)
-			CardsAside.set(player, "boss", centre ~= nil) -- only a phone's cards stand there
-		end
+		end)
 	end
 end
 

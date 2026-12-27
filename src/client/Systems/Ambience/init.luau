@@ -264,7 +264,7 @@ local function buildRealmFx(fx: Kingdoms.Fx): (Part, ParticleEmitter)
 		NumberSequenceKeypoint.new(1, 0),
 	})
 	emitter.Transparency = NumberSequence.new(0.3)
-	emitter.LightEmission = if fx.drift < 0 then 0 else 0.8
+	emitter.LightEmission = if fx.drift < 0 then 0 else 1 -- below 1 the spark picture's black edge shows as a smudge
 	emitter.Color = ColorSequence.new(fx.color)
 	return part, emitter
 end
