@@ -109,7 +109,7 @@ return {
 			style = "Assassin",
 			role = "Assassin",
 			rarity = "1",
-			text = "A fast lunge. All the burning still to come on the enemy hits at once in a white flash. If they do not burn, they catch fire and the lunge is ready again after 1 s.",
+			text = "A fast lunge through the enemy. Their fire goes out and hits at once in a white flash, harder for each layer. A kill makes it ready again at once. If they do not burn, they catch fire and the lunge is ready again after 1 s.",
 			versus = "Block the lunge or dash out of its way.",
 			earn = "Prototype: free to try",
 			myth = "",

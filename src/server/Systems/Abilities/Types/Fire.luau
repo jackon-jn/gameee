@@ -1,6 +1,7 @@
 --!strict
 -- What each Fire ability does. One function per ability, run when the cast leaves the hands (see ../Cast).
 -- Burning ground is a zone with the tag "fuel": other Fire abilities eat it and grow.
+local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -501,19 +502,40 @@ end
 
 -- Assassin ------------------------------------------------------------------------------------------------------------
 
+-- For a moment you slip through the enemies on this way. A body at lunge speed would ram them many studs along.
+local function slip(c: Cast, move: Vector3, time: number)
+	local from = c.root.Position
+	for _, enemy in c:enemies(from, move.Magnitude + 8) do
+		if Loop.near(from, from + move, c:at(enemy)) < 7 then
+			for _, theirs in enemy:GetDescendants() do
+				if theirs:IsA("BasePart") and theirs.CanCollide then
+					for _, name in { "HumanoidRootPart", "Torso", "Head" } do
+						local apart = Instance.new("NoCollisionConstraint")
+						apart.Part0, apart.Part1 = c.caster:FindFirstChild(name) :: any, theirs
+						apart.Parent = c.root
+						Debris:AddItem(apart, time)
+					end
+				end
+			end
+		end
+	end
+end
+
 Fire["Snuffed Out"] = function(c)
 	local target = c:target(30)
 	local move = if target then c:at(target) - c.root.Position else c:flat() * 20
 	if move.Y < 4 then -- only a thrown enemy is worth leaving the ground for (Backdraft lifts them 8)
 		move *= FLAT
 	end
+	local dir = if move.Magnitude > 0.5 then move.Unit else c:flat()
 	local distance = math.clamp(move.Magnitude - 1, 6, 30)
+	slip(c, dir * distance, 0.6)
 	local hits = c:dash({
-		dir = if move.Magnitude > 0.5 then move.Unit else nil,
+		dir = dir,
 		distance = distance,
 		time = distance / 130,
 		radius = 4.5,
-		stopOnHit = true,
+		stopOnHit = target == nil, -- others on the way do not stop a lunge at the enemy you aim at
 		onHit = function() end,
 		look = "lunge",
 	})
@@ -521,12 +543,28 @@ Fire["Snuffed Out"] = function(c)
 	if not prey then
 		return
 	end
+	-- Through them and out behind, turned to face them; a very large body or a wall at their back keeps you in front.
+	local at, size = c:at(prey), prey:GetExtentsSize()
+	local way = dir * FLAT
+	way = if way.Magnitude > 0.1 then way.Unit else c:flat()
+	local behind = World.short(at, way * 5)
+	if math.max(size.X, size.Z) < 12 and (behind - at).Magnitude >= 3.5 then
+		local goal = Vector3.new(behind.X, math.max(at.Y, c.root.Position.Y), behind.Z)
+		c.caster:PivotTo(CFrame.lookAlong(goal, -way))
+		c.root.AssemblyLinearVelocity = Vector3.zero
+	end
 	local layers = c:layers(prey, "Fire")
 	if layers > 0 then
-		-- twelve ticks still to come, half as much again
-		if c:hit(prey, 12 * (0.4 + 0.45 * layers) * 1.5 + 10, { layers = 0, look = "snuff" }) > 0 then
-			c:take(prey, layers, "Fire")
-		end
+		local damage = 20 * layers
+		c:tell("snuff", { base = "hit", target = prey, from = c.root.Position, damage = damage })
+		c:after(0.18, function() -- the flames go dark first, then the burst
+			if c:hit(prey, damage, { layers = 0, look = "" }) > 0 then
+				c:take(prey, layers, "Fire")
+				if not World.living(prey) then
+					c:cooldown(0) -- a kill makes it ready for the next one
+				end
+			end
+		end)
 	elseif c:hit(prey, 8, { layers = 3 }) > 0 then
 		c:cooldown(1)
 	end
