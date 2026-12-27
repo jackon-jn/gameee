@@ -379,12 +379,17 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 end
 
 local CRYPT = {
-	base = rgb(58, 56, 66),
-	body = rgb(104, 100, 112),
-	cap = rgb(150, 146, 156),
-	accent = rgb(200, 60, 80),
-	path = rgb(128, 122, 124),
-	earth = rgb(96, 98, 84),
+	base = rgb(72, 68, 84),
+	body = rgb(118, 111, 128),
+	cap = rgb(172, 165, 174),
+	accent = rgb(190, 56, 70),
+	floor = rgb(140, 131, 130),
+	path = rgb(160, 149, 140),
+	earth = rgb(98, 112, 66),
+	earthDark = rgb(72, 86, 52),
+	iron = rgb(46, 44, 54),
+	wood = rgb(98, 78, 66),
+	bone = rgb(208, 198, 176),
 	lamp = rgb(255, 186, 104),
 }
 
@@ -392,103 +397,273 @@ local CRYPT = {
 -- past to the west and sees 150 studs far: the walls on that side stand between it and everything one stops to use.
 local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet.Site
 	local rows: { Sheet.Row } = {}
-	local S = Sheet.new(frameAt(ground, centre, V2(0, -1)), rows)
+	local frame = frameAt(ground, centre, V2(0, -1))
+	local S = Sheet.new(frame, rows)
+	local function floorAt(x: number, z: number): number
+		return ground(centre.X + x, centre.Y + z) - ground(centre.X, centre.Y)
+	end
+	-- A pointed arch in the top of an opening `wide` across, its peak at (x, y, z). `turn` 0 looks along Z, 90 along X.
+	local function arch(
+		name: string,
+		tone: string,
+		at: Vector3,
+		wide: number,
+		high: number,
+		thick: number,
+		turn: number
+	)
+		local across = CFrame.Angles(0, math.rad(turn), 0) * V3(wide / 4, 0, 0)
+		for _, side in { -1, 1 } do
+			local p = at + across * side
+			S.wedge(name, "Wall", tone, p.X, p.Y, p.Z, thick, high, wide / 2, { turn = turn + 90 * side, lean = 180 })
+		end
+	end
+	-- A dead tree: a bent trunk and three bare limbs.
+	local function deadTree(x: number, y: number, z: number, turn: number, tall: number)
+		local T = Sheet.new(frame * CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(turn), 0), rows)
+		local knee, top = V3(1.6, tall * 0.45, 0), V3(-0.6, tall * 0.8, 0.8)
+		T.beam("DeadTree", "Wall", "wood", V3(0, -2, 0), knee, 3.2, 3.2)
+		T.beam("DeadTree", "Wall", "wood", knee - V3(0.2, 0.8, 0), top, 2.4, 2.4)
+		T.beam("DeadLimb", "Wall", "wood", knee, V3(8, tall * 0.85, -1), 1.6, 1.6, { loose = true })
+		T.beam("DeadLimb", "Wall", "wood", top, V3(-6.4, tall * 1.05, 2), 1.6, 1.6, { loose = true })
+		T.beam("DeadLimb", "Wall", "wood", top, V3(1.8, tall * 1.2, -1.6), 1.6, 1.6, { loose = true })
+	end
 
 	S.box("GraveWay", "Route", "path", 18, -0.4, -56, 52, 0.8, 12)
 	S.wedge("CourtRamp", "Walk", "cap", 0, 0, -48, 22, 2, 4)
-	S.box("Court", "Walk", "body", 0, -1, -9, 54, 3, 74)
+	S.box("Court", "Walk", "floor", 0, -1, -9, 54, 3, 74)
 	S.box("CourtWay", "Route", "path", 0, 1.7, -14, 12, 0.6, 60)
+	for i, p in { { -12, -39 }, { 13, -29 }, { -17, -18 }, { 13, -2 }, { -14, -5 }, { -9, 21.5 } } do
+		S.box(
+			"CourtSlab",
+			"Walk",
+			if i % 2 == 0 then "cap" else "body",
+			p[1],
+			1.4,
+			p[2],
+			8,
+			0.75,
+			6,
+			{ turn = i * 7 - 30 }
+		)
+	end
 	for i, p in { { 15, 20, 14 }, { -5, 20, 10 }, { -24.5, 19, 6 } } do
 		S.box("CourtWall", "Wall", if i == 2 then "body" else "base", -28.5, -1, p[1], 3, p[3] + 1, p[2])
+		S.box("WallCap", "Wall", "cap", -28.5, p[3], p[1] + 1.5, 4.4, 1.6, p[2] - 3, { tilt = i - 2 })
 	end
 
-	-- The hill: three tiers off each other's middle, with slopes where the outline would step.
-	S.box("BurialHill", "Mass", "earth", -6, -2, 56, 84, 38, 40, { turn = 3 })
-	S.box("BurialHill", "Mass", "earth", 5, 35, 58, 62, 20, 32, { turn = -6 })
-	S.box("BurialHill", "Mass", "body", -7, 54, 54, 36, 13, 22, { turn = 9 })
-	S.wedge("HillShoulder", "Mass", "earth", 49, -2, 56, 40, 30, 26, { turn = -90 })
-	S.wedge("HillShoulder", "Mass", "earth", -60, -2, 55, 36, 22, 28, { turn = 90 })
-	S.wedge("HillShoulder", "Mass", "earth", -37, 35, 58, 28, 17, 24, { turn = 90 })
-	S.wedge("HillShoulder", "Mass", "body", 21, 54, 55, 22, 10, 20, { turn = -90 })
+	-- The hill: three tiers off each other's middle, with slopes where the outline would step, and grey ribs of rock.
+	S.box("BurialHill", "Mass", "earth", -6, -2, 50, 84, 38, 28, { turn = 3 })
+	S.box("BurialHill", "Mass", "earth", 5, 35, 53, 62, 20, 23, { turn = -4 })
+	S.box("BurialHill", "Mass", "body", -7, 54, 51, 36, 13, 18, { turn = 9 })
+	S.wedge("HillShoulder", "Mass", "earthDark", -6, -2, 70, 78, 33, 16, { turn = 183 })
+	S.wedge("HillShoulder", "Mass", "earthDark", 49, -2, 51, 30, 30, 26, { turn = -90 })
+	S.wedge("HillShoulder", "Mass", "earthDark", -60, -2, 51, 30, 22, 28, { turn = 90 })
+	S.wedge("HillShoulder", "Mass", "earthDark", -37, 35, 53, 22, 17, 24, { turn = 90 })
+	S.wedge("HillShoulder", "Mass", "body", 21, 54, 51, 17, 10, 20, { turn = -90 })
+	for i, p in { { -27, 35, 40, 17, 10 }, { 31, 35, 40, 20, 9 }, { -44, -1, 36, 25, 9 }, { 44, -1, 36, 19, 9 } } do
+		S.box("HillRib", "Wall", if i % 2 == 0 then "body" else "base", p[1], p[2], p[3], p[5], p[4], 7, {
+			turn = i * 23,
+			tilt = 7,
+			lean = i * 3 - 8,
+		})
+	end
+	deadTree(-27, 51, 55, 160, 17)
 
-	-- The front: a door 24 wide and 30 high. The seal hangs low enough to read.
+	-- The front: a door 24 wide and 30 high under a pointed arch. The seal hangs low enough to read.
 	S.wall("CryptFront", "body", V3(-38, 0, 33), V3(38, 0, 33), 40, 8, { at = 38, w = 24, h = 30 })
-	S.box("SealedDoor", "Wall", "base", 0, 0, 34, 24, 30, 4)
-	S.box("DoorSeam", "Wall", "cap", 0, 2, 31.6, 1.4, 28, 1, { loose = true })
-	S.drum("DoorSeal", "Use", "accent", 0, 10.5, 32.4, 2, 15, { tilt = -90, use = "Readable" })
-	S.box("Lintel", "Wall", "cap", 0, 30, 28, 40, 6, 6, { lean = -1 })
+	for _, side in { -1, 1 } do
+		S.box("CryptPlinth", "Wall", "base", 25.2 * side, 0, 29, 25.6, 5, 2)
+		S.box("CryptCorner", "Wall", "cap", 38 * side, -1, 32, 6, if side > 0 then 38 else 45, 11)
+		S.box("DoorJamb", "Wall", "cap", 13 * side, 2, 29.6, 3, 28, 4.8)
+		S.box("DoorLeaf", "Wall", "wood", 6 * side, 2, 31.9, 10.6, 27, 0.8, { loose = true })
+		for _, y in { 5, 13, 21 } do
+			S.box("DoorBand", "Wall", "iron", 6 * side, y, 31.5, 11, 1.8, 1, { loose = true })
+		end
+	end
+	S.box("SealedDoor", "Wall", "iron", 0, 0, 34, 24, 30, 4)
+	arch("DoorArch", "body", V3(0, 30, 30.4), 24, 13, 4, 0)
+	S.beam("DoorChain", "Wall", "iron", V3(-12, 21, 30.6), V3(12, 4, 30.6), 1.2, 1.2, { loose = true })
+	S.beam("DoorChain", "Wall", "iron", V3(12, 21, 30.6), V3(-12, 4, 30.6), 1.2, 1.2, { loose = true })
+	S.drum("DoorSeal", "Use", "accent", 0, 12, 31.4, 2, 12, { tilt = -90, use = "Readable" })
+	for i = 0, 2 do -- the mark of the seal: three thin cuts through one middle
+		S.box("SealCut", "Wall", "cap", 0, 12, 29.3, 9.4, 0.8, 0.4, { lean = i * 60 + 30, up = -0.4, loose = true })
+	end
+	S.box("Lintel", "Wall", "cap", 0, 30, 28, 40.6, 6, 7, { lean = -1 })
+	S.box("Skull", "Wall", "bone", 0, 30.6, 24.1, 5.6, 4.6, 1.6, { loose = true })
+	S.box("Skull", "Wall", "bone", 0, 29.2, 24.3, 3.6, 1.8, 1.4, { loose = true })
+	for _, side in { -1.3, 1.3 } do
+		S.box("SkullEye", "Wall", "iron", side, 32, 23.3, 1.4, 1.5, 0.4, { loose = true })
+	end
 	S.wedge("BrokenPediment", "Mass", "body", -14, 40, 33, 8, 14, 30, { turn = 90 })
 	S.wedge("BrokenPediment", "Mass", "body", 20, 40, 33, 8, 7, 18, { turn = -90 })
 	for i, p in { { -29, 34 }, { -18, 38 }, { 18, 27 }, { 29, 36 } } do
 		S.box("Buttress", "Wall", "base", p[1], 0, 27.5, 5, p[2], 5, { tilt = i % 2 })
+		S.wedge("ButtressCap", "Wall", "cap", p[1], p[2] - 0.2, 27.5, 6, 3.4, 6)
 	end
+
+	-- Two hooded watchers by the door: one still stands, the other lost its upper half.
+	for _, side in { -1, 1 } do
+		S.box("WatcherFoot", "Wall", "base", 23.5 * side, 2, 24.8, 7.4, 3, 6.4)
+		S.box("Watcher", "Wall", "cap", 23.5 * side, 5, 25.2, 5.4, if side < 0 then 13 else 7, 4.4, { lean = 1 - side })
+		S.wedge("WatcherRobe", "Wall", "body", 23.5 * side, 5, 22.4, 5, if side < 0 then 8 else 5, 2.4, {
+			loose = true,
+		})
+	end
+	S.box("WatcherHood", "Wall", "cap", -23.5, 17.6, 24.8, 4.6, 4.8, 5)
+	S.wedge("WatcherHood", "Wall", "body", -23.5, 22.2, 24.8, 4.6, 2.6, 5)
+	S.box("WatcherFace", "Wall", "iron", -23.5, 18, 22.2, 2.8, 3.4, 0.4, { loose = true })
+	S.box("WatcherBlade", "Wall", "iron", -23.5, 6, 21, 1.4, 10, 0.8, { loose = true })
+	S.box("WatcherHand", "Wall", "bone", -23.5, 14.6, 21.4, 3.6, 1.8, 1.8, { loose = true })
+	S.box("FallenHood", "Wall", "cap", 24.3, 2, 19.2, 4.8, 4.4, 4.6, { turn = 34, lean = 22 })
+
 	-- Two towers clear of the hill on both sides, so the road sees three shapes with sky between them: a tall one with a
 	-- split top behind the hill's east end, a broken one that leans out over the court's west side.
-	S.box("TallTower", "Mass", "base", 81, -1, 66, 15, 50, 15)
+	S.box("TallTower", "Mass", "body", 81, -2, 66, 15, 51, 15)
+	S.box("TallTower", "Mass", "base", 81, -2, 66, 18, 8, 18)
+	S.box("TallTower", "Mass", "cap", 81, 25, 66, 16.4, 4, 16.4)
+	S.box("TallTower", "Mass", "cap", 81, 46, 66, 16.4, 4, 16.4)
 	S.box("TallTower", "Mass", "body", 81, 49, 66, 12, 16, 12, { lean = -2 })
 	S.wedge("TowerSpire", "Mass", "base", 81, 64, 69, 10, 22, 6)
 	S.wedge("TowerSpire", "Mass", "base", 81, 64, 63, 10, 22, 6, { turn = 180 })
-	S.box("BrokenTower", "Mass", "base", -50, -1, 0, 16, 47, 16, { turn = 25, lean = 6 })
-	S.wedge("BrokenTower", "Mass", "body", -50, -1, 0, 16, 15, 16, { turn = 25, lean = 6, up = 47 })
-
-	-- The lock: two burning stones and a written one round a ring. The written one names the tomb.
-	S.drum("LockRing", "Walk", "cap", 0, 2, 9, 0.5, 18)
-	S.box("LockRune", "Use", "accent", 0, 2.5, 9, 12, 0.2, 12, { loose = true, use = "RuneRing" })
-	S.box("LockLamp", "Wall", "cap", -15, 2, 12, 4, 7, 4, { flame = 4 })
-	S.box("LockLamp", "Wall", "cap", 15, 2, 14, 4, 5, 4, { flame = 4 })
-	S.spot("LockStone", "Readable", 0, 2, 21, 4, 4, 4)
-
-	-- Two unequal stones where the way comes in, then the graves: no two stand the same way.
-	S.box("GateStone", "Wall", "base", 33, -1, -64, 6, 17, 4, { turn = -8, tilt = 3 })
-	S.box("GateStone", "Wall", "cap", 34, -1, -46.5, 5, 11, 4, { turn = 13, tilt = -8 })
-	S.box("Lamp", "Wall", "lamp", 33, 6, -61, 2, 2.4, 2, { loose = true, lamp = 28 })
-	for i, p in
-		{
-			{ -4, -69, 4.5, 12, 14 },
-			{ 9, -67, 3.8, 7, -19 },
-			{ 21, -71, 5, 9.5, 9 },
-			{ -16, -60, 4.2, 10, 22 },
-			{ -19, -51, 5.2, 6.5, 2 },
-			{ -34, -43, 4, 13, -12 },
-			{ 35, -35, 4.8, 8, 26 },
-			{ 43, -42, 3.6, 11, -10 },
-			{ 46, -31, 5, 6, 3 },
-			{ 19, -36, 4.6, 9, 17 },
-			{ -20, -28, 3.8, 12, -4 },
-			{ 20, -21, 5, 7, -23 },
-		}
-	do
-		local inside = math.abs(p[1]) < 27 and p[2] > -46
+	for _, y in { 11, 32 } do
+		S.box("TallTower", "Wall", "iron", 81, y, 58.4, 3.4, 10, 0.5, { loose = true })
+		S.box("TallTower", "Wall", "iron", 88.6, y, 66, 0.5, 10, 3.4, { loose = true })
+	end
+	S.box("BrokenTower", "Mass", "body", -50, -1, 0, 16, 47, 16, { turn = 25, lean = 6 })
+	S.wedge("BrokenTower", "Mass", "base", -50, -1, 0, 16, 15, 16, { turn = 25, lean = 6, up = 47 })
+	S.box("BrokenTower", "Mass", "cap", -50, -1, 0, 17.2, 4, 17.2, { turn = 25, lean = 6, up = 22 })
+	S.box("BrokenTower", "Mass", "cap", -50, -1, 0, 17.2, 4, 17.2, { turn = 25, lean = 6, up = 43 })
+	for _, y in { 9, 29 } do
+		S.box("BrokenTower", "Wall", "iron", -50, -1, 0, 3.4, 10, 16.8, { turn = 25, lean = 6, up = y, loose = true })
+		S.box("BrokenTower", "Wall", "iron", -50, -1, 0, 16.8, 10, 3.4, { turn = 25, lean = 6, up = y, loose = true })
+	end
+	for i, p in { { -42, -9, 6, 5 }, { -46, -11.5, 5, 3 }, { -58, 10, 6, 4 } } do
 		S.box(
-			"GraveMarker",
+			"TowerRubble",
 			"Wall",
-			if i % 3 == 0 then "cap" else "body",
+			if i == 2 then "cap" else "body",
 			p[1],
-			if inside then 1 else -1,
+			-1.5,
 			p[2],
 			p[3],
 			p[4],
-			2,
-			{ turn = Sheet.pick(i, 10, -20, 20), tilt = p[5], lean = Sheet.pick(i, 11, -6, 6) }
+			p[3],
+			{ turn = i * 31 }
 		)
 	end
 
-	-- The side tomb, on the side away from the golem. The chest stands in its middle, 13 from every outer face:
-	-- nobody opens it through a wall.
+	-- The lock: two burning stones and a written one round a ring. The written one names the tomb.
+	S.drum("LockRing", "Walk", "cap", 0, 2, 9, 0.5, 18)
+	S.box("LockRune", "Use", "accent", 0, 2.45, 9, 8, 0.2, 8, { turn = 45, loose = true, use = "RuneRing" })
+	for i = 0, 2 do
+		S.box("RingCut", "Wall", "base", 0, 2.4, 9, 16, 0.2, 0.8, { turn = i * 60 + 30, loose = true })
+	end
+	for _, p in { { -15, 12, 6 }, { 15, 14, 4 } } do
+		S.box("LockLamp", "Wall", "cap", p[1], 2, p[2], 4, p[3], 4)
+		S.box("LockBowl", "Wall", "iron", p[1], p[3] + 2, p[2], 4.8, 1.4, 4.8, {
+			flame = 4,
+			lamp = if p[1] < 0 then 30 else nil,
+		})
+	end
+	S.box("LockFoot", "Wall", "base", 0, 2, 21.4, 6, 1.2, 4.6)
+	S.spot("LockStone", "Readable", 0, 3, 21, 4.4, 4.4, 2, "cap")
+	S.box("LockText", "Wall", "accent", 0, 4.4, 19.9, 3, 1.8, 0.4, { loose = true })
+
+	-- Two unequal stones where the way comes in, then the graves: no two stand the same way, and 16 clear between any
+	-- two of them.
+	S.box("GateStone", "Wall", "body", 33, -1, -67.5, 6, 17, 4, { turn = -8, tilt = 3 })
+	S.box("GateStone", "Wall", "cap", 36, -1, -44.5, 5, 11, 4, { turn = 13, tilt = -8 })
+	S.box("GateFoot", "Wall", "base", 33, -1.4, -67.5, 9, 3, 7, { turn = -8 })
+	S.box("GateFoot", "Wall", "base", 36, -1.4, -44.5, 8, 2.6, 7, { turn = 13 })
+	S.box("GateMark", "Wall", "accent", 33, 9, -64.9, 2.4, 2.4, 0.5, { turn = -8, lean = 45, loose = true })
+	S.box("LampArm", "Wall", "iron", 33, 14, -62.6, 1, 1, 6.4, { loose = true })
+	S.box("LampHood", "Wall", "iron", 33, 12.8, -60.4, 3, 0.8, 3, { loose = true })
+	S.box("Lamp", "Wall", "lamp", 33, 10.2, -60.4, 2, 2.6, 2, { loose = true, lamp = 28 })
+	for i, p in
+		{
+			{ 88, -46, 4.5, 12, 14 },
+			{ -28, -79, 3.8, 7, -19 },
+			{ -36, -58, 5, 9.5, 9 },
+			{ 16, -68, 4.2, 6, 22 },
+			{ -12, -64, 5.2, 8, 2 },
+			{ 64, -72, 4, 13, -12 },
+			{ 46, -86, 4.8, 6, 26 },
+			{ 42, -33, 3.6, 11, -10 },
+			{ -42, -35.5, 5, 6, 3 },
+			{ 19, -37, 4.6, 9, 17 },
+			{ -20, -30, 3.8, 12, -4 },
+			{ 20, -13, 5, 7, -23 },
+		}
+	do
+		local x, z, wide, tall = p[1], p[2], p[3], p[4]
+		local inside = math.abs(x) < 27 and z > -46
+		local y = if inside then 2 else floorAt(x, z)
+		local turn = Sheet.pick(i, 10, -20, 20)
+		local pose: Sheet.Extra = { turn = turn, tilt = p[5], lean = Sheet.pick(i, 11, -6, 6) }
+		S.box("GraveMarker", "Wall", if i % 3 == 0 then "cap" else "body", x, y - 1, z, wide, tall, 2, pose)
+		if tall > 8 then -- a pointed head on the tall ones, with a small mark in it
+			S.wedge("GraveHead", "Wall", "base", x, y - 1, z, 2.4, 2, wide + 0.6, {
+				turn = turn + 90,
+				tilt = -(pose.lean :: number),
+				lean = p[5],
+				up = tall - 0.3,
+			})
+		end
+		S.box("GraveFoot", "Wall", "base", x, y - 1, z, wide + 2, 1.9, 4.4, { turn = turn })
+		if not inside then
+			S.box("GraveMound", "Walk", "earthDark", x, y - 1, z - 5.4, wide + 1, 1.7, 7, { turn = turn })
+		end
+	end
+	deadTree(-26, 0, -51, 30, 15)
+
+	-- The side tomb, on the side away from the golem, its sunny half without a roof. The chest stands in its middle, 13
+	-- from every outer face: nobody opens it through a wall.
 	local x0, x1, z0, z1 = 39, 63, -20, 4
-	S.box("TombFloor", "Walk", "cap", 51, -1, -8, 24, 3, 24)
+	S.box("TombFloor", "Walk", "floor", 51, -1, -8, 24, 3, 24)
 	S.box("TombStep", "Walk", "cap", 33, -1, -8, 13, 3, 12)
-	S.wall("TombWall", "body", V3(x0, 2, z0), V3(x0, 2, z1), 13, 2, { at = 12, w = 7, h = 9 })
-	S.wall("TombWall", "body", V3(x1, 2, z0), V3(x1, 2, z1), 13, 2)
-	S.wall("TombWall", "base", V3(x0, 2, z0), V3(x1, 2, z0), 13, 2)
-	S.wall("TombWall", "base", V3(x0, 2, z1), V3(x1, 2, z1), 13, 2)
-	S.box("TombRoof", "Wall", "cap", 51, 15, -8, 26, 2.5, 26)
-	S.box("TombRoof", "Wall", "body", 52, 17.5, -8, 17, 3, 17, { turn = -5 })
-	S.spot("TombChest", "SeaChest", 51, 2, -8, 4, 3, 3)
-	S.spot("MissingName", "Readable", 61.3, 4, -8, 1.4, 6, 7)
-	S.box("Lamp", "Wall", "lamp", 51, 12, 2, 2, 2.4, 2, { loose = true, lamp = 24 })
+	S.wall("TombWall", "body", V3(x0, 2, z0), V3(x0, 2, z1), 16, 2, { at = 12, w = 11, h = 13 })
+	arch("TombArch", "body", V3(x0, 15, -8), 11, 5, 2, 90)
+	for _, side in { -1, 1 } do
+		S.box("TombJamb", "Wall", "cap", 37.6, 2, -8 + 6.6 * side, 1.4, if side < 0 then 18 else 15, 2.4)
+	end
+	S.wedge("TombGable", "Wall", "base", x0, 18, -13.6, 3, 9, 11.4)
+	S.wedge("TombGable", "Wall", "base", x0, 18, -4.6, 3, 4, 6, { turn = 180 })
+	S.wall("TombWall", "body", V3(x1, 2, z0), V3(x1, 2, -8.5), 13, 2)
+	S.wall("TombWall", "body", V3(x1, 2, -8.5), V3(x1, 2, z1), 12, 2, { at = 6.5, w = 8, h = 10 })
+	S.wall("TombWall", "body", V3(x0, 2, z0), V3(x1, 2, z0), 13, 2)
+	S.wall("TombWall", "body", V3(x0, 2, z1), V3(52, 2, z1), 13, 2)
+	S.wall("TombWall", "body", V3(52, 2, z1), V3(x1, 2, z1), 8, 2)
+	S.box("TombRoof", "Wall", "cap", 52, 15, -14.6, 26, 2.5, 13)
+	S.wedge("TombRoof", "Wall", "base", 52, 17.4, -15, 22, 4, 10)
+	S.box("RoofFallen", "Wall", "cap", 56, -0.4, 8.2, 9, 3, 7, { lean = 5 })
+	S.box("Coffin", "Wall", "base", 59.4, 2, -14, 5, 2.6, 10)
+	S.box("CoffinLid", "Wall", "cap", 59.2, 4.4, -13.6, 5.6, 1, 10.4, { turn = 4 })
+	S.chest("TombChest", 51, 2, -8, "accent", "iron")
+	S.spot("MissingName", "Readable", 47, 4, -18.4, 7, 6, 1.4, "cap")
+	S.box("NameCut", "Wall", "accent", 47, 5.4, -17.6, 5, 0.8, 0.4, { loose = true })
+	S.box("NameCut", "Wall", "base", 47, 7.2, -17.6, 5, 0.8, 0.4, { loose = true })
+	S.box("LampHood", "Wall", "iron", 45.5, 12, 1.8, 3, 0.8, 3, { loose = true })
+	S.box("Lamp", "Wall", "lamp", 45.5, 9.4, 1.8, 2, 2.6, 2, { loose = true, lamp = 24 })
+
+	-- The tomb's back door and the way round the split tower, to the smallest grave of all and back to the gate stones.
+	S.wedge("TombRamp", "Walk", "cap", 66.5, -0.2, -2, 12, 2.2, 5, { turn = -90 })
+	local small = V3(81, floorAt(81, 77), 77)
+	S.box("SmallFoot", "Wall", "base", small.X, small.Y - 1, small.Z, 5, 1.8, 4)
+	S.spot("SmallGrave", "Readable", small.X, small.Y + 0.6, small.Z - 1.2, 3, 3.4, 1.6, "cap")
+	for i, x in { 76.8, 85.4 } do
+		S.tuft("GraveFlower", "accent", x, floorAt(x, 78.5) - 0.2, 78.5, 2.6 + i * 0.4, i * 50)
+	end
+	for i, p in { { -40, -72 }, { 5, -65 }, { 47, -40 }, { 66, -18 }, { 69, 78 }, { 92, 77 }, { -36, -12 } } do
+		S.tuft("GraveGrass", "earthDark", p[1], floorAt(p[1], p[2]) - 0.3, p[2], Sheet.pick(i, 4, 3, 5), i * 40)
+	end
 
 	Sheet.trail(rows, ground, { road, V2(-1006, -293), centre + V2(44, -56) }, {})
+	local round = {}
+	for _, p in { { 77, -4 }, { 68, 24 }, { 67, 54 }, { 76, 90 }, { 99, 78 }, { 101, 44 }, { 92, 10 }, { 74, -26 } } do
+		table.insert(round, centre + V2(p[1], p[2]))
+	end
+	Sheet.trail(rows, ground, round, {})
 	return { name = "Catacombs", centre = centre, radius = 120, tones = CRYPT, rows = rows }
 end
 
