@@ -171,13 +171,13 @@ return function(Kit: any): string
 		)
 	end
 	-- What stops a player at a rail or rope: an unseen board from the floor up to the bar at `cf`. A thin solid bar alone
-	-- does not hold: a character now and then climbs it like a ladder and falls off the other side.
+	-- does not hold: a character now and then climbs it like a ladder and falls off the other side. It stops shots too:
+	-- `CanQuery` changes nothing on a part that collides.
 	local function guard(cf: CFrame, long: number)
 		local board =
 			Kit.part(into, "RailGuard", Vector3.new(0.35, 3.2, long), cf * CFrame.new(0, -1.4, 0), ROPE.look, true)
 		board.Transparency = 1
 		board.CastShadow = false
-		board.CanQuery = false
 	end
 	-- A hand rail: a thin round of wood on twigs that fork up from the floor. `a` and `b` are on the floor it guards.
 	local function rail(a: Vector3, b: Vector3)

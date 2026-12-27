@@ -22,15 +22,13 @@ function ToastRule.nextMay(up: number): boolean
 	return up == 0
 end
 
--- Whether a new toast shows at once, with `up` on screen and `waiting` others in the queue. On a PC only news queues
--- behind them: an answer to a key press that comes seconds later looks like a dead key.
+-- Whether a new toast shows at once, with `up` on screen and `waiting` others in the queue. On a PC only news waits its
+-- turn: an answer to a key press that comes seconds later looks like a dead key.
 function ToastRule.atOnce(held: boolean, phone: boolean, up: number, waiting: number, lasts: number?): boolean
 	if held then
 		return false
-	elseif phone then
-		return up == 0 and waiting == 0
 	end
-	return waiting == 0 or lasts == nil
+	return (up == 0 and waiting == 0) or (not phone and lasts == nil)
 end
 
 -- Queues a toast and returns the one that waits: the same words wait only once, with the newest age. `over` is the title

@@ -430,7 +430,7 @@ local function announceOmen()
 	local id = workspace:GetAttribute("Omen")
 	local omen = if type(id) == "string" then OmenConfig.byId(id) else nil
 	if omen then
-		Banners.toast(omen.title, omen.body, Theme.GOLD, true)
+		Banners.toast(omen.title, omen.body, Theme.GOLD, true, 30)
 	end
 end
 

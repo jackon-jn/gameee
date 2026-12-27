@@ -471,7 +471,12 @@ local function checkVillage(name: string, folder: any)
 		local ring, middle, rails = deck.Size.Y / 2, deck.CFrame.Position, {}
 		for _, part in parts do
 			local at = part.CFrame.Position - middle
-			if part.Name == "Rail" and part.CanCollide and math.abs(at.Y - 3.5) < 0.1 and flat(at).Magnitude < ring then
+			if
+				part.Name == "RailGuard"
+				and part.CanCollide
+				and math.abs(at.Y - 2.1) < 0.1
+				and flat(at).Magnitude < ring
+			then
 				local a, b =
 					part.CFrame * Vector3.new(0, 0, part.Size.Z / 2), part.CFrame * Vector3.new(0, 0, -part.Size.Z / 2)
 				local from, to = math.atan2(a.Z - middle.Z, a.X - middle.X), math.atan2(b.Z - middle.Z, b.X - middle.X)
