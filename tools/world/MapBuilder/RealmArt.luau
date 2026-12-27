@@ -120,19 +120,21 @@ local function point(parent: Instance, name: string, foot: CFrame, size: Vector3
 	end
 end
 
--- Every cave has its own pillar, from `foot` up to `top`. Embermaw: a bundle of four upright basalt columns.
+-- Every cave has its own pillar, from `foot` up to `top`. Embermaw: a bundle of basalt, two upright columns with a
+-- blade and a spike of rock broken off beside them.
 local function bundle(parent: Instance, foot: Vector3, top: number, wide: number, seed: number, tones: Paint)
 	for i, share in { 1, 0.78, 0.56, 0.34 } do
 		local a = seed + i * 1.57
 		local w = wide * between(seed, i, 0.58, 0.76)
 		local tall = (top - foot.Y) * (share - between(seed, i + 4, 0, 0.1) * (1 - share)) + 2
 		local spot = foot + V3(math.cos(a), 0, math.sin(a)) * wide * 0.4
-		block(
+		make(
+			if i < 3 then "Part" elseif i == 3 then "WedgePart" else "CornerWedgePart",
 			parent,
 			"Giant",
 			V3(w, tall, w * 0.9),
 			CFrame.new(spot + V3(0, tall / 2 - 1, 0)) * CFrame.Angles(0, between(seed, i + 8, 0, 1.5), 0),
-			tones[({ 2, 3, 2, 1 })[i]],
+			tones[({ 2, 3, 2, 2 })[i]],
 			true
 		)
 	end
@@ -501,9 +503,13 @@ return function(Kit: any, only: string?): string
 		do
 			bundle(shell, V3(X + g[1], FLOOR, g[2]), CEILING, g[3], i, EMBER)
 		end
-		-- hanging fangs, longest at the sides, none over the crown
+		-- hanging fangs, longest at the sides, none over the crown; the first four break the edge where the wall behind
+		-- the keep meets the ceiling
 		for i = 1, 22 do
 			local x, z = between(i, 21, -420, 420), between(i, 22, -3010, -2190)
+			if i <= 4 then
+				x, z = ({ -354, 366, -426, 430 })[i], -3040
+			end
 			local long = 26 + math.abs(x) * 0.13 + between(i, 23, 0, 22)
 			if math.abs(x) < 120 and z < -2740 then
 				continue
@@ -516,8 +522,8 @@ return function(Kit: any, only: string?): string
 				if i % 3 == 0 then mid else dark
 			)
 		end
-		-- the cave's edge: pale fangs behind the keep, two falls of lava beside them, rock shoulders in the corners
-		for i, x in { -174, -58, 58, 174 } do
+		-- the cave's edge: pale fangs behind the keep and past the two falls of lava, rock shoulders in the corners
+		for i, x in { -370, -58, 58, 362 } do
 			local size = V3(between(i, 31, 64, 88), 150 + ({ 25, 4, 16, 0 })[i], between(i, 33, 50, 66))
 			fang(
 				shell,
@@ -530,7 +536,7 @@ return function(Kit: any, only: string?): string
 		end
 		for _, s in { -1, 1 } do
 			for i, x in { 384, 428 } do
-				local size = V3(between(i, 31 + s, 60, 90), 56 + i * 26, between(i, 33 + s, 84, 110))
+				local size = V3(between(i, 31 + s, 60, 90), 90 + i * 40, between(i, 33 + s, 84, 110))
 				wedge(
 					shell,
 					"Ridge",
@@ -546,7 +552,7 @@ return function(Kit: any, only: string?): string
 			local core = block(shell, "FallCore", V3(14, 150, 3), fall * CFrame.new(s * 6, 0, 0.6), COAL)
 			sheet.Material, core.Material = M.Neon, M.Neon
 			light(core, COAL, LIGHT_RANGE, 3)
-			block(shell, "FallLip", V3(58, 12, 22), fall * CFrame.new(0, 78, 6) * CFrame.Angles(0.2, 0, s * 0.08), mid)
+			block(shell, "FallLip", V3(58, 44, 22), fall * CFrame.new(0, 94, 6) * CFrame.Angles(0.2, 0, s * 0.08), mid)
 			fang(
 				shell,
 				"FallLip",
@@ -665,12 +671,12 @@ return function(Kit: any, only: string?): string
 				"Crown",
 				V3(between(i, 52, 12, 15), long, 11),
 				ring * CFrame.new(math.cos(deg) * r, math.sin(deg) * r, 0) * CFrame.Angles(0, 0, deg),
-				if i % 4 == 1 then rgb(72, 54, 82) else rgb(48, 36, 60)
+				if i % 4 == 1 then rgb(196, 160, 178) else rgb(170, 136, 158) -- the palest stone in the cave
 			)
 		end
 		for i, a in { 13, 49, 85, 157 } do
 			local horn = ring * CFrame.Angles(0, 0, math.rad(90 - a)) * CFrame.new(0, 74, 0)
-			fang(keep, "CrownHorn", horn, V3(12, 11 + i * 2, 9), mid)
+			fang(keep, "CrownHorn", horn, V3(12, 11 + i * 2, 9), lit)
 		end
 		-- the inner tower under the ring
 		block(keep, "Heart", V3(34, 40, 34), CFrame.new(X - 6, TOP + 20, -2890), rgb(78, 60, 90))
@@ -719,7 +725,7 @@ return function(Kit: any, only: string?): string
 					V3(9, 18, 9),
 					CFrame.new(X + s * 36 * math.cos(deg), DECK + 58 + 34 * math.sin(deg), -2342)
 						* CFrame.Angles(0, 0, s * deg),
-					if i == 2 then lit else mid
+					if i % 2 == 0 then dark else rgb(56, 43, 65)
 				)
 			end
 		end
@@ -1164,7 +1170,7 @@ return function(Kit: any, only: string?): string
 				{ -620, 330, 28 },
 			}
 		do
-			hourglass(rock, centre + V3(g[1], 0, g[2]), CEILING, g[3], i + 20, NAVY)
+			hourglass(rock, centre + V3(g[1], 0, g[2]), CEILING, g[3], i + 20, { NAVY[2], rgb(88, 91, 138), NAVY[3] })
 		end
 		-- low rock between the floor and the far walls, paler than both
 		for i, m in
@@ -1201,28 +1207,33 @@ return function(Kit: any, only: string?): string
 			)
 		end
 		-- stars: pale chips set in the ceiling, one band of them from the waystone to the lake
-		for i = 1, 20 do
-			local spot = V3(-60, CEILING - FLOOR, 40):Lerp(V3(560, CEILING - FLOOR, -470), i / 20)
+		for i = 1, 5 do
+			local spot = V3(-60, CEILING - FLOOR, 40):Lerp(V3(560, CEILING - FLOOR, -470), i / 5)
 				+ V3(between(i, 125, -40, 40), 0, between(i, 126, -40, 40))
-			local s = between(i, 127, 1, 2.5)
+			local s = between(i, 127, 2, 4)
 			local turn = CFrame.Angles(0, i * 0.7, 0)
 			block(rock, "StarChip", V3(s, 1, s), CFrame.new(centre + spot) * turn, rgb(222, 230, 255))
 		end
 
-		-- ground: worn plates in three tones, a flagged way from the waystone to the lake and one to the ruins
+		-- ground: five patches of worn plates by the ways, one plate with six round it, and low rocks between them; a
+		-- flagged way from the waystone to the lake and one to the ruins
 		local ground = Kit.model(out, "Ground")
-		for i = 1, 20 do
-			local a = i * 2.4 - 2.35
-			local r = 60 + 600 * (i / 20) ^ 0.7
-			local size = V3(between(i, 132, 40, 70), 0.3, between(i, 133, 40, 60))
-			local spot = centre + V3(math.cos(a) * r, i * 0.015, math.sin(a) * r)
-			block(
-				ground,
-				"Worn",
-				size,
-				CFrame.new(spot) * CFrame.Angles(0, between(i, 134, 0, 3), 0),
-				({ rgb(172, 176, 226), rgb(144, 148, 202), rgb(152, 138, 194) })[1 + i % 3]
-			)
+		local worn = { rgb(172, 176, 226), rgb(92, 94, 142), rgb(152, 138, 194), rgb(140, 148, 206) }
+		for k, c in { { 92, -38 }, { 33, -203 }, { 122, 10 }, { 262, -312 }, { -322, 58 } } do
+			for n = 0, 6 do
+				local seed = k * 7 + n
+				local spot = CFrame.new(centre + V3(c[1], seed * 0.006, c[2]))
+					* CFrame.Angles(0, k * 0.7 + n * math.pi / 3, 0)
+					* CFrame.new(if n == 0 then 0 else between(seed, 131, 21, 25), 0, 0)
+				local size = V3(between(seed, 132, 14, 26), 0.3, between(seed, 133, 14, 24))
+				local turn = CFrame.Angles(0, between(seed, 134, -0.4, 0.4), 0)
+				block(ground, "Worn", size, spot * turn, worn[1 + (n + k * 3) % 4])
+			end
+		end
+		for i, m in { { 104, -34 }, { 93, 24 }, { 48, -68 }, { 26, -240 }, { 62, -194 } } do
+			local size = V3(between(i, 128, 13, 19), between(i, 129, 4, 8), between(i, 130, 9, 14))
+			local foot = CFrame.new(centre + V3(m[1], -1, m[2])) * CFrame.Angles(0, i * 2.1, 0)
+			fang(ground, "LowRock", foot, size, NAVY[1 + i % 2], true)
 		end
 		local lake = centre + V3(500, 0, -420)
 		for leg, w in
@@ -1304,7 +1315,7 @@ return function(Kit: any, only: string?): string
 		-- crystals, matte, each stand with one small light; the greatest stands in the lake, and a few of violet and red
 		-- glass break up the blue
 		local glass = Kit.model(out, "Crystals")
-		local pale = { rgb(226, 240, 255), rgb(176, 214, 250), rgb(110, 150, 220) }
+		local pale = { rgb(236, 246, 255), rgb(212, 236, 255), rgb(140, 180, 240) }
 		local great = lake + V3(8, 0, -6)
 		glow(cluster(glass, CFrame.new(great), 150, 9, pale), great + V3(-20, 84, 14), pale[1], 4)
 		local violet = { rgb(214, 190, 252), VIOLET, rgb(98, 72, 160) }
