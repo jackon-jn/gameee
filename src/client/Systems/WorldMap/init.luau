@@ -208,6 +208,8 @@ local scale = 0.05
 local minScale = 0.05
 local zoomTarget: number? = nil
 local isOpen = false
+local eachFrame: (dt: number) -> () -- set by start
+local frames: RBXScriptConnection? = nil -- only while the map is open
 local dragInput: InputObject? = nil -- the press that is dragging the paper
 local dragAt: Vector2? = nil -- where it last was on the screen
 local dragged = Vector2.zero -- studs since the last frame
@@ -576,6 +578,13 @@ local function setOpen(want: boolean)
 		end)
 	end
 	isOpen = want
+	if frames then
+		frames:Disconnect()
+		frames = nil
+	end
+	if want then
+		frames = RunService.RenderStepped:Connect(eachFrame)
+	end
 	dragInput, dragged, glide = nil, Vector2.zero, Vector2.zero
 	paper.setOpen(want)
 	Sounds.play(if want then "MapOpen" else "MapClose")
@@ -1132,7 +1141,7 @@ local function crossPin(colour: Color3, drawn: boolean): TextButton
 			stroke.Visible = false
 			task.delay((i - 1) * 0.2, function()
 				stroke.Visible = true
-				TweenService:Create(stroke, TweenInfo.new(0.16), { Size = UDim2.fromScale(1, 1) }):Play()
+				TweenService:Create(stroke, Theme.MOTION.quick, { Size = UDim2.fromScale(1, 1) }):Play()
 			end)
 		end
 	end
@@ -2129,7 +2138,6 @@ local function drag(input: InputObject)
 end
 
 function WorldMap.start()
-	Minimap.openMap = WorldMap.toggle
 	build()
 	makeInput()
 	watchInput()
@@ -2202,23 +2210,22 @@ function WorldMap.start()
 		end
 	end)
 	showFog(0)
-	RunService.RenderStepped:Connect(function(dt: number)
-		if isOpen then
-			stepZoom(dt)
-			slide(dt)
-			moveQuill()
-			live()
-			placeShopNames()
-			if scale == 0 or scale ~= scale then
-				layout()
-			end
+	eachFrame = function(dt: number)
+		stepZoom(dt)
+		slide(dt)
+		moveQuill()
+		live()
+		placeShopNames()
+		if scale == 0 or scale ~= scale then
+			layout()
 		end
-	end)
+	end
 
 	CollectionService:GetInstanceAddedSignal("MapKiosk"):Connect(attachKiosk)
 	for _, inst in CollectionService:GetTagged("MapKiosk") do
 		attachKiosk(inst)
 	end
+	Minimap.openMap = WorldMap.toggle -- last: a tap needs all of the above
 end
 
 function WorldMap.toggle()

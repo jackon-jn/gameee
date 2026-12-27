@@ -1,9 +1,10 @@
 --!strict
 -- UI tokens (colours, fonts, sizes) and small builders every client screen is made from. The look (2026-12-24) is a
--- grimoire of dark glass: deep green see-through panels with one quiet edge, light serif text, gold kept for what is
--- selected, and one red wax seal to close a window. Paper is for what is paper in the world (the held map and book, the
--- intro's tome) and for dialogue, narrator lines and readables (Theme.paper): those pages carry the "Paper" attribute,
--- and Theme.label inks itself on them.
+-- grimoire of dark glass: deep green see-through panels with one quiet edge, light serif text, bright gold kept for what
+-- is selected, and one red wax seal to close a window. Only a window has a frame: two thin lines of old gold and a
+-- diamond on each corner (Theme.ornaments). Rarity colours are not here: FishData.RARITIES is their one source. Paper
+-- is for what is paper in the world (the held map and book, the intro's tome) and for dialogue, narrator lines and
+-- readables (Theme.paper): those pages carry the "Paper" attribute, and Theme.label inks itself on them.
 local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local TweenService = game:GetService("TweenService")
@@ -18,7 +19,7 @@ Theme.INK = Color3.fromRGB(28, 21, 16) -- dark walnut: HUD discs and dark strips
 Theme.INK_ALPHA = 0.25 -- BackgroundTransparency of a dark strip
 Theme.PARCHMENT = Color3.fromRGB(232, 222, 196)
 Theme.GOLD = Color3.fromRGB(212, 175, 55)
-Theme.EMBER = Color3.fromRGB(224, 106, 60)
+Theme.EMBER = Color3.fromRGB(224, 106, 60) -- a warning; like every colour here, never without a word or a shape
 Theme.HEALTH = Color3.fromRGB(220, 52, 66) -- the three gauges, all 3:1 or better on glass
 Theme.STAMINA = Color3.fromRGB(232, 168, 56)
 Theme.MANA = Color3.fromRGB(91, 155, 255)
@@ -37,7 +38,6 @@ Theme.SEAL = "rbxassetid://137195540844694" -- the red wax seal
 Theme.PAPER = Color3.fromRGB(240, 228, 198)
 Theme.PAPER_ALPHA = 0 -- opaque: the world must not show through paper
 Theme.PAPER_SHADE = Color3.fromRGB(222, 204, 166) -- the paper's lower edge, as a gradient
-Theme.WOOD = Color3.fromRGB(116, 78, 46)
 Theme.WOOD_DARK = Color3.fromRGB(64, 42, 26)
 Theme.LEATHER = Color3.fromRGB(96, 58, 36)
 Theme.INK_TEXT = Color3.fromRGB(56, 38, 24) -- text on paper
@@ -50,10 +50,10 @@ Theme.TAN = Color3.fromRGB(190, 158, 72)
 Theme.TAN_LIGHT = Color3.fromRGB(236, 220, 176)
 Theme.INK_GOLD = Color3.fromRGB(114, 78, 22) -- gold that still reads on paper
 Theme.WAX = Color3.fromRGB(152, 36, 30)
-Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- a stat going up, on paper; WAX is one going down
+Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- on paper: a stat going up, a finished bar; WAX is a stat going down
 Theme.CLOTH = Color3.fromRGB(40, 60, 50) -- deep green cloth: the tome's panels and its main buttons
 Theme.TILE = Color3.fromRGB(242, 226, 190) -- a parchment tile on parchment
-Theme.LINE = Color3.fromRGB(190, 142, 62) -- the thin gold line around a tile
+Theme.LINE = Color3.fromRGB(190, 142, 62) -- old gold: the thin lines around a tile and around a window
 
 local titleFamily = Font.fromEnum(Enum.Font.Garamond).Family
 local bodyFamily = Font.fromEnum(Enum.Font.Merriweather).Family
@@ -236,9 +236,21 @@ local function popsOpen(window: GuiObject)
 	pop()
 end
 
--- The diamonds on the corners of a big window.
+-- Two thin lines of old gold around a window or a sheet beside it. The first is the window's own edge.
+function Theme.goldLines(window: GuiObject)
+	Theme.stroke(window, Theme.LINE, 1, 0.2)
+	local inner = Instance.new("UIStroke")
+	inner.Name = "InnerLine"
+	inner.Color = Theme.LINE
+	inner.Transparency = 0.6
+	inner.BorderOffset = UDim.new(0, -4)
+	inner.Parent = window
+end
+
+-- A big window: gold lines, a diamond on each corner, and it settles into place as it opens.
 function Theme.ornaments(window: GuiObject)
 	popsOpen(window)
+	Theme.goldLines(window)
 	for _, at in { Vector2.new(0, 0), Vector2.new(1, 0), Vector2.new(0, 1), Vector2.new(1, 1) } do
 		Theme.gem(window, at.X, at.Y, 8)
 	end
@@ -248,13 +260,18 @@ end
 Theme.MOTION = {
 	quick = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- hover, a bar's fill
 	settle = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), -- a piece moving into place
+	fade = TweenInfo.new(0.35), -- a piece coming up or going away
 	drain = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- the pale part of a lost bar
 }
 
--- Whether the pointer or the selection is still on a button that works and can be seen. A window closed by a key sends its buttons
--- no MouseLeave, so a lit button asks this itself.
+-- Whether the pointer or the selection is still on a button that has something to press and can be seen. A window closed
+-- by a key sends its buttons no MouseLeave, so a lit button asks this itself.
 local function hovered(button: GuiButton): boolean
-	if not button.Active or (button.GuiState == Enum.GuiState.Idle and GuiService.SelectedObject ~= button) then
+	if
+		not button.Active
+		or not button.Selectable
+		or (button.GuiState == Enum.GuiState.Idle and GuiService.SelectedObject ~= button)
+	then
 		return false
 	end
 	local node: Instance? = button
@@ -267,8 +284,10 @@ local function hovered(button: GuiButton): boolean
 	return node == game
 end
 
--- A faint gold glow and a rustle of paper while the pointer or a gamepad's selection rests on a button. The glow is a
--- shadow of its own, so a screen can still restyle the button's stroke. A finger does not hover.
+-- A faint gold glow and a rustle of paper while the pointer or a gamepad's selection rests on a button, and a short
+-- flash of the same glow when it is pressed. The glow is a shadow of its own, so a screen can still restyle the button's
+-- stroke. A finger does not hover: it only gets the flash. A button that is not `Selectable` (an empty Bag cell, a tab
+-- that is off) has nothing to press and stays dark and silent.
 local lastRustle = 0
 function Theme.hover(button: GuiButton)
 	local glow: UIShadow? = nil
@@ -285,7 +304,14 @@ function Theme.hover(button: GuiButton)
 		return shadow
 	end
 	local function show(on: boolean)
-		if on and (not button.Active or UserInputService.PreferredInput == Enum.PreferredInput.Touch) then
+		if
+			on
+			and (
+				not button.Active
+				or not button.Selectable
+				or UserInputService.PreferredInput == Enum.PreferredInput.Touch
+			)
+		then
 			return
 		end
 		if not on and not glow then
@@ -319,6 +345,14 @@ function Theme.hover(button: GuiButton)
 	button.SelectionGained:Connect(enter)
 	button.MouseLeave:Connect(leave)
 	button.SelectionLost:Connect(leave)
+	button.Activated:Connect(function()
+		if not button.Selectable then
+			return
+		end
+		local shadow = glow or makeGlow()
+		shadow.Transparency = 0.1
+		TweenService:Create(shadow, Theme.MOTION.settle, { Transparency = if lit then 0.45 else 1 }):Play()
+	end)
 end
 
 -- An empty square of dark glass with a fine inner line: a hotbar slot.
@@ -346,7 +380,7 @@ function Theme.slot(parent: Instance, name: string): TextButton
 	return button
 end
 
--- Gives a frame the HUD's glass face and thin gold edge.
+-- Gives a frame the HUD's glass face and quiet edge.
 function Theme.brown(frame: GuiObject)
 	frame.BackgroundColor3 = Theme.BROWN
 	frame.BackgroundTransparency = Theme.BROWN_ALPHA
@@ -566,6 +600,43 @@ function Theme.rowInset(list: ScrollingFrame)
 	local edge = Instance.new("UIPadding")
 	edge.PaddingTop, edge.PaddingBottom, edge.PaddingLeft = UDim.new(0, 2), UDim.new(0, 2), UDim.new(0, 2)
 	edge.Parent = list
+end
+
+-- A window's scrolling list, as long as its rows.
+function Theme.rowList(parent: Instance, position: UDim2, size: UDim2): ScrollingFrame
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "Rows"
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.Position = position
+	list.Size = size
+	list.CanvasSize = UDim2.new()
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.ScrollingDirection = Enum.ScrollingDirection.Y
+	list.ScrollBarThickness = 4
+	list.ScrollBarImageColor3 = Theme.GOLD
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, Theme.SPACE.s)
+	layout.Parent = list
+	Theme.rowInset(list)
+	list.Parent = parent
+	return list
+end
+
+-- One raised strip of such a list, clear of its scroll bar.
+function Theme.row(list: Instance, order: number, height: number): Frame
+	local row = Instance.new("Frame")
+	row.Name = "Row"
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -6, 0, height)
+	row.BackgroundColor3 = Theme.GLASS_LIFT
+	row.BackgroundTransparency = 0.35
+	row.BorderSizePixel = 0
+	Theme.corner(row)
+	Theme.stroke(row, Theme.EDGE, 1, Theme.EDGE_ALPHA)
+	row.Parent = list
+	return row
 end
 
 -- Panels (map, book, bag, settings, every window) open one at a time: claiming one runs the close function of the one claimed before.

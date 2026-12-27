@@ -5,7 +5,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local ForgeRules = require(ReplicatedStorage.Shared.Forge)
 local Items = require(ReplicatedStorage.Shared.Items)
@@ -20,7 +19,6 @@ local OFFER_GAP = 0.5 -- the server takes 2 offers a second
 
 type Row = { info: TextLabel, button: TextButton }
 type Open = {
-	altar: BasePart,
 	gui: ScreenGui,
 	message: TextLabel,
 	rows: { [string]: Row },
@@ -104,27 +102,15 @@ function AltarPanel.open(altar: BasePart)
 	message.Position = UDim2.fromOffset(Theme.PADDING, 46)
 	message.Size = UDim2.new(1, -2 * Theme.PADDING, 0, 22)
 
-	local scroll = Instance.new("ScrollingFrame")
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.Position = UDim2.fromOffset(Theme.PADDING, 72)
-	scroll.Size = UDim2.new(1, -2 * Theme.PADDING, 1, -72 - Theme.PADDING)
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.CanvasSize = UDim2.new()
-	scroll.ScrollBarThickness = 4
-	scroll.ScrollBarImageColor3 = Theme.GOLD
-	scroll.Parent = frame
-	local list = Instance.new("UIListLayout")
-	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 6)
-	list.Parent = scroll
-	Theme.rowInset(scroll)
+	local scroll = Theme.rowList(
+		frame,
+		UDim2.fromOffset(Theme.PADDING, 72),
+		UDim2.new(1, -2 * Theme.PADDING, 1, -72 - Theme.PADDING)
+	)
 
 	local rows: { [string]: Row } = {}
 	for index, boost in ForgeRules.BOOSTS do
-		local card = Theme.panel(scroll, boost.id)
-		card.LayoutOrder = index
-		card.Size = UDim2.new(1, -6, 0, 96)
+		local card = Theme.row(scroll, index, 96)
 		local name = Theme.label(card, boost.name, { size = 18, title = true, color = Theme.GOLD })
 		name.Position = UDim2.fromOffset(8, 4)
 		name.Size = UDim2.new(1, -112, 0, 22)
@@ -145,21 +131,12 @@ function AltarPanel.open(altar: BasePart)
 		rows[boost.id] = { info = info, button = button }
 	end
 
-	local open: Open = { altar = altar, gui = gui, message = message, rows = rows, conns = {} }
+	local open: Open = { gui = gui, message = message, rows = rows, conns = {} }
 	current = open
 	for _, boost in ForgeRules.BOOSTS do
 		table.insert(open.conns, Players.LocalPlayer:GetAttributeChangedSignal(boost.attribute):Connect(refresh))
 	end
-	table.insert(
-		open.conns,
-		RunService.Heartbeat:Connect(function()
-			local character = Players.LocalPlayer.Character
-			local root = character and character:FindFirstChild("HumanoidRootPart")
-			if not (root and root:IsA("BasePart")) or (root.Position - altar.Position).Magnitude > CLOSE_DISTANCE then
-				AltarPanel.close()
-			end
-		end)
-	)
+	MenuKeys.stayNear(gui, altar.Position, CLOSE_DISTANCE, AltarPanel.close)
 	refresh()
 end
 

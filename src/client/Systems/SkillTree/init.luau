@@ -93,9 +93,7 @@ local function round(parent: Instance): Frame
 	local frame = Instance.new("Frame")
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.BorderSizePixel = 0
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = frame
+	Theme.corner(frame).CornerRadius = UDim.new(0.5, 0)
 	frame.Parent = parent
 	return frame
 end

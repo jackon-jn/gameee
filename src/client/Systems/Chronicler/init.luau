@@ -239,23 +239,31 @@ local function showProse(item: Queued, text: string): boolean
 	return held >= HOLD / 2
 end
 
-local function showFable(text: string)
+-- The same for a strip, which stands complete at once. One that has to go early comes again, but not one that had half
+-- its time, and not "Night falls" or "Dawn breaks" (ShotRules.AMBIENT, dropped by writeAll).
+local function showFable(item: Queued, text: string): boolean
 	local group = strip :: CanvasGroup
 	(stripLabel :: TextLabel).Text = text
 	local tall = group.AbsoluteSize.Y
 	local middle = math.max((group.Parent :: ScreenGui).AbsoluteSize.Y * 0.22, STRIP_TOP + tall / 2)
 	group.Position = UDim2.new(0.5, 0, 0, middle)
 	clearCards(middle - tall / 2)
-	Banners.makeRoom((group.Parent :: ScreenGui).AbsolutePosition.Y + middle + tall / 2)
+	Banners.makeRoom((group.Parent :: ScreenGui).AbsolutePosition.Y + middle + tall / 2, "strip")
 	Sounds.play("ChronicleBell")
 	Sounds.duck(2)
-	TweenService:Create(group, TweenInfo.new(0.4), { GroupTransparency = 0 }):Play()
-	task.wait(0.4 + HOLD)
-	local fade = TweenService:Create(group, TweenInfo.new(FADE), { GroupTransparency = 1 })
+	TweenService:Create(group, Theme.MOTION.fade, { GroupTransparency = 0 }):Play()
+	local left, cut = Theme.MOTION.fade.Time + HOLD, false
+	while left > 0 and not cut do
+		left -= task.wait(0.1)
+		cut = ShotRules.cut(item.id, queue, moment())
+	end
+	local out = if cut then Theme.MOTION.quick else TweenInfo.new(FADE)
+	local fade = TweenService:Create(group, out, { GroupTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
-	Banners.makeRoom(nil)
+	Banners.makeRoom(nil, "strip")
 	CardsAside.set(player, "chronicler", false)
+	return left <= HOLD / 2
 end
 
 -- A line about a moment or a place that is long gone.
@@ -280,9 +288,8 @@ local function writeAll()
 			if ShotRules.URGENT[item.id] then
 				Dialogue.close() -- a boss line does not wait behind small talk
 			end
-			if style == "fable" then
-				showFable(text)
-			elseif not showProse(item, text) then
+			local read = if style == "fable" then showFable(item, text) else showProse(item, text)
+			if not read then
 				table.insert(queue, 1, item)
 			elseif item.shown then
 				item.shown()
@@ -305,7 +312,7 @@ local function drain()
 		putAway((shotProse :: TextLabel).Parent :: Frame)
 		local group = strip :: CanvasGroup
 		group.GroupTransparency = 1
-		Banners.makeRoom(nil)
+		Banners.makeRoom(nil, "strip")
 		warn(`Chronicler: {problem}`)
 	end
 end

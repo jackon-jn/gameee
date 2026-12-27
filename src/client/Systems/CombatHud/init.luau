@@ -20,6 +20,7 @@ local Dialogue = require(script.Parent.Dialogue)
 local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
+local Steady = require(script.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Theme)
 local Menu = require(script.Menu)
 local Vitals = require(script.Vitals)
@@ -102,12 +103,6 @@ local function circleName(name: string): string
 	return initials
 end
 
-local function circle(frame: GuiObject)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = frame
-end
-
 -- An invisible button over an ability slot that reports the finger on it until that finger lifts, wherever it is then.
 local function touchButton(parent: Instance, index: number): TextButton
 	local button = Instance.new("TextButton")
@@ -137,7 +132,7 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	local frame = Instance.new("CanvasGroup") -- clips the cooldown sweep to its rounded shape
 	frame.Name = def.id
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	circle(frame)
+	Theme.corner(frame).CornerRadius = UDim.new(0.5, 0)
 	Theme.brown(frame)
 	local rim = frame:FindFirstChildOfClass("UIStroke") :: UIStroke -- the edge `poor` turns red
 	local press = Instance.new("UIScale")
@@ -244,6 +239,9 @@ local function layout()
 	local lineUp = if touch then bar.touchBottom else bar.bottom
 	-- places in the bottom line: Q E R F P P with a mouse; Tools and the potions on a phone
 	local places = if touch then { "Tools", "Potion1", "Potion2" } else ROW
+	-- a potion place with nothing in it shows no grey circle, and keeps its room: no other key ever moves
+	local held = #Hotbar.potions()
+	local empty = { Potion1 = held < 1, Potion2 = held < 2 }
 	for id, view in views do
 		local item = view.def.kind == "item" -- a rider still drinks: only the skills' keys go to the mount
 		view.count.Visible = view.count.Text ~= "" and (item or not riding)
@@ -259,7 +257,7 @@ local function layout()
 		local skill = table.find(ROW, id)
 		view.frame.Visible = (at ~= nil or (touch and skill ~= nil and skill <= 4))
 			and (item or not riding)
-			and not aside
+			and not (aside or empty[id])
 		if not view.frame.Visible then
 			if item or aside then
 				view.count.Visible = false
@@ -388,6 +386,25 @@ local function finishCooldown(view: SlotView)
 	view.name.TextTransparency = view.icon.ImageTransparency -- the same fade setSlot gave both
 end
 
+local function showCooling()
+	local now = os.clock()
+	for id, ends in cooling do
+		local view = views[id]
+		local left = ends - now
+		if left <= 0 then
+			cooling[id] = nil
+			if view then
+				finishCooldown(view)
+				view.flash.BackgroundTransparency = 0.35
+				TweenService:Create(view.flash, Theme.MOTION.fade, { BackgroundTransparency = 1 }):Play()
+			end
+		elseif view then
+			view.name.TextTransparency = 1 -- the number stands where the name is
+			view.countdown.Text = tostring(math.ceil(left))
+		end
+	end
+end
+
 local function coolingTick()
 	if coolingLoop then
 		return
@@ -395,22 +412,7 @@ local function coolingTick()
 	coolingLoop = true
 	task.spawn(function()
 		while next(cooling) do
-			local now = os.clock()
-			for id, ends in cooling do
-				local view = views[id]
-				local left = ends - now
-				if left <= 0 then
-					cooling[id] = nil
-					if view then
-						finishCooldown(view)
-						view.flash.BackgroundTransparency = 0.35
-						TweenService:Create(view.flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
-					end
-				elseif view then
-					view.name.TextTransparency = 1 -- the number stands where the name is
-					view.countdown.Text = tostring(math.ceil(left))
-				end
-			end
+			Steady.step("CombatHud", showCooling)
 			task.wait(0.1)
 		end
 		coolingLoop = false
@@ -460,7 +462,7 @@ function CombatHud.poor(slotId: string)
 	end
 	view.rim.Color = Theme.WAX
 	view.rim.Transparency = 0
-	TweenService:Create(view.rim, TweenInfo.new(0.4), { Color = Theme.EDGE, Transparency = Theme.EDGE_ALPHA }):Play()
+	TweenService:Create(view.rim, Theme.MOTION.fade, { Color = Theme.EDGE, Transparency = Theme.EDGE_ALPHA }):Play()
 	if not GuiService.ReducedMotionEnabled then
 		view.frame.Rotation = -7
 		TweenService:Create(view.frame, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()

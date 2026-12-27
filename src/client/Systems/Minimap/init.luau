@@ -6,7 +6,6 @@
 -- setting (Settings panel).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
@@ -20,6 +19,7 @@ local Icons = require(script.Parent.Parent.Icons)
 local MapArt = require(script.Parent.Parent.MapArt)
 local Settings = require(script.Parent.Parent.Settings)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
+local Steady = require(script.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Theme)
 local Banners = require(script.Parent.Banners)
 local MemoryBook = require(script.Parent.MemoryBook)
@@ -41,7 +41,7 @@ local CARD_WIDTH = 260
 local NAME_HEIGHT = 18
 -- What stands where: a picture in the role's colour. A side-request giver keeps "!", the usual quest mark.
 local ROLE_MARK: { [string]: { icon: string?, image: string?, hud: string?, color: Color3 } } = {
-	Blacksmith = { icon = "Blade", color = Color3.fromRGB(224, 106, 60) },
+	Blacksmith = { icon = "Blade", color = Theme.EMBER },
 	Potions = { icon = "HealingDraught", color = Color3.fromRGB(120, 200, 140) },
 	Inn = { icon = "HoneyBread", color = Color3.fromRGB(220, 190, 130) },
 	BloodlineAltar = { image = Icons.CHAPTER.Blood, color = Color3.fromRGB(190, 120, 220) },
@@ -513,10 +513,9 @@ local function updatePins()
 end
 
 local function redraw()
-	local worldMap = player.PlayerGui:FindFirstChild("WorldMap")
 	local root = rootPart()
-	holder.Visible = root ~= nil and not (worldMap and worldMap:IsA("ScreenGui") and worldMap.Enabled)
-	if not root or not holder.Visible then
+	holder.Visible = root ~= nil
+	if not root then
 		return
 	end
 	local p = root.Position
@@ -736,20 +735,22 @@ function Minimap.start()
 		end
 	end)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(resize)
-	local elapsed = 0
-	local guideElapsed = 0
-	RunService.RenderStepped:Connect(function(dt)
-		guideElapsed += dt
-		if guideElapsed >= GUIDE_TICK then
-			guideElapsed = 0
-			updateGuide() -- twice a second, not per frame
+	local screen = holder.Parent :: ScreenGui
+	local nextGuide = 0
+	local function step()
+		if not screen.Enabled then -- off under the map, the book, the Bag and the title
+			return
 		end
-		elapsed += dt
-		if elapsed >= TICK then
-			elapsed = 0
-			redraw()
+		if os.clock() >= nextGuide then
+			nextGuide = os.clock() + GUIDE_TICK
+			updateGuide()
 		end
-	end)
+		redraw()
+	end
+	while true do
+		task.wait(TICK)
+		Steady.step("Minimap", step)
+	end
 end
 
 return Minimap

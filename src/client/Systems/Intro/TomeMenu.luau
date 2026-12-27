@@ -37,7 +37,7 @@ local HINT_SIZE = 24
 local HINT_MARGIN = 18 -- px between the hint and the screen's bottom edge
 local HINT_CYCLE = 1.6 -- seconds of one fade-pulse
 local HERO_RUSH = 0.55 -- the plate rushes up on the way to the stage
-local PANEL_SECONDS = 0.35 -- the hero panel slides in
+local PANEL_SECONDS = Theme.MOTION.settle.Time -- the hero panel slides in
 local SCRAPS = 34 -- bits of paper, leaves and light pulled in with the player
 local BOOK_HEIGHT = 720 -- px of screen the book is laid out for; other screens scale it
 local PHONE_HEIGHT = 520 -- px; a lower screen keeps its text at full size
@@ -293,10 +293,10 @@ function TomeMenu.show(handover: () -> ())
 		cover.Activated:Wait()
 		following:Disconnect()
 		cover:Destroy()
-		TweenService:Create(hint, TweenInfo.new(0.25), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
-		TweenService:Create(band, TweenInfo.new(0.25), { BackgroundTransparency = 1 }):Play()
-		Debris:AddItem(hint, 0.3)
-		Debris:AddItem(band, 0.3)
+		TweenService:Create(hint, Theme.MOTION.fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+		TweenService:Create(band, Theme.MOTION.fade, { BackgroundTransparency = 1 }):Play()
+		Debris:AddItem(hint, 0.4)
+		Debris:AddItem(band, 0.4)
 		set.hover(false)
 		set.open()
 
@@ -544,11 +544,13 @@ function TomeMenu.show(handover: () -> ())
 			local at = from.AbsolutePosition + from.AbsoluteSize / 2 - veilGui.AbsolutePosition
 			ring.Position = UDim2.fromOffset(at.X, at.Y)
 			ring.Size = UDim2.fromOffset(50 * fit, 50 * fit)
-			TweenService:Create(
-				ring,
-				TweenInfo.new(0.4, Enum.EasingStyle.Quad),
-				{ Size = UDim2.fromOffset(120 * fit, 120 * fit), ImageTransparency = 1 }
-			):Play()
+			TweenService
+				:Create(
+					ring,
+					Theme.MOTION.fade,
+					{ Size = UDim2.fromOffset(120 * fit, 120 * fit), ImageTransparency = 1 }
+				)
+				:Play()
 			Sounds.play("PaperRustle", nil, 0.6)
 			TweenService:Create(scale, TweenInfo.new(BREATH_SECONDS, Enum.EasingStyle.Quad), { Scale = fit * 0.97 })
 				:Play()
@@ -620,11 +622,9 @@ function TomeMenu.show(handover: () -> ())
 			if still then
 				panel.Position = UDim2.fromScale(0, 0)
 			else
-				TweenService
-					:Create(panel, TweenInfo.new(PANEL_SECONDS, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-						Position = UDim2.fromScale(0, 0),
-					})
-					:Play()
+				TweenService:Create(panel, Theme.MOTION.settle, {
+					Position = UDim2.fromScale(0, 0),
+				}):Play()
 				task.wait(PANEL_SECONDS)
 			end
 			unlock()
@@ -774,7 +774,7 @@ function TomeMenu.show(handover: () -> ())
 		build()
 		if not still then
 			scale.Scale = fit * 0.86
-			TweenService:Create(scale, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Scale = fit }):Play()
+			TweenService:Create(scale, Theme.MOTION.settle, { Scale = fit }):Play()
 		end
 		entered.Event:Wait()
 	end)

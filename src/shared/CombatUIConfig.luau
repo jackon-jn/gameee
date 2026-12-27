@@ -24,6 +24,8 @@ CombatUIConfig.HOTBAR = { slots = 6, slot = 64, tool = 40, touchSlot = 44, gap =
 -- on you (buffs, debuffs, hurt limbs), `gap` px apart.
 CombatUIConfig.VITALS =
 	{ width = 328, touchWidth = 220, touchBottom = 8, text = 16, health = 8, line = 5, chips = 16, gap = 4, tall = 66 }
+-- A status chip: the space beside its word, and a letter's width at its text size, rounded up over the widest word.
+CombatUIConfig.CHIP = { pad = 5, letter = 7 }
 -- The system menu's buttons (CombatHud Menu): under the minimap, or in a row along the top on touch.
 CombatUIConfig.MENU = { size = 32, touchSize = 44, gap = 6 }
 CombatUIConfig.METRES_PER_STUD = 0.28
@@ -94,6 +96,28 @@ function CombatUIConfig.vitalsCentre(width: number, big: boolean): number
 	local jumpLeft = if big then 170 else 95 -- as Theme.touchRowPosition
 	local row = jumpLeft + 10 + 2 * 64 + 56
 	return math.min(width / 2, width - row - CombatUIConfig.HOTBAR.gap - CombatUIConfig.VITALS.touchWidth / 2)
+end
+
+-- The status chips' room on touch, where their row grows to the left: from the vitals' right edge to Roblox's thumb stick
+-- at rest (its right edge is 103 px in, or 206 on a big screen).
+function CombatUIConfig.chipRoom(width: number, big: boolean): number
+	return CombatUIConfig.vitalsCentre(width, big) + CombatUIConfig.VITALS.touchWidth / 2 - (if big then 220 else 110)
+end
+
+-- How many of the status words fit in `room` px, first ones first. When not all do, a "+2" chip has its room too.
+function CombatUIConfig.chipsThatFit(words: { string }, room: number): number
+	local gap = CombatUIConfig.VITALS.gap
+	local function wide(word: string): number
+		return #word * CombatUIConfig.CHIP.letter + 2 * CombatUIConfig.CHIP.pad
+	end
+	local taken, fit = -gap, 0
+	for i, word in words do
+		taken += gap + wide(word)
+		if taken + (if i < #words then gap + wide(`+{#words - i}`) else 0) <= room then
+			fit = i
+		end
+	end
+	return fit
 end
 
 -- Where hints, story lines and chips stand: above the tool bar's row, which opens at `stackTop` (client Hotbar).

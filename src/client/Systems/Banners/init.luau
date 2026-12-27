@@ -3,10 +3,11 @@
 -- (top-right on phones) with the time of day and the weather, and the next weather's countdown under it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local TweenService = game:GetService("TweenService")
 
 local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
+local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local Mutations = require(ReplicatedStorage.Shared.Mutations)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -14,19 +15,22 @@ local OmenConfig = require(ReplicatedStorage.Shared.OmenConfig)
 local ToastRule = require(ReplicatedStorage.Shared.ToastRule)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Icons = require(script.Parent.Parent.Icons)
+local Steady = require(script.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Banners = {}
 
-local TOAST_SECONDS = 4.5
-local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
+local TOAST_TOP = 98 -- px
 -- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
 local PHONE_PLACE = UDim2.new(0.5, 0, 0, -44)
+local WIDTH, BESIDE = 460, 280 -- px: a toast at most, and what the quest cards take of each side of the screen
 local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which start 12 px under the strip
-local UNDER_CARD = UDim2.fromScale(0.5, 0.37) -- while a chapter or place card shows
+local UNDER_CARD = 0.37 -- of the screen: the toasts' top while a chapter or place card shows
 local CARD_Y, CARD_TALL = 0.24, 0.14 -- of the screen: its middle, and its height
-local STRIP_GAP = 6 -- px between the Chronicler's strip and the toasts under it
-local FADE = 0.35
+local STRIP_GAP = 6 -- px between the Chronicler's strip or the dialogue box and the toasts under it
+local FADE = Theme.MOTION.fade
+local ICON = 26 -- px: the picture of goods gained
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
 -- On a phone: the centre x and width a card may take at this screen width (Minimap.lineSpan, set by ZoneDiscovery).
 Banners.lane = nil :: ((screenWidth: number) -> (number?, number))?
@@ -37,10 +41,12 @@ Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line t
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
+type Up = { entry: ToastRule.Entry, head: TextLabel, born: number, till: number }
+local up: { [Frame]: Up } = {} -- what each active toast says, and until when
 local queue: { ToastRule.Entry } = {} -- toasts that wait (ToastRule)
 type Card = { screen: ScreenGui, group: CanvasGroup, name: TextLabel, rule: Frame, sub: TextLabel }
 local placeCard: Card? = nil
-local stripFoot: number? = nil -- screen px: the foot of the Chronicler's strip while it shows
+local feet: { [string]: number } = {} -- screen px: the feet of the Chronicler's strip and the dialogue box while they show
 local chipCentre, chipTop = -107, nil :: number? -- set by Minimap, maybe before the badge is built
 
 local function onPhone(): boolean
@@ -50,19 +56,58 @@ end
 local function toastPlace(): UDim2
 	if onPhone() then
 		return PHONE_PLACE
-	elseif placeCard and placeCard.group.Visible then
-		return UNDER_CARD
-	elseif stripFoot and gui then
-		return UDim2.new(0.5, 0, 0, math.max(TOAST_PLACE.Y.Offset, stripFoot - gui.AbsolutePosition.Y + STRIP_GAP))
 	end
-	return TOAST_PLACE
+	local top = TOAST_TOP
+	if gui then
+		if placeCard and placeCard.group.Visible then
+			top = UNDER_CARD * gui.AbsoluteSize.Y
+		end
+		for _, foot in feet do
+			top = math.max(top, foot - gui.AbsolutePosition.Y + STRIP_GAP)
+		end
+	end
+	return UDim2.new(0.5, 0, 0, top)
+end
+
+-- How many toasts fit between their place and the tool bar.
+local function fits(): number
+	local tall = if gui then gui.AbsoluteSize.Y else math.huge
+	return ToastRule.fit(tall - toastPlace().Y.Offset - CombatUIConfig.lineTop(false))
+end
+
+local function dismiss(slot: Frame)
+	local index = table.find(active, slot)
+	if index then
+		table.remove(active, index)
+	end
+	up[slot] = nil
+	local card = slot:FindFirstChildOfClass("CanvasGroup")
+	if not card then
+		slot:Destroy()
+		return
+	end
+	local edge = card:FindFirstChildOfClass("UIStroke")
+	if edge then
+		TweenService:Create(edge, FADE, { Transparency = 1 }):Play()
+	end
+	local out = TweenService:Create(card, FADE, { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
+	out.Completed:Once(function()
+		slot:Destroy()
+	end)
+	out:Play()
 end
 
 local function placeToasts()
 	if stack then
-		TweenService:Create(stack, TweenInfo.new(FADE), { Position = toastPlace() }):Play()
+		while #active > fits() do -- pushed down, the last ones would stand over the tool bar
+			dismiss(active[1])
+		end
+		TweenService:Create(stack, FADE, { Position = toastPlace() }):Play()
 		local limit = stack:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
-		limit.MaxSize = Vector2.new(if onPhone() then PHONE_WIDTH else 460, math.huge)
+		local view = workspace.CurrentCamera.ViewportSize.X
+		local map = -2 * chipCentre - 4 -- the map's left edge and a gap, from the right screen edge
+		local width = if onPhone() then PHONE_WIDTH else CombatUIConfig.lineWidth(view, BESIDE, map, WIDTH)
+		limit.MaxSize = Vector2.new(width, math.huge)
 	end
 end
 
@@ -78,7 +123,7 @@ local function ensureGui(): (ScreenGui, Frame)
 	list.Size = UDim2.fromScale(0.5, 0.5)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, Theme.SPACE.s)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = list
 	local limit = Instance.new("UISizeConstraint")
@@ -90,38 +135,19 @@ local function ensureGui(): (ScreenGui, Frame)
 	return screen, list
 end
 
--- The Chronicler's strip shares the top centre: toasts stand under its foot until this is called with nil.
-function Banners.makeRoom(foot: number?)
-	stripFoot = foot
-	placeToasts()
-end
-
-local function dismiss(slot: Frame)
-	local index = table.find(active, slot)
-	if index then
-		table.remove(active, index)
+-- The Chronicler's strip and the dialogue box (`who`) share the top centre: toasts stand under their feet until this is
+-- called with nil.
+function Banners.makeRoom(foot: number?, who: "strip" | "dialogue")
+	if feet[who] ~= foot then
+		feet[who] = foot :: any
+		placeToasts()
 	end
-	local card = slot:FindFirstChildOfClass("CanvasGroup")
-	if not card then
-		slot:Destroy()
-		return
-	end
-	local edge = card:FindFirstChildOfClass("UIStroke")
-	if edge then
-		TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = 1 }):Play()
-	end
-	local out =
-		TweenService:Create(card, TweenInfo.new(FADE), { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
-	out.Completed:Once(function()
-		slot:Destroy()
-	end)
-	out:Play()
 end
 
 local toastCount = 0
 local releasing = false -- one loop empties the queue
 local narrated = false -- the narrator's first line has gone up and come down
-local show: (title: string, body: string?, color: Color3?, big: boolean?) -> ()
+local show: (entry: ToastRule.Entry) -> ()
 
 local function held(): boolean
 	return ToastRule.held(Players.LocalPlayer, narrated)
@@ -129,42 +155,67 @@ end
 
 -- Shows what waits in `queue`, oldest first and one at a time: on every screen what ToastRule held back, on a phone every
 -- toast.
+local function releaseNext()
+	if held() then
+		return
+	end
+	local _, list = ensureGui()
+	local count = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
+	if ToastRule.nextMay(count) then
+		local entry = ToastRule.take(queue, os.clock())
+		if entry then
+			task.spawn(show, entry)
+		end
+	end
+end
 local function release()
 	releasing = true
 	while #queue > 0 do
-		if not held() then
-			local _, list = ensureGui()
-			local up = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
-			if ToastRule.nextMay(up) then
-				local entry = ToastRule.take(queue, os.clock())
-				if entry then
-					task.spawn(show, entry.title, entry.body, entry.color, entry.big)
-				end
-			end
-		end
+		Steady.step("Banners.release", releaseNext)
 		task.wait(0.1)
 	end
 	releasing = false
+end
+
+local function raise(new: ToastRule.Entry, over: string?)
+	local entry = ToastRule.add(queue, new, over)
+	if ToastRule.atOnce(held(), onPhone() or fits() == 1, #active, #queue - 1, new.lasts) then
+		table.remove(queue, table.find(queue, entry))
+		show(entry)
+	elseif not releasing then
+		task.spawn(release)
+	end
 end
 
 -- `big` makes a taller, gold-edged toast for rare events. `lasts` is for news of the world: seconds it may wait before it
 -- is too old to show (10 with a time left in it, the omen 120, else 30). `over`: the title of a waiting toast that this one makes
 -- untrue; that one goes and this one waits first.
 function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, over: string?)
-	local new = { title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }
-	local entry = ToastRule.add(queue, new, over)
-	if ToastRule.atOnce(held(), onPhone(), #active, #queue - 1, lasts) then
-		table.remove(queue, table.find(queue, entry))
-		show(title, body, color, big)
-	elseif not releasing then
-		task.spawn(release)
-	end
+	raise({ title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }, over)
 end
 
-function show(title: string, body: string?, color: Color3?, big: boolean?)
+-- Goods the player got: "+3 Iron Ore", with their Bag picture if `icon` names one. More of the same while the toast is up
+-- counts it up in place.
+function Banners.gain(name: string, count: number, body: string?, color: Color3?, icon: string?)
+	local new = { title = name, body = body, color = color, count = count, icon = icon, at = os.clock() }
+	for _, shown in up do
+		if ToastRule.gather(shown.entry, new) then
+			shown.head.Text = ToastRule.head(shown.entry)
+			local rest = shown.entry.color or Theme.TEXT
+			shown.head.TextColor3 = if rest == Theme.GOLD then Theme.TEXT else Theme.GOLD
+			TweenService:Create(shown.head, Theme.MOTION.settle, { TextColor3 = rest }):Play()
+			shown.till = ToastRule.till(shown.born, shown.till, os.clock(), #queue)
+			return
+		end
+	end
+	raise(new)
+end
+
+function show(entry: ToastRule.Entry)
+	local body, big, icon = entry.body, entry.big, entry.icon
 	local _, list = ensureGui()
 	local phone = onPhone()
-	while #active >= ToastRule.MAX do
+	while #active >= fits() do
 		dismiss(active[1])
 	end
 	toastCount += 1
@@ -188,10 +239,19 @@ function show(title: string, body: string?, color: Color3?, big: boolean?)
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)
 	pad.Parent = card
-	local head = Theme.label(card, title, {
+	if icon and Icons.BAG[icon] then
+		local room = UDim.new(0, Theme.PADDING + ICON + Theme.SPACE.s)
+		pad.PaddingLeft, pad.PaddingRight = room, room -- both, so the words stay in the middle
+		local picture = Icons.image(card, "", Icons.TINT[icon] or Theme.TAN_LIGHT)
+		Icons.setBag(picture, icon)
+		picture.AnchorPoint = Vector2.new(1, 0.5)
+		picture.Position = UDim2.new(0, -Theme.SPACE.s, 0.5, 0)
+		picture.Size = UDim2.fromOffset(ICON, ICON)
+	end
+	local head = Theme.label(card, ToastRule.head(entry), {
 		size = if big then 28 else 20,
 		title = true,
-		color = color or Theme.TEXT,
+		color = entry.color or Theme.TEXT,
 		alignX = Enum.TextXAlignment.Center,
 	})
 	head.Size = UDim2.fromScale(1, if body then 0.55 else 1)
@@ -209,13 +269,19 @@ function show(title: string, body: string?, color: Color3?, big: boolean?)
 	card.Parent = slot
 	slot.Parent = list
 	table.insert(active, slot)
-	TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = if big then 0 else Theme.EDGE_ALPHA }):Play()
-	TweenService:Create(card, TweenInfo.new(FADE, Enum.EasingStyle.Quad), {
+	local now = os.clock()
+	local this = { entry = entry, head = head, born = now, till = now + ToastRule.SECONDS }
+	up[slot] = this
+	TweenService:Create(edge, FADE, { Transparency = if big then 0 else Theme.EDGE_ALPHA }):Play()
+	TweenService:Create(card, FADE, {
 		GroupTransparency = 0,
 		Position = UDim2.fromOffset(0, 0),
 	}):Play()
-	task.delay(TOAST_SECONDS, function()
-		if slot.Parent and table.find(active, slot) then
+	task.spawn(function()
+		while up[slot] and os.clock() < this.till do
+			task.wait(this.till - os.clock())
+		end
+		if up[slot] then
 			dismiss(slot)
 		end
 	end)
@@ -267,7 +333,7 @@ end
 -- False while a card shows, or something that a card would cover or be lost under: the Chronicler's strip, a camera shot.
 function Banners.cardFree(): boolean
 	return not (placeCard and placeCard.group.Visible)
-		and not stripFoot
+		and not feet.strip
 		and not Players.LocalPlayer:GetAttribute("Cinematic")
 end
 
@@ -295,9 +361,15 @@ function Banners.card(title: string, subtitle: string?, quiet: boolean?)
 		fadeIn, hold, fadeOut = 0.3, 0.8, 0.4
 	end
 	TweenService:Create(group, TweenInfo.new(fadeIn, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
-	task.delay(fadeIn + hold, function()
-		TweenService:Create(group, TweenInfo.new(fadeOut, Enum.EasingStyle.Sine), { GroupTransparency = 1 }):Play()
-		task.wait(fadeOut)
+	task.spawn(function()
+		local left = fadeIn + hold
+		while left > 0 and not Players.LocalPlayer:GetAttribute("DialogueUp") do
+			left -= task.wait(0.1)
+		end
+		-- a talk opens over it: it goes at once, not under the box
+		local out = if left > 0 then FADE else TweenInfo.new(fadeOut, Enum.EasingStyle.Sine)
+		TweenService:Create(group, out, { GroupTransparency = 1 }):Play()
+		task.wait(out.Time)
 		group.Visible = false
 		CardsAside.set(Players.LocalPlayer, "chapter", false)
 		placeToasts()
@@ -305,7 +377,13 @@ function Banners.card(title: string, subtitle: string?, quiet: boolean?)
 end
 
 function Banners.chapter(title: string, subtitle: string)
-	while not Banners.cardFree() do -- one after the other
+	-- one after the other, not behind the dialogue box that a chapter often starts from, and not over the Bag, the held
+	-- map or book, or photo mode (they switch world prompts off)
+	while
+		not Banners.cardFree()
+		or Players.LocalPlayer:GetAttribute("DialogueUp")
+		or not ProximityPromptService.Enabled
+	do
 		task.wait(0.25)
 	end
 	Banners.card(title, subtitle)
@@ -527,13 +605,8 @@ function Banners.start()
 		end)
 	end
 
-	local lastSecond = -1
-	RunService.Heartbeat:Connect(function()
+	local function tellTime()
 		local now = workspace:GetServerTimeNow()
-		if math.floor(now) == lastSecond then -- chip text changes once a second
-			return
-		end
-		lastSecond = math.floor(now)
 		local cycleStart = workspace:GetAttribute("CycleStart")
 		if type(cycleStart) == "number" then
 			local clockTime, isNight = WorldClock.phaseAt(now - cycleStart)
@@ -565,7 +638,11 @@ function Banners.start()
 			chip.Visible = told
 		end
 		nextLabel.Visible = told and nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
-	end)
+	end
+	while true do -- once a second, on the second: the countdown's step
+		task.wait(1 - workspace:GetServerTimeNow() % 1)
+		Steady.step("Banners.tellTime", tellTime)
+	end
 end
 
 return Banners

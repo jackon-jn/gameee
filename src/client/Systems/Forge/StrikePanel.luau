@@ -100,7 +100,7 @@ local function strike()
 	lastStrike = now
 	Net.fireServer("Forge.Strike")
 	current.strikeButton.BackgroundColor3 = Theme.EMBER
-	TweenService:Create(current.strikeButton, TweenInfo.new(0.2), { BackgroundColor3 = Theme.GLASS_LIFT }):Play()
+	TweenService:Create(current.strikeButton, Theme.MOTION.quick, { BackgroundColor3 = Theme.GLASS_LIFT }):Play()
 end
 
 local function stop()
@@ -190,7 +190,7 @@ local function setRarity(current: Panel, rarity: ForgeRules.Rarity, value: numbe
 	current.rarityLabel.TextColor3 = rarity.color
 	current.fill.BackgroundColor3 = rarity.color
 	local size = UDim2.fromScale(math.clamp(value / (current.goal or ForgeRules.MAX_VALUE), 0, 1), 1)
-	TweenService:Create(current.fill, TweenInfo.new(0.12), { Size = size }):Play()
+	TweenService:Create(current.fill, Theme.MOTION.quick, { Size = size }):Play()
 end
 
 function StrikePanel.open(anvil: BasePart, info: Info)
@@ -199,6 +199,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	lastStrike = 0
 
 	local frame = Theme.panel(ensureGui(), "Panel")
+	Theme.goldLines(frame)
 	frame.BackgroundTransparency = 0.04 -- it covers the vitals: a health bar showing through reads as a second heat bar
 	frame.AnchorPoint = Vector2.new(0.5, 1)
 	frame.Position = UDim2.new(0.5, 0, 1, -16)
@@ -217,7 +218,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 	pad.Parent = frame
 	local list = Instance.new("UIListLayout")
 	list.SortOrder = Enum.SortOrder.LayoutOrder
-	list.Padding = UDim.new(0, 6)
+	list.Padding = UDim.new(0, Theme.SPACE.s)
 	list.Parent = frame
 
 	-- base name and the Tempered badge
@@ -302,7 +303,7 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 
 	-- charges
 	local chipRow = row(frame, 22, 5)
-	horizontal(chipRow, 6)
+	horizontal(chipRow, Theme.SPACE.xs)
 	local chips: { [string]: TextLabel } = {}
 	for _, boost in ForgeRules.BOOSTS do
 		local chip = Theme.label(chipRow, "", { size = Theme.TEXT_SMALL, color = Theme.GOLD })
@@ -316,8 +317,8 @@ function StrikePanel.open(anvil: BasePart, info: Info)
 		Theme.corner(chip, 2)
 		Theme.stroke(chip, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 		local chipPad = Instance.new("UIPadding")
-		chipPad.PaddingLeft = UDim.new(0, 6)
-		chipPad.PaddingRight = UDim.new(0, 6)
+		chipPad.PaddingLeft = UDim.new(0, Theme.SPACE.xs)
+		chipPad.PaddingRight = UDim.new(0, Theme.SPACE.xs)
 		chipPad.Parent = chip
 		chips[boost.id] = chip
 	end

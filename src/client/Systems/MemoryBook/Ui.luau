@@ -8,10 +8,7 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local Ui = {}
 
-Ui.INK = Color3.fromRGB(58, 42, 28)
 Ui.PAPER_DARK = Color3.fromRGB(205, 186, 146)
-Ui.RIBBON = Color3.fromRGB(150, 52, 44)
-Ui.GREEN = Color3.fromRGB(70, 110, 62)
 
 export type Quest = {
 	key: string,
@@ -162,7 +159,7 @@ end
 function Ui.text(parent: Instance, text: string, size: number, options: Theme.LabelOptions?): TextLabel
 	local opts: Theme.LabelOptions = options or {}
 	opts.size = size
-	opts.color = opts.color or Ui.INK
+	opts.color = opts.color or Theme.INK_TEXT
 	local label = Theme.label(parent, text, opts)
 	label.TextStrokeTransparency = 1
 	local limit = label:FindFirstChildOfClass("UITextSizeConstraint")
@@ -185,7 +182,7 @@ end
 function Ui.mark(button: TextButton, on: boolean)
 	button.BackgroundColor3 = if on then Theme.GOLD else Theme.INK
 	button.BackgroundTransparency = if on then 0 else 0.1
-	button.TextColor3 = if on then Ui.INK else Theme.PARCHMENT
+	button.TextColor3 = if on then Theme.INK_TEXT else Theme.PARCHMENT
 end
 
 -- px around and between a list's rows, so borders, a glow and the last row's button stay whole.
@@ -199,7 +196,7 @@ function Ui.list(parent: Instance): ScrollingFrame
 	scroll.BackgroundTransparency = 1
 	scroll.BorderSizePixel = 0
 	scroll.ScrollBarThickness = 6
-	scroll.ScrollBarImageColor3 = Ui.INK
+	scroll.ScrollBarImageColor3 = Theme.INK_TEXT
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	scroll.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -226,13 +223,13 @@ function Ui.tabRow(parent: Instance): ScrollingFrame
 	row.AutomaticCanvasSize = Enum.AutomaticSize.X
 	row.ScrollingDirection = Enum.ScrollingDirection.X
 	row.ScrollBarThickness = 3
-	row.ScrollBarImageColor3 = Ui.INK
+	row.ScrollBarImageColor3 = Theme.INK_TEXT
 	row.Selectable = false
 	row.Size = UDim2.new(1, -16, 0, Ui.hit() + 3) -- 3 for the bar
 	row.Position = UDim2.fromOffset(8, 2)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, Theme.SPACE.s)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
 	row.Parent = parent
@@ -257,9 +254,9 @@ function Ui.bar(parent: Instance, n: number, goal: number, position: UDim2, widt
 	track.Position = position
 	track.Size = UDim2.new(width.Scale, width.Offset - COUNT - 6, 0, 10)
 	Theme.corner(track, 2)
-	Theme.stroke(track, Ui.INK, 1, 0.6)
+	Theme.stroke(track, Theme.INK_TEXT, 1, 0.6)
 	local fill = Instance.new("Frame")
-	fill.BackgroundColor3 = if n >= goal then Ui.GREEN else Theme.GOLD
+	fill.BackgroundColor3 = if n >= goal then Theme.INK_GAIN else Theme.GOLD
 	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(math.clamp(n / goal, 0, 1), 1)
 	Theme.corner(fill, 2)

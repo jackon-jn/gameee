@@ -24,6 +24,7 @@ export type Cell = {
 	glow: UIGradient,
 	scale: UIScale,
 	locked: ImageLabel,
+	rank: TextLabel, -- the rarity's first letter, for who cannot tell its colour
 }
 export type SlotView = {
 	frame: TextButton,
@@ -114,6 +115,12 @@ local function makeCell(parent: Instance, index: number): Cell
 	badge.Size = UDim2.fromOffset(28, 14)
 	badge.Visible = false
 	Theme.corner(badge)
+	local rank = Theme.label(button, "", { size = 12, bold = true })
+	rank.Name = "Rank"
+	rank.AnchorPoint = Vector2.new(0, 1)
+	rank.Position = UDim2.new(0, 2, 1, -13) -- between the "New" badge and the count
+	rank.Size = UDim2.fromOffset(14, 14)
+	rank.Visible = false
 	local locked = icon(button, "Lock", Theme.GOLD)
 	locked.Name = "Locked"
 	locked.AnchorPoint = Vector2.new(1, 0)
@@ -125,12 +132,14 @@ local function makeCell(parent: Instance, index: number): Cell
 	glow.Parent = button
 	local scale = Instance.new("UIScale")
 	scale.Parent = button
+	Theme.hover(button)
 	return {
 		button = button,
 		icon = image,
 		count = count,
 		badge = badge,
 		locked = locked,
+		rank = rank,
 		glow = glow,
 		stroke = Theme.stroke(button, Theme.EDGE, 1, Theme.EDGE_ALPHA),
 		scale = scale,
@@ -331,6 +340,7 @@ function InventoryUIBuilder.build(): View
 	empty.ZIndex = 3
 
 	local sheet = Theme.panel(gui, "Stats")
+	Theme.stroke(sheet, Theme.LINE, 1, 0.2) -- the window's outer line; there is no room for the inner one
 	sheet.Active = true
 	local stats: { [string]: TextLabel } = {}
 	for _, stat in STATS do
@@ -351,6 +361,7 @@ function InventoryUIBuilder.build(): View
 	end
 
 	local card = Theme.panel(gui, "Card")
+	Theme.stroke(card, Theme.LINE, 1, 0.2)
 	card.Visible = false
 	card.ZIndex = 5
 	card.AutomaticSize = Enum.AutomaticSize.Y
@@ -366,7 +377,7 @@ function InventoryUIBuilder.build(): View
 	pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 10), UDim.new(0, 10)
 	pad.Parent = card
 	local list = Instance.new("UIListLayout")
-	list.Padding = UDim.new(0, 3)
+	list.Padding = UDim.new(0, Theme.SPACE.xs)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = card
 	local function line(order: number, options: Theme.LabelOptions): TextLabel

@@ -9,8 +9,10 @@ local RunService = game:GetService("RunService")
 
 local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
+local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Theme = require(script.Parent.Parent.Theme)
 local Banners = require(script.Parent.Banners)
 
 local LOOK = GlowConfig.LOOT
@@ -18,6 +20,12 @@ local ASK_EVERY = 0.6 -- seconds between asks for one drop
 local SPIN_RANGE = 250 -- studs: gems farther away stand still
 
 type Shown = { at: Vector3, label: string, pillar: Part, gem: Part, askAt: number, warned: boolean }
+
+-- The Bag picture of what a label names: the server writes labels from the items' own names.
+local pictureOf: { [string]: string } = { gold = "Gold" }
+for id, item in Items do
+	pictureOf[item.name] = id
+end
 
 local player = Players.LocalPlayer
 local shown: { [string]: Shown } = {}
@@ -70,10 +78,17 @@ function Loot.start()
 			s.gem:Destroy()
 			shown[id] = nil
 			Sounds.play("Reveal", nil, 0.6)
-			Banners.toast(`+ {s.label}`, nil, Color3.fromRGB(236, 206, 140))
+			-- "35 gold", "2 x Wolf Pelt" and "Wolf Pelt" count up in one toast; a list of several goods stays as it is
+			local many, name = string.match(s.label, "^(%d+) x?%s*(.+)$")
+			if string.find(s.label, ",", 1, true) then
+				Banners.toast(`+ {s.label}`, nil, Theme.GOLD)
+			else
+				local goods = name or s.label
+				Banners.gain(goods, tonumber(many) or 1, nil, Theme.GOLD, pictureOf[goods])
+			end
 		elseif not s.warned then
 			s.warned = true
-			Banners.toast("Your bag is full", "Make room and walk back to it", Color3.fromRGB(224, 150, 110))
+			Banners.toast("Your bag is full", "Make room and walk back to it", Theme.EMBER)
 		end
 	end)
 

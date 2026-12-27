@@ -10,9 +10,12 @@ local UserInputService = game:GetService("UserInputService")
 local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
+local Steady = require(script.Parent.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local player = Players.LocalPlayer
+
+local LOOK_EVERY = 0.25 -- seconds between looks at whether the player is on their island
 
 local Build = {}
 
@@ -31,6 +34,8 @@ local hover: Highlight? = nil
 local status: TextLabel
 local levelLabel: TextLabel
 local pieceButtons: { [string]: TextButton } = {}
+local update: () -> ()
+local frames: RBXScriptConnection? = nil -- only while building
 
 local function origin(): Vector3?
 	local at = player:GetAttribute("IslandOrigin")
@@ -66,6 +71,13 @@ local function setActive(on: boolean)
 		end)
 	end
 	active = on
+	if frames then
+		frames:Disconnect()
+		frames = nil
+	end
+	if on then
+		frames = RunService.RenderStepped:Connect(update)
+	end
 	player:SetAttribute("KeysTaken", if on then true else nil) -- R turns the piece: the abilities stay quiet
 	bar.Visible = on
 	entry.Text = if on then "Stop building" else "Build"
@@ -145,14 +157,7 @@ local function pieceUnderPointer(): Model?
 	return nil
 end
 
-local function update()
-	if active and not onOwnIsland() then
-		setActive(false)
-	end
-	entry.Visible = onOwnIsland()
-	if not active then
-		return
-	end
+update = function()
 	local o = origin()
 	if not o then
 		return
@@ -207,7 +212,7 @@ end
 local function toolButton(parent: Instance, text: string, width: number, order: number, action: () -> ()): TextButton
 	local button = Theme.button(parent, text, 15)
 	button.LayoutOrder = order
-	button.Size = UDim2.fromOffset(width, 40)
+	button.Size = UDim2.fromOffset(width, 44)
 	button.Activated:Connect(action)
 	return button
 end
@@ -219,7 +224,7 @@ local function row(parent: Instance, height: number, order: number): Frame
 	frame.Size = UDim2.new(1, -12, 0, height)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, Theme.SPACE.s)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
@@ -278,11 +283,11 @@ function Build.start()
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.X
 	scroll.ScrollingDirection = Enum.ScrollingDirection.X
-	scroll.ScrollBarThickness = 3
+	scroll.ScrollBarThickness = 4
 	scroll.ScrollBarImageColor3 = Theme.GOLD
 	local pieces = Instance.new("UIListLayout")
 	pieces.FillDirection = Enum.FillDirection.Horizontal
-	pieces.Padding = UDim.new(0, 6)
+	pieces.Padding = UDim.new(0, Theme.SPACE.s)
 	pieces.SortOrder = Enum.SortOrder.LayoutOrder
 	pieces.Parent = scroll
 	scroll.Parent = bar
@@ -362,7 +367,18 @@ function Build.start()
 			tapAt = Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
 		end
 	end)
-	RunService.RenderStepped:Connect(update)
+	task.spawn(function()
+		while true do
+			Steady.step("Build", function()
+				local home = onOwnIsland()
+				if active and not home then
+					setActive(false)
+				end
+				entry.Visible = home
+			end)
+			task.wait(LOOK_EVERY)
+		end
+	end)
 end
 
 return Build

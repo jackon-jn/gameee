@@ -38,9 +38,7 @@ local CHAPTER_ART = {
 	"rbxassetid://126537894215649",
 	"rbxassetid://98277791541493",
 }
-local INK = Color3.fromRGB(58, 42, 28)
 local PAPER = Color3.fromRGB(226, 211, 176)
-local PAPER_DARK = Color3.fromRGB(205, 186, 146)
 local FLIP = 0.18
 local TABS = { "Quests", "Story", "Collections", "Stats", "Ranks", "Runes" }
 local PHONE_SHORT_SIDE = 500 -- a touch screen whose shorter side is this or less counts as small
@@ -266,7 +264,7 @@ local function pageFrame(parent: Instance, name: string, x: number): CanvasGroup
 	page.Size = UDim2.new(0.46, 0, 1, -TAB_ROW - PAGE_BUTTONS)
 	Theme.corner(page, 3)
 	local shade = Instance.new("UIGradient") -- paper darkens toward the spine
-	shade.Color = ColorSequence.new(PAPER_DARK, PAPER)
+	shade.Color = ColorSequence.new(Ui.PAPER_DARK, PAPER)
 	shade.Rotation = if name == "Left" then 0 else 180
 	shade.Parent = page
 	page.Parent = parent
@@ -281,8 +279,8 @@ local function layout()
 	end
 	for _, name in TABS do
 		local on = name == currentTab
-		tabButtons[name].BackgroundColor3 = if on then Ui.RIBBON else RIBBON_CLOSED
-		tabButtons[name].Size = UDim2.new(1 / #TABS, -6, 0, if on then 52 else Ui.hit()) -- the open one hangs lower
+		tabButtons[name].BackgroundColor3 = if on then Theme.WAX else RIBBON_CLOSED
+		tabButtons[name].Size = UDim2.new(1 / #TABS, -Theme.SPACE.xs, 0, if on then 52 else Ui.hit()) -- the open one hangs lower
 	end
 	if prevButton and nextButton then
 		prevButton.Visible = currentTab == "Story" and pageIndex > 1
@@ -326,7 +324,7 @@ local function build()
 
 	local left = pageFrame(cover, "Left", 0.03)
 	leftPage = left
-	local icon = Icons.image(left, Icons.BOOK, INK)
+	local icon = Icons.image(left, Icons.BOOK, Theme.INK_TEXT)
 	icon.Position = UDim2.fromScale(0.5, 0.17)
 	icon.Size = UDim2.fromScale(0.24, 0.24)
 	icon.ImageTransparency = 0.15
@@ -342,7 +340,8 @@ local function build()
 	plateRatio.AspectRatio = 1.6 -- the plates are 640x400
 	plateRatio.Parent = plate
 	plate.Parent = left
-	local title = Theme.label(left, "", { size = 26, title = true, color = INK, alignX = Enum.TextXAlignment.Center })
+	local title =
+		Theme.label(left, "", { size = 26, title = true, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center })
 	title.AnchorPoint = Vector2.new(0.5, 0)
 	title.Position = UDim2.fromScale(0.5, 0.3)
 	title.Size = UDim2.fromScale(0.86, 0.22)
@@ -356,7 +355,7 @@ local function build()
 	rule.Position = UDim2.fromScale(0.5, 0.54)
 	rule.Size = UDim2.fromScale(0.5, 0.004)
 	rule.Parent = left
-	local count = Theme.label(left, "", { size = 18, color = INK, alignX = Enum.TextXAlignment.Center })
+	local count = Theme.label(left, "", { size = 18, color = Theme.INK_TEXT, alignX = Enum.TextXAlignment.Center })
 	count.AnchorPoint = Vector2.new(0.5, 0)
 	count.Position = UDim2.fromScale(0.5, 0.58)
 	count.Size = UDim2.fromScale(0.8, 0.14)
@@ -366,7 +365,7 @@ local function build()
 
 	local right = pageFrame(cover, "Right", 0.51)
 	for i = 1, PER_PAGE do
-		local row = Theme.label(right, "", { size = 19, color = INK })
+		local row = Theme.label(right, "", { size = 19, color = Theme.INK_TEXT })
 		row.Position = UDim2.fromScale(0.07, 0.03 + (i - 1) * 0.19)
 		row.Size = UDim2.fromScale(0.86, 0.17)
 		row.TextScaled = true
@@ -388,7 +387,7 @@ local function build()
 	body.Visible = false
 	Theme.corner(body, 3)
 	local shade = Instance.new("UIGradient")
-	local edge = PAPER:Lerp(PAPER_DARK, 0.4)
+	local edge = PAPER:Lerp(Ui.PAPER_DARK, 0.4)
 	shade.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, edge),
 		ColorSequenceKeypoint.new(0.5, PAPER),
@@ -424,7 +423,7 @@ local function build()
 	tabRow.ZIndex = 0 -- under the pages, so an open ribbon's notch never covers them
 	local tabLayout = Instance.new("UIListLayout")
 	tabLayout.FillDirection = Enum.FillDirection.Horizontal
-	tabLayout.Padding = UDim.new(0, 6)
+	tabLayout.Padding = UDim.new(0, Theme.SPACE.xs)
 	tabLayout.SortOrder = Enum.SortOrder.LayoutOrder
 	tabLayout.Parent = tabRow
 	tabRow.Parent = cover

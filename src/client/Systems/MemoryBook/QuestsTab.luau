@@ -234,7 +234,7 @@ local function build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 		local plate = Instance.new("Frame")
 		plate.Name = "Kind"
 		plate.AnchorPoint = Vector2.new(0, 0.5)
-		plate.BackgroundColor3 = Ui.INK
+		plate.BackgroundColor3 = Theme.INK_TEXT
 		plate.BackgroundTransparency = if item.done then 0.5 else 0.1
 		plate.BorderSizePixel = 0
 		plate.Position = UDim2.new(0, 8, 0.5, 0)

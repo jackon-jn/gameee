@@ -4,7 +4,6 @@ local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local Data = require(ReplicatedStorage.Shared.Readables)
 local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
@@ -16,7 +15,7 @@ local Readables = {}
 local CLOSE_DISTANCE = 16
 
 local gui: ScreenGui? = nil
-local open: { frame: Frame, conn: RBXScriptConnection }? = nil
+local open: Frame? = nil
 
 local function close()
 	local current = open
@@ -24,8 +23,7 @@ local function close()
 		return
 	end
 	open = nil
-	current.conn:Disconnect()
-	current.frame:Destroy()
+	current:Destroy()
 end
 
 local function openPage(part: BasePart, page: Data.Page)
@@ -75,15 +73,8 @@ local function openPage(part: BasePart, page: Data.Page)
 	end
 	MenuKeys.window(Theme.sealButton(panel), close)
 	Theme.ornaments(panel)
-
-	local conn = RunService.Heartbeat:Connect(function()
-		local character = Players.LocalPlayer.Character
-		local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-		if not (root and root:IsA("BasePart")) or (root.Position - part.Position).Magnitude > CLOSE_DISTANCE then
-			close()
-		end
-	end)
-	open = { frame = panel, conn = conn }
+	MenuKeys.stayNear(panel, part.Position, CLOSE_DISTANCE, close)
+	open = panel
 end
 
 function Readables.start()

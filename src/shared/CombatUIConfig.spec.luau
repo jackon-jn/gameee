@@ -136,6 +136,20 @@ return function()
 		local left = CombatUIConfig.vitalsCentre(width, false) - vitals.touchWidth / 2
 		assert(left >= 100, `the vitals run into the thumbstick at {width} px`)
 	end
+	local words = { "Stunned", "Silenced", "Exhausted", "Poisoned 12 s", "Burn 3", "Swift 59 s", "Broken arm" }
+	assert(CombatUIConfig.chipsThatFit(words, 1280) == #words, "with a mouse every status word shows")
+	assert(
+		CombatUIConfig.chipsThatFit(words, CombatUIConfig.chipRoom(749, false)) == 4,
+		"four long words fit at 749 px"
+	)
+	assert(CombatUIConfig.chipsThatFit(words, CombatUIConfig.chipRoom(667, false)) == 3, "three on the smallest phone")
+	assert(CombatUIConfig.chipsThatFit(words, 0) == 0, "no room: only the count shows")
+	assert(CombatUIConfig.chipsThatFit({}, 300) == 0, "nothing on you, nothing to show")
+	-- "Stunned" is 59 px and "+1" 24, with 4 between: the last word needs no room for a count
+	assert(CombatUIConfig.chipsThatFit({ "Stunned" }, 59) == 1, "one word needs only its own room")
+	assert(CombatUIConfig.chipsThatFit({ "Stunned", "Stunned" }, 122) == 2, "two words that just fit need no count")
+	assert(CombatUIConfig.chipsThatFit({ "Stunned", "Stunned" }, 121) == 1, "one px less: one word and the count")
+	assert(CombatUIConfig.chipsThatFit({ "Stunned", "Stunned" }, 86) == 0, "a word never takes the count's room")
 	-- a parchment line never reaches the minimap column: margin 12, the map (175 under 700 px tall, else 250), gap 8
 	for _, screen in { { 667, 375 }, { 749, 388 }, { 844, 390 }, { 872, 547 }, { 932, 430 }, { 1280, 720 } } do
 		local column = 12 + (if screen[2] < 700 then 175 else 250) + 8

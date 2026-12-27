@@ -73,17 +73,7 @@ local function openPanel(fromId: string, stones: { any }, events: { string }, fr
 	-- The server refuses travel past USE_RANGE, so the panel closes when the player walks away from the stone.
 	for _, stone in stones do
 		if stone.id == fromId and typeof(stone.position) == "Vector3" then
-			local at: Vector3 = stone.position
-			local conn: RBXScriptConnection
-			conn = RunService.Heartbeat:Connect(function()
-				local character = Players.LocalPlayer.Character
-				local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-				if gui ~= screen then
-					conn:Disconnect()
-				elseif not (root and root:IsA("BasePart")) or (root.Position - at).Magnitude > Rules.USE_RANGE + 2 then
-					closePanel()
-				end
-			end)
+			MenuKeys.stayNear(screen, stone.position :: Vector3, Rules.USE_RANGE + 2, closePanel)
 		end
 	end
 	local panel = Theme.panel(screen, "Panel")
@@ -102,21 +92,7 @@ local function openPanel(fromId: string, stones: { any }, events: { string }, fr
 	MenuKeys.window(Theme.sealButton(panel), closePanel)
 	Theme.ornaments(panel)
 
-	local list = Instance.new("ScrollingFrame")
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.Position = UDim2.fromOffset(14, 54)
-	list.Size = UDim2.new(1, -28, 1, -64)
-	list.ScrollBarThickness = 3
-	list.ScrollBarImageColor3 = Theme.GOLD
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.CanvasSize = UDim2.new()
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 4)
-	layout.Parent = list
-	Theme.rowInset(list)
-	list.Parent = panel
+	local list = Theme.rowList(panel, UDim2.fromOffset(14, 54), UDim2.new(1, -28, 1, -64))
 
 	local order = 0
 	local labels: { [string]: string } = {}

@@ -7,19 +7,18 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Mana = require(ReplicatedStorage.Shared.Mana)
+local Steady = require(script.Parent.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local SIZE = CombatUIConfig.VITALS
-local TRAIL = Color3.fromRGB(255, 240, 205)
 local DRAIN_HOLD = 0.5 -- seconds the pale strip waits before it drains
 local NOW = TweenInfo.new(0)
 local LOW = 0.25 -- the share of health under which the line pulses
 local LOW_PULSE = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
-local LOW_GLOW = Color3.fromRGB(255, 150, 150)
-local STAMINA_OUT = Color3.fromRGB(180, 60, 60) -- while the player attribute Exhausted is true
 
 local player = Players.LocalPlayer
 
@@ -36,6 +35,9 @@ local rankText: TextLabel
 local staminaFill: Frame
 local manaFill: Frame
 local chips: Frame
+local across: UIListLayout
+local moreChip: TextLabel -- "+2": the words that did not fit
+local chipRoom = math.huge -- px
 local humanoidLinks: { RBXScriptConnection } = {}
 
 -- A thin line: its fill and its frame.
@@ -103,41 +105,91 @@ local function showHealth(humanoid: Humanoid, instant: boolean?)
 	end)
 end
 
--- One word of the status row, made on first use; nil hides it.
-local function chip(name: string, text: string?, color: Color3, order: number)
-	local label = chips:FindFirstChild(name) :: TextLabel?
-	if not label then
-		local made = Theme.label(chips, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
-		made.Name = name
-		made.AutomaticSize = Enum.AutomaticSize.X
-		made.Size = UDim2.fromScale(0, 1)
-		made.TextWrapped = false
-		made.LayoutOrder = order
-		made.BackgroundColor3 = Theme.INK
-		made.BackgroundTransparency = Theme.INK_ALPHA
-		Theme.corner(made, 4)
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
-		pad.Parent = made
-		label = made
-	end
-	local found = label :: TextLabel
-	found.Text = text or ""
-	found.TextColor3 = color
-	found.Visible = text ~= nil
+local function newChip(name: string, order: number): TextLabel
+	local made = Theme.label(chips, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
+	made.Name = name
+	made.AutomaticSize = Enum.AutomaticSize.X
+	made.Size = UDim2.fromScale(0, 1)
+	made.TextWrapped = false
+	made.LayoutOrder = order
+	made.BackgroundColor3 = Theme.INK
+	made.BackgroundTransparency = Theme.INK_ALPHA
+	made.Visible = false
+	Theme.corner(made, 4)
+	local pad = Instance.new("UIPadding")
+	local side = UDim.new(0, CombatUIConfig.CHIP.pad)
+	pad.PaddingLeft, pad.PaddingRight = side, side
+	pad.Parent = made
+	return made
 end
 
--- The countdowns, from the player's end times (server time).
-local function showTimed()
+-- Shows the words that fit, first ones first, and counts the rest.
+local function fitChips()
+	local on: { TextLabel } = {}
+	for _, label in chips:GetChildren() do
+		if label:IsA("TextLabel") and label ~= moreChip and label.Text ~= "" then
+			table.insert(on, label)
+		end
+	end
+	table.sort(on, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	local words = {}
+	for i, label in on do
+		words[i] = label.Text
+	end
+	local fit = CombatUIConfig.chipsThatFit(words, chipRoom)
+	for i, label in on do
+		label.Visible = i <= fit
+	end
+	moreChip.Text = `+{#on - fit}`
+	moreChip.Visible = fit < #on
+end
+
+-- One word of the status row, made on first use; nil hides it. Each has its own `order`: the first ones show first.
+local function chip(name: string, text: string?, color: Color3, order: number)
+	local label = chips:FindFirstChild(name) :: TextLabel? or newChip(name, order)
+	label.TextColor3 = color
+	if label.Text ~= (text or "") then
+		label.Text = text or ""
+		label.Visible = text ~= nil
+		fitChips()
+	end
+end
+
+-- The countdowns, from the player's end times (server time). True while one runs.
+local function showTimed(): boolean
 	local now = workspace:GetServerTimeNow()
+	local running = false
 	local function timed(name: string, attribute: string, color: Color3, order: number)
 		local untilAt = player:GetAttribute(attribute)
 		local on = type(untilAt) == "number" and untilAt > now
+		running = running or on
 		chip(name, if on then `{name} {math.ceil((untilAt :: number) - now)} s` else nil, color, order)
 	end
-	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 2)
-	timed("Swift", "SpeedUntil", Theme.STAMINA, 3)
-	timed("Lucky", "LuckUntil", Theme.GOLD, 4)
+	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 4)
+	timed("Swift", "SpeedUntil", Theme.STAMINA, 40)
+	timed("Lucky", "LuckUntil", Theme.GOLD, 41)
+	return running
+end
+
+local counting = false
+local function countDown()
+	if counting then
+		return -- the loop that runs reads the new time itself
+	end
+	counting = true
+	local on = true
+	while on do
+		on = false -- after an error too: the next change of a time starts it again
+		Steady.step("Vitals", function()
+			on = showTimed()
+		end)
+		if on then
+			task.wait(0.25)
+		end
+	end
+	counting = false
 end
 
 local function bindCharacter(character: Model)
@@ -150,19 +202,31 @@ local function bindCharacter(character: Model)
 		return
 	end
 	showHealth(humanoid, true)
-	-- what is on you now, from the attributes Status and Limbs publish
+	-- what is on you now, from the character attributes Status and Limbs publish
 	local function showStatus()
 		local stunned = character:GetAttribute("Stunned") ~= nil
 		chip("Stunned", if stunned then "Stunned" else nil, Theme.HEALTH, 1)
+		local silenced = character:GetAttribute("Silenced") ~= nil
+		chip("Silenced", if silenced then "Silenced" else nil, Theme.MANA, 2)
+		local layers = character:GetAttribute("Layers") -- "Fire=3,Ice=1": what magic left on you, by the type's own word
+		for i, kind in Abilities.TYPES do
+			local many = if type(layers) == "string" then string.match(layers, `{kind}=(%d+)`) else nil
+			if many or chips:FindFirstChild(kind) then
+				local text = if many then `{Abilities.BY_TYPE[kind].status} {many}` else nil
+				chip(kind, text, Theme.EMBER, 4 + i)
+			end
+		end
 		for i, limb: Limbs.Limb in Limbs.ORDER do
 			local state: Limbs.Status = Limbs.read(character, limb)
 			local part = string.match(limb, "Arm$") or "Leg"
 			local text = if state == "Normal" then nil else `{state} {string.lower(part)}`
-			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 4 + i)
+			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 41 + i)
 		end
 	end
 	showStatus()
-	table.insert(humanoidLinks, character:GetAttributeChangedSignal("Stunned"):Connect(showStatus))
+	for _, attribute in { "Stunned", "Silenced", "Layers" } do
+		table.insert(humanoidLinks, character:GetAttributeChangedSignal(attribute):Connect(showStatus))
+	end
 	for _, limb: Limbs.Limb in Limbs.ORDER do
 		local changed = character:GetAttributeChangedSignal(Limbs.attribute(limb :: any))
 		table.insert(humanoidLinks, changed:Connect(showStatus))
@@ -187,7 +251,12 @@ local function showStamina()
 	local current = if type(value) == "number" then value else 100
 	local limit = if type(max) == "number" and max > 0 then max else 100
 	staminaFill.Size = UDim2.fromScale(math.clamp(current / limit, 0, 1), 1)
-	staminaFill.BackgroundColor3 = if player:GetAttribute("Exhausted") == true then STAMINA_OUT else Theme.STAMINA
+end
+
+local function showExhausted()
+	local out = player:GetAttribute("Exhausted") == true
+	staminaFill.BackgroundColor3 = if out then Theme.EMBER else Theme.STAMINA
+	chip("Exhausted", if out then "Exhausted" else nil, Theme.EMBER, 3)
 end
 
 -- One tween carries the line to full at the regeneration speed, so nothing runs while the mana is full.
@@ -234,10 +303,10 @@ function Vitals.build(screen: ScreenGui)
 	healthFill, health = line("Health", SIZE.health, Theme.HEALTH, 2)
 	healthTrail = healthFill:Clone()
 	healthTrail.Name = "Trail"
-	healthTrail.BackgroundColor3 = TRAIL
+	healthTrail.BackgroundColor3 = Theme.TAN_LIGHT
 	healthTrail.ZIndex = 1 -- behind the fill
 	healthTrail.Parent = health
-	lowPulse = TweenService:Create(healthFill, LOW_PULSE, { BackgroundColor3 = LOW_GLOW })
+	lowPulse = TweenService:Create(healthFill, LOW_PULSE, { BackgroundColor3 = Theme.LOSS })
 	staminaFill = line("Stamina", SIZE.line, Theme.STAMINA, 3)
 	manaFill = line("Mana", SIZE.line, Theme.MANA, 4)
 
@@ -247,43 +316,48 @@ function Vitals.build(screen: ScreenGui)
 	chips.Size = UDim2.new(1, 0, 0, SIZE.chips)
 	chips.LayoutOrder = 5
 	chips.Parent = root
-	local across = Instance.new("UIListLayout")
+	across = Instance.new("UIListLayout")
 	across.FillDirection = Enum.FillDirection.Horizontal
 	across.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	across.SortOrder = Enum.SortOrder.LayoutOrder
 	across.Padding = UDim.new(0, SIZE.gap)
 	across.Parent = chips
+	moreChip = newChip("More", 99)
 
 	showRank()
 	player:GetAttributeChangedSignal("ReaderRank"):Connect(showRank)
 	showStamina()
 	player:GetAttributeChangedSignal("Stamina"):Connect(showStamina)
 	player:GetAttributeChangedSignal("StaminaMax"):Connect(showStamina)
-	player:GetAttributeChangedSignal("Exhausted"):Connect(showStamina)
+	showExhausted()
+	player:GetAttributeChangedSignal("Exhausted"):Connect(showExhausted)
 	showMana()
 	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(showMana)
 	if player.Character then
 		task.spawn(bindCharacter, player.Character)
 	end
 	player.CharacterAdded:Connect(bindCharacter)
-	task.spawn(function()
-		while true do
-			showTimed()
-			task.wait(0.25)
-		end
-	end)
+	task.spawn(countDown)
+	for _, attribute in { "PoisonedUntil", "SpeedUntil", "LuckUntil" } do
+		player:GetAttributeChangedSignal(attribute):Connect(countDown)
+	end
 end
 
 -- Bottom-centre, on top of the hotbar.
 function Vitals.layout(touch: boolean)
 	root.Size = UDim2.fromOffset(if touch then SIZE.touchWidth else SIZE.width, SIZE.tall)
+	-- on a phone the free room is on the left, toward the thumb stick: a long row grows that way, off the touch buttons
+	across.HorizontalAlignment = if touch then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Center
+	local size = (root.Parent :: ScreenGui).AbsoluteSize
 	if touch then
-		local size = (root.Parent :: ScreenGui).AbsoluteSize
-		local x = CombatUIConfig.vitalsCentre(size.X, math.min(size.X, size.Y) > 500)
-		root.Position = UDim2.new(0, x, 1, -SIZE.touchBottom)
+		local big = math.min(size.X, size.Y) > 500
+		chipRoom = CombatUIConfig.chipRoom(size.X, big)
+		root.Position = UDim2.new(0, CombatUIConfig.vitalsCentre(size.X, big), 1, -SIZE.touchBottom)
 	else
+		chipRoom = size.X
 		root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(false))
 	end
+	fitChips()
 end
 
 return Vitals

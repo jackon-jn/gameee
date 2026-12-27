@@ -42,21 +42,7 @@ local function openMenu(list: any)
 	title.Size = UDim2.new(1, -110, 0, 34)
 	MenuKeys.window(Theme.sealButton(panel), closeMenu)
 	Theme.ornaments(panel)
-	local scroll = Instance.new("ScrollingFrame")
-	scroll.BackgroundTransparency = 1
-	scroll.BorderSizePixel = 0
-	scroll.Position = UDim2.fromOffset(12, 52)
-	scroll.Size = UDim2.new(1, -24, 1, -64)
-	scroll.CanvasSize = UDim2.new()
-	scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	scroll.ScrollBarThickness = 4
-	scroll.ScrollBarImageColor3 = Theme.GOLD
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 6)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = scroll
-	Theme.rowInset(scroll)
-	scroll.Parent = panel
+	local scroll = Theme.rowList(panel, UDim2.fromOffset(12, 52), UDim2.new(1, -24, 1, -64))
 	local sky = Theme.button(scroll, "Sky Archipelago", 18)
 	sky.LayoutOrder = -1
 	sky.Size = UDim2.new(1, -6, 0, 48)

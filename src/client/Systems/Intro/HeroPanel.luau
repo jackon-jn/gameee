@@ -28,7 +28,7 @@ local STEPS: { { title: string, frame: HeroStage.Step } } = {
 	{ title = "Bloodline & Aura", frame = "Bloodline" },
 	{ title = "Finalize", frame = "Final" },
 }
-local SLIDE = TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+local SLIDE = Theme.MOTION.quick
 local SHIFT = 24 -- px a page moves while it changes
 local TARGET = 44 -- px; the smallest thumb target
 local HINT_SECONDS = 8 -- the control hint fades by itself after this
@@ -319,7 +319,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 		if still then
 			hint.Visible = false
 		else
-			TweenService:Create(hint, TweenInfo.new(0.6), { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
+			TweenService:Create(hint, Theme.MOTION.fade, { TextTransparency = 1, TextStrokeTransparency = 1 }):Play()
 		end
 	end
 	task.delay(HINT_SECONDS, fade)
