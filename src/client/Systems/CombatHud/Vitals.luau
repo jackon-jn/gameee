@@ -13,13 +13,10 @@ local Mana = require(ReplicatedStorage.Shared.Mana)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local SIZE = CombatUIConfig.VITALS
-local TRAIL = Color3.fromRGB(255, 240, 205)
 local DRAIN_HOLD = 0.5 -- seconds the pale strip waits before it drains
 local NOW = TweenInfo.new(0)
 local LOW = 0.25 -- the share of health under which the line pulses
 local LOW_PULSE = TweenInfo.new(0.55, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true)
-local LOW_GLOW = Color3.fromRGB(255, 150, 150)
-local STAMINA_OUT = Color3.fromRGB(180, 60, 60) -- while the player attribute Exhausted is true
 
 local player = Players.LocalPlayer
 
@@ -127,17 +124,32 @@ local function chip(name: string, text: string?, color: Color3, order: number)
 	found.Visible = text ~= nil
 end
 
--- The countdowns, from the player's end times (server time).
-local function showTimed()
+-- The countdowns, from the player's end times (server time). True while one runs.
+local function showTimed(): boolean
 	local now = workspace:GetServerTimeNow()
+	local running = false
 	local function timed(name: string, attribute: string, color: Color3, order: number)
 		local untilAt = player:GetAttribute(attribute)
 		local on = type(untilAt) == "number" and untilAt > now
+		running = running or on
 		chip(name, if on then `{name} {math.ceil((untilAt :: number) - now)} s` else nil, color, order)
 	end
-	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 2)
-	timed("Swift", "SpeedUntil", Theme.STAMINA, 3)
-	timed("Lucky", "LuckUntil", Theme.GOLD, 4)
+	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 3)
+	timed("Swift", "SpeedUntil", Theme.STAMINA, 4)
+	timed("Lucky", "LuckUntil", Theme.GOLD, 5)
+	return running
+end
+
+local counting = false
+local function countDown()
+	if counting then
+		return -- the loop that runs reads the new time itself
+	end
+	counting = true
+	while showTimed() do
+		task.wait(0.25)
+	end
+	counting = false
 end
 
 local function bindCharacter(character: Model)
@@ -158,7 +170,7 @@ local function bindCharacter(character: Model)
 			local state: Limbs.Status = Limbs.read(character, limb)
 			local part = string.match(limb, "Arm$") or "Leg"
 			local text = if state == "Normal" then nil else `{state} {string.lower(part)}`
-			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 4 + i)
+			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 5 + i)
 		end
 	end
 	showStatus()
@@ -187,7 +199,12 @@ local function showStamina()
 	local current = if type(value) == "number" then value else 100
 	local limit = if type(max) == "number" and max > 0 then max else 100
 	staminaFill.Size = UDim2.fromScale(math.clamp(current / limit, 0, 1), 1)
-	staminaFill.BackgroundColor3 = if player:GetAttribute("Exhausted") == true then STAMINA_OUT else Theme.STAMINA
+end
+
+local function showExhausted()
+	local out = player:GetAttribute("Exhausted") == true
+	staminaFill.BackgroundColor3 = if out then Theme.EMBER else Theme.STAMINA
+	chip("Exhausted", if out then "Exhausted" else nil, Theme.EMBER, 2)
 end
 
 -- One tween carries the line to full at the regeneration speed, so nothing runs while the mana is full.
@@ -234,10 +251,10 @@ function Vitals.build(screen: ScreenGui)
 	healthFill, health = line("Health", SIZE.health, Theme.HEALTH, 2)
 	healthTrail = healthFill:Clone()
 	healthTrail.Name = "Trail"
-	healthTrail.BackgroundColor3 = TRAIL
+	healthTrail.BackgroundColor3 = Theme.TAN_LIGHT
 	healthTrail.ZIndex = 1 -- behind the fill
 	healthTrail.Parent = health
-	lowPulse = TweenService:Create(healthFill, LOW_PULSE, { BackgroundColor3 = LOW_GLOW })
+	lowPulse = TweenService:Create(healthFill, LOW_PULSE, { BackgroundColor3 = Theme.LOSS })
 	staminaFill = line("Stamina", SIZE.line, Theme.STAMINA, 3)
 	manaFill = line("Mana", SIZE.line, Theme.MANA, 4)
 
@@ -259,19 +276,18 @@ function Vitals.build(screen: ScreenGui)
 	showStamina()
 	player:GetAttributeChangedSignal("Stamina"):Connect(showStamina)
 	player:GetAttributeChangedSignal("StaminaMax"):Connect(showStamina)
-	player:GetAttributeChangedSignal("Exhausted"):Connect(showStamina)
+	showExhausted()
+	player:GetAttributeChangedSignal("Exhausted"):Connect(showExhausted)
 	showMana()
 	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(showMana)
 	if player.Character then
 		task.spawn(bindCharacter, player.Character)
 	end
 	player.CharacterAdded:Connect(bindCharacter)
-	task.spawn(function()
-		while true do
-			showTimed()
-			task.wait(0.25)
-		end
-	end)
+	task.spawn(countDown)
+	for _, attribute in { "PoisonedUntil", "SpeedUntil", "LuckUntil" } do
+		player:GetAttributeChangedSignal(attribute):Connect(countDown)
+	end
 end
 
 -- Bottom-centre, on top of the hotbar.
