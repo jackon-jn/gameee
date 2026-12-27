@@ -124,6 +124,7 @@ local function step(dt: number)
 	local eye = camera.CFrame.Position
 	local now = workspace:GetServerTimeNow()
 	local ease = 1 - math.exp(-SMOOTH * dt)
+	local own = rootOf(player) -- whoever stands about turns to this player
 	local built = false
 	for _, v in active do
 		local at, moving = v.root.Position, false
@@ -150,7 +151,11 @@ local function step(dt: number)
 			v.pos = at
 		else
 			v.pos = if near ~= v.shown or (at - v.pos).Magnitude > SNAP then at else v.pos:Lerp(at, ease)
-			v.yaw = angleLerp(v.yaw, v.facing, math.min(1, dt * TURN))
+			local facing = v.facing
+			if own and not moving and v.state == "Idle" then
+				facing = Config.glance(facing, at, own.Position)
+			end
+			v.yaw = angleLerp(v.yaw, facing, math.min(1, dt * TURN))
 			local float = if figure.hover then figure.hover + math.sin(os.clock() * 3 + v.t0) * 0.25 else 0
 			cf = CFrame.new(v.pos + Vector3.new(0, figure.height + float, 0)) * CFrame.Angles(0, v.yaw, 0)
 		end

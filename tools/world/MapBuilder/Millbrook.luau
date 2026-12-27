@@ -361,7 +361,8 @@ return function(Kit: any): string
 		end
 	end
 	local function chimney(frame: CFrame, x: number, z: number, height: number)
-		box("Chimney", Vector3.new(2.4, height, 2.4), frame * CFrame.new(x, height / 2, z), STONE)
+		local stack = box("Chimney", Vector3.new(2.4, height, 2.4), frame * CFrame.new(x, height / 2, z), STONE)
+		P.smoke(stack, 1)
 		box("ChimneyCap", Vector3.new(3.1, 0.8, 3.1), frame * CFrame.new(x, height - 1, z), FOOTING, false)
 	end
 

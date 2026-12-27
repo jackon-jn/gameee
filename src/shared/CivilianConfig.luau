@@ -312,6 +312,19 @@ function CivilianConfig.step(from: string, to: string): string
 	return to
 end
 
+-- The way someone who faces `facing` turns to a player at `to`: towards them, but no farther than GLANCE.turn from
+-- their work, and not at all to one too far off or behind their back.
+CivilianConfig.GLANCE = { range = 14, turn = math.rad(60), sees = math.rad(110) }
+function CivilianConfig.glance(facing: number, from: Vector3, to: Vector3): number
+	local G = CivilianConfig.GLANCE
+	local dx, dz = to.X - from.X, to.Z - from.Z
+	local off = (math.atan2(-dx, -dz) - facing + math.pi) % (2 * math.pi) - math.pi
+	if (to - from).Magnitude > G.range or math.abs(off) > G.sees then
+		return facing
+	end
+	return facing + math.clamp(off, -G.turn, G.turn)
+end
+
 -- Where someone is at `now`, having left `from` for `to` at `t0`, and whether they are still walking. The server
 -- decides with it and every client draws with it, so all agree without a message a step.
 function CivilianConfig.positionAt(

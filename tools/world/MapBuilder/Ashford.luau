@@ -121,7 +121,9 @@ return function(Kit: any): string
 	local function mouth(frame: CFrame, top: Vector3, across: number, high: number)
 		local middle = top - Vector3.yAxis * high / 2
 		local throat = Vector3.new(across - 2, high, across - 2)
-		P.night(box(frame, "ChimneyThroat", throat, middle, COAL, nil, false), Glow.FLAME)
+		local coal = box(frame, "ChimneyThroat", throat, middle, COAL, nil, false)
+		P.night(coal, Glow.FLAME)
+		P.smoke(coal, across / 5.6)
 		local bed = Vector3.new(across - 1.6, 0.6, across - 1.6)
 		trim(frame, "ChimneyEmbers", bed, top - Vector3.yAxis * (high - 0.3), EMBER)
 		for _, s in { -1, 1 } do

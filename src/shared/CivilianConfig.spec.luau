@@ -76,6 +76,14 @@ return function()
 	assert((before - a).Magnitude < 1e-4, "a clock a little behind does not walk backwards")
 	assert(CivilianConfig.positionAt(a, a, 0, 0, 5) == a, "standing")
 
+	-- a glance at a player: facing 0 looks along -Z, and a positive yaw turns to -X
+	local glance = CivilianConfig.glance
+	assert(math.abs(glance(0, a, Vector3.new(-5, 0, -5)) - math.pi / 4) < 1e-4, "turns to someone in front")
+	assert(math.abs(glance(0, a, Vector3.new(5, 0, 0)) + math.rad(60)) < 1e-4, "no farther than its limit")
+	assert(glance(0, a, Vector3.new(0, 0, 5)) == 0, "not to someone behind")
+	assert(glance(1, a, Vector3.new(0, 0, -15)) == 1, "nor to someone far off")
+	assert(math.abs(glance(math.pi - 0.1, a, Vector3.new(0.5, 0, 5)) - math.pi) < 0.1, "across the half turn")
+
 	-- a village day
 	local plan = CivilianConfig.plan
 	local day = { wake = 5, work = 7, sleep = 21 }

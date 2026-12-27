@@ -4,6 +4,8 @@
 --   Hearth.flame(part, size)  three looping cel flipbook layers (core, flame, smoke) on an attachment at the part's
 --                             centre, sized like a legacy Fire of that Size; re-running replaces them. The part is
 --                             tagged StandingFx: client Rays runs only the nearest few of those on a phone
+--   Hearth.smoke(part, size)  a chimney's slow pale column over the part's top (size 1 a house, 2 a forge stack), tagged
+--                             StandingFx too; re-running replaces it
 --   Hearth.fill(light)        makes a PointLight the short bright core of a two-layer light and adds a wide, dim,
 --                             shadowless FillLight sibling with the same colour; a second call does nothing
 local RS = game:GetService("ReplicatedStorage")
@@ -56,6 +58,32 @@ local function shades(base: Color3, lighter: number, darker: number): ColorSeque
 	})
 end
 
+local function smokeOf(name: string, layer: any, scale: number, color: Color3): ParticleEmitter
+	local F = VD.FIRE
+	local smoke = emitter(name, layer, F.SMOKE_TEXTURE, scale, ColorSequence.new(color))
+	smoke.LightInfluence = 1 -- lit by the scene: grey by day, dark at night
+	smoke.Rotation = NumberRange.new(0, 360)
+	smoke.RotSpeed = NumberRange.new(-F.SMOKE_SPIN, F.SMOKE_SPIN)
+	smoke.Drag = F.SMOKE_DRAG
+	smoke.WindAffectsDrag = true -- drifts with workspace.GlobalWind
+	smoke.Acceleration = Vector3.new(0, F.SMOKE_RISE * scale, 0)
+	return smoke
+end
+
+function Hearth.smoke(part: BasePart, size: number)
+	local old = part:FindFirstChild("ChimneySmoke")
+	if old then
+		old:Destroy()
+	end
+	local at = Instance.new("Attachment")
+	at.Name = "ChimneySmoke"
+	at.Position = Vector3.new(0, part.Size.Y / 2, 0)
+	smokeOf("Smoke", VD.FIRE.chimney, size, VD.FIRE.CHIMNEY_COLOR).Parent = at
+	at.Parent = part
+	part:SetAttribute("Chimney", true) -- client Rays: on a phone every flame comes before it
+	part:AddTag("StandingFx")
+end
+
 function Hearth.flame(part: BasePart, size: number, tint: Color3?)
 	local F = VD.FIRE
 	local base = tint or Glow.FLAME
@@ -77,14 +105,7 @@ function Hearth.flame(part: BasePart, size: number, tint: Color3?)
 	flame.Acceleration = Vector3.new(0, F.RISE * scale, 0)
 	flame.Parent = at
 
-	local smoke = emitter("Smoke", F.smoke, F.SMOKE_TEXTURE, scale, ColorSequence.new(F.SMOKE_COLOR))
-	smoke.LightInfluence = 1 -- lit by the scene: grey by day, dark at night
-	smoke.Rotation = NumberRange.new(0, 360)
-	smoke.RotSpeed = NumberRange.new(-F.SMOKE_SPIN, F.SMOKE_SPIN)
-	smoke.Drag = F.SMOKE_DRAG
-	smoke.WindAffectsDrag = true -- drifts with workspace.GlobalWind
-	smoke.Acceleration = Vector3.new(0, F.SMOKE_RISE * scale, 0)
-	smoke.Parent = at
+	smokeOf("Smoke", F.smoke, scale, F.SMOKE_COLOR).Parent = at
 
 	at.Parent = part
 	part:AddTag("StandingFx")

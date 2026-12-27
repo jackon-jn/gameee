@@ -165,6 +165,11 @@ function P.fire(part: BasePart, size: number)
 	(require :: any)(script.Parent.Hearth).flame(part, size)
 end
 
+-- A chimney's smoke over the top of `part`: size 1 for a house, 2 for a forge stack.
+function P.smoke(part: BasePart, size: number)
+	(require :: any)(script.Parent.Hearth).smoke(part, size)
+end
+
 function P.sparks(part: BasePart)
 	local e = Instance.new("ParticleEmitter")
 	e.Rate = 8

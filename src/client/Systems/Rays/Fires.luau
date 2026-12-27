@@ -94,7 +94,8 @@ function Fires.step(eye: Vector3, phone: boolean)
 				end
 			end
 		end
-		table.insert(list, { away = (part.Position - at).Magnitude, emitters = emitters })
+		local back = if part:GetAttribute("Chimney") then VisualDirection.FIRE.CHIMNEY_BACK else 1
+		table.insert(list, { away = (part.Position - at).Magnitude * back, emitters = emitters })
 	end
 
 	local now = os.clock()
