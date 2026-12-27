@@ -586,6 +586,43 @@ function Theme.rowInset(list: ScrollingFrame)
 	edge.Parent = list
 end
 
+-- A window's scrolling list, as long as its rows.
+function Theme.rowList(parent: Instance, position: UDim2, size: UDim2): ScrollingFrame
+	local list = Instance.new("ScrollingFrame")
+	list.Name = "Rows"
+	list.BackgroundTransparency = 1
+	list.BorderSizePixel = 0
+	list.Position = position
+	list.Size = size
+	list.CanvasSize = UDim2.new()
+	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
+	list.ScrollingDirection = Enum.ScrollingDirection.Y
+	list.ScrollBarThickness = 4
+	list.ScrollBarImageColor3 = Theme.GOLD
+	local layout = Instance.new("UIListLayout")
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
+	layout.Padding = UDim.new(0, Theme.SPACE.s)
+	layout.Parent = list
+	Theme.rowInset(list)
+	list.Parent = parent
+	return list
+end
+
+-- One raised strip of such a list, clear of its scroll bar.
+function Theme.row(list: Instance, order: number, height: number): Frame
+	local row = Instance.new("Frame")
+	row.Name = "Row"
+	row.LayoutOrder = order
+	row.Size = UDim2.new(1, -6, 0, height)
+	row.BackgroundColor3 = Theme.GLASS_LIFT
+	row.BackgroundTransparency = 0.35
+	row.BorderSizePixel = 0
+	Theme.corner(row)
+	Theme.stroke(row, Theme.EDGE, 1, Theme.EDGE_ALPHA)
+	row.Parent = list
+	return row
+end
+
 -- Panels (map, book, bag, settings, every window) open one at a time: claiming one runs the close function of the one claimed before.
 local closeOpenPanel: (() -> ())? = nil
 function Theme.claimPanel(close: () -> ())

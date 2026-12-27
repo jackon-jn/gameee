@@ -4,7 +4,6 @@
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 
 local FishData = require(ReplicatedStorage.Shared.FishData)
 local FishingConfig = require(ReplicatedStorage.Shared.FishingConfig)
@@ -28,14 +27,9 @@ local creel: () -> { FishingConfig.Caught }
 local screen: ScreenGui? = nil
 local status: TextLabel? = nil -- the open panel's line under its title: the last sale or meal
 local render: (() -> ())? = nil
-local walk: RBXScriptConnection? = nil
 local card: ScreenGui? = nil
 
 local function close()
-	if walk then
-		walk:Disconnect()
-		walk = nil
-	end
 	if screen then
 		screen:Destroy()
 		screen, render, status = nil, nil, nil
@@ -53,19 +47,6 @@ local function line(parent: Instance, text: string, y: number, right: number, si
 	label.TextWrapped = false
 	label.TextTruncate = Enum.TextTruncate.AtEnd
 	return label
-end
-
-local function row(list: Instance, order: number, height: number): Frame
-	local frame = Instance.new("Frame")
-	frame.LayoutOrder = order
-	frame.Size = UDim2.new(1, -10, 0, height)
-	frame.BackgroundColor3 = Theme.GLASS_LIFT
-	frame.BackgroundTransparency = 0.35
-	frame.BorderSizePixel = 0
-	Theme.corner(frame)
-	Theme.stroke(frame, Theme.EDGE, 1, Theme.EDGE_ALPHA)
-	frame.Parent = list
-	return frame
 end
 
 local function rowButton(parent: Instance, text: string): TextButton
@@ -101,36 +82,20 @@ local function frame(name: string, title: string, about: string): (Frame, Scroll
 	head.Position = UDim2.fromOffset(14, 6)
 	head.Size = UDim2.new(1, -60, 0, 30)
 	local under = Theme.label(panel, about, { size = 12, color = Theme.MUTED })
-	under.Position = UDim2.fromOffset(14, 50) -- below "Sell all" and the seal
+	under.Position = UDim2.fromOffset(14, 52) -- below "Sell all" and the seal
 	under.Size = UDim2.new(1, -28, 0, 16)
 	status = under
 	MenuKeys.window(Theme.sealButton(panel), close)
 	Theme.ornaments(panel)
 
-	local list = Instance.new("ScrollingFrame")
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.Position = UDim2.fromOffset(14, 70)
-	list.Size = UDim2.new(1, -24, 1, -78)
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.ScrollingDirection = Enum.ScrollingDirection.Y
-	list.ScrollBarThickness = 6
-	list.ScrollBarImageColor3 = Theme.GOLD
-	list.Parent = panel
-	local layout = Instance.new("UIListLayout")
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
-	layout.Parent = list
-	Theme.rowInset(list)
-	return panel, list
+	return panel, Theme.rowList(panel, UDim2.fromOffset(14, 72), UDim2.new(1, -24, 1, -82))
 end
 
 local function merchant()
 	local panel, list = frame("Fishmonger", "Fishmonger", "Keeps Legendary and Mythic fish")
 	local all = Theme.button(panel, "Sell all", 14)
 	all.AnchorPoint = Vector2.new(1, 0)
-	all.Position = UDim2.new(1, -54, 0, 4)
+	all.Position = UDim2.new(1, -54, 0, 6)
 	all.Size = UDim2.fromOffset(180, 44)
 	local total = 0
 	all.Activated:Connect(function()
@@ -160,16 +125,16 @@ local function merchant()
 		all.TextTransparency = if total > 0 then 0 else 0.55
 		for i = 1, math.min(#sorted, MAX_ROWS) do
 			local entry = sorted[i]
-			local item = row(list, i, 52)
+			local item = Theme.row(list, i, 52)
 			line(item, entry.fish.name, 8, 76, 14, rarityColor(entry.fish.rarity))
-			line(item, `{FishData.weightText(entry.g)}, {entry.price} gold`, 27, 76, 12)
+			line(item, `{entry.fish.rarity}, {FishData.weightText(entry.g)}, {entry.price} gold`, 27, 76, 12)
 			rowButton(item, "Sell").Activated:Connect(function()
 				Net.fireServer("Fishing.Sell", entry.u)
 			end)
 		end
 		if #sorted == 0 or #sorted > MAX_ROWS then
 			local note = if #sorted == 0 then "Your creel is empty." else `And {#sorted - MAX_ROWS} more fish.`
-			line(row(list, MAX_ROWS + 1, 30), note, 6, 10, 13)
+			line(Theme.row(list, MAX_ROWS + 1, 30), note, 6, 10, 13)
 		end
 	end
 end
@@ -194,7 +159,7 @@ local function cooking()
 					table.insert(uses, `{FishData.BY_ID[caught.id].name} {FishData.weightText(caught.g)}`)
 				end
 			end
-			local item = row(list, i, 62)
+			local item = Theme.row(list, i, 62)
 			line(item, (Items :: any)[recipe.item].name, 4, 76, 15)
 			line(item, recipe.note, 24, 76, 12, Theme.MUTED)
 			line(item, if used then `Uses {table.concat(uses, ", ")}` else needsText(recipe), 42, 76, 12)
@@ -219,18 +184,7 @@ local function open(build: () -> (), at: PVInstance)
 	if render then
 		render()
 	end
-	walk = RunService.Heartbeat:Connect(function()
-		local character = player.Character
-		local root = character and character:FindFirstChild("HumanoidRootPart")
-		if
-			not root
-			or not root:IsA("BasePart")
-			or not at.Parent
-			or (at:GetPivot().Position - root.Position).Magnitude > FishingConfig.SERVER_RANGE
-		then
-			close()
-		end
-	end)
+	MenuKeys.stayNear(screen :: ScreenGui, at, FishingConfig.SERVER_RANGE, close)
 end
 
 -- An open panel covers the toasts, so what happened is written on the panel itself.

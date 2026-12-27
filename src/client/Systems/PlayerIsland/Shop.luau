@@ -30,25 +30,6 @@ local function clear(parent: Instance)
 	end
 end
 
--- A list as tall as its parent, less `below` px at the bottom.
-local function scroller(parent: Instance, below: number): ScrollingFrame
-	local list = Instance.new("ScrollingFrame")
-	list.BackgroundTransparency = 1
-	list.BorderSizePixel = 0
-	list.Size = UDim2.new(1, 0, 1, -below)
-	list.CanvasSize = UDim2.new()
-	list.AutomaticCanvasSize = Enum.AutomaticSize.Y
-	list.ScrollBarThickness = 4
-	list.ScrollBarImageColor3 = Theme.GOLD
-	local layout = Instance.new("UIListLayout")
-	layout.Padding = UDim.new(0, 4)
-	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Parent = list
-	Theme.rowInset(list)
-	list.Parent = parent
-	return list
-end
-
 local function numberBox(parent: Instance, placeholder: string, order: number, width: number): TextBox
 	local box = Instance.new("TextBox")
 	box.LayoutOrder = order
@@ -61,7 +42,7 @@ local function numberBox(parent: Instance, placeholder: string, order: number, w
 	box.PlaceholderColor3 = Theme.MUTED
 	box.PlaceholderText = placeholder
 	box.Text = ""
-	box.TextSize = 14
+	box.TextSize = Theme.TEXT_SMALL
 	box.ClearTextOnFocus = false
 	Theme.corner(box)
 	Theme.stroke(box, Theme.EDGE, 1, Theme.EDGE_ALPHA)
@@ -84,16 +65,15 @@ local function render(ownerId: number, rows: { any })
 	clear(body)
 	local mine = ownerId == player.UserId
 	-- The listings and the bag share one list, with the form fixed under it: on a phone three stacked lists ran off the screen.
-	local list = scroller(body, if mine then FORM_HEIGHT + 8 else 0)
+	local list =
+		Theme.rowList(body, UDim2.new(), UDim2.new(1, 0, 1, if mine then -(FORM_HEIGHT + Theme.SPACE.s) else 0))
 	if #rows == 0 then
 		local empty = Theme.label(list, "Nothing for sale yet.", { color = Theme.MUTED })
 		empty.Size = UDim2.new(1, 0, 0, 28)
 	end
 	for index, row in rows do
 		local def = Items[row[1]]
-		local line = Theme.panel(list, "Row")
-		line.Size = UDim2.new(1, -6, 0, 52)
-		line.LayoutOrder = index
+		local line = Theme.row(list, index, 52)
 		local text = Theme.label(line, `{def and def.name or row[1]}  x{row[3]}  -  {row[2]} gold each`, { size = 14 })
 		text.Position = UDim2.fromOffset(8, 0)
 		text.Size = UDim2.new(1, -100, 1, 0)

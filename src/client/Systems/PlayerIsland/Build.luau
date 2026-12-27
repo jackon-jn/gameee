@@ -207,7 +207,7 @@ end
 local function toolButton(parent: Instance, text: string, width: number, order: number, action: () -> ()): TextButton
 	local button = Theme.button(parent, text, 15)
 	button.LayoutOrder = order
-	button.Size = UDim2.fromOffset(width, 40)
+	button.Size = UDim2.fromOffset(width, 44)
 	button.Activated:Connect(action)
 	return button
 end
@@ -219,7 +219,7 @@ local function row(parent: Instance, height: number, order: number): Frame
 	frame.Size = UDim2.new(1, -12, 0, height)
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, Theme.SPACE.s)
 	layout.VerticalAlignment = Enum.VerticalAlignment.Center
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = frame
@@ -278,11 +278,11 @@ function Build.start()
 	scroll.CanvasSize = UDim2.new()
 	scroll.AutomaticCanvasSize = Enum.AutomaticSize.X
 	scroll.ScrollingDirection = Enum.ScrollingDirection.X
-	scroll.ScrollBarThickness = 3
+	scroll.ScrollBarThickness = 4
 	scroll.ScrollBarImageColor3 = Theme.GOLD
 	local pieces = Instance.new("UIListLayout")
 	pieces.FillDirection = Enum.FillDirection.Horizontal
-	pieces.Padding = UDim.new(0, 6)
+	pieces.Padding = UDim.new(0, Theme.SPACE.s)
 	pieces.SortOrder = Enum.SortOrder.LayoutOrder
 	pieces.Parent = scroll
 	scroll.Parent = bar

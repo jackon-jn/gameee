@@ -3,8 +3,9 @@
 -- minimap and drops a beacon, and B dashes; in a menu the D-pad only moves the selection and B closes it.
 -- A screen with an InputContext of its own takes the D-pad with `dpad`; a window built anew each time it opens
 -- (altar, shops, waystone, readable page, photo mode) gets both keys from `window`. SettingsPanel does the same by
--- itself.
+-- itself. `stayNear` closes a window that belongs to a place once the player has left it.
 local GuiService = game:GetService("GuiService")
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -13,6 +14,8 @@ local MenuKeys = {}
 -- An open menu's context: over the world's keys (an InputContext starts at 1000), a rider's and a boat's (1500) and a
 -- talk's (1600). A sinking context only stops keys of a lower Priority.
 MenuKeys.PRIORITY = 2000
+
+local LOOK_EVERY = 0.2 -- seconds between looks at where the player stands
 
 local function action(context: InputContext, name: string, codes: { Enum.KeyCode }): InputAction
 	local made = Instance.new("InputAction")
@@ -76,6 +79,31 @@ function MenuKeys.window(seal: GuiButton, close: () -> ())
 	if GuiService.SelectedObject or UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
 		focus()
 	end
+end
+
+-- Calls `close` once the player is farther than `range` studs from `at` (the server refuses them there), has no character,
+-- or what they stood at is gone. Ends by itself when `window` is destroyed.
+function MenuKeys.stayNear(window: Instance, at: Vector3 | PVInstance, range: number, close: () -> ())
+	task.spawn(function()
+		while true do
+			task.wait(LOOK_EVERY)
+			if not window.Parent then
+				return
+			end
+			local character = Players.LocalPlayer.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			local place: Vector3? = nil
+			if typeof(at) == "Vector3" then
+				place = at
+			elseif at.Parent then
+				place = at:GetPivot().Position
+			end
+			if not place or not root or not root:IsA("BasePart") or (root.Position - place).Magnitude > range then
+				close()
+				return
+			end
+		end
+	end)
 end
 
 return MenuKeys
