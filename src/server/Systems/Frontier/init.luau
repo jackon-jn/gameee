@@ -20,6 +20,8 @@ local FALLBACK_SPAWN = Vector3.new(0, 24, 19) -- the hub lawn by the gazebo, use
 local lastGood: { [Player]: CFrame } = {}
 local lastBlockedAt: { [Player]: number } = {}
 local atWall: { [Player]: boolean } = {} -- touching a locked border wall since the last check
+local bodyless: { [Player]: Model } = {} -- the character that had no root part at the last check
+local settled: { [Player]: Model } = {} -- the character that needs no rescue: it died, or its rescue has begun
 
 local function debugOpen(): boolean
 	return RunService:IsStudio() and workspace:GetAttribute("DebugFrontierOpen") == true -- a saved attribute never opens live servers
@@ -142,6 +144,44 @@ local function check(player: Player)
 	blocked(player, region)
 end
 
+-- A fall out of the world destroys the body at workspace.FallenPartsDestroyHeight, but a Humanoid with RequiresNeck off
+-- never dies of it, not even at Health 0, so the engine never respawns the player. Two checks in a row without a root
+-- part mean that, and a new character starts at the usual spawn. A body that already died is left to the engine.
+local function rescue(player: Player)
+	local character = player.Character
+	if not character or character == settled[player] or character:FindFirstChild("HumanoidRootPart") then
+		bodyless[player] = nil
+	elseif bodyless[player] == character then
+		settled[player] = character
+		task.spawn(function() -- the load yields; the other players' checks must not wait
+			local ok, problem = pcall(player.LoadCharacterAsync, player)
+			if not ok and player.Parent then
+				settled[player] = nil -- tried again at the next checks
+				warn(`[Frontier] No new character for {player.Name} after a fall: {problem}`)
+			end
+		end)
+	else
+		bodyless[player] = character
+	end
+end
+
+local function watchDeath(player: Player)
+	local function onCharacter(character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Once(function()
+				if player.Parent then
+					settled[player] = character
+				end
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		task.spawn(onCharacter, player.Character)
+	end
+end
+
 -- True when progress may be credited at this spot: an open region, an admin who bypasses the seals, or the Studio
 -- debug switch. Systems that credit by position ask this, so a character teleported into a sealed region earns
 -- nothing in the second before check() sends it back.
@@ -173,18 +213,23 @@ function Frontier.start()
 	end)
 
 	Players.PlayerAdded:Connect(watchPlayer)
+	Players.PlayerAdded:Connect(watchDeath)
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)
+		watchDeath(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastGood[player] = nil
 		lastBlockedAt[player] = nil
 		atWall[player] = nil
+		bodyless[player] = nil
+		settled[player] = nil
 	end)
 
 	while true do
 		task.wait(Rules.CHECK_PERIOD)
 		for _, player in Players:GetPlayers() do
+			rescue(player)
 			if not isBypass(player) then
 				check(player)
 			end

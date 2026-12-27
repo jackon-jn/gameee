@@ -55,8 +55,8 @@ local function placeOnHill(player: Player, character: Model)
 		return
 	end
 	local spot = Vector3.new(x, ground + 3.5, z)
-	-- Held until the title screen is over: the client simulates this body and may not have the ground yet, and a body
-	-- that falls out of the world there never respawns. Not for longer than HOLD: IntroDone may never come.
+	-- Held until the title screen is over: the client simulates this body and may not have the ground yet, and it would
+	-- fall out of the world, over and over. Not for longer than HOLD: IntroDone may never come.
 	root.Anchored = true
 	character:PivotTo(CFrame.lookAt(spot, spot + Vector3.xAxis))
 	character:SetAttribute("OnHill", true)
