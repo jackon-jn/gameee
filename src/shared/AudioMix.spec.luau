@@ -140,7 +140,6 @@ return function()
 		Wilds = true,
 		MistfallHollow = true,
 		WellHouse = true,
-		WyvernRoost = true,
 		Sunwatch = true,
 		FrontierWatch = true,
 		LanternCaps = true,

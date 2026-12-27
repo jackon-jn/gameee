@@ -499,6 +499,7 @@ AudioMix.REGIONS = {
 	GreatWaterfall = { beds = { layer("StreamLoop", 0.15) }, music = "MusicSolarian" },
 	SnowCamp = SNOW,
 	SnowHeights = SNOW,
+	WyvernRoost = SNOW, -- a nest on the same white ridge
 	HarbourReach = STRAND, -- a harbour the sea left: wind and gulls, no surf
 	WhisperdeepCave = { beds = CAVE, silent = true },
 	SableveinMine = { beds = CAVE, silent = true },
@@ -572,7 +573,16 @@ AudioMix.DUCK = { level = 0.5, attack = 0.3, release = 1.5 }
 -- The wind bed plays outdoors everywhere, scaled down by `townScale` inside these zones (WorldLayout.ZONES ids).
 AudioMix.WIND = {
 	townScale = 0.4,
-	townZones = { Hub = true, Castle = true, Millbrook = true, Riverbend = true, Pinehollow = true, Ashford = true },
+	-- the waterfall's box starts inside the Castle zone: the same wind on both sides of the water gate
+	townZones = {
+		Hub = true,
+		Castle = true,
+		GreatWaterfall = true,
+		Millbrook = true,
+		Riverbend = true,
+		Pinehollow = true,
+		Ashford = true,
+	},
 } :: { townScale: number, townZones: { [string]: boolean } }
 
 -- Distant ambient one-shots: a random pool pick (day or night, by daylight) every minGap..maxGap seconds, in 3D at a random
