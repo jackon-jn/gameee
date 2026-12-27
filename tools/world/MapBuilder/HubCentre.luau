@@ -180,7 +180,7 @@ local function pads(Kit: any, HL: any, parent: Instance)
 		pad.Duration = 0
 		pad.CFrame = P.cf(p.X, 0, p.Y, a)
 		pad.TopSurface = Enum.SurfaceType.Smooth
-		Kit.apply(pad, "Kerb") -- laid setts, not a polished gold slab
+		Kit.apply(pad, "Kerb") -- dressed stone, not a polished gold slab
 		pad.Parent = parent
 		Kit.disc(parent, "PadRune", p, 0.58, 10, 0.12, "Rune", false)
 		Kit.disc(parent, "PadCore", p, 0.64, 4, 0.1, "InlayGold", false)

@@ -71,7 +71,7 @@ return function()
 	for _, texture in { F.FLAME_TEXTURE, F.SMOKE_TEXTURE } do
 		assert(string.match(texture, "^rbxassetid://%d+$"), "fire textures are asset ids")
 	end
-	for name, layer in { core = F.core, flame = F.flame, smoke = F.smoke } :: { [string]: any } do
+	for name, layer in { core = F.core, flame = F.flame, smoke = F.smoke, chimney = F.chimney } :: { [string]: any } do
 		assert(#layer.size >= 2 and #layer.alpha >= 2, `{name} has size and alpha curves`)
 		assert(layer.life[1] > 0 and layer.life[1] <= layer.life[2], `{name} lifetime range`)
 		assert(layer.speed[1] >= 0 and layer.speed[1] <= layer.speed[2], `{name} speed range`)
@@ -81,7 +81,11 @@ return function()
 		assert(layer.spread >= 0 and layer.spread <= 45, `{name} spread stays a column, not a burst`)
 	end
 	assert(F.core.zOffset > F.flame.zOffset and F.flame.zOffset > F.smoke.zOffset, "core in front, smoke behind")
-	assert(F.smoke.emission == 0, "smoke does not glow")
+	assert(F.smoke.emission == 0 and F.chimney.emission == 0, "smoke does not glow")
+	assert(
+		math.max(table.unpack(F.chimney.size)) * 2 <= 10,
+		"a forge stack's puffs stay under EffectBudget's large ones"
+	)
 	assert(F.CAMPFIRE > 0 and F.CAMPFIRE <= F.REF_SIZE, "campfire flame size")
 
 	local L = V.FILL_LIGHT

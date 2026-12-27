@@ -35,7 +35,7 @@ local LOOKS: { [string]: Look } = {
 	Leaf = {
 		mat = M.LeafyGrass,
 		variant = "Aev_LeafCanopy",
-		color = Color3.fromRGB(104, 112, 58),
+		color = Color3.fromRGB(191, 197, 139), -- a light tint: the photo is dark (CapitalLooks LEAF_TONES)
 		solid = false,
 		sway = true,
 	},
@@ -46,7 +46,7 @@ local LOOKS: { [string]: Look } = {
 		solid = false,
 		sway = true,
 	},
-	Fern = { mat = M.LeafyGrass, variant = "Aev_LeafCanopy", color = Color3.fromRGB(74, 100, 52), solid = false },
+	Fern = { mat = M.LeafyGrass, variant = "Aev_LeafCanopy", color = Color3.fromRGB(161, 171, 113), solid = false },
 	Grass = { mat = M.LeafyGrass, variant = "Aev_LeafCanopy", color = Color3.fromRGB(168, 150, 78), solid = false },
 	Flower = { mat = M.SmoothPlastic, variant = "", color = Color3.fromRGB(200, 90, 130), solid = false },
 	Crimson = { mat = M.SmoothPlastic, variant = "", color = Color3.fromRGB(170, 30, 60), solid = false },

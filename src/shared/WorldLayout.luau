@@ -433,7 +433,7 @@ W.LAVA_RIVERS = {
 } :: { River }
 
 -- Misty ravines (width at the rim, depth below the ground either side), each crossed by a road on a stone viaduct
--- (WorldGorge). The ends rise back to the surface; a creek runs on the floor.
+-- (WorldGorge). The ends rise back to the surface; a creek runs where the floor is level (WorldHeight).
 export type Ravine = { id: string, width: number, depth: number, points: { Vector2 } }
 W.RAVINES = {
 	-- the Sunder Gorge: the Solarian border, crossed by the royal causeway

@@ -322,7 +322,10 @@ local function tree(parent: Instance, cf: CFrame, name: string, height: number)
 		if d:IsA("BasePart") then
 			d.Anchored = true
 			if string.find(d.Name, "Leaf") then
-				d.CanCollide, d.CanQuery, d.Color = false, false, LEAF_GREEN
+				d.CanCollide, d.CanQuery = false, false
+				if d.MaterialVariant == "" then -- on the photo leaves this green multiplies down to near-black
+					d.Color = LEAF_GREEN
+				end
 			end
 		end
 	end

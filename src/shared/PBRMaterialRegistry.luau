@@ -41,15 +41,6 @@ PBRMaterialRegistry.VARIANTS = {
 		studsPerTile = 12,
 		organic = true,
 	},
-	-- the same setts at a finer scale for the curved kerb bands round the plaza; irregular stones hide segment joins
-	Pbr_KerbSetts = {
-		base = "Cobblestone",
-		color = 108021753614553,
-		normal = 113928550148445,
-		roughness = 110846374704861,
-		studsPerTile = 6,
-		organic = true,
-	},
 	-- volcanic_rock_tiles (Poly Haven): dark ashlar for pads, obelisks and pedestals
 	Pbr_DarkAshlar = {
 		base = "Granite",
@@ -149,7 +140,8 @@ PBRMaterialRegistry.VARIANTS = {
 PBRMaterialRegistry.LOOKS = {
 	Flagstone = { material = "Slate", variant = "Pbr_Flagstone", color = rgb(150, 142, 128) },
 	Cobble = { material = "Cobblestone", variant = "Pbr_MossCobble", color = rgb(150, 146, 134) },
-	Kerb = { material = "Cobblestone", variant = "Pbr_KerbSetts", color = rgb(104, 100, 92) },
+	-- the plaza's two bands and the spawn pads: warm dressed stone (dark setts under a dark tint read as black holes)
+	Kerb = { material = "Limestone", variant = "Cap_CastleAshlar", color = rgb(206, 198, 182) },
 	DarkAshlar = { material = "Granite", variant = "Pbr_DarkAshlar", color = rgb(118, 114, 108) },
 	InlayGold = { material = "Metal", variant = "Pbr_InlayGold", color = rgb(200, 184, 150) }, -- the map is gold already
 	InlayTeal = { material = "Slate", color = rgb(86, 116, 112) }, -- soft carved patina, never lit
@@ -188,6 +180,18 @@ PBRMaterialRegistry.RUNE_PARTS = {
 	Rune = "InlayTeal", -- rune details on shop and yard meshes
 } :: { [string]: string }
 PBRMaterialRegistry.RUNE_DEFAULT = "DarkAshlar"
+
+-- PbrMaps gives the terrain its photo maps with SetBaseMaterialOverride, and every part of these materials that names no
+-- variant wears them too: tiles of 14 to 28 studs, black streaks on a pale wall. What a builder leaves plain takes this
+-- stone of the same material instead (MapBuilder Kit.stone); `lift` lightens its colour by what the darker map takes away.
+-- Sandstone has no stone of its own yet.
+PBRMaterialRegistry.PLAIN_STONE = {
+	Limestone = { variant = "Cap_CastleAshlar", lift = 1.2 },
+	Rock = { variant = "Cap_MossyCliff", lift = 1.4 },
+	Slate = { variant = "Pbr_Flagstone", lift = 1.6 },
+	Basalt = { variant = "Aev_VolcanicBasalt", lift = 1.2 },
+	Cobblestone = { variant = "Pbr_MossCobble", lift = 1.2 },
+} :: { [string]: { variant: string, lift: number } }
 
 PBRMaterialRegistry.KERB_INLAY_WIDTH = 0.35 -- studs; the gold line down the middle of each kerb segment
 

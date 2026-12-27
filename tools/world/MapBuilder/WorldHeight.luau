@@ -611,8 +611,44 @@ return function(Kit: any): any
 	end
 
 	-- Misty ravines: a floor profile every 16 studs along the centreline (the ground less the depth, tapered to nothing
-	-- over 260 studs at each end, smoothed), walls from 40% of the half width, a creek down the middle.
+	-- over 260 studs at each end, smoothed), walls from 40% of the half width, a creek down the middle where it is level.
 	local RAVINE_STEP = 16
+	-- The floor follows the mountains over it, and water on a steep floor is a flat ribbon painted up a cliff. So the
+	-- creek runs only where the floor is close to level for CREEK_RUN steps on end, and at the KEEP_WET points.
+	local CREEK_GRADE = 0.3 -- rise over run
+	local CREEK_RUN = 6
+	local CREEK_REACH = 13 -- studs each way of a kept point (half a fall's sheet)
+	local KEEP_WET = { Vector2.new(1650, 1155) } -- WorldVines' Mistfall crossing: who lets go of a vine lands in water
+	for _, fall in W.FALLS do
+		table.insert(KEEP_WET, fall.bottom)
+	end
+	local function creekSteps(poly: Poly, cum: { number }, ds: number, floor: { number }): { [number]: boolean }
+		local kept: { [number]: boolean } = {}
+		for _, p in KEEP_WET do
+			local d, seg, u = nearPoly(poly, p.X, p.Y, 20)
+			if d < 20 then
+				local s = cum[seg] + u * (cum[seg + 1] - cum[seg])
+				for i = (s - CREEK_REACH) // ds, (s + CREEK_REACH) // ds do
+					kept[i + 1] = true
+				end
+			end
+		end
+		local wet: { [number]: boolean } = {}
+		local first, hasKept = 1, false
+		for i = 1, #floor do -- step i lies between floor[i] and floor[i + 1]; the last pass closes the last run
+			if i < #floor and (kept[i] or math.abs(floor[i + 1] - floor[i]) <= CREEK_GRADE * ds) then
+				hasKept = hasKept or kept[i] == true
+				continue
+			end
+			if hasKept or i - first >= CREEK_RUN then
+				for k = first, i - 1 do
+					wet[k] = true
+				end
+			end
+			first, hasKept = i + 1, false
+		end
+		return wet
+	end
 	local ravines = {}
 	for _, rv in W.RAVINES do
 		local poly = prep(rv.points, false)
@@ -640,10 +676,16 @@ return function(Kit: any): any
 				floor[i] = (prev[i - 1] + 2 * prev[i] + prev[i + 1]) / 4
 			end
 		end
-		table.insert(
-			ravines,
-			{ id = rv.id, poly = poly, w2 = rv.width / 2, cum = cum, ds = ds, floor = floor, length = length }
-		)
+		table.insert(ravines, {
+			id = rv.id,
+			poly = poly,
+			w2 = rv.width / 2,
+			cum = cum,
+			ds = ds,
+			floor = floor,
+			wet = creekSteps(poly, cum, ds, floor),
+			length = length,
+		})
 	end
 	H.ravines = ravines
 
@@ -666,7 +708,7 @@ return function(Kit: any): any
 						if t < 0.45 then
 							surf = H.S_RAVINE
 						end
-						if t < 0.22 and smooth(0, 260, s) * smooth(0, 260, rv.length - s) > 0.5 then
+						if t < 0.22 and rv.wet[i + 1] and smooth(0, 260, s) * smooth(0, 260, rv.length - s) > 0.5 then
 							liq, liqKind = floorY + 2.5, H.WATER
 						end
 					end

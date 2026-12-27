@@ -6,6 +6,7 @@
 -- steeper than 45 degrees, LeafyGrass stays in its noise patches, and roads, ravines, mud and sand are left alone.
 -- Only the SolidMaterial channel is written (occupancy and water stay as they are), so shapes and shorelines never
 -- change. Safe to run again (a second run changes nothing). Above the snow line (SNOW_Y) nothing is repainted.
+-- The meadows are stricter: their patches stay only on the flat floor of a wood (Kit.woodFloor), steep earth turns to Rock.
 -- WorldTerrain stays the source of truth: it measures slope per 8-stud node, this pass per 4-stud voxel, so a later
 -- WorldTerrain rebuild can repaint a few borderline columns (bank feet, road edges) the other way.
 -- Run in Edit, in row bands so no call runs long (rows of 128-stud chunks, 1 = north edge, as in WorldTerrain):
@@ -37,19 +38,17 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 		for x0 = -PLAY, PLAY - 1, CHUNK do
 			-- the chunk's realms and height band, sampled every 16 studs
 			local grassy, lo, hi = false, math.huge, -math.huge
-			local plateau = false -- its custom slots read as Grass here; writing the chunk back would make them Grass
 			for sx = x0, x0 + CHUNK, 16 do
 				for sz = z0, z0 + CHUNK, 16 do
 					local realm = H.realm(sx, sz)
 					if LEAFY_PATCH[realm] and (math.abs(sx) >= HUB or math.abs(sz) >= HUB) then
 						grassy = true
 					end
-					plateau = plateau or P.weight(sx, sz) > 0.5
 					local h = H.sample(sx, sz)
 					lo, hi = math.min(lo, h), math.max(hi, h)
 				end
 			end
-			if not grassy or plateau then
+			if not grassy then
 				continue
 			end
 			local region = Region3.new(
@@ -78,7 +77,6 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 					end
 				end
 			end
-			local dirty = false
 			for i = 2, nx - 1 do
 				for k = 2, nz - 1 do
 					local top = surf[i][k]
@@ -89,6 +87,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 						leafyAt
 						and (math.abs(x) >= HUB or math.abs(z) >= HUB)
 						and math.max(math.abs(x), math.abs(z)) <= PLAY
+						and P.weight(x, z) <= 0.5
 					then
 						local kind = select(4, H.sample(x, z))
 						if kind == H.S_PLAIN or kind == H.S_FOREST then
@@ -99,6 +98,19 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 							local patch = math.noise(x / 70, z / 70, 3.3) -- WorldTerrain's patch field
 							local keepGround = slope > GRASS_SLOPE or (slope < FLAT and Kit.dirtPatch(x, z, patch))
 							local keepLeafy = patch < leafyAt
+							-- the meadows are one green but for the floor of a wood, and steep earth there is rock: the
+							-- patches read as stains, the banks as orange blotches (seen in Play, 2026-12-28)
+							local bare = M.Grass
+							if realm == "meadows" then
+								if kind == H.S_PLAIN or not Kit.woodFloor(x, z, slope) then
+									keepGround, keepLeafy = false, false
+								end
+								-- Kit.grassSlope comes with the environment lane's branch: how steep its hills stay green
+								if slope > (if Kit.grassSlope then Kit.grassSlope(x, z) else GRASS_SLOPE) then
+									bare = M.Rock
+								end
+							end
+							local turned: { [Enum.Material]: boolean } = {}
 							local low = math.min(
 								solid[i + 1][k],
 								solid[i - 1][k],
@@ -113,26 +125,41 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 									occ[i][j][k] > 0
 									and ((m == M.Ground and not keepGround) or (m == M.LeafyGrass and not keepLeafy))
 								then
-									mats[i][j][k] = M.Grass
+									turned[m] = true
 									cells += 1
 									changedHere = true
 								end
 							end
 							if changedHere then
 								columns += 1
-								dirty = true
+							end
+							-- by column, not by chunk: painted slots read as Grass here and a written chunk would lose them
+							if write then
+								local foot = min + Vector3.new(i - 1, math.max(low - 1, 1) - 1, k - 1) * RES
+								local column =
+									Region3.new(foot, Vector3.new(foot.X + RES, min.Y + top * RES, foot.Z + RES))
+								for m in turned do
+									T:ReplaceMaterial(column, RES, m, if m == M.Ground then bare else M.Grass)
+								end
+							end
+						elseif kind == H.S_ROAD and realm == "meadows" and mats[i][top][k] == M.LeafyGrass then
+							-- the tufts WorldTerrain used to sow on a road; its Cobblestone stays, and so does an earth path
+							cells += 1
+							columns += 1
+							if write then
+								local foot = min + Vector3.new(i - 1, math.max(top - 3, 0), k - 1) * RES
+								local column =
+									Region3.new(foot, Vector3.new(foot.X + RES, min.Y + top * RES, foot.Z + RES))
+								T:ReplaceMaterial(column, RES, M.LeafyGrass, M.Grass)
 							end
 						end
 					end
 				end
-			end
-			if dirty and write then
-				T:WriteVoxelChannels(region, RES, { SolidMaterial = mats })
 			end
 			chunks += 1
 			task.wait()
 		end
 	end
 	local verb = if write then "repainted" else "would repaint"
-	return `{verb} {cells} voxels in {columns} columns to Grass ({chunks} chunks, rows {r0}-{r1} of {rows})`
+	return `{verb} {cells} voxels in {columns} columns to Grass or Rock ({chunks} chunks, rows {r0}-{r1} of {rows})`
 end

@@ -59,6 +59,7 @@ return function(Kit: any): string
 			part.MaterialVariant = ""
 		end
 		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
+		Kit.stone(part)
 		count += 1
 		return part
 	end
@@ -138,6 +139,8 @@ return function(Kit: any): string
 		local at = CFrame.new(hangFrom - Vector3.new(0, drop + 1.4, 0)) * CFrame.Angles(0, drop * 3, 0)
 		local glass = box("SeedLantern", Vector3.new(1.6, 2.2, 1.6), at, AMBER, false)
 		P.night(glass, Glow.NIGHT_LAMP)
+		trim("LanternFoot", Vector3.new(2, 0.4, 2), at * CFrame.new(0, -1.2, 0), BARK) -- a seed's husk and its point
+		trim("LanternFoot", Vector3.one * 0.9, at * CFrame.new(0, -1.5, 0) * CFrame.Angles(0.8, 0, 0.6), BARK)
 		trim("LanternLeaf", Vector3.new(2.7, 0.6, 2), at * CFrame.new(0.2, 1.3, 0) * CFrame.Angles(0, 0.5, 0.16), ROOF)
 		if range then
 			Kit.light(glass, P.WARM, range, 1.4)
@@ -668,7 +671,7 @@ return function(Kit: any): string
 		lantern(tip, 0.8 + k % 2 * 0.5, if k == 2 or k == 3 or k == 5 then 48 else nil)
 	end
 
-	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
+	-- Kit.furnish names its pieces by a grey: 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(V, ground, function(size: Vector3, cf: CFrame, grey: number, collide: boolean)
 		if grey == 128 and collide then
 			-- a moss roof on two boughs over the counter, bowls on it; the keeper stands behind at +Z
@@ -697,9 +700,8 @@ return function(Kit: any): string
 		elseif grey == 205 then
 			leafTip(cf * CFrame.new(0, 1.5, 0), "BoardLeaf", 7.4, 2, 1.4, ROOF)
 		end
-		local name = if grey == 150 then "Paving" elseif grey == 90 then "BoardPost" else "Board"
-		return box(name, size, cf, if grey == 90 then BARK elseif grey == 150 then STONE else WOOD, collide)
-	end, rgb(112, 122, 94)) -- moss stone
+		return box(if grey == 90 then "BoardPost" else "Board", size, cf, if grey == 90 then BARK else WOOD, collide)
+	end)
 
 	return `{Kit.tally(folder)}, mother tree to y {math.round(base + 242)}`
 end

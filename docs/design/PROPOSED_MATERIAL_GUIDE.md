@@ -135,7 +135,6 @@ The cyan rune-texture bands, pads and trims (Aev_RuneStone, Aev_CelestialRunesto
 |---|---|---|---|---|
 | Pbr_Flagstone | Slate | old_stone_wall | 32 | plaza, yards, wall walks, decks |
 | Pbr_MossCobble | Cobblestone | mossy_cobblestone | 12 | avenues, ramps, roads |
-| Pbr_KerbSetts | Cobblestone | mossy_cobblestone | 6 | curved kerb bands, spawn pads |
 | Pbr_DarkAshlar | Granite | volcanic_rock_tiles | 8 | pad rings, obelisks, pedestals |
 | Pbr_InlayGold | Metal | Metal008 | 4 | thin carved inlay lines only |
 

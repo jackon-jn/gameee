@@ -12,7 +12,8 @@ local PlayerData = require(script.Parent.PlayerData)
 local CAPITAL_AFTER = 60 -- seconds after IntroDone that end a first arrival, if the capital is not reached first
 local LONGEST = 600 -- seconds from the save load that end it without an IntroDone (a menu step that failed never sends one)
 local HOLD = 60 -- seconds from the save load in which a body may be held on the hill: time for the ground to load
-local SPACING = 6 -- studs between players who arrive on the hill together
+-- z of the players who arrive on the hill together, the middle first: each of these lines runs over the lake's bridge
+local LANES = { 6, 9.5, 2.5, 13, -1 }
 local RAY_TOP = 400 -- the hill is near y 99; the ray finds the ground under this
 local FALLBACK_Y = 99 -- ground height used when the ray finds nothing
 
@@ -42,8 +43,8 @@ local function placeOnHill(player: Player, character: Model)
 	end
 	task.wait() -- after the engine has put the character on its spawn
 	local at = HubLayout.HILL.at
-	hillTurn = hillTurn % 5 + 1
-	local x, z = at.X, at.Y + (hillTurn - 3) * SPACING
+	hillTurn = hillTurn % #LANES + 1
+	local x, z = at.X, at.Y + LANES[hillTurn]
 	pcall(player.RequestStreamAroundAsync, player, Vector3.new(x, FALLBACK_Y, z), 5)
 	local params = RaycastParams.new()
 	params.FilterType = Enum.RaycastFilterType.Exclude

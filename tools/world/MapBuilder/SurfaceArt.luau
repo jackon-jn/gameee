@@ -396,7 +396,10 @@ local function check(
 				and not d:FindFirstChild("Hearth")
 			then
 				fault("is neon", d)
-			elseif d.Material ~= SMOOTH and d.Material ~= Enum.Material.Neon or d.MaterialVariant ~= "" then
+			elseif
+				not (d.Material == Enum.Material.Limestone and d.MaterialVariant ~= "") -- Kit.masonry
+				and (d.Material ~= SMOOTH and d.Material ~= Enum.Material.Neon or d.MaterialVariant ~= "")
+			then
 				fault("has photo grain", d)
 			end
 		elseif d:IsA("Light") and d.Name ~= "FillLight" then -- step 22 adds that one: the soft spill of the light next to it
@@ -3051,6 +3054,12 @@ return function(Kit: any, only: string?): string
 			0.62,
 			{ Bark = rgb(84, 68, 58), Leaf = rgb(84, 116, 74) }
 		)
+		-- the same dressed stone as the road's viaduct beside it
+		for _, d in home:GetChildren() do
+			if d:IsA("BasePart") and d.Material == SMOOTH and Kit.isBridgeStone(d.Name) then
+				Kit.masonry(d, d.Color)
+			end
+		end
 	end
 
 	-- Hollowmere: the drowned chapel. Its bell tower leans out of the green water, the roof ridge breaks it beside it.
@@ -3979,6 +3988,263 @@ return function(Kit: any, only: string?): string
 		end
 	end
 
+	-- a solid stone of the frame `f` at (x, z), from under the lowest ground of its foot up to `top`
+	local function sunk(f: CFrame, name: string, x: number, z: number, size: Vector2, top: number, color: Color3): Part
+		local at = f * CFrame.new(x, top, z)
+		local high = at.Y - foot(at.X, at.Z, math.max(size.X, size.Y) / 2)
+		return block(name, v3(size.X, high, size.Y), at * CFrame.new(0, -high / 2, 0), color, true)
+	end
+	-- a dark lancet under a stone hood on a wall whose face is the XY plane of `at`, looking along -Z
+	local function lancet(at: CFrame, w: number, h: number, color: Color3)
+		block("Lancet", v3(w, h, 0.6), at, rgb(48, 44, 52))
+		block("LancetHood", v3(w * 1.7, 1.2, 1.8), at * CFrame.new(0, h / 2 + 0.5, -0.3), color)
+	end
+
+	-- Frontier Watch: a fort on the last road east. Its walls end in broken courses beside a gate arch that has lost its
+	-- crown; the tall signal keep stands on a sloped foot between corner piers, with pointed turrets round its fire.
+	local function frontierWatch()
+		local WATCH, TILE = rgb(150, 138, 122), rgb(158, 88, 60)
+		local f = wild()
+		replace("^Merlon[LW]")
+		replace("^GateBanner")
+		repaint("^Wall[LFB]", WATCH)
+		repaint("^Tower%-?1%-?1$", tone(WATCH, 0.95))
+		repaint("^Keep[CPT]", tone(WATCH, 1.12))
+		repaint("^Yard$", rgb(128, 120, 104))
+		-- one wall run: +X points at its breach, `out` is the side (of Z) that looks away from the yard
+		local function run(at: CFrame, long: number, out: number)
+			block("WallFoot", v3(long, 3.4, 8.2), at * CFrame.new(0, 0.9, 0), tone(WATCH, 0.7), true)
+			block("WallString", v3(long, 1, 7), at * CFrame.new(0, 15.2, 0), tone(WATCH, 1.14))
+			for i, high in { 5.4, 3, 4.2, 1.4 } do -- the old top, worn down toward the breach
+				local h = high * roll(0.8, 1.2)
+				local x = ((i - 0.5) / 4 - 0.5) * long
+				block(
+					"WallCourse",
+					v3(long / 4, h, 5.4),
+					at * CFrame.new(x, 18 + h / 2, 0),
+					tone(WATCH, roll(0.9, 1.08)),
+					true
+				)
+			end
+			local side = CFrame.new(roll(-3, 3), 6, out * 4.8) * CFrame.Angles(0, if out == 1 then math.pi else 0, 0)
+			slope("Buttress", v3(3.4, 13, 3.8), at * side, tone(WATCH, 0.86), true)
+		end
+		for _, side in { -1, 1 } do
+			for _, half in { -1, 1 } do
+				run(f * CFrame.new(side * 40, 0, half * 24) * CFrame.Angles(0, half * math.pi / 2, 0), 28, side * half)
+				local turn = CFrame.Angles(0, if side == 1 then math.pi else 0, 0)
+				run(f * CFrame.new(side * 24, 0, half * 40) * turn, 30, -side * half)
+				if side ~= -1 or half ~= 1 then -- the three low towers
+					local at = f * CFrame.new(side * 40, 0, half * 40)
+					block("TowerFoot", v3(17.4, 7, 17.4), at * CFrame.new(0, 2.5, 0), tone(WATCH, 0.7), true)
+					block("TowerCourse", v3(15.4, 1.4, 15.4), at * CFrame.new(0, 26, 0), tone(WATCH, 1.14))
+					block("TowerCrown", v3(17.4, 3, 17.4), at * CFrame.new(0, 37.8, 0), tone(WATCH, 1.1), true)
+					for k = 0, 3 do
+						local h = roll(3, 6)
+						local corner = CFrame.Angles(0, k * math.pi / 2, 0) * CFrame.new(6.2, 39.3 + h / 2, 6.2)
+						block("TowerMerlon", v3(4.6, h, 4.6), at * corner, tone(WATCH, roll(0.96, 1.12)), true)
+					end
+					lancet(at * CFrame.new(0, 18, -7.1), 2, 8, tone(WATCH, 1.14))
+				end
+			end
+			-- the gate: a pier on each wall's end; the arch between them broke
+			local pier = f * CFrame.new(side * 11.9, 0, -40)
+			block("GatePier", v3(6, 28, 6.7), pier * CFrame.new(0, 13, 0), tone(WATCH, 1.04), true)
+			block("GateCap", v3(7.6, 2, 8.4), pier * CFrame.new(0, 28, 0), tone(WATCH, 1.18), true)
+			tornBanner(pier * CFrame.new(0, 23, -3.8), 4, 11, rgb(168, 78, 48))
+			for k = 0, if side == -1 then 1 else 0 do
+				local at = pier * CFrame.new(-side * (1.6 + k * 3.7), 31 + k * 3.7, 0)
+				local size = v3(5.4, 5.4, 6 - k * 0.4)
+				block(
+					"ArchStone",
+					size,
+					at * CFrame.Angles(0, 0, side * (0.42 + k * 0.4)),
+					tone(WATCH, 0.96 + 0.08 * k)
+				)
+			end
+		end
+		local keep = f * CFrame.new(-40, 0, 40)
+		for i = 0, 3 do
+			local face = keep * CFrame.Angles(0, i * math.pi / 2, 0) -- -Z looks out
+			slope("KeepFoot", v3(20, 36, 7), face * CFrame.new(0, 17, -13.4), tone(WATCH, 0.74), true)
+			local tall = 112 + 22 * (i % 2)
+			block("KeepPier", v3(5, tall, 5), face * CFrame.new(10.6, tall / 2 - 1, -10.6), tone(WATCH, 0.84), true)
+			local point = face * CFrame.new(10.6, tall + 4, -10.6)
+			slope("PierPoint", v3(5, 10, 5), point, tone(WATCH, 1.1), true)
+			for k = 0, 1 do
+				lancet(face * CFrame.new(0, 64 + k * 92 + i * 9, -10.1), 3.2, 12, tone(WATCH, 1.16))
+			end
+			for _, x in { -7, 7 } do -- corbels carry the crown: their deep end is up
+				local at = face * CFrame.new(x, 264.2, -12) * CFrame.Angles(0, 0, math.pi)
+				slope("Corbel", v3(4, 5.8, 4), at, tone(WATCH, 0.8))
+			end
+			if i == 2 then
+				slope("TurretBreak", v3(6, 5, 6), face * CFrame.new(12, 283.5, -12), tone(WATCH, 1.04))
+			else
+				peak("TurretRoof", face * CFrame.new(12, 281, -12), 8.6, 15 + i, TILE)
+			end
+		end
+		for _, y in { 144, 202 } do
+			block("KeepCourse", v3(22.6, 2.6, 22.6), keep * CFrame.new(0, y, 0), tone(WATCH, 1.16))
+		end
+		-- stones off the walls, outside the breaches and lower than a stride
+		for _, s in { { 47, -4, 0.3 }, { -48, 2, 0.8 } } do
+			local at = seat(f * CFrame.new(s[1], 0, s[2]), 2) * CFrame.new(0, 1.7, 0) * CFrame.Angles(0.22, s[3], 0.12)
+			block("FallenStone", v3(5, 3.4, 4), at, tone(WATCH, roll(0.8, 1)), true)
+		end
+	end
+
+	-- Sunwatch: a watchtower with half its roof gone. The four posts stand round a solid core with a broken wall on
+	-- three sides, and the stair climbs a stone ramp instead of hanging in the air.
+	local function sunwatch()
+		local STONE, TILE, WOOD = rgb(178, 160, 128), rgb(162, 92, 58), rgb(106, 78, 56)
+		local f = wild()
+		repaint("^Base$", tone(STONE, 0.72))
+		repaint("^Corner%d$", STONE)
+		repaint("^Deck$", WOOD)
+		repaint("^Step%d+$", tone(STONE, 1.12))
+		repaint("^Merlon%d$", tone(STONE, 1.06))
+		sunk(f, "TowerFoot", 0, 0, Vector2.new(21.6, 21.6), 2.2, tone(STONE, 0.62))
+		-- up to just under the lowest wall's top, so nobody who drops in is caught
+		block("TowerCore", v3(11, 14, 11), f * CFrame.new(0, 10.6, 0), tone(STONE, 0.6), true)
+		for i, wall in { { -math.pi / 2, 33, 9 }, { 0, 26, 12 }, { math.pi, 18, 15 } } do
+			local face = f * CFrame.Angles(0, wall[1], 0) * CFrame.new(0, 0, -7.6)
+			local low, high, hand = wall[2], wall[3], if i == 2 then -1 else 1
+			block("WallCourse", v3(10.6, low - 3, 2.6), face * CFrame.new(0, (low + 3) / 2, 0), tone(STONE, 0.9), true)
+			local upper = face * CFrame.new(hand * 2.6, low + high / 2, 0)
+			block("WallCourse", v3(5.4, high, 2.5), upper, tone(STONE, 0.98), true)
+			for k, x in { hand * 2.6, -hand * 2.6 } do -- both halves end in a slope that falls away from the post
+				local rise = if k == 1 then 6 else 4.4
+				local y = low + (if k == 1 then high else 0) + rise / 2
+				local fall = CFrame.Angles(0, hand * (if k == 1 then 1 else -1) * math.pi / 2, 0)
+				slope("WallBreak", v3(2.4, rise, 5.2), face * CFrame.new(x, y, 0) * fall, tone(STONE, 1.08))
+			end
+			lancet(face * CFrame.new(0, 12, -1.4), 2.4, 8, tone(STONE, 1.16))
+		end
+		block("WallCourse", v3(2.6, 44, 10.6), f * CFrame.new(-7.6, 25, 0), tone(STONE, 0.86), true) -- behind the stair
+		-- the ramp under the stair: a block and a wedge under every four steps, both below the treads
+		for j = 0, 3 do
+			local z, top = 26 - 8 * j, 1.8 + 11.6 * j
+			sunk(f, "StairRamp", -12, z, Vector2.new(4.6, 8), top, tone(STONE, 0.8 + 0.04 * j))
+			local at = f * CFrame.new(-12, top + 5.8, z) * CFrame.Angles(0, math.pi, 0)
+			slope("StairRamp", v3(4.6, 11.6, 8), at, tone(STONE, 0.8 + 0.04 * j), true)
+			if j >= 2 then
+				local side = f * CFrame.new(-14.4, top - 12, z) * CFrame.Angles(0, math.pi / 2, 0)
+				lancet(side, 3.4, 12, tone(STONE, 1.1))
+			end
+		end
+		for _, x in { -4, 4 } do
+			block("Joist", v3(1.2, 1.5, 22), f * CFrame.new(x, 48.4, 0), tone(WOOD, 0.76))
+		end
+		-- the roof still stands on the two tall posts; its rafters reach out over the half that fell
+		block("RoofBeam", v3(3, 2.4, 21), f * CFrame.new(7, 65, 0), tone(WOOD, 0.8), true)
+		for i, p in CapitalParts.spire(home, "TowerRoof", f * CFrame.new(0, 66, 0), 25, 18) do
+			if i == 2 or i == 3 then -- the quarters toward +X
+				paint(p, "TowerRoof", p.CFrame, TILE, true)
+			else
+				p:Destroy()
+			end
+		end
+		for i, long in { 9, 14, 7 } do
+			local turn = CFrame.new(0.4, 82.4, (i - 2) * 1.6) * CFrame.Angles(0, (i - 2) * 0.62, 0.96)
+			block("Rafter", v3(long, 0.9, 0.9), f * turn * CFrame.new(-long / 2, 0, 0), tone(WOOD, 0.9))
+		end
+		for _, z in { -7, 7 } do
+			local at = f * CFrame.new(-7, 56, z) * CFrame.Angles(0, if z < 0 then 0.5 * math.pi else math.pi, 0)
+			slope("PostBreak", v3(4, 4, 4), at, tone(STONE, 1.1))
+		end
+		tornBanner(f * CFrame.new(-2.4, 48.6, -10.2), 5, 15, CLOTH)
+		for _, s in { { 15, -9, 8 }, { 17, 5, 6 }, { 3, 17, 7 } } do
+			local at = f * CFrame.new(s[1], 0, s[2])
+			boulder(at.X, at.Z, v3(s[3], s[3] * 0.6, s[3] * 0.8), tone(STONE, roll(0.7, 0.95)), 0.15, true)
+		end
+		local tile = seat(f * CFrame.new(-19, 0, -9), 3) * CFrame.new(0, 1, 0) * CFrame.Angles(0.1, 0.7, 0.12)
+		block("FallenRoof", v3(7, 1.2, 5), tile, tone(TILE, 0.86))
+	end
+
+	-- Pilgrim's Rest: a hooded traveller in stone under a curved tile roof, before the stump of a taller spire
+	local function pilgrimsRest()
+		local STONE, TILE, ROBE = rgb(198, 188, 166), rgb(152, 86, 62), rgb(134, 124, 112)
+		local f = wild()
+		replace("^Statue$")
+		replace("^Spire$")
+		replace("^Roof$")
+		replace("^RoofCrown$")
+		repaint("^Step$", tone(STONE, 0.72))
+		repaint("^Plinth$", tone(STONE, 0.84))
+		repaint("^Column%d$", STONE)
+		for i = 0, 3 do
+			local corner = f * CFrame.Angles(0, i * math.pi / 2, 0)
+			block("ColumnBase", v3(4, 1.6, 4), corner * CFrame.new(9, 2.7, 9), tone(STONE, 0.78), true)
+			block("ColumnCap", v3(4, 1.4, 4), corner * CFrame.new(9, 18.6, 9), tone(STONE, 1.12))
+			block("Frieze", v3(20, 1.8, 2), corner * CFrame.new(0, 20.1, 9), tone(STONE, 1.04))
+			local eave = corner * CFrame.Angles(0, math.pi / 4, 0) * CFrame.new(0, 22.6, 17.8)
+			slope("EaveTip", v3(2.2, 3, 6.4), eave, tone(TILE, 1.2))
+		end
+		-- two pyramids, the upper one steeper: the line of the roof bends in
+		block("Eaves", v3(28, 1.2, 28), f * CFrame.new(0, 21.4, 0), tone(TILE, 0.66), true)
+		peak("ShrineRoof", f * CFrame.new(0, 21.9, 0), 29, 8, TILE)
+		peak("ShrineRoof", f * CFrame.new(0, 25, 0), 17.8, 13, tone(TILE, 1.12))
+		block("Finial", v3(1.1, 5, 1.1), f * CFrame.new(0, 39, 0), tone(STONE, 1.1))
+		-- the traveller, looking down the way in: robe, cape, a hood that hides the face, a staff and a lamp
+		local at = f * CFrame.new(0, 2, 0.9) -- clear of the chest behind it
+		block("Pedestal", v3(7, 2, 6), at * CFrame.new(0, 1, 0), tone(STONE, 0.8), true)
+		block("Robe", v3(4, 5.6, 3), at * CFrame.new(0, 4.8, 0.3), ROBE, true)
+		slope("RobeHem", v3(4.4, 5, 1.8), at * CFrame.new(0, 4.4, -1.9), tone(ROBE, 0.9), true)
+		slope(
+			"RobeHem",
+			v3(3.2, 6, 1.4),
+			at * CFrame.new(-2.5, 5, 0.2) * CFrame.Angles(0, math.pi / 2, 0),
+			tone(ROBE, 0.82)
+		)
+		slope(
+			"RobeHem",
+			v3(3.2, 6, 1.4),
+			at * CFrame.new(2.5, 5, 0.2) * CFrame.Angles(0, -math.pi / 2, 0),
+			tone(ROBE, 0.82)
+		)
+		block("Cape", v3(4.6, 2.6, 3.4), at * CFrame.new(0, 8.4, 0.2), tone(ROBE, 1.14), true)
+		block(
+			"Hood",
+			v3(2.5, 2.6, 2.6),
+			at * CFrame.new(0, 10.6, -0.2) * CFrame.Angles(-0.16, 0, 0),
+			tone(ROBE, 1.06),
+			true
+		)
+		peak("Hood", at * CFrame.new(0, 11.7, 0) * CFrame.Angles(0.2, 0, 0), 2.7, 2.2, tone(ROBE, 1.06))
+		block(
+			"HoodShade",
+			v3(1.5, 1.8, 0.3),
+			at * CFrame.new(0, 10.3, -1.6) * CFrame.Angles(-0.16, 0, 0),
+			rgb(56, 50, 52)
+		)
+		block("Sleeve", v3(1.3, 1.3, 3.4), at * CFrame.new(-1.9, 7.6, -1.6) * CFrame.Angles(-0.3, -0.1, 0), ROBE)
+		block("Sleeve", v3(1.3, 1.3, 2.8), at * CFrame.new(1.9, 7.8, -1.5) * CFrame.Angles(0.2, 0.1, 0), ROBE)
+		block("Staff", v3(0.5, 12.4, 0.5), at * CFrame.new(2.2, 8, -2.9), rgb(98, 74, 54))
+		glow("PilgrimLamp", v3(1.1, 1.5, 1.1), at * CFrame.new(-2, 6, -3.2))
+		-- the spire behind: three courses that narrow, its point broken off
+		sunk(f, "SpireFoot", 0, 19, Vector2.new(10, 10), 5, tone(STONE, 0.7))
+		sunk(f, "SpireShaft", 0, 19, Vector2.new(6.8, 6.8), 30, tone(STONE, 0.88))
+		block("SpireCourse", v3(8, 1.8, 8), f * CFrame.new(0, 30.4, 19), tone(STONE, 1.14), true)
+		block("SpireShaft", v3(5.4, 20, 5.4), f * CFrame.new(0, 41, 19), tone(STONE, 0.98), true)
+		block("SpireCourse", v3(6.4, 1.2, 6.4), f * CFrame.new(0, 51, 19), tone(STONE, 1.14))
+		block("SpireShaft", v3(4.2, 8, 4.2), f * CFrame.new(0, 55.4, 19), tone(STONE, 1.06), true)
+		slope("SpireBreak", v3(4.2, 7, 4.2), f * CFrame.new(0, 62.8, 19) * CFrame.Angles(0, 0.5 * math.pi, 0), STONE)
+		tornBanner(f * CFrame.new(0, 48.4, 15.9), 3.6, 12, CLOTH)
+		for _, side in { -1, 1 } do -- a bench between the columns on each side
+			block("Bench", v3(2.4, 0.8, 9), f * CFrame.new(side * 9, 3.9, 0), tone(STONE, 1.08), true)
+			for _, z in { -3, 3 } do
+				block("BenchFoot", v3(1.8, 1.7, 1.2), f * CFrame.new(side * 9, 2.8, z), tone(STONE, 0.8))
+			end
+			block("Cloth", v3(2, 5, 0.2), f * CFrame.new(side * 4.4, 16.8, -9.4), tone(CLOTH, 1 + side * 0.1))
+		end
+		for i, x in { 0.8, -1, 0.6 } do -- slabs lead in from the road
+			local slab = seat(f * CFrame.new(x, 0, -14.5 - i * 5.4), 2) * CFrame.new(0, 0.75, 0)
+			block("Slab", v3(6.4, 0.7, 4), slab * CFrame.Angles(0, x * 0.12, 0), tone(STONE, 0.8 + 0.06 * i))
+		end
+		rock(v3(8, 3.4, 6), f * CFrame.new(5.4, 5, 16.4), tone(IVY, 0.9))
+	end
+
 	local PLACES: { [string]: Place } = {
 		Noctis = {
 			path = { "OpenWorld", "Landmarks", "Noctis" },
@@ -4055,6 +4321,14 @@ return function(Kit: any, only: string?): string
 			ways = { { from = v3(1879, 0, 5109), to = v3(1891, 0, 5132), least = 18.5, floor = -12 } },
 		},
 		WorldTree = { path = { "OpenWorld", "LandmarkGreybox", "WorldTreeGreybox" }, seed = 24, draw = worldTree },
+		FrontierWatch = {
+			path = { "OpenWorld", "WildSites", "FrontierWatch" },
+			seed = 25,
+			draw = frontierWatch,
+			ways = { { from = v3(0, 0, -60), to = v3(0, 0, -30), least = 17 } },
+		},
+		Sunwatch = { path = { "OpenWorld", "WildSites", "Sunwatch" }, seed = 26, draw = sunwatch },
+		PilgrimsRest = { path = { "OpenWorld", "WildSites", "PilgrimsRest" }, seed = 27, draw = pilgrimsRest },
 	}
 
 	local map: any = workspace:FindFirstChild("Map")

@@ -1,7 +1,8 @@
 --!strict
 -- Takes out of the way (Edit mode): the old kit houses that stand in the four new villages, the trees and ruin that
 -- block the arrival hill's view or are a second tree style in it, what stands on the
--- surf run, and what the dug lake left standing in its water.
+-- surf run, what the dug lake left standing in its water, and the three kit arches in the West Trap Ruins, which have an
+-- arch of their own (SurfaceArt).
 -- Nothing is destroyed: each model moves to ServerStorage.MapArchive.ViewClear.
 --   MapBuilder("ViewClear", "dry")   only lists what would move, with its Owner
 --   MapBuilder("ViewClear")          moves it
@@ -74,10 +75,14 @@ return function(Kit: any, mode: string?): string
 		end
 		return false
 	end
+	local function inTrapRuins(model: Model): boolean
+		return (flat(model) - Vector2.new(-790, -340)).Magnitude < 110
+	end
 	-- folder under Map, which models in it, and where they are in the way
 	local RULES: { { any } } = {
 		{ { "OpenWorld", "KitDress", "Ruins" }, "^House%u$", inVillage },
 		{ { "GoldenVale", "Village" }, "^House", inVillage },
+		{ { "OpenWorld", "KitDress", "Ruins" }, "^BiomeRuinArch$", inTrapRuins },
 		{ { "OpenWorld", "FoliageClusters" }, "^Cluster", inView },
 		{ { "OpenWorld", "MicroPois" }, "^watchtowerStump$", inView },
 		{ { "OpenWorld", "MicroPois" }, "", onSurf },

@@ -138,8 +138,10 @@ return function(Kit: any): string
 	local CREAM: Finish = { look = "CreamCanvas", tones = { rgb(234, 224, 198) } }
 	local FISH: Finish = { look = "Cloth", tones = { rgb(158, 172, 178), rgb(186, 160, 134), rgb(138, 154, 164) } }
 	local STEM: Finish = { look = "Cloth", tones = { rgb(128, 150, 74), rgb(160, 164, 88), rgb(104, 132, 66) } }
-	local STONE: Finish = { look = "HRock", tones = { rgb(176, 164, 140) } }
-	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
+	-- by day panes are the capital's blue grey and lamps its pale horn (CapitalStreet): GlowConfig's dark glass read as black
+	-- holes in Play; NightGlow keeps whatever the day look is
+	local PANE: Finish = { look = "Glass", tones = { rgb(62, 74, 92) } }
+	local LAMP: Finish = { look = "Glass", tones = { rgb(214, 194, 158) } }
 	local FOAM: Finish = { look = "Cloth", tones = { rgb(232, 243, 244) } }
 	local PAINTS: { Finish } = {
 		{ look = "WoodPlanks", tones = { rgb(178, 82, 58) } },
@@ -198,16 +200,16 @@ return function(Kit: any): string
 			small(box(Vector3.new(width + 1.7 + k % 2, 0.3, 2.3 + k * 0.3), cf * slat, DRIFT, false, "PlankSlat"))
 		end
 	end
-	-- Glass that NightGlow lights: dark by day.
-	local function pane(size: Vector3, cf: CFrame, color: Color3): BasePart
-		local part = box(size, cf, PANE, false, "Glass")
+	-- Glass that NightGlow lights.
+	local function pane(size: Vector3, cf: CFrame, color: Color3, finish: Finish?): BasePart
+		local part = box(size, cf, finish or PANE, false, "Glass")
 		P.night(part, color)
 		return part
 	end
 	-- A lamp hanging at `at`; with a range it is one of the few that light the ground and the water.
 	local function lantern(at: Vector3, range: number?, scale: number?)
 		local k = scale or 1
-		local glass = pane(Vector3.new(1.1, 1.5, 1.1) * k, CFrame.new(at), Glow.NIGHT_LAMP)
+		local glass = pane(Vector3.new(1.1, 1.5, 1.1) * k, CFrame.new(at), Glow.NIGHT_LAMP, LAMP)
 		if range then
 			Kit.light(glass, Glow.NIGHT_LAMP, range, 1.4)
 		end
@@ -218,7 +220,8 @@ return function(Kit: any): string
 		lantern(at + Vector3.yAxis * 8.2, range)
 	end
 	-- A boat hull, keel up and pointed at both ends: a painted strake over a narrower tarred bottom. `cf` is the middle
-	-- of the gunwale, the keel runs along its Z. Turned over (roll pi) it is a boat; `open` shows its inside.
+	-- of the gunwale, the keel runs along its Z. Turned over (roll pi) it is a boat; `open` shows its inside. `bottom` is
+	-- for a hull that shows its bottom as a face.
 	local function hull(
 		cf: CFrame,
 		length: number,
@@ -226,11 +229,12 @@ return function(Kit: any): string
 		height: number,
 		strake: Finish,
 		open: boolean,
-		collide: boolean?
+		collide: boolean?,
+		bottom: Finish?
 	)
 		local t = height / 2
 		for i, scale in { 1, 0.66 } do
-			local finish = if i == 1 then strake else TAR
+			local finish = if i == 1 then strake else bottom or TAR
 			local w, mid, tip = width * scale, length * (0.54 - i * 0.04), length * (0.28 - i * 0.03)
 			local y = (i - 0.5) * t
 			box(Vector3.new(w, t, mid), cf * CFrame.new(0, y, 0), finish, collide, "Hull")
@@ -952,8 +956,14 @@ return function(Kit: any): string
 			5,
 			PAINTS[2],
 			false,
-			false
+			false,
+			DRIFT
 		)
+	end
+	-- a teal fish on both faces: two squares on their corners, body and tail
+	for _, o in { { -0.9, 4 }, { 2.6, 2.2 } } do
+		local at = CFrame.new(watch + Vector3.new(o[1], 54, 0)) * CFrame.Angles(0, 0, math.pi / 4)
+		small(box(Vector3.new(o[2], o[2], 10.4), at, TEAL, false, "Emblem"))
 	end
 	post(watch + Vector3.new(0, 68, 0), 16, 0.8, POLE, false)
 	box(Vector3.new(12, 6, 0.4), CFrame.new(watch + Vector3.new(6.4, 81, 0)), TEAL, false, "Pennant")
@@ -1003,11 +1013,13 @@ return function(Kit: any): string
 		end
 	end
 
-	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
+	-- Kit.furnish names its pieces by a grey: 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(V, function(x: number, z: number)
 		return ground(x - centre.X, z - centre.Y).Y
 	end, function(size: Vector3, cf: CFrame, grey: number, collide: boolean?)
 		if grey == 128 and collide then
+			-- a cloth over the bare block
+			small(box(Vector3.new(4.6, 2, 2.3), cf * CFrame.new(0, 0.56, 0), TEAL, false, "CounterCloth"))
 			for _, x in { -2.2, 0, 2.2 } do -- the catch laid out on the counter
 				small(
 					box(
@@ -1020,14 +1032,13 @@ return function(Kit: any): string
 				)
 			end
 		end
-		local name = if grey == 150
-			then "Paving"
-			elseif grey == 90 then "BoardPost"
+		local name = if grey == 90
+			then "BoardPost"
 			elseif grey == 205 then "Board"
 			elseif collide then "StallCounter"
 			else "Bench"
-		return box(size, cf, if grey == 150 then STONE elseif grey == 90 then POLE else DRIFT, collide, name)
-	end, rgb(176, 164, 140)) -- river gravel
+		return box(size, cf, if grey == 90 then POLE else WALL, collide, name)
+	end)
 
 	-- read the water back: under each deck's middle, and beside it where it shows
 	local under, beside = 0, 0

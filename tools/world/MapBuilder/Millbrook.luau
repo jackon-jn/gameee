@@ -52,8 +52,11 @@ return function(Kit: any): string
 	local CLOTH: Finish = { look = "Cloth", tones = { rgb(214, 170, 70) } }
 	local CREAM: Finish = { look = "CreamCanvas", tones = { rgb(234, 222, 194), rgb(222, 209, 180) } }
 	local BREAD: Finish = { look = "Plaster", tones = { rgb(196, 138, 76), rgb(180, 121, 64), rgb(210, 154, 90) } }
-	local IRON: Finish = { look = "Iron", tones = { rgb(78, 74, 72) } }
-	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
+	local IRON: Finish = { look = "Iron", tones = { rgb(170, 164, 160) } } -- over a dark map
+	-- by day panes are the capital's blue grey and lamps its pale horn (CapitalStreet): GlowConfig's dark glass read as black
+	-- holes in Play; NightGlow keeps whatever the day look is
+	local PANE: Finish = { look = "Glass", tones = { rgb(62, 74, 92) } }
+	local LAMP: Finish = { look = "Glass", tones = { rgb(214, 194, 158) } }
 	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
 
 	local count = 0
@@ -64,6 +67,7 @@ return function(Kit: any): string
 			part.MaterialVariant = ""
 		end
 		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
+		Kit.stone(part)
 		count += 1
 		return part
 	end
@@ -156,7 +160,7 @@ return function(Kit: any): string
 	local function lantern(cf: CFrame, lit: boolean?)
 		trim("LampArm", Vector3.new(0.25, 0.25, 1.7), cf * CFrame.new(0, 0.95, -0.7), IRON)
 		trim("LampCap", Vector3.new(1.3, 0.35, 1.3), cf * CFrame.new(0, 0.75, -1.3), IRON)
-		local glass = box("LampGlass", Vector3.new(0.9, 1.3, 0.9), cf * CFrame.new(0, 0, -1.3), PANE, false)
+		local glass = box("LampGlass", Vector3.new(0.9, 1.3, 0.9), cf * CFrame.new(0, 0, -1.3), LAMP, false)
 		P.night(glass, Glow.NIGHT_LAMP)
 		if lit then
 			Kit.light(glass, P.WARM, 44, 1.4)
@@ -346,8 +350,23 @@ return function(Kit: any): string
 		door(frame, depth, height >= 12)
 		ROOFS[kind](frame, width, depth, height, rise)
 	end
+	-- Oak on a bare wall `width` wide, from `low` up to `high` on its face `cf`: two braces, and a post between them
+	-- unless `open` leaves the middle to a window.
+	local function oak(cf: CFrame, width: number, low: number, high: number, open: boolean?)
+		local up = high - low
+		if not open then
+			box("WallPost", Vector3.new(0.7, up, 0.4), cf * CFrame.new(0, low + up / 2, 0), TIMBER, false)
+		end
+		for _, s in { -1, 1 } do
+			local out = width / 2 - 1
+			local brace = CFrame.new(s * out * 0.76, low + up / 2, 0)
+				* CFrame.Angles(0, 0, s * math.atan2(out * 0.4, up))
+			box("BackBrace", Vector3.new(0.6, up * 1.02, 0.35), cf * brace, TIMBER, false)
+		end
+	end
 	local function chimney(frame: CFrame, x: number, z: number, height: number)
-		box("Chimney", Vector3.new(2.4, height, 2.4), frame * CFrame.new(x, height / 2, z), STONE)
+		local stack = box("Chimney", Vector3.new(2.4, height, 2.4), frame * CFrame.new(x, height / 2, z), STONE)
+		P.smoke(stack, 1)
 		box("ChimneyCap", Vector3.new(3.1, 0.8, 3.1), frame * CFrame.new(x, height - 1, z), FOOTING, false)
 	end
 
@@ -448,7 +467,7 @@ return function(Kit: any): string
 				WHEAT
 			)
 			trim("Candle", Vector3.new(0.3, 0.8, 0.3), set * CFrame.new(0, 3.5, 0), CREAM)
-			P.night(trim("CandleFlame", Vector3.new(0.25, 0.4, 0.25), set * CFrame.new(0, 4.1, 0), PANE), Glow.FLAME)
+			P.night(trim("CandleFlame", Vector3.new(0.25, 0.4, 0.25), set * CFrame.new(0, 4.1, 0), LAMP), Glow.FLAME)
 		end,
 		function(frame, x) -- washing on a line, and the milk churns by the wall
 			for _, z in { -6, 6 } do
@@ -556,6 +575,8 @@ return function(Kit: any): string
 	into = Kit.slot(folder, "MillbrookBakery", bakery)
 	house(bakery, 18, 14, 11, 10.5, "Gable", 1)
 	chimney(bakery, -5, 3, 25)
+	local side = bakery * CFrame.new(-9.1, 0, 0) * QUARTER -- the wall over the oven, seen from the square
+	oak(side, 14, 1, 10.6)
 	for i = -2.5, 2.5 do -- a striped awning over the whole front, with a cut edge
 		local cf = bakery * CFrame.new(i * 3, 9.1, -9) * CFrame.Angles(-0.3, 0, 0)
 		local stripe = if i % 2 == 0.5 then CLOTH else CREAM
@@ -619,13 +640,12 @@ return function(Kit: any): string
 	for _, s in { -1, 1 } do -- its back is seen from the square
 		window(inn * CFrame.new(s * 6.4, 13.6 + s * 0.4, 8.1) * TURN, 2.6, 3, true)
 	end
-	box(
-		"BackBrace",
-		Vector3.new(0.7, 9.4, 0.4),
-		inn * CFrame.new(-1, 14.4, 8.1) * CFrame.Angles(0, 0, 0.42),
-		TIMBER,
-		false
-	)
+	oak(inn * CFrame.new(0, 0, 8.1) * TURN, 10, 10, 18.8)
+	-- and so is its east wall, above the stalls: oak on both floors and a flower window under the gable
+	local east = inn * CFrame.new(12.1, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0)
+	oak(east, 16, 1.2, 9)
+	oak(east, 16, 10, 18.8, true)
+	window(east * CFrame.new(0, 14.2, 0), 2.8, 3.4, true, true)
 	chimney(inn, 8, 4, 33)
 	box("SignArm", Vector3.new(0.5, 0.5, 5), inn * CFrame.new(7, 9, -10.5), TIMBER, false)
 	local mug = inn * CFrame.new(7, 6.9, -11.2) -- the sign: a tankard with foam and a handle
@@ -795,7 +815,7 @@ return function(Kit: any): string
 		trim("BaleTie", Vector3.new(4.4, 3.2, 0.5), cf, CUT)
 	end
 
-	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
+	-- Kit.furnish names its pieces by a grey: 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(village, ground, function(size: Vector3, cf: CFrame, grey: number, collide: boolean)
 		if grey == 128 and collide then
 			-- a striped canvas on two posts over the counter, sacks and loaves on it; the keeper stands behind at +Z
@@ -832,14 +852,8 @@ return function(Kit: any): string
 			trim("BoardCap", Vector3.new(7.2, 0.7, 1.6), cf * CFrame.new(0, 2, 0), THATCH)
 			return box("Board", size, cf, WOOD, false)
 		end
-		return box(
-			if grey == 150 then "Paving" else "BoardPost",
-			size,
-			cf,
-			if grey == 150 then STONE else TIMBER,
-			collide
-		)
-	end, rgb(128, 112, 90)) -- farm cobbles
+		return box("BoardPost", size, cf, TIMBER, collide)
+	end)
 
 	return `{Kit.tally(folder)}, windmill sails to y {math.round(hub.Position.Y + 31)}`
 end

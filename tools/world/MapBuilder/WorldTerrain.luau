@@ -28,7 +28,7 @@ local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 -- flats and on slopes up to GRASS_SLOPE (45 degrees), keeping LeafyGrass only in noise patches and Ground in dirt
 -- patches and on steeper banks. WorldGrass repaints an existing terrain with the same rule.
 local REALM: { [string]: { flat: Enum.Material, patch: Enum.Material, slope: Enum.Material, cliff: Enum.Material } } = {
-	meadows = { flat = M.Grass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
+	meadows = { flat = M.Grass, patch = M.Ground, slope = M.Rock, cliff = M.Rock },
 	solarian = { flat = M.Limestone, patch = M.Sandstone, slope = M.Sandstone, cliff = M.Limestone },
 	sylvana = { flat = M.Grass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
 	noctis = { flat = M.Mud, patch = M.Slate, slope = M.Slate, cliff = M.Slate },
@@ -244,7 +244,9 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 					local patch = math.noise(x / 70, z / 70, 3.3)
 					local top: Enum.Material
 					if surf == H.S_ROAD then
-						top = if math.noise(x / 14, z / 14, 7.1) > 0.35 then M.LeafyGrass else M.Cobblestone
+						-- tufts between the stones; leafy ones read as dark green blots on a meadow road
+						local tuft = if pal == REALM.meadows then M.Grass else M.LeafyGrass
+						top = if math.noise(x / 14, z / 14, 7.1) > 0.35 then tuft else M.Cobblestone
 					elseif surf == H.S_CRACKED then
 						top = M.CrackedLava
 					elseif surf == H.S_BASALT then
@@ -270,7 +272,9 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 								top = M.Pavement
 							end
 						end
-						if top == pal.flat then
+						-- the meadows are one green but for the floor of a wood (WorldGrass)
+						local clean = pal == REALM.meadows and (surf == H.S_PLAIN or not Kit.woodFloor(x, z, slope))
+						if top == pal.flat and not clean then
 							if pal == REALM.draconic and math.noise(x / 50, z / 50, 9.1) > 0.45 then
 								top = M.CrackedLava
 							elseif if pal.patch == M.Ground then Kit.dirtPatch(x, z, patch) else patch > 0.3 then

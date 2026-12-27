@@ -1,12 +1,15 @@
 --!strict
--- Hub ambience on the client: Hover props bob and spin, Pulse parts breathe in transparency. Look only, no remotes.
+-- Hub ambience on the client: Hover props bob and spin, Pulse parts breathe in transparency and hold their brightest
+-- while this player stands beside them. Look only, no remotes.
 -- Tags and attributes are set by tools/world/gazebo_retheme.luau (docs/MVP-SPEC.md, Spawn hub).
 local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 
 local HubFx = {}
 
 local RANGE = 220 -- studs from the camera (a Hover prop can set its own `HoverRange`); the Book floats ~58 studs up, pads sit 42 out
+local BESIDE, NEARBY = 6, 16 -- studs from the player at which a Pulse part answers in full, and from which it starts to
 local TAU = 2 * math.pi
 
 type Hover = { base: CFrame, amp: number, period: number, spin: number, phase: number, range: number }
@@ -65,6 +68,8 @@ function HubFx.start()
 			return
 		end
 		local eye = camera.CFrame.Position
+		local character = Players.LocalPlayer.Character
+		local root = character and character.PrimaryPart
 		local t = os.clock()
 		for inst, h in hovers do
 			if (h.base.Position - eye).Magnitude <= h.range then
@@ -75,6 +80,10 @@ function HubFx.start()
 		for part, p in pulses do
 			if (part.Position - eye).Magnitude <= RANGE then
 				local k = 0.5 + 0.5 * math.sin(t * TAU / p.period + p.phase)
+				if root then
+					local away = (part.Position - root.Position).Magnitude
+					k *= math.clamp((away - BESIDE) / (NEARBY - BESIDE), 0, 1)
+				end
 				part.Transparency = p.low + (p.high - p.low) * k
 			end
 		end

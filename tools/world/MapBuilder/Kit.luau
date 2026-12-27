@@ -37,7 +37,7 @@ do
 	for k, v in hero do
 		LOOKS[k] = v
 	end
-	LOOKS.HRune = LOOKS.InlayTeal -- carved rune details stay matte (PBRMaterialRegistry)
+	LOOKS.HRune = look(M.Slate, "Aev_RuneStone2", 86, 116, 112) -- InlayTeal's matte tint on a carved stone photo
 end
 
 -- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance). The whole
@@ -95,6 +95,18 @@ function Kit.slot(parent: Instance, name: string, pivot: CFrame): Model
 	return m
 end
 
+-- Where a meadow wood keeps WorldTerrain's dirt and leaf patches: on its flat floor, 200 studs clear of any village.
+-- On hillsides, round villages and on open meadow (which the callers leave out themselves) they read as stains.
+local villages = Kit.shared("Villages")
+function Kit.woodFloor(x: number, z: number, slope: number): boolean
+	for _, village in villages do
+		if (Vector2.new(x, z) - village.centre).Magnitude < 200 then
+			return false
+		end
+	end
+	return slope < 0.25
+end
+
 -- Small detail: no shadow, and the lower quality tiers may hide it far away (tag FarCull).
 function Kit.small(folder: Instance, part: BasePart): BasePart
 	-- detail of a mesh slot stays inside it, so swapping the slot for its mesh takes the detail along
@@ -114,19 +126,17 @@ end
 
 -- What a village shows in the first 30 s: a paved square round its waystone, a counter in front of each stall keeper,
 -- a bench beside each work spot and a notice board by the meeting place. `box` paints and parents like the builder's
--- own; `ground` gives the standing height at a world X, Z; `tone` is the village's paving colour.
+-- own; `ground` gives the standing height at a world X, Z. The square is painted; VillageGround widens it, adds lanes.
 function Kit.furnish(
 	village: any,
 	ground: (number, number) -> number,
-	box: (Vector3, CFrame, number, boolean) -> BasePart,
-	tone: Color3
+	box: (Vector3, CFrame, number, boolean) -> BasePart
 )
 	local function at(p: Vector2): Vector3
 		return Vector3.new(p.X, ground(p.X, p.Y), p.Y)
 	end
 	local centre: Vector2, meeting: Vector2 = village.centre, village.meeting
-	-- Grass blades grow only from Grass terrain and poke through thin paving, so the ground under the square takes the
-	-- road's cobbles: material only, heights stay. A rerun repaints the same columns.
+	-- the ground of the square takes the road's cobbles: material only, heights stay. A rerun repaints the same columns.
 	local y = ground(centre.X, centre.Y)
 	for x = math.floor((centre.X - 24) / 4) * 4, centre.X + 24, 4 do
 		for z = math.floor((centre.Y - 24) / 4) * 4, centre.Y + 24, 4 do
@@ -137,19 +147,6 @@ function Kit.furnish(
 				end
 			end
 		end
-	end
-	local turned = CFrame.new(at(centre)) * CFrame.Angles(0, 0, math.pi / 2)
-	local square = box(Vector3.new(0.3, 28, 28), turned, 150, false) :: Part
-	square.Color = tone
-	square.Shape = Enum.PartType.Cylinder
-	square.CastShadow = false
-	-- loose flags round the paving, so its edge is no drawn circle
-	for i = 0, 21 do
-		local a = math.rad(i * 360 / 22 + (i * 7) % 9)
-		local p = centre + Vector2.new(math.cos(a), math.sin(a)) * (14 + (i * 7) % 6)
-		local size = Vector3.new(4 + (i * 5) % 4, 0.3, 3 + (i * 3) % 4)
-		local flag = box(size, CFrame.new(at(p)) * CFrame.Angles(0, -a + (i % 3 - 1) * 0.5, 0), 150, false)
-		flag.Color, flag.CastShadow = tone, false
 	end
 	for _, spot in village.stalls :: { Vector2 } do
 		local foot = at(spot + (meeting - spot).Unit * 4.6) -- clear of everyone who comes to stand round the spot
@@ -218,6 +215,35 @@ function Kit.apply(part: BasePart, lookName: string)
 	part.Material = look.material
 	part.MaterialVariant = look.variant or ""
 	part.Color = look.color
+end
+
+local PLAIN_STONE: any = Kit.shared("PBRMaterialRegistry").PLAIN_STONE
+
+-- A visible stone part that names no variant shows the terrain's photo: it takes the registry's stone of the same
+-- material and a colour as much lighter. Returns whether it did; a second call finds the variant and does nothing.
+function Kit.stone(part: BasePart): boolean
+	local stone = PLAIN_STONE[part.Material.Name]
+	if not stone or part.MaterialVariant ~= "" or part.Transparency >= 1 then
+		return false
+	end
+	local c, lift = part.Color, stone.lift
+	part.MaterialVariant = stone.variant
+	part.Color = Color3.new(math.min(1, c.R * lift), math.min(1, c.G * lift), math.min(1, c.B * lift))
+	return true
+end
+
+-- Masonry on a part that was flat paint: the registry's ashlar, `color` lifted by what the map takes away (its mean is
+-- about 0.6 grey), so the wall is as light as the paint was. A colour too light for that keeps its hue.
+function Kit.masonry(part: BasePart, color: Color3)
+	local r, g, b = color.R / 0.62, color.G / 0.6, color.B / 0.6
+	local over = math.max(1, r, g, b)
+	part.Material, part.MaterialVariant = Enum.Material.Limestone, PLAIN_STONE.Limestone.variant
+	part.Color = Color3.new(r / over, g / over, b / over)
+end
+
+-- the parts of Sunder Gorge's ruined bridge (SurfaceArt) that are stone: all but its slate roofs and its plants
+function Kit.isBridgeStone(name: string): boolean
+	return name == "PillarBreak" or name ~= "BridgeRoof" and (name:match("^Bridge") or name:match("^Pier")) ~= nil
 end
 
 local function finish(

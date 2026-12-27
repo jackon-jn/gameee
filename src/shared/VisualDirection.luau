@@ -204,6 +204,22 @@ VisualDirection.FIRE = {
 		spread = 14,
 	} :: FireLayer,
 	SMOKE_COLOR = Color3.fromRGB(70, 62, 58),
+	-- over a house's chimney: pale, slow and few, so that a village breathes from afar; a forge stack is up to twice this
+	chimney = {
+		size = { 1.2, 3, 4.6 },
+		life = { 4, 6 },
+		speed = { 2.5, 4 },
+		rate = 2.5,
+		emission = 0,
+		brightness = 1,
+		alpha = { 0.5, 0.7, 1 },
+		zOffset = 0,
+		spread = 6,
+	} :: FireLayer,
+	CHIMNEY_COLOR = Color3.fromRGB(192, 186, 180),
+	-- a phone counts a chimney this many times as far as it is: smoke takes the place of a flame within 60 studs only
+	-- from a chimney nearer than 20, and only while a mount leaves room for one emitter
+	CHIMNEY_BACK = 3,
 	RISE = 5, -- studs/s^2 of upward pull on the flame layers
 	SMOKE_RISE = 1.5, -- the smoke's own, slower pull
 	SMOKE_DRAG = 0.6,

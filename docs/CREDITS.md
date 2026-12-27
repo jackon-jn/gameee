@@ -8,7 +8,7 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 
 | Our material | Source | Asset ID | URL |
 |---|---|---|---|
-| Aev_CarvedStone | Poly Haven | stone_brick_wall_001 | https://polyhaven.com/a/stone_brick_wall_001 |
+| Aev_CarvedStone (its old maps; since 2026-12-28 it wears our own Aev_CarvedStone2) | Poly Haven | stone_brick_wall_001 | https://polyhaven.com/a/stone_brick_wall_001 |
 | Aev_IvoryStone | Poly Haven | rough_block_wall | https://polyhaven.com/a/rough_block_wall |
 | Aev_WeatheredStone | Poly Haven | old_stone_wall | https://polyhaven.com/a/old_stone_wall |
 | Aev_WeatheredMarble | Poly Haven | marble_rock_02 | https://polyhaven.com/a/marble_rock_02 |
@@ -50,7 +50,7 @@ Textures (1K PBR maps), https://creativecommons.org/publicdomain/zero/1.0/
 | Aev_WhiteMarble | Poly Haven | marble_01 | https://polyhaven.com/a/marble_01 |
 | Aev_GothicBlackStone | Poly Haven | volcanic_rock_tiles | https://polyhaven.com/a/volcanic_rock_tiles |
 | Pbr_Flagstone | Poly Haven | old_stone_wall | https://polyhaven.com/a/old_stone_wall |
-| Pbr_MossCobble, Pbr_KerbSetts | Poly Haven | mossy_cobblestone | https://polyhaven.com/a/mossy_cobblestone |
+| Pbr_MossCobble | Poly Haven | mossy_cobblestone | https://polyhaven.com/a/mossy_cobblestone |
 | Pbr_DarkAshlar | Poly Haven | volcanic_rock_tiles | https://polyhaven.com/a/volcanic_rock_tiles |
 | Pbr_InlayGold | ambientCG | Metal008 | https://ambientcg.com/a/Metal008 |
 | Terrain_Sand | Poly Haven | sand_01 | https://polyhaven.com/a/sand_01 |

@@ -49,8 +49,8 @@ C.BLOCKS = {
 	-- south gatehouse: two towers with the passage between them
 	{ id = "GateTowerW", kind = "Pier", c = V2(-27, 156), size = V2(20, 44), height = 46 },
 	{ id = "GateTowerE", kind = "Pier", c = V2(27, 156), size = V2(20, 44), height = 46 },
-	-- which way to what, straight ahead of the first step
-	{ id = "Signpost", kind = "Signpost", c = V2(-11.5, 98), size = V2(3, 3), height = 10.9 },
+	-- which way to what: beside the way to the market, clear of the first look at the tower
+	{ id = "Signpost", kind = "Signpost", c = V2(-37, 100), size = V2(3, 3), height = 10.9 },
 
 	-- plaza: the way to the tower (x 0) and both avenues stay open, everything else is broken up
 	{ id = "Founder", kind = "Statue", c = V2(-104, 0), size = V2(18, 18), height = 38 },

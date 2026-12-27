@@ -25,7 +25,7 @@ return function(_Kit: any): string
 			local at = d.Position
 			local along = math.clamp(at.X, -985, -470) -- hill, gate, clock tower
 			if (at.X - along) ^ 2 + at.Z ^ 2 < 150 ^ 2 then
-				d.Material, d.Color = Enum.Material.Grass, SHADE
+				d.Material, d.MaterialVariant, d.Color = Enum.Material.SmoothPlastic, "", SHADE
 				count += 1
 			end
 		end
