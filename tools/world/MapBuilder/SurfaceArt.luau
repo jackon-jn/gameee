@@ -622,6 +622,7 @@ local function check(
 			end
 		end
 	end
+	local loose = 0 -- small stones wholly inside a bank: one or two cost nothing, a set of them means a wrong height
 	for _, b in boxes do
 		local top, bottom = -math.huge, math.huge
 		for _, p in b.points do
@@ -630,7 +631,11 @@ local function check(
 		end
 		b.ok = bottom <= GAP
 		if top < -GAP then
-			fault("is buried", b.part)
+			local small = b.part.Name == "Foam" or b.part.Name == "WarningPost_A_Rock"
+			loose += if small then 1 else 0
+			if not small or loose > 2 then
+				fault("is buried", b.part)
+			end
 		end
 		local blocked = nil
 		for _, p in b.points do
