@@ -16,7 +16,7 @@ local NN = CH // NODE + 1
 local COLS = CH // RES
 local DEPTH = 20 -- rock under the surface; empty below (deeper on a slope, so neighbouring columns overlap)
 local DEEP = 8 -- cells deeper than this under the surface turn to rock (cliff faces)
-local LIFT = 2 -- Roblox draws a full voxel ~2 studs above its top (measured in aev_terrain)
+local LIFT = 2 -- Roblox draws a full voxel ~2 studs above its top (measured in Studio)
 local STALE = 800 -- a rewrite can lower the ground: this much above the chunk's new top is cleared to air
 local HUB_Y0, HUB_Y1 = -64, 320 -- the hub's terrain lies between these (measured -32..232 on 2026-12-16)
 -- Shorelines terrain keeps a cell's solid and its water apart: Water written through WriteVoxels over old ground left

@@ -1,7 +1,7 @@
 --!strict
 -- Hub ambience on the client: Hover props bob and spin, Pulse parts breathe in transparency and hold their brightest
 -- while this player stands beside them. Look only, no remotes.
--- Tags and attributes are set by tools/world/gazebo_retheme.luau (docs/MVP-SPEC.md, Spawn hub).
+-- The world builders set the tags and attributes (docs/MVP-SPEC.md, Spawn hub).
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")

@@ -1,5 +1,5 @@
 """Hub district prop meshes (Gameeee): EnchantPedestal_A, HangingSign_A, PotionShelf_A, Cauldron_A, GuildCrest_A,
-ArcheryTarget_A, MapKiosk_A. They replace the part-built greybox props of tools/world/gazebo_retheme.luau (KitPlanned).
+ArcheryTarget_A, MapKiosk_A. They replace the part-built greybox props of the first gazebo (KitPlanned).
 Run: blender -b --python art/district_props/build.py  ->  art/export/district_props.glb + renders.
 Axes: Blender (x, y, z) = Roblox (x, -z, y). Every asset's FRONT is Blender -Y (= Roblox +Z)."""
 import bpy, bmesh, math, os, sys

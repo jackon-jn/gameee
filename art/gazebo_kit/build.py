@@ -1,5 +1,5 @@
 """Gazebo kit meshes (Gameeee spawn hub centre): GazeboDais_A, GazeboColumn_A, GazeboArch_A, BannerRoyal_A,
-OctPedestal_A, Grimoire_A, SpawnPad_A, RuneRing_A. Replace the greybox from tools/world/gazebo_retheme.luau at the same sizes.
+OctPedestal_A, Grimoire_A, SpawnPad_A, RuneRing_A. Replace the first gazebo's greybox at the same sizes.
 Run: blender -b --python art/gazebo_kit/build.py  ->  art/export/gazebo_kit.glb + renders in art/renders.
 Blender (x, y, z) = Roblox (x, -z, y); Roblox dir(a) = (sin a, 0, cos a) -> Blender (sin a, -cos a, 0). Z=0 of every asset is its
 base; the dais, pad and ring sit at paving level G, the column / arch / pedestal sit on the dais top (G + 4)."""
