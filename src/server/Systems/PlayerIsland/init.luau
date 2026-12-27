@@ -208,7 +208,7 @@ local function buildBase(isle: any)
 
 	-- Return portal on the north rim: two gold pillars, a lintel and a glowing plane carrying the prompt.
 	local at = origin + Vector3.new(C.PORTAL[1], 0, C.PORTAL[3])
-	local gold = Color3.fromRGB(222, 180, 96)
+	local gold = Color3.fromRGB(201, 164, 92)
 	block(base, "PillarL", Vector3.new(3, 16, 3), at + Vector3.new(-7, 8, 0), gold, Enum.Material.Metal)
 	block(base, "PillarR", Vector3.new(3, 16, 3), at + Vector3.new(7, 8, 0), gold, Enum.Material.Metal)
 	block(base, "Lintel", Vector3.new(17, 3, 3), at + Vector3.new(0, 17.5, 0), gold, Enum.Material.Metal)

@@ -1,6 +1,7 @@
 --!strict
 -- Audio mix data (pure): bus gains, per-sound cues (bus, volume, pitch jitter), the ambience duck and the distant one-shot pools.
 local CloudAtmosphereConfig = require(script.Parent.CloudAtmosphereConfig)
+local ShotRules = require(script.Parent.ShotRules)
 local WorldLayout = require(script.Parent.WorldLayout)
 local ZoneDiscovery = require(script.Parent.ZoneDiscovery)
 
@@ -368,9 +369,9 @@ function AudioMix.direct(
 	return if now >= d.holdUntil then wanted else nil
 end
 
--- Beds and music by place (client Soundscape). Keys are WorldLayout zone ids, plus SkyIsle and the delve halls of
--- WorldLayout.PLACES (AudioMix.heardAt); a zone with no row of its own takes its kingdom's, else Wilds' (Sea past the
--- play square). `beds`: 2D loops (keys of IDS) with `high` a muffle in
+-- Beds and music by place (client Soundscape). Keys are WorldLayout zone ids, plus SkyIsle and the
+-- WorldLayout.PLACES that sound unlike the land round them (AudioMix.heardAt); a zone with no row of its own takes its
+-- kingdom's, else Wilds' (Sea past the play square). `beds`: 2D loops (keys of IDS) with `high` a muffle in
 -- dB and `echo` a cave's reverb. `music` nil takes the capital / wild rules, `silent` is none. `shots`: its own distant
 -- one-shots.
 export type Layer = {
@@ -397,6 +398,8 @@ local VOLCANO = { layer("WindLoop", 0.25, 0.6, -12), layer("EmberLoop", 0.3) }
 local CAVE = { echo("DripLoop", 0.12) } -- on top of the cave's own bed (Soundscape REALM_BEDS)
 local ISLAND: Region = { beds = { layer("CoastLoop", 0.1) }, shots = { "Gulls" } }
 local STRAND: Region = { beds = { layer("WindLoop", 0.18) }, shots = { "Gulls" } }
+-- slower than Soundscape's own SnowWindLoop over the snow ground, so the two are not one sound twice
+local SNOW: Region = { beds = { layer("SnowWindLoop", 0.2, 0.8) } }
 
 AudioMix.REGIONS = {
 	Wilds = { beds = { day("BirdsLoop", 0.2) } },
@@ -491,6 +494,12 @@ AudioMix.REGIONS = {
 		silent = true,
 		kind = "special",
 	},
+	-- the pool lies in the Castle's zone and the bank in the kingdom's: one sound for both (the fall itself is
+	-- Soundscape's WaterfallLoop)
+	GreatWaterfall = { beds = { layer("StreamLoop", 0.15) }, music = "MusicSolarian" },
+	SnowCamp = SNOW,
+	SnowHeights = SNOW,
+	HarbourReach = STRAND, -- a harbour the sea left: wind and gulls, no surf
 	WhisperdeepCave = { beds = CAVE, silent = true },
 	SableveinMine = { beds = CAVE, silent = true },
 
@@ -510,14 +519,10 @@ AudioMix.REGIONS = {
 -- The floating islands off the east coast have no zone of their own.
 local SKY_ISLE, SKY_ISLE_RADIUS = Vector3.new(3800, 980, -801), 300
 
--- The zone a camera hears: the zone it is in, else a place with a row of its own in REGIONS (the delve halls).
+-- The zone a camera hears: the place its name card would name if that has a row of its own in REGIONS, else the zone.
 function AudioMix.heardAt(position: Vector3): WorldLayout.Zone?
-	local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, position)
-	if zone then
-		return zone
-	end
-	local place = ZoneDiscovery.zoneAt(WorldLayout.PLACES, position)
-	return if place and AudioMix.REGIONS[place.id] then place else nil
+	local place = ShotRules.placeAt(WorldLayout.ZONES, WorldLayout.PLACES, position)
+	return if place and AudioMix.REGIONS[place.id] then place else ZoneDiscovery.zoneAt(WorldLayout.ZONES, position)
 end
 
 -- The REGIONS key for a camera position: the sky isle, the zone's own row, its kingdom's, the open

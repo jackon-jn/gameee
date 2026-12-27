@@ -3,6 +3,7 @@
 local AudioMix = require(script.Parent.AudioMix)
 local Kingdoms = require(script.Parent.Kingdoms)
 local OpenWorld = require(script.Parent.OpenWorld)
+local ShotRules = require(script.Parent.ShotRules)
 local WorldLayout = require(script.Parent.WorldLayout)
 
 return function()
@@ -153,18 +154,43 @@ return function()
 		assert((key == "Wilds") == (meadow[zone.id] == true), `zone {zone.id} sounds like {key}`)
 		assert(#AudioMix.REGIONS[key].beds > 0, `zone {zone.id} has a bed`)
 	end
-	-- every place with only a card is heard too; the delve halls have beds of their own, not the meadow over them
+	local function keyAt(at: Vector3): string
+		local heard = AudioMix.heardAt(at)
+		return AudioMix.regionKey(heard and heard.id, Kingdoms.realmAt(WorldLayout.ZONES, at), at)
+	end
+	local function named(at: Vector3): string?
+		local place = ShotRules.placeAt(WorldLayout.ZONES, WorldLayout.PLACES, at)
+		return place and place.id
+	end
+	-- the same for the places with only a card: these sound like open country on purpose (the plateau has its wind by
+	-- position); the delve halls have beds of their own, not the meadow over them
+	local open = {
+		TwinEnclave = true,
+		MirrorTarn = true,
+		MossHead = true,
+		MistfallRavine = true,
+		SunderGorge = true,
+		Hollowmere = true,
+		GoldenVale = true,
+		SunscarPlateau = true,
+	}
 	for _, place in WorldLayout.PLACES do
 		local at = (place.min + place.max) / 2
-		local heard = AudioMix.heardAt(at)
-		local key = AudioMix.regionKey(heard and heard.id, Kingdoms.realmAt(WorldLayout.ZONES, at), at)
-		assert(#AudioMix.REGIONS[key].beds > 0, `place {place.id} has a bed`)
+		if named(at) ~= place.id then
+			at = place.min:Lerp(place.max, 0.2) -- a zone stands in its middle
+		end
+		assert(named(at) == place.id, `{place.id} has ground of its own`)
+		local key = keyAt(at)
+		assert((key == "Wilds") == (open[place.id] == true), `place {place.id} sounds like {key}`)
 		if OpenWorld.DELVES[place.id] then
 			assert(key == place.id and AudioMix.REGIONS[key].silent, `the hall {place.id} sounds like {key}`)
 		end
 	end
-	local sky, isle = AudioMix.heardAt(Vector3.new(3800, 990, -801)), Vector3.new(3800, 990, -801)
-	assert(AudioMix.regionKey(sky and sky.id, nil, isle) == "SkyIsle", "the card over the sky isle keeps its bed")
+	assert(keyAt(Vector3.new(3800, 990, -801)) == "SkyIsle", "the card over the sky isle keeps its bed")
+	local pool = WorldLayout.FALLS[1].heard :: Vector2
+	assert(keyAt(Vector3.new(pool.X, 20, pool.Y)) == "GreatWaterfall", "the pool under the water gate")
+	assert(keyAt(Vector3.new(1981, 30, -2570)) == "GreatWaterfall", "and the bank to see it from: one bed, one music")
+	assert(keyAt(Vector3.new(0, 400, -3006)) == "SunkenNave", "a zone in the snow keeps its own bed")
 	assert(AudioMix.regionKey("NewZone", "RealmSylvana", Vector3.zero) == "RealmSylvana", "unknown: the kingdom's")
 	assert(AudioMix.regionKey("NewZone", nil, Vector3.zero) == "Wilds", "unknown in the wild")
 	assert(AudioMix.regionKey(nil, nil, Vector3.new(3800, 990, -801)) == "SkyIsle", "the sky isle")

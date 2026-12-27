@@ -281,7 +281,8 @@ W.PLACES = {
 	zone("SnowCamp", "Snowfield Camp", "Overworld", V2(-900, -3265), 80, -100, 400, false),
 	zone("TrapRuinsWest", "The West Ruins", "Overworld", P.trapRuinsWest, 80, -100, 400, false),
 	zone("TrapRuinsEast", "The East Ruins", "Overworld", P.trapRuinsEast, 80, -100, 400, false),
-	zone("GreatWaterfall", "The Great Waterfall", "Overworld", P.greatWaterfall, 130, -100, 400, false),
+	-- the water gate, its pool and the bank to see them from; clear of the citadel's first terrace (radius 369)
+	zone("GreatWaterfall", "The Great Waterfall", "Overworld", V2(1962, -2654), 130, -100, 400, false),
 	zone("EmbermawGate", "The Embermaw Gate", "Overworld", V2(-2100, -3168), 120, -100, 300, false), -- the way down
 	zone("EmberLanding", "The Ember Landing", "Overworld", V2(-3850, -1450), 120, -100, 200, false),
 	zone("HarbourReach", "Harbour Reach", "Overworld", V2(-2894, 2926), 130, -100, 400, false),

@@ -60,7 +60,7 @@ local FISHMONGERS = {
 		skin = Color3.fromRGB(150, 106, 78),
 		shirt = Color3.fromRGB(122, 74, 52),
 		trousers = Color3.fromRGB(58, 62, 66),
-		at = Vector2.new(-651, 932), -- the broken cart on the Forest Well road (tools/world/MapBuilder/RoadStops, FishCart)
+		at = Vector2.new(-651, 932), -- the broken cart on the Forest Well road (tools/world/MapBuilder/RoadStops.luau, FishCart)
 	},
 }
 
