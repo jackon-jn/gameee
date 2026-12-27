@@ -423,28 +423,24 @@ Fire["Leaping Fire"] = function(c)
 	end
 end
 
--- A breath that turns as slowly as a head turns and grows on what it burns; let go and the jaws snap shut.
+-- One press: the dragon on the free hand breathes where the mouse points for two seconds and grows on what it burns,
+-- while he swings his sword and casts; then its jaws snap shut by themselves.
 Fire["Hand Dragon"] = function(c)
-	local started = os.clock()
-	local head = c:buff({ time = 3.6, look = "dragon" })
-	local dir, grow, fed = c:flat(), 0, 0
-	repeat
-		local want = c:flat()
-		local angle = math.atan2(dir:Cross(want).Y, dir:Dot(want))
-		dir = CFrame.Angles(0, math.clamp(angle, -0.5, 0.5), 0):VectorToWorldSpace(dir)
-		local hits = c:cone({ range = 14 + 10 * grow, angle = 60, dir = dir, look = "breath" })
+	local head = c:buff({ time = 2.6, look = "dragon" })
+	local grow = 0
+	for i = 1, 10 do
+		local hits = c:cone({ range = 18 + 8 * grow, angle = 90, look = "breath" })
 		for _, target in hits do
-			burn(c, target, 14 + 14 * grow, 1, c.root.Position, "")
+			burn(c, target, 20 + 22 * grow, 1, c.root.Position, "")
 		end
-		grow = math.min(1, grow + 0.03 * math.min(#hits, 5))
+		grow = math.min(1, grow + 0.04 * math.min(#hits, 5))
 		if #hits > 0 then
-			stoke(c, if fed % 5 == 0 then 1 else 0)
-			fed += 1
+			stoke(c, if i % 5 == 1 then 1 else 0)
 		end
 		c:wait(0.2)
-	until not c.held and os.clock() - started >= 0.35 or os.clock() - started >= 3
+	end
 	head.stop()
-	local bitten = c:cone({ range = 16 + 10 * grow, angle = 80, dir = dir, look = "jaws" })
+	local bitten = c:cone({ range = 18 + 8 * grow, angle = 90, look = "jaws" })
 	local burning = 0
 	for _, target in bitten do
 		burning += if c:layers(target) > 0 then 1 else 0

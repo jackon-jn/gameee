@@ -80,8 +80,9 @@ local function rides(fx: Fx): () -> (CFrame?, number?)
 	end
 end
 
-local function hand(fx: Fx): CFrame?
-	local arm = fx.caster:FindFirstChild("Right Arm") or fx.caster:FindFirstChild("RightHand")
+local function hand(fx: Fx, side: string?): CFrame?
+	local which = side or "Right"
+	local arm = fx.caster:FindFirstChild(`{which} Arm`) or fx.caster:FindFirstChild(`{which}Hand`)
 	local root = fx.caster.PrimaryPart
 	if arm and arm:IsA("BasePart") and root then
 		return root.CFrame.Rotation + (arm.CFrame * CFrame.new(0, -arm.Size.Y / 2, 0)).Position
@@ -423,7 +424,7 @@ Fire["Hand Dragon"] = {
 	dragon = function(fx)
 		breathed[fx.caster] = nil
 		model(fx, DRAGON, function()
-			return hand(fx), 0.7 + (breathed[fx.caster] or 8) / 35
+			return hand(fx, "Left"), 0.7 + (breathed[fx.caster] or 8) / 35
 		end)
 		fx:sound("summon", { volume = 0.7 })
 		fx:hum(nil, 0.5)
@@ -431,11 +432,11 @@ Fire["Hand Dragon"] = {
 	breath = function(fx)
 		local r = fx.radius
 		breathed[fx.caster] = r
-		local from = hand(fx)
+		local from = hand(fx, "Left")
 		local at = if from then from.Position + fx.dir * 2.5 else fx.at
 		local speed: any = { r * 1.4, r * 2.2 }
-		fx:puff("flame", { at = at, amount = 12, dir = fx.dir, spread = 28, speed = speed, scale = 1 + r * 0.05 })
-		fx:puff("ember", { at = at, amount = 5, dir = fx.dir, spread = 30, speed = speed })
+		fx:puff("flame", { at = at, amount = 14, dir = fx.dir, spread = 40, speed = speed, scale = 1 + r * 0.05 })
+		fx:puff("ember", { at = at, amount = 5, dir = fx.dir, spread = 42, speed = speed })
 	end,
 	jaws = function(fx)
 		-- two rows of teeth made of fire close over the cone
