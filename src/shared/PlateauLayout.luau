@@ -248,8 +248,8 @@ P.ORE = {
 }
 -- what stands on the rocks
 for _, rock in P.ROCKS do
-	-- off the middle, where the needle stands
-	local at = rock.at + V2(rock.r * 0.3, rock.r * 0.25)
+	-- off the middle; on the mesa farther, so the needle there leaves room to swing a pick
+	local at = rock.at + V2(rock.r * (if rock.at == P.MESA then 0.5 else 0.3), rock.r * 0.25)
 	if rock.top == "ore" then
 		table.insert(P.ORE, at)
 	elseif rock.top == "herb" then
