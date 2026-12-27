@@ -339,7 +339,7 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	for i = 0, 2 do
 		S.box("TabletLine", "Wall", "accent", 13.3, floor + 1.4 + i * 1.2, 103, 0.4, 0.5, 3.6 - i % 2, { loose = true })
 	end
-	S.chest("TempleChest", 9, floor, 116, "accent", "inlay")
+	S.chest("TempleChest", 9, floor, 113, "accent", "inlay") -- 3 off the back wall: the lid opens towards it
 
 	-- The way out: a root 12 wide with one bend, level with the floor where it starts. It falls evenly to the highest
 	-- ground across its end and runs on under the turf there: no step, and nobody walks into earth.
