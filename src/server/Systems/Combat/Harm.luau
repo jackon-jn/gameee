@@ -15,12 +15,14 @@ local shove = require(script.Parent.Shove)
 export type Kind = "weapon" | "ability" | "tick"
 export type Filter = (attacker: Model?, target: Model, damage: number, kind: string) -> number
 export type Listener = (attacker: Model?, target: Model, damage: number, kind: string) -> ()
+export type SwingListener = (character: Model, ranged: boolean, step: number, at: number) -> ()
 
 local Harm = {}
 
 local filters: { Filter } = {}
 local lasts: { Filter } = {}
 local listeners: { Listener } = {}
+local swingers: { SwingListener } = {}
 local guards: { [Model]: Weapons.Guard } = setmetatable({}, { __mode = "k" }) :: any
 local guardSeqs: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 -- Characters seen with a player: a burn still counts as a player's after its caster has respawned or left.
@@ -196,6 +198,18 @@ end
 -- Calls `fn` after every damage dealt.
 function Harm.onDealt(fn: Listener)
 	table.insert(listeners, fn)
+end
+
+-- Calls `fn` for every swing or throw of a weapon, also one that meets nobody. `at`: seconds until its first blow.
+function Harm.onSwing(fn: SwingListener)
+	table.insert(swingers, fn)
+end
+
+-- Combat tells it here.
+function Harm.swung(character: Model, ranged: boolean, step: number, at: number)
+	for _, fn in swingers do
+		task.spawn(fn, character, ranged, step, at)
+	end
 end
 
 return Harm

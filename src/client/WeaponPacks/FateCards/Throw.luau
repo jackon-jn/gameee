@@ -2,12 +2,15 @@
 -- One thrown card: it spins in the plane of its throw with one gold ribbon behind it, swings out past the wielder so that
 -- it can be seen, and sticks in what it meets for a blink before it cracks into leaf.
 local CollectionService = game:GetService("CollectionService")
+local Debris = game:GetService("Debris")
 local RunService = game:GetService("RunService")
 
 local Client = script.Parent.Parent.Parent
 local ViewAngle = require(Client.ViewAngle)
 
+local Kit = require(Client.FireballFx.Kit)
 local Light = require(script.Parent.Light)
+local Paint = require(Client.AbilityFx.Paint)
 local Stage = require(script.Parent.Stage)
 
 local Throw = {}
@@ -57,7 +60,15 @@ local function ahead(from: Vector3, way: Vector3): (number, number, number)
 	return best, tall, lift
 end
 
-function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, step: number, rich: number): Bolt
+function Throw.card(
+	name: string,
+	start: Vector3,
+	from: Vector3,
+	way: Vector3,
+	step: number,
+	rich: number,
+	fire: boolean?
+): Bolt
 	local plane = PLANES[step] or PLANES[1]
 	local flight = CFrame.lookAlong(Vector3.zero, way)
 	local normal = (flight:VectorToWorldSpace(plane.normal.Unit) - way * TILT).Unit
@@ -92,8 +103,17 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 	local grown = 0
 	local comet = Light.comet((if first then 0.5 else 0.8) * size, TAIL, where)
 	local shed = 0
+	local flames: ParticleEmitter? = nil -- the page of a fire mage burns as it flies
+	local tail = Kit.part("PageFire")
+	if fire then
+		local emitter = Kit.emitter(Paint.PUFF.fire, Paint.colors("Fire").main, if first then 0.6 else 1)
+		emitter.Rate, emitter.Enabled = 90, true
+		emitter.Parent = tail
+		flames = emitter
+	end
 	local function draw(age: number)
 		local shown = where(age)
+		tail.CFrame = CFrame.new(shown)
 		-- larger the further it is from the eye, and as large as what it is thrown at asks for
 		local eye = (shown - workspace.CurrentCamera.CFrame.Position).Magnitude
 		grown = size
@@ -125,6 +145,10 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 		end,
 		stop = function(at, met)
 			drawing:Disconnect()
+			if flames then
+				flames.Enabled = false
+			end
+			Debris:AddItem(tail, 1.5)
 			local age = os.clock() - born
 			table.insert(clocks, math.max(age, clocks[#clocks] + 0.001))
 			table.insert(goals, at)

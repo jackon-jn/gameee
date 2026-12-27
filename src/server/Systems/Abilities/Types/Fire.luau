@@ -5,7 +5,6 @@ local Debris = game:GetService("Debris")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local Cast = require(script.Parent.Parent.Cast)
 local Harm = require(script.Parent.Parent.Parent.Combat.Harm)
 local Loop = require(ReplicatedStorage.Shared.Abilities.Loop)
@@ -110,7 +109,7 @@ Harm.onDealt(function(attacker, target)
 	end)
 end)
 
--- The mage ------------------------------------------------------------------------------------------------------------
+-- What both Fire mages share ----------------------------------------------------------------------------------------------
 
 local PVP = 0.25 -- players have far less health than the monsters these numbers are for
 
@@ -125,18 +124,31 @@ local function isBig(target: Model): boolean
 	return humanoid ~= nil and humanoid.MaxHealth >= BIG
 end
 
--- A small sun that spills on the ground: the fire runs from body to body and grows with each one.
+-- Smoke is fuel in the air: a flame that touches it sets all of it alight.
+local function lightSmoke(c: Cast, at: Vector3, radius: number)
+	for _, thing in c:find("smoke", nil, nil, true) do
+		if touches(thing, at, radius) then
+			c:stop(thing, "lit")
+		end
+	end
+end
+
+-- The mage with the book -----------------------------------------------------------------------------------------------
+-- Everything leaves the book and lands far away.
+
+-- A page becomes a small sun that spills on the ground: the fire runs from body to body and grows with each one.
 Fire["Flicked Sun"] = function(c)
 	local JUMP = 14
 	c:shot({
-		speed = 140,
-		range = 100,
+		speed = 160,
+		range = 110,
 		radius = 1.5,
 		look = "sun",
 		onEnd = function(at: Vector3, shot, first: Model?)
 			local cast = (shot :: any).cast or c
 			local from = cast:floor(at + UP)
 			ground(cast, from, 6, 4)
+			lightSmoke(cast, from, 6)
 			local seen: { [Model]: boolean } = {}
 			for i = 1, 10 do
 				local nearest: Model?, best = if i == 1 then first else nil, math.huge
@@ -163,146 +175,135 @@ Fire["Flicked Sun"] = function(c)
 	})
 end
 
--- A flame that follows the mouse, eats the fire of all it touches and drags them along in its wind.
+-- Something thrown out of the book is on its way; waits until it lands and returns where.
+local function toss(c: Cast, look: string, range: number, speed: number): Vector3
+	local to = c:spot(range)
+	local time = math.clamp((to - c.root.Position).Magnitude / speed, 0.15, 0.8)
+	c:tell(look, { at = to, time = time })
+	c:wait(time)
+	return to
+end
+
+-- A burning page lands far away. For a second its fire draws in the air and everyone in it, then flares up.
 Fire["Gathering Flame"] = function(c)
-	local LEAD, STAND, SPEED, WIND = 1.2, 2, 45, 8
-	local started = os.clock()
+	local WIND, TIME = 20, 1
+	local at = toss(c, "toss", 100, 130)
 	local caught: { [Model]: boolean } = {}
-	local ended = false
 	c:zone({
-		at = c:spot(70),
+		at = at,
 		radius = 6,
-		time = LEAD + STAND,
+		time = TIME,
 		every = 0.1,
 		tag = "gather",
 		look = "gather",
 		height = 12,
 		onBeat = function(zone)
-			local leading = os.clock() - started < LEAD
-			zone.data.fires = zone.data.fires or 0
-			if leading then
-				local way = c:spot(70) - zone.at
-				zone.at += if way.Magnitude > SPEED * 0.1 then way.Unit * SPEED * 0.1 else way
-			end
-			zone.data.fires += eat(c, zone.at, zone.radius)
-			for _, target in c:enemies(zone.at, zone.radius + 1) do
-				if not caught[target] then
+			zone.data.fires = (zone.data.fires or 0) + eat(c, at, WIND)
+			for _, target in c:enemies(at, WIND) do
+				if not caught[target] and (c:at(target) - at).Magnitude < 9 then
 					caught[target] = true
 					zone.data.fires += 1
-					burn(c, target, 100, 3, zone.at)
+					burn(c, target, 80, 3, at)
+				end
+				if not isBig(target) then
+					c:pull(target, at, if Players:GetPlayerFromCharacter(target) then 22 else 60, 0.12)
 				end
 			end
 			zone.radius = math.min(12, 6 + 0.6 * zone.data.fires)
-			for _, target in c:enemies(zone.at, zone.radius + WIND) do
-				if not isBig(target) then
-					local pace = if Players:GetPlayerFromCharacter(target) then 20 elseif leading then 60 else 25
-					c:pull(target, zone.at, pace, 0.12)
-				end
-			end
-			c:tell("steer", { thing = zone.id, at = zone.at, size = zone.radius })
-			if not leading and not ended then
-				ended = true
-				c:tell("flareup", { at = zone.at, radius = zone.radius })
-				for _, target in c:enemies(zone.at, zone.radius + 4) do
-					burn(c, target, 150, 3, zone.at)
-				end
-			end
+			c:tell("steer", { thing = zone.id, at = at, size = zone.radius })
 		end,
 		onEnd = function(zone)
-			ground(c, zone.at, 8, 3)
+			local r = (zone.radius :: number) + 4
+			c:tell("flareup", { at = at, radius = zone.radius })
+			for _, target in c:enemies(at, r) do
+				burn(c, target, 150, 3, at)
+			end
+			ground(c, at, 8, 3)
+			lightSmoke(c, at, r)
 		end,
 	})
 end
 
--- Everything in the circle gets so hot that all of it catches in the same instant. Every fire inside makes it hotter.
+-- Smoke pours out of the book over a wide piece of ground, then all of it catches in the same instant.
 Fire["Flashover"] = function(c)
-	local move = Abilities.BY_NAME["Flashover"].move
-	local r = (move.area or 22) + (move.grow or 0) * c.charge
-	local at = c:floor(c.aim + UP)
-	local inside = {}
-	local fires = eat(c, at, r)
-	for _, flame in c:find("gather", at, r, true) do
-		fires += flame.data.fires or 0
-		c:stop(flame, "eaten")
-	end
-	for _, target in c:enemies(at, r) do
-		if World.sees(at + UP * 4, target) then
-			table.insert(inside, target)
-			if c:layers(target) > 0 then
-				fires += 1
-			end
-		end
-	end
-	c:tell("flash", { at = at, radius = r, fires = fires })
-	for _, target in inside do
-		burn(c, target, 250 + math.min(300, 37.5 * fires), 5, at)
-	end
+	local R = 28
+	local at = toss(c, "smoke", 100, 150)
 	c:zone({
 		at = at,
-		radius = r,
-		time = 5,
-		tag = "ring",
-		look = "rim",
+		radius = R,
+		time = 0.6,
+		every = 0.1,
+		tag = "smoke",
+		look = "cloud",
 		onBeat = function(zone)
-			for _, target in c:enemies(at, r + 3) do
-				local far = ((c:at(target) - zone.at) * FLAT).Magnitude
-				if math.abs(far - r) <= 3 then
-					c:hit(target, 10, { layers = 1, look = "" })
+			if #fuels(c, at, R) > 0 and os.clock() - (zone.data.born or 0) > 0.3 then
+				if zone.data.born then
+					c:stop(zone, "lit")
+				else
+					zone.data.born = os.clock()
+				end
+			end
+		end,
+		onEnd = function()
+			local fires = eat(c, at, R)
+			for _, flame in c:find("gather", at, R, true) do
+				fires += flame.data.fires or 0
+			end
+			local inside = c:enemies(at, R)
+			for _, target in inside do
+				fires += if c:layers(target) > 0 then 1 else 0
+			end
+			c:tell("flash", { at = at, radius = R, fires = fires })
+			for _, target in inside do
+				if World.sees(at + UP * 4, target) then
+					burn(c, target, 250 + math.min(300, 37.5 * fires), 5, at)
 				end
 			end
 		end,
 	})
 end
 
--- The caster goes out like a candle and stands up out of their own fire near the mouse.
-Fire["Rekindle"] = function(c)
-	local REACH, NEAR = 70, 15
-	local best, goal: Vector3?, source: Thing? = NEAR, nil, nil
-	local function offer(at: Vector3, thing: Thing?)
-		local far = ((at - c.aim) * FLAT).Magnitude
-		if far <= best and (at - c.root.Position).Magnitude <= REACH then
-			best, goal, source = far, at, thing
+-- A wide front of fire leaves the caster's feet and runs away over the ground. Monsters flee ahead of it, burning.
+Fire["Wildfire"] = function(c)
+	local FAR, HALF, STEP = 60, 22, 4.5
+	local dir = c:flat()
+	local side = dir:Cross(UP)
+	local from = c:floor(c.root.Position)
+	c:tell("wildfire", { at = from, dir = dir, radius = HALF, far = FAR, time = FAR / STEP * 0.1 })
+	local lit: { [Model]: boolean } = {}
+	for i = 1, math.ceil(FAR / STEP) do
+		local front = i * STEP
+		for _, target in c:enemies(from + dir * front, HALF + 6) do
+			local off = c:at(target) - from
+			local ahead = off:Dot(dir) - front
+			if math.abs(off:Dot(side)) <= HALF and ahead > -8 and ahead < 6 then
+				if
+					not lit[target]
+					and ahead < 2
+					and World.sees(from + dir * math.max(0, front - 6) + UP * 4, target)
+				then
+					lit[target] = true
+					burn(c, target, 160, 3, from)
+				end
+				if not isBig(target) and not Players:GetPlayerFromCharacter(target) then
+					c:push(target, dir * 42, 0.12)
+				end
+			end
 		end
-	end
-	for _, thing in c:find("fuel", nil, nil, true) do
-		offer(thing.at, thing)
-	end
-	for _, thing in c:find("gather", nil, nil, true) do
-		offer(thing.at, thing)
-	end
-	for _, thing in c:find("ring", nil, nil, true) do
-		local out = (c.aim - thing.at) * FLAT
-		offer(thing.at + (if out.Magnitude > 0.1 then out.Unit else Vector3.xAxis) * thing.radius, thing)
-	end
-	for _, target in c:enemies(c.aim, NEAR) do
-		if c:layers(target) > 0 then
-			local body = c:at(target)
-			local back = (c.root.Position - body) * FLAT
-			offer(body + (if back.Magnitude > 0.1 then back.Unit else Vector3.xAxis) * 4)
+		for x = -1, 1 do
+			lightSmoke(c, from + dir * front + side * (HALF * 0.7 * x), 8)
 		end
-	end
-	local to = c:floor((goal or c:spot(30)) + UP)
-	c:tell("kindle", { at = to, time = 0.3 })
-	c:hide(0.35)
-	c:wait(0.3)
-	if not c:alive() then
-		return
-	end
-	to = c:blink(to, "rekindle")
-	if source then
-		c:stop(source, "eaten")
-	end
-	if goal then
-		c:heal(c.caster, 25)
-	end
-	for _, target in c:enemies(to, 14) do
-		burn(c, target, 120, 3, to)
+		if i % 4 == 0 then
+			local mid = from + dir * front
+			ground(c, mid - side * HALF, 4, 4, mid + side * HALF)
+		end
+		c:wait(0.1)
 	end
 end
 
--- The bruiser ---------------------------------------------------------------------------------------------------------
+-- The mage with the sword ----------------------------------------------------------------------------------------------
 -- He is the fire himself. Heat (0 to 5, attribute "Heat") rises with what he lands; while it is above 0 his body burns
--- everyone near him and his weapon blows spread. Without a new victim for 3 s it falls by one each second.
+-- everyone near him and his sword throws wider fire. Without a new victim for 3 s it falls by one each second.
 
 local HOTTEST = 5
 local heats: { [Model]: { n: number, fed: number } } = setmetatable({}, { __mode = "k" }) :: any
@@ -342,17 +343,6 @@ local function stoke(c: Cast, more: number)
 				burn(c, target, 6 + 3 * heat.n, 1, c.root.Position, "")
 			end
 		end,
-		onHit = function(target, _, kind)
-			if kind ~= "weapon" then
-				return
-			end
-			heat.n, heat.fed = math.min(HOTTEST, heat.n + 1), os.clock()
-			me:SetAttribute("Heat", heat.n)
-			local at = c:at(target)
-			for _, other in c:enemies(at, 9) do
-				burn(c, other, 40, 1, at)
-			end
-		end,
 		onEnd = function()
 			if heats[me] == heat then
 				heats[me] = nil
@@ -381,46 +371,25 @@ local function slip(c: Cast, move: Vector3, time: number)
 	end
 end
 
--- Fire jumps to what burns next: from body to body, each time to the one nearest the mouse.
+-- One leap to the mouse, over their heads: all below catch fire, and where he lands the fire runs out.
 Fire["Leaping Fire"] = function(c)
-	local seen: { [Model]: boolean } = {}
-	local last: Model?, bodies = nil, 0
-	for i = 1, 5 do
-		local prey: Model?, best = if i == 1 then c:target(36) else nil, math.huge
-		if i > 1 then
-			for _, target in c:enemies(c.root.Position, 16) do
-				local far = ((c:at(target) - c.aim) * FLAT).Magnitude
-				if not seen[target] and far < best and World.sees(c.root.Position, target) then
-					prey, best = target, far
-				end
-			end
-		end
-		if not prey then
-			break
-		end
-		seen[prey], last, bodies = true, prey, bodies + 1
-		local from = c.root.Position
-		local move = c:at(prey) - from
-		if move.Y < 4 then
-			move *= FLAT
-		end
-		if move.Magnitude > 4 then
-			local way = move.Unit * math.min(36, move.Magnitude - 2.5)
-			slip(c, way, 0.5)
-			c:dash({ dir = way.Unit, distance = way.Magnitude, time = way.Magnitude / 120, look = "leap" })
-		end
-		burn(c, prey, 110, 2, from)
-		stoke(c, if i <= 2 then 1 else 0)
-		c:wait(0.04)
-	end
-	if not last then
-		c:dash({ distance = 20, time = 0.2, look = "leap" })
-	elseif bodies == 1 then -- alone with one enemy: the fire stays and bites again
-		c:wait(0.36)
-		if World.living(last) and (c:at(last) - c.root.Position).Magnitude < 12 then
-			burn(c, last, 110, 2, c.root.Position)
+	local from = c.root.Position
+	local far = math.clamp(((c:spot(36) - from) * FLAT).Magnitude, 10, 36)
+	local way = c:flat() * far
+	slip(c, way, 0.7)
+	c:dash({ dir = way.Unit, distance = far, time = 0.2 + far / 140, up = 45, look = "leap" })
+	local to = c:floor(c.root.Position)
+	c:tell("landed", { at = to, radius = 14 })
+	local caught = 0
+	for _, target in c:enemies(from:Lerp(to, 0.5), far / 2 + 16) do
+		local body = c:at(target)
+		if (body - to).Magnitude <= 14 or Loop.near(from * FLAT, to * FLAT, body * FLAT) <= 6 then
+			caught += 1
+			burn(c, target, 180, 2, to)
 		end
 	end
+	stoke(c, math.min(2, caught))
+	lightSmoke(c, to, 14)
 end
 
 -- One press: the dragon on the free hand breathes where the mouse points for two seconds and grows on what it burns,
@@ -429,7 +398,7 @@ Fire["Hand Dragon"] = function(c)
 	local head = c:buff({ time = 2.6, look = "dragon" })
 	local grow = 0
 	for i = 1, 10 do
-		local hits = c:cone({ range = 18 + 8 * grow, angle = 90, look = "breath" })
+		local hits = c:cone({ range = 26 + 10 * grow, angle = 40, look = "breath" })
 		for _, target in hits do
 			burn(c, target, 20 + 22 * grow, 1, c.root.Position, "")
 		end
@@ -440,7 +409,7 @@ Fire["Hand Dragon"] = function(c)
 		c:wait(0.2)
 	end
 	head.stop()
-	local bitten = c:cone({ range = 18 + 8 * grow, angle = 90, look = "jaws" })
+	local bitten = c:cone({ range = 26 + 10 * grow, angle = 50, look = "jaws" })
 	local burning = 0
 	for _, target in bitten do
 		burning += if c:layers(target) > 0 then 1 else 0
@@ -450,22 +419,34 @@ Fire["Hand Dragon"] = function(c)
 	end
 end
 
--- He burns his own body so hot that everyone close catches at once.
-Fire["White Heat"] = function(c)
-	c:pay(10)
-	local at = c.root.Position
-	local damage = 220 + 30 * heatOf(c.caster)
-	c:tell("white", { at = at, radius = 13 })
-	local caught = c:enemies(at, 13)
-	for _, target in caught do
-		if World.sees(at, target) then
-			burn(c, target, damage, 5, at)
+-- Two full turns with the sword. The wind behind the fire drops everyone in front of the blade.
+Fire["Fire Whirl"] = function(c)
+	local R, TURN = 18, 0.36
+	c:tell("whirl", { at = c.root.Position, radius = R, time = TURN * 2, dir = c:flat() })
+	for _ = 1, 2 do
+		c:wait(TURN * 0.5)
+		local at = c.root.Position
+		local hits = c:enemies(at, R)
+		for i, target in hits do
+			if World.sees(at, target) then
+				burn(c, target, 140, 2, at)
+				if not isBig(target) then
+					local spread = (i / (#hits + 1) - 0.5) * 1.6
+					local spot = at + CFrame.Angles(0, spread, 0):VectorToWorldSpace(c:flat()) * 7
+					c:pull(target, spot, if Players:GetPlayerFromCharacter(target) then 25 else 70, 0.25)
+				end
+			end
 		end
+		if #hits > 0 then
+			stoke(c, 1)
+		end
+		c:wait(TURN * 0.5)
 	end
-	stoke(c, 1)
 end
 
--- All fire on the bodies around comes home: it hurts them, heals him and fills his Heat.
+-- All fire on the bodies around comes home: it hurts them, heals him and fills his Heat. His next swing
+-- lets it out again as one great wave.
+local swallowed: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 Fire["Devour"] = function(c)
 	local at = c.root.Position
 	local eaten = 0
@@ -474,7 +455,7 @@ Fire["Devour"] = function(c)
 			local n = c:take(target, 5)
 			eaten += 1
 			c:tell("devour", { from = c:at(target), target = c.caster, time = 0.3, layers = n })
-			burn(c, target, 120 + 45 * n, 0, at)
+			burn(c, target, 100 + 30 * n, 0, at)
 			c:heal(c.caster, math.max(0, math.min(5 * n, 55 - 10 * eaten)))
 		end
 	end
@@ -482,10 +463,83 @@ Fire["Devour"] = function(c)
 		return
 	end
 	stoke(c, HOTTEST)
+	swallowed[c.caster] = eaten
 	local player = Players:GetPlayerFromCharacter(c.caster)
 	if player and Cast.onSooner then
 		Cast.onSooner(player, "Fire", math.min(4, eaten))
 	end
 end
+
+-- The weapon burns too --------------------------------------------------------------------------------------------------
+-- With three or more Fire abilities on the keys (attribute "Element"): each swing of a near weapon throws a sweep of fire
+-- past the blade, and whatever a far weapon throws sets fire to all around the one it hits.
+
+local far: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- its last swing was a throw
+
+local function isFire(character: Model): boolean
+	local player = Players:GetPlayerFromCharacter(character)
+	return player ~= nil and player:GetAttribute("Element") == "Fire"
+end
+
+local function wave(c: Cast, bodies: number)
+	local LONG, HALF, SPEED = 40, 12, 110
+	local from, dir = c.root.Position, c.root.CFrame.LookVector
+	c:tell("wave", { at = c:floor(from), dir = dir, radius = HALF, far = LONG, time = LONG / SPEED })
+	for _, target in c:enemies(from + dir * LONG / 2, LONG / 2 + HALF) do
+		local off = c:at(target) - from
+		local ahead = off:Dot(dir)
+		if ahead > -3 and ahead < LONG and math.abs(off:Dot(dir:Cross(UP))) <= HALF and World.sees(from, target) then
+			c:after(math.max(0, ahead / SPEED), function()
+				burn(c, target, 200 + 40 * math.min(6, bodies), 3, from)
+			end)
+		end
+	end
+end
+
+Harm.onSwing(function(character, ranged, step, at)
+	far[character] = ranged
+	if ranged or not isFire(character) then
+		return
+	end
+	task.wait(at)
+	local root = World.root(character)
+	if not root or not World.living(character) or character:GetAttribute("Stunned") then
+		return
+	end
+	local c = Cast.new(character, "Leaping Fire", root.Position + root.CFrame.LookVector * 20)
+	local bodies = swallowed[character]
+	if bodies then
+		swallowed[character] = nil
+		wave(c, bodies)
+		return
+	end
+	local heat = heatOf(character)
+	local arc = 100 + 48 * heat
+	c:tell(
+		"sweep",
+		{ at = root.Position, dir = root.CFrame.LookVector, radius = 14, arc = arc, step = step, heat = heat }
+	)
+	local hits = c:cone({ range = 14, angle = arc, look = "" })
+	for _, target in hits do
+		burn(c, target, 45 + 6 * heat, 1, root.Position)
+	end
+	if #hits > 0 then
+		stoke(c, 1)
+	end
+end)
+
+Harm.onDealt(function(attacker, target, _, kind)
+	local body = World.root(target)
+	if kind ~= "weapon" or not attacker or not far[attacker] or not body or not isFire(attacker) then
+		return
+	end
+	local c = Cast.new(attacker, "Flicked Sun", body.Position)
+	local at = body.Position
+	c:tell("page", { at = at, radius = 8 })
+	for _, other in c:enemies(at, 8) do
+		burn(c, other, 30, 1, at)
+	end
+	lightSmoke(c, at, 8)
+end)
 
 return Fire

@@ -47,6 +47,20 @@ Net.declare("Abilities.Fx")
 Net.declare("Abilities.Slot")
 Net.declare("Abilities.Loadout")
 
+-- Three abilities of one type make the weapon burn with it too (see Types/Fire): the attribute `Element` says which.
+local function setElement(player: Player, loadout: { string })
+	local count: { [string]: number } = {}
+	local element: string? = nil
+	for _, name in loadout do
+		local kind = List.BY_NAME[name].type
+		count[kind] = (count[kind] or 0) + 1
+		if count[kind] >= 3 then
+			element = kind
+		end
+	end
+	player:SetAttribute("Element", element)
+end
+
 local function stateOf(player: Player): Caster
 	local state = casters[player]
 	if not state then
@@ -62,6 +76,7 @@ local function stateOf(player: Player): Caster
 			aim = nil,
 		}
 		casters[player] = state
+		setElement(player, List.loadout(nil))
 	end
 	return state
 end
@@ -421,6 +436,7 @@ local function equip(player: Player, names: any, save: boolean)
 	end
 	table.clear(state.charging)
 	state.loadout = List.loadout(names)
+	setElement(player, state.loadout)
 	if player.Character then
 		World.clear(player.Character)
 	end

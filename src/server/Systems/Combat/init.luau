@@ -488,6 +488,7 @@ local function swing(character: Model, expected: Instance)
 		announce(character, name, step)
 		local strokes = Weapons.strokes(data, step, Weapons.pace(data, full, speed))
 		local blow: Blow = { step = step, full = full, struck = false }
+		Harm.swung(character, data.shots ~= nil, step, strokes[1])
 		if full then
 			blow.hold = strokes[#strokes] - strokes[1] + HOLD_MARGIN -- it hangs on the blade until the last cut lands
 		end
