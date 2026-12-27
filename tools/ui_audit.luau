@@ -219,8 +219,8 @@ for _, path in files do
 		each("BindToRenderStep%(", function(at, _)
 			hit(frames, "BindToRenderStep", where(at))
 		end)
-		each("while true do", function(at, _)
-			hit(polls, "while true", where(at))
+		each("\n[ \t]*while ([^\n]-) do%f[%W]", function(at, condition)
+			hit(polls, if condition == "true" then "while true" else "while <condition>", where(at + 1))
 		end)
 		for _, class in { "BlurEffect", "ViewportFrame", "CanvasGroup" } do
 			each(`Instance%.new%("{class}"%)`, function(at, _)
@@ -240,7 +240,7 @@ for _, path in files do
 			each('Instance%.new%("UIStroke"%)', function(at, _)
 				hit(byHand, "line (UIStroke)", where(at))
 			end)
-			each("Padding%l* = UDim%.new%(0, (%d+)%)", function(at, px)
+			each("Padding%a* = UDim%.new%(0, (%d+)%)", function(at, px)
 				if not table.find({ "0", "2", "4", "8", "12", "16", "24" }, px) then
 					hit(byHand, "spacing off the scale", where(at))
 				end
