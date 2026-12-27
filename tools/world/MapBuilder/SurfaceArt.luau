@@ -322,7 +322,8 @@ local function climbed(
 		end
 		for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
 			local i, j = from.i + d[1], from.j + d[2]
-			for _, s in if math.max(math.abs(i), math.abs(j)) * 2 <= reach then cell(i, j) else {} do
+			local near: { Stand } = if math.max(math.abs(i), math.abs(j)) * 2 <= reach then cell(i, j) else {}
+			for _, s in near do
 				local up = if s.b and s.b.part:IsA("MeshPart") then s.low else s.top
 				if not done[s] and up - from.s.top <= 6.5 then
 					done[s] = true
@@ -482,7 +483,7 @@ local function check(
 					continue
 				end
 				local soil = ground(x, z)
-				local floors = if math.abs(ground(x + 3, z) - ground(x - 3, z)) < 10 then { soil } else {}
+				local floors: { number } = if math.abs(ground(x + 3, z) - ground(x - 3, z)) < 10 then { soil } else {}
 				for _, w in by do
 					local from, top = span(w, x, z)
 					if from < top and top > soil then
@@ -512,7 +513,8 @@ local function check(
 			table.insert(rows, spot.at)
 		end
 	end
-	for _, w in if #rows > 0 then solid else {} do
+	local asked: { Box } = if #rows > 0 then solid else {}
+	for _, w in asked do
 		if not w.part:IsDescendantOf(place) and not w.part:IsDescendantOf(art) then
 			continue
 		end
@@ -534,7 +536,7 @@ local function check(
 		end
 	end
 	-- the ways in: the narrowest place between what is solid on their two sides, up to HEADROOM
-	for _, way in ways or {} do
+	for _, way in ways or {} :: { Way } do
 		local a, z = (frame or CFrame.identity) * way.from, (frame or CFrame.identity) * way.to
 		local from, along = Vector2.new(a.X, a.Z), Vector2.new(z.X - a.X, z.Z - a.Z)
 		local long = along.Magnitude
@@ -1121,8 +1123,8 @@ return function(Kit: any, only: string?): string
 		local bands = { RED, OCHRE, GOLD, rgb(212, 154, 88), RED, OCHRE }
 		for _, leg in
 			{
-				{ -27, { { 21, 9 }, { 17, 8 }, { 12, 10 }, { 14, 7 }, { 11, 8 } } },
-				{ 26, { { 15, 7 }, { 12, 10 }, { 9, 9 }, { 11, 7 }, { 10, 7 } } },
+				{ -27, { { 21, 9 }, { 17, 8 }, { 12, 10 }, { 14, 7 }, { 11, 8 } } :: any },
+				{ 26, { { 15, 7 }, { 12, 10 }, { 9, 9 }, { 11, 7 }, { 10, 7 } } :: any },
 			}
 		do
 			local side = leg[1] :: number
@@ -1579,18 +1581,18 @@ return function(Kit: any, only: string?): string
 		-- the wood that closes the hollow, tallest at the back
 		for _, t in
 			{
-				{ -951, -3246, 0.8, true },
-				{ -962, -3262, 1.05, true },
-				{ -946, -3297, 0.95, true },
+				{ -951, -3246, 0.8, true :: any },
+				{ -962, -3262, 1.05, true :: any },
+				{ -946, -3297, 0.95, true :: any },
 				{ -930, -3310, 1.15 },
 				{ -902, -3318, 1 },
 				{ -884, -3303, 0.85 },
-				{ -873, -3252, 0.75, true },
-				{ -934, -3218, 0.6, true },
-				{ -866, -3215, 0.65, true },
+				{ -873, -3252, 0.75, true :: any },
+				{ -934, -3218, 0.6, true :: any },
+				{ -866, -3215, 0.65, true :: any },
 			}
 		do
-			snowPine(t[1], t[2], t[3], t[4])
+			snowPine(t[1], t[2], t[3], t[4] :: any)
 		end
 		-- drifts against the plinths and boulders with snow on them: no wall ends in a straight line
 		for _, s in
@@ -3138,12 +3140,12 @@ return function(Kit: any, only: string?): string
 				{ 9.6, -1.8, 5, 5, 5, 8 },
 				{ -11, 17, -5, 9, 6, 9 },
 				{ 11, 18, -4, 9, 7, 10 },
-				{ 0, 21, -3, 22, 5, 14, true },
+				{ 0, 21, -3, 22, 5, 14, true :: any },
 				{ -5, 19, -9, 10, 4, 5 },
 			}
 		do
 			local at = ledge * CFrame.new(r[1], r[2], r[3]) * CFrame.Angles(0, roll(-0.4, 0.4), 0)
-			rock(v3(r[4], r[5], r[6]), at, tone(STONE, roll(0.72, 1)), r[7])
+			rock(v3(r[4], r[5], r[6]), at, tone(STONE, roll(0.72, 1)), r[7] :: any)
 		end
 		-- over the ledge's own edges, so it no longer reads as a box; the climb vine's end (x -3..3) stays free
 		for i, r in
@@ -3301,7 +3303,7 @@ return function(Kit: any, only: string?): string
 		end
 		-- the mooring posts that led to the jetty
 		local head = CFrame.lookAt(v3(-2866, 0, 2944), v3(-2852, 0, 2888))
-		local last
+		local last: Vector3?
 		for i = 0, 4 do
 			local p = head * v3(if i % 2 == 0 then 0 else 1.6, 0, -i * 12)
 			local h = 6 + roll(-1, 2.4)
@@ -3387,15 +3389,15 @@ return function(Kit: any, only: string?): string
 		hulk(keel * CFrame.new(0, -1.4, 0), 50, 0.35, 1, WOOD)
 		for i, m in -- the mast came down on the seaward side and broke; its yard lies across it
 			{
-				{ v3(13, 0.7, 9), v3(19, 0.7, -6), 2 },
-				{ v3(19.4, 0.6, -7), v3(23, 0.6, -22), 1.5 },
-				{ v3(14, 1.6, -9), v3(27, 1, -1), 1 },
+				{ v3(13, 0.7, 9), v3(19, 0.7, -6), 2 :: any },
+				{ v3(19.4, 0.6, -7), v3(23, 0.6, -22), 1.5 :: any },
+				{ v3(14, 1.6, -9), v3(27, 1, -1), 1 :: any },
 			}
 		do
 			local ends = {}
 			for k = 1, 2 do
-				local p = keel * (m[k] :: any * v3(1, 0, 1))
-				ends[k] = v3(p.X, ground(p.X, p.Z) + (m[k] :: any).Y, p.Z)
+				local p = keel * (m[k] * v3(1, 0, 1))
+				ends[k] = v3(p.X, ground(p.X, p.Z) + m[k].Y, p.Z)
 			end
 			beam("ShipMast", CFrame.identity, ends[1], ends[2], m[3] :: any, tone(WOOD, 0.78 + 0.12 * i), i < 3)
 		end
@@ -3787,7 +3789,8 @@ return function(Kit: any, only: string?): string
 		-- hard bands of rock right through every stack of the field, so no wall runs straight from the sea to its top
 		for i = 1, 7 do
 			local s = Kit.shared("SeaLayout").STACKS[i]
-			for k, share in if s.h > 100 then { 0.02, 0.32, 0.61, 0.9 } else { 0.03, 0.45, 0.86 } do
+			local shares: { number } = if s.h > 100 then { 0.02, 0.32, 0.61, 0.9 } else { 0.03, 0.45, 0.86 }
+			for k, share in shares do
 				local wide, y = 2 * s.r * roll(1.2, 1.36), s.h * (share + roll(-0.05, 0.05))
 				rock(
 					v3(wide, roll(18, 32), wide * roll(0.88, 1)),
@@ -4079,7 +4082,7 @@ return function(Kit: any, only: string?): string
 		folder.Name = "SpecialArt"
 		home, site, seed, rolls = folder, at, place.seed, 0
 		local tags = tagsIn(at)
-		local drawn, why = pcall(place.draw)
+		local drawn, why = pcall(place.draw :: () -> any)
 		if not drawn then
 			folder:Destroy()
 			if not was then

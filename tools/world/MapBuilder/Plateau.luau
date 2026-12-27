@@ -738,9 +738,11 @@ return function(Kit: any): string
 	local top = ground(east.X - 5, east.Y)
 	local disc = CFrame.new(east.X, top - 3, east.Y) * CFrame.Angles(0, 0, math.pi / 2)
 	-- three rings of paving in unlike tones, each a finger higher than the one round it
-	for i, ring in { { 18, BANDS[3] }, { 14.5, CARVED }, { 13.5, BANDS[1] } } do
-		local size = Vector3.new(6, ring[1], ring[1])
-		box("LookoutPaving", size, disc * CFrame.new(0.1 * (i - 1), 0, 0), ring[2]).Shape = Enum.PartType.Cylinder
+	for i, ring in
+		{ { wide = 18, color = BANDS[3] }, { wide = 14.5, color = CARVED }, { wide = 13.5, color = BANDS[1] } }
+	do
+		local size = Vector3.new(6, ring.wide, ring.wide)
+		box("LookoutPaving", size, disc * CFrame.new(0.1 * (i - 1), 0, 0), ring.color).Shape = Enum.PartType.Cylinder
 	end
 	for i = -2, 2 do
 		local turn = CFrame.new(east.X, top, east.Y) * CFrame.Angles(0, i * 0.34, 0)
