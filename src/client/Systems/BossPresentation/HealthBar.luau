@@ -2,6 +2,7 @@
 -- The bar at the top centre while a boss fights near this player: its name over a long dark-red bar with the numbers in
 -- it (docs/MVP-SPEC.md, "Boss presentation"). On a phone it stands between the map and the menu row, where the quest cards
 -- are: they step aside. The Chronicler's strip, the place cards and the toasts all start under its foot.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
@@ -102,7 +103,7 @@ function HealthBar.watch(bosses: { [Model]: number }, nameOf: (string) -> string
 	local function draw(humanoid: Humanoid, atOnce: boolean)
 		local size = UDim2.fromScale(math.clamp(humanoid.Health / math.max(humanoid.MaxHealth, 1), 0, 1), 1)
 		numbers.Text = `{math.ceil(math.max(humanoid.Health, 0))} / {math.ceil(humanoid.MaxHealth)}`
-		if atOnce then
+		if atOnce or GuiService.ReducedMotionEnabled then
 			fill.Size, lost.Size = size, size
 		else
 			TweenService:Create(fill, Theme.MOTION.quick, { Size = size }):Play()

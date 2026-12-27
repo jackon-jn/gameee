@@ -1,13 +1,16 @@
 --!strict
 -- A slow ribbon of cyan and green light in the northern night sky: upright beams with the sky's own aurora picture
 -- (CloudAtmosphereConfig), over the tallest hills, following the camera. Client only; hidden, it writes nothing.
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CloudAtmosphereConfig = require(ReplicatedStorage.Shared.CloudAtmosphereConfig)
+local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
 local LightShaft = require(script.Parent.Parent.Parent.LightShaft)
 
-local CURTAINS = { Ultra = 3, Balanced = 1, Performance = 0 } -- by QualityTier: each is one big, see-through beam
+-- by QualityTier, and at most EffectBudget's (one on a phone): each is one big, see-through beam
+local CURTAINS = { Ultra = 3, Balanced = 1, Performance = 0 }
 local DISTANCE = 1800 -- nearer than far beams that low graphics levels leave out
 local LOW, HIGH = 21, 47 -- degrees over the horizon
 local LEAN = { 2, -27, 29 } -- degrees east of north, per curtain; the first stands alone on Balanced
@@ -21,8 +24,9 @@ local player = Players.LocalPlayer
 
 local Aurora = {}
 
--- The invisible part to keep under the camera; `show` (0 to 1); `follow`, every frame, does nothing while hidden.
-function Aurora.build(): (Part, (visible: number) -> (), (eye: Vector3) -> ())
+-- The invisible part to keep under the camera; `show` (0 to 1, and WeatherConfig.particleScale); `follow`, every frame,
+-- does nothing while hidden. With reduced motion the ribbon stands still.
+function Aurora.build(): (Part, (visible: number, scale: number) -> (), (eye: Vector3) -> ())
 	local host = LightShaft.host("Aurora")
 	local beams: { Beam } = {}
 	for i, lean in LEAN do
@@ -51,11 +55,17 @@ function Aurora.build(): (Part, (visible: number) -> (), (eye: Vector3) -> ())
 	end
 	local shown = false
 	local covers: { number } = {}
-	local function show(visible: number)
-		local curtains = CURTAINS[player:GetAttribute("QualityTier") :: string] or CURTAINS.Ultra
+	local function show(visible: number, scale: number)
+		local still = GuiService.ReducedMotionEnabled
+		local curtains = math.min(
+			CURTAINS[player:GetAttribute("QualityTier") :: string] or CURTAINS.Ultra,
+			EffectBudget.beams("Aurora", scale)
+		)
 		shown = visible > 0.01 and curtains > 0
 		for i, beam in beams do
-			local breath = 0.75 + 0.25 * math.sin(os.clock() / BREATH_SECONDS * 2 * math.pi + i * 2.1)
+			local breath = if still
+				then 0.75
+				else 0.75 + 0.25 * math.sin(os.clock() / BREATH_SECONDS * 2 * math.pi + i * 2.1)
 			local cover = if i <= curtains then math.round(visible * FULL * breath * 100) / 100 else 0
 			if cover ~= covers[i] then
 				covers[i] = cover
@@ -68,7 +78,9 @@ function Aurora.build(): (Part, (visible: number) -> (), (eye: Vector3) -> ())
 		show,
 		function(eye)
 			if shown then
-				local swing = math.sin(os.clock() / DRIFT_SECONDS * 2 * math.pi) * math.rad(DRIFT_DEGREES)
+				local swing = if GuiService.ReducedMotionEnabled
+					then 0
+					else math.sin(os.clock() / DRIFT_SECONDS * 2 * math.pi) * math.rad(DRIFT_DEGREES)
 				host.CFrame = CFrame.new(eye) * CFrame.Angles(0, swing, 0)
 			end
 		end

@@ -41,12 +41,17 @@ return function()
 		assert(EffectBudget.beams(name, phone) == pair.phone and EffectBudget.beams(name, pc) == pair.pc, name)
 	end
 
-	-- The worst moment for beams: the black sun's rays or daylight in the sea (an eclipse takes the daylight away; a PC
-	-- has room for both), the event's beacon (a shaft and a ring: 3), the three landmarks a fresh waystone reveals (3
-	-- each), a boss's warning (2) and, on a PC, the layered fog. The world's god rays get only what is left.
+	-- The worst moment for beams: the black sun's rays, daylight in the sea (an eclipse takes the daylight away; a PC has
+	-- room for both) or, at night, the northern light over the chained crystal and its rings, which an eclipse and the
+	-- water take away; then the event's beacon (a shaft and a ring: 3), the three landmarks a fresh waystone reveals (3
+	-- each), a boss's warning (2) and, on a PC, the layered fog. The world's god rays get only what is left, and so do the
+	-- crystal's rings (LightShaft.room), whatever else shines.
 	local eclipse, water = EffectBudget.BEAMS.Eclipse, EffectBudget.BEAMS.Water
+	local aurora, seal = EffectBudget.BEAMS.Aurora, EffectBudget.BEAMS.SealRings
 	local marks = 3 + 3 * 3 + 2
-	local busyPhone, busyPc = 2 * math.max(eclipse.phone, water.phone) + marks, 2 * (eclipse.pc + water.pc) + marks
+	local busyPhone = math.max(2 * eclipse.phone, 2 * water.phone, aurora.phone + seal.phone) + marks
+	local busyPc = math.max(2 * (eclipse.pc + water.pc), aurora.pc + seal.pc) + marks
+	assert(aurora.phone == 1, "one curtain of northern light on a phone")
 	assert(busyPhone <= caps.beams.phone, `{busyPhone} beams on a phone`)
 	assert(busyPc <= caps.beams.pc, `{busyPc} beams on a PC`)
 	assert(VolumetricConfig.TOUCH_RINGS == 0, "a phone draws no layered fog: its beams are not counted")

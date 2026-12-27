@@ -2,15 +2,11 @@
 -- An omen in the sky over a boss's ground: thin rings of light that touch and turn against each other, in the boss's
 -- colour. Faint and slow while the boss lurks and could wake, bright once it is awake; it closes when the boss falls or
 -- the player leaves. One circle at a time: the nearest boss's.
-local Players = game:GetService("Players")
+local GuiService = game:GetService("GuiService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Bosses = require(ReplicatedStorage.Shared.Bosses)
-local EffectBudget = require(ReplicatedStorage.Shared.EffectBudget)
-local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
-local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local LightShaft = require(script.Parent.Parent.Parent.LightShaft)
@@ -36,7 +32,6 @@ type Circle = {
 	close: () -> (),
 }
 
-local player = Players.LocalPlayer
 local grounds: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any
 
 local SkyCircle = {}
@@ -70,20 +65,6 @@ local function couldWake(spec: Bosses.Mini): boolean
 	return night
 end
 
--- How many of `rings` may show: fewer when other light needs the beams.
-local function room(rings: { LightShaft.Shaft }): number
-	local tier = VisualDirection.TIERS[player:GetAttribute("QualityTier") :: string] or VisualDirection.TIERS.Ultra
-	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	local scale = WeatherConfig.particleScale(tier.weather, touch)
-	local others = LightShaft.count()
-	for _, ring in rings do
-		if ring.beams[1].Enabled then
-			others -= 1
-		end
-	end
-	return math.min(EffectBudget.beams("SkyCircle", scale), EffectBudget.godRays(others, scale))
-end
-
 local function open(boss: Model, at: Vector3, color: Color3): Circle
 	local hosts: { Part }, rings: { LightShaft.Shaft } = {}, {}
 	local middle = CFrame.new(at + Vector3.new(0, HEIGHT, 0))
@@ -96,6 +77,9 @@ local function open(boss: Model, at: Vector3, color: Color3): Circle
 	local circle: Circle
 	local angle = 0
 	local turning = RunService.Heartbeat:Connect(function(dt)
+		if rings[1].shown == 0 or GuiService.ReducedMotionEnabled then -- the first ring is the last to go out
+			return
+		end
 		angle += math.rad(circle.turn) * dt
 		for i, host in hosts do
 			host.CFrame = middle * CFrame.Angles(0, angle * RINGS[i].way, 0)
@@ -149,7 +133,7 @@ function SkyCircle.watch(bosses: { [Model]: number }, alive: (Model) -> boolean)
 			circle = shown
 			shown.turn = if awake then FAST else SLOW
 			local light = (if awake then AWAKE else LURKING) * math.min(1, (RANGE - near) / EDGE)
-			local most = room(shown.rings)
+			local most = LightShaft.room("SkyCircle", shown.rings)
 			for i, ring in shown.rings do
 				local want = if i <= most then math.round(light * 50) / 50 else 0
 				if want ~= shown.lights[i] then

@@ -2,7 +2,9 @@
 -- Rune rings: parts tagged RuneRing spin around their own up axis at the attribute SpinSpeed (degrees per second),
 -- client-only and only near the camera. The resting pose is stored when a part is first seen; parts that stream in or
 -- out are handled by the tag signals. Each part keeps its own angle, so leaving and returning never snaps. A part with
--- the attribute RingRadius (a hidden one) carries a ring of light of that radius, in RingColor, which turns with it.
+-- the attribute RingRadius (a hidden one) carries a ring of light of that radius, in RingColor, which turns with it; the
+-- widest shine first when beams run short (LightShaft.room). With reduced motion nothing spins.
+local GuiService = game:GetService("GuiService")
 local RunService = game:GetService("RunService")
 
 local LightShaft = require(script.Parent.Parent.LightShaft)
@@ -12,27 +14,52 @@ local RANGE = 260 -- studs from the camera
 local STEP = 1 / 30
 local BUDGET = 300
 local RING_LIGHT, RING_EMISSION = 0.85, 0.6
+local SHARE_EVERY, FADE = 0.25, 1 -- seconds
 
 local RuneRing = {}
 
 local rest: { [BasePart]: CFrame } = {}
 local angle: { [BasePart]: number } = {} -- radians turned so far
-local lights: { [BasePart]: LightShaft.Shaft } = {}
+local lights: { [BasePart]: { ring: LightShaft.Shaft, want: number } } = {}
 
 local function lightUp(part: BasePart)
 	local radius, color = part:GetAttribute("RingRadius"), part:GetAttribute("RingColor")
 	if type(radius) == "number" and typeof(color) == "Color3" then
 		local ring = LightShaft.ring(part, color, RING_EMISSION)
 		LightShaft.placeRing(ring, Vector3.zero, radius, Vector3.yAxis)
-		LightShaft.show(ring, RING_LIGHT)
-		lights[part] = ring
+		lights[part] = { ring = ring, want = 0 }
+	end
+end
+
+local function shareLight()
+	local all, rings = {}, {}
+	for _, light in lights do
+		table.insert(all, light)
+	end
+	if #all == 0 then
+		return
+	end
+	table.sort(all, function(a, b)
+		return a.ring.width > b.ring.width
+	end)
+	for i, light in all do
+		rings[i] = light.ring
+	end
+	local room = LightShaft.room("SealRings", rings)
+	for i, light in all do
+		local want = if i <= room then RING_LIGHT else 0
+		if want ~= light.want then
+			light.want = want
+			LightShaft.fade(light.ring, want, FADE)
+		end
 	end
 end
 
 -- A part that streams out lives on for whoever holds it, and with it its beam: so the ring goes by hand.
 local function putOut(part: BasePart)
-	local ring = lights[part]
-	if ring then
+	local light = lights[part]
+	if light then
+		local ring = light.ring
 		lights[part] = nil
 		ring.beams[1]:Destroy()
 		ring.from:Destroy()
@@ -51,7 +78,7 @@ function RuneRing.start()
 		angle[part] = nil
 	end)
 	local cursor = 1
-	local acc = 0
+	local acc, shared = 0, 0
 	RunService.Heartbeat:Connect(function(dt: number)
 		acc += dt
 		if acc < STEP then
@@ -59,9 +86,13 @@ function RuneRing.start()
 		end
 		local elapsed = acc
 		acc = 0
+		if os.clock() - shared >= SHARE_EVERY then
+			shared = os.clock()
+			shareLight()
+		end
 		local camera = workspace.CurrentCamera
 		local count = #set.parts
-		if not camera or count == 0 then
+		if not camera or count == 0 or GuiService.ReducedMotionEnabled then
 			return
 		end
 		local origin = camera.CFrame.Position

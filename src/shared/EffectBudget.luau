@@ -64,6 +64,8 @@ EffectBudget.BEAMS = {
 	Water = { pc = 6, phone = 3 }, -- daylight in the sea
 	Waystones = { pc = 6, phone = 3 }, -- over the nearest stones not found yet; fewer when beams run short (below)
 	SkyCircle = { pc = 3, phone = 2 }, -- over the nearest boss's ground (one beam each)
+	SealRings = { pc = 6, phone = 5 }, -- round the chained crystal (RuneRing; one beam each), the smallest go first
+	Aurora = { pc = 3, phone = 1 }, -- the curtains of the northern light (one beam each)
 } :: { [string]: Pair }
 
 -- The surf, per second for each stud a second of speed, except the first and the last.

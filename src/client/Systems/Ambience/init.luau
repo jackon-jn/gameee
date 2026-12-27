@@ -2,6 +2,7 @@
 -- Client-only sky: ClockTime from the server's CycleStart, palettes, weather blends, rain, shooting stars, lightning.
 local CollectionService = game:GetService("CollectionService")
 local Debris = game:GetService("Debris")
+local GuiService = game:GetService("GuiService")
 local Lighting = game:GetService("Lighting")
 local MaterialService = game:GetService("MaterialService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -752,20 +753,23 @@ function Ambience.start()
 		look.cover += (weatherCover - look.cover) * math.min(1, weights.Fog + weights.Starfall)
 		look.cloudDensity += (weatherClouds - look.cloudDensity) * weights.Fog
 		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
-		-- the chains and the northern light leave with the day, thick clouds and the Blood Moon, and with height: above
-		-- the cloud layer another Sky is shown, with a moon of its own size
+		local open = openAir(camPos)
+		local indoors = localPlayer:GetAttribute("InTome") == true -- the tome menu's study has a roof
+		-- the chains and the northern light leave with the day, thick clouds, the Blood Moon and an eclipse, under a roof
+		-- or water, and with height: above the cloud layer another Sky is shown, with a moon of its own size
 		local nightSky = Moods.nightAt(clockTime)
 			* math.clamp((NIGHT_SKY_COVER - look.cover) / 0.2, 0, 1)
 			* (1 - blood)
-			* CloudAtmosphereConfig.groundShare(camPos.Y)
+			* (1 - eclipseWeight)
+			* (if indoors and not onStage then 0 else open)
 		showChains(nightSky * moonUp)
-		showAurora(nightSky * clearSky)
+		showAurora(nightSky * clearSky, particleScale)
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE
 		-- The eclipse goes after weather and every added grade, so its numbers are what shows; heights, caves and water
 		-- below still change it. The tome study and the character stage keep their own light.
-		local eclipseTo = if onStage or localPlayer:GetAttribute("InTome") == true then 0 else eclipseGoal
+		local eclipseTo = if onStage or indoors then 0 else eclipseGoal
 		eclipseWeight += math.clamp(
 			eclipseTo - eclipseWeight,
 			-dt / LightingPresetConfig.ECLIPSE_SECONDS,
@@ -816,7 +820,6 @@ function Ambience.start()
 		atmosphere.Parent = if caveFill < 0.5 then nil else Lighting
 		look, waterFill = Underwater.step(look, camera, particleScale, (1 - weights.Storm) * (1 - eclipseWeight))
 		local skyFill = caveFill * waterFill
-		local open = openAir(camPos)
 
 		-- the eclipse has its own red floor below
 		local nightFill = LightingPresetConfig.nightFloorShare(clockTime) * ground * (1 - eclipseWeight)
@@ -864,10 +867,11 @@ function Ambience.start()
 		-- on foot only: a ride's own spray and dust need their room on a phone (EffectBudget.TAKEN)
 		local onFoot = localPlayer:GetAttribute("Surfing") == nil and localPlayer:GetAttribute("Riding") ~= true
 		local underTree = math.max(moodWeights.WorldTree or 0, moodWeights.SeedkeeperLedge or 0)
-		petals.Rate = if onFoot then EffectBudget.rate("Petals", particleScale) * underTree * clearSky * open else 0
+		petals.Rate = if onFoot and not GuiService.ReducedMotionEnabled
+			then EffectBudget.rate("Petals", particleScale) * underTree * clearSky * open
+			else 0
 		petals.Enabled = petals.Rate > 0.5
 
-		local indoors = localPlayer:GetAttribute("InTome") == true -- the tome menu's study has a roof
 		if indoors then -- lit by its own lamps, whatever the hour and weather outside
 			motes.Enabled = false
 			petals.Enabled = false
