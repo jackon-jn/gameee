@@ -239,7 +239,8 @@ local function showProse(item: Queued, text: string): boolean
 	return held >= HOLD / 2
 end
 
-local function showFable(text: string)
+-- The same for a strip. It stands complete at once, so one that has to go early always comes again.
+local function showFable(item: Queued, text: string): boolean
 	local group = strip :: CanvasGroup
 	(stripLabel :: TextLabel).Text = text
 	local tall = group.AbsoluteSize.Y
@@ -250,12 +251,18 @@ local function showFable(text: string)
 	Sounds.play("ChronicleBell")
 	Sounds.duck(2)
 	TweenService:Create(group, Theme.MOTION.fade, { GroupTransparency = 0 }):Play()
-	task.wait(Theme.MOTION.fade.Time + HOLD)
-	local fade = TweenService:Create(group, TweenInfo.new(FADE), { GroupTransparency = 1 })
+	local left, cut = Theme.MOTION.fade.Time + HOLD, false
+	while left > 0 and not cut do
+		left -= task.wait(0.1)
+		cut = ShotRules.cut(item.id, queue, moment())
+	end
+	local out = if cut then Theme.MOTION.quick else TweenInfo.new(FADE)
+	local fade = TweenService:Create(group, out, { GroupTransparency = 1 })
 	fade:Play()
 	fade.Completed:Wait()
 	Banners.makeRoom(nil, "strip")
 	CardsAside.set(player, "chronicler", false)
+	return not cut
 end
 
 -- A line about a moment or a place that is long gone.
@@ -280,9 +287,8 @@ local function writeAll()
 			if ShotRules.URGENT[item.id] then
 				Dialogue.close() -- a boss line does not wait behind small talk
 			end
-			if style == "fable" then
-				showFable(text)
-			elseif not showProse(item, text) then
+			local read = if style == "fable" then showFable(item, text) else showProse(item, text)
+			if not read then
 				table.insert(queue, 1, item)
 			elseif item.shown then
 				item.shown()

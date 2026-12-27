@@ -20,12 +20,12 @@ local Theme = require(script.Parent.Parent.Theme)
 
 local Banners = {}
 
-local TOAST_PLACE = UDim2.new(0.5, 0, 0, 98)
+local TOAST_TOP = 98 -- px
 -- A phone: the quest cards, the vitals and the hotbar fill the middle, so toasts sit beside Roblox's own buttons.
 local PHONE_PLACE = UDim2.new(0.5, 0, 0, -44)
 local WIDTH, BESIDE = 460, 280 -- px: a toast at most, and what the quest cards take of each side of the screen
 local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which start 12 px under the strip
-local UNDER_CARD = UDim2.fromScale(0.5, 0.37) -- while a chapter or place card shows
+local UNDER_CARD = 0.37 -- of the screen: the toasts' top while a chapter or place card shows
 local CARD_Y, CARD_TALL = 0.24, 0.14 -- of the screen: its middle, and its height
 local STRIP_GAP = 6 -- px between the Chronicler's strip or the dialogue box and the toasts under it
 local FADE = Theme.MOTION.fade
@@ -55,24 +55,52 @@ end
 local function toastPlace(): UDim2
 	if onPhone() then
 		return PHONE_PLACE
-	elseif placeCard and placeCard.group.Visible then
-		return UNDER_CARD
 	end
-	local top = TOAST_PLACE.Y.Offset
-	for _, foot in feet do
-		top = math.max(top, foot - (if gui then gui.AbsolutePosition.Y else 0) + STRIP_GAP)
+	local top = TOAST_TOP
+	if gui then
+		if placeCard and placeCard.group.Visible then
+			top = UNDER_CARD * gui.AbsoluteSize.Y
+		end
+		for _, foot in feet do
+			top = math.max(top, foot - gui.AbsolutePosition.Y + STRIP_GAP)
+		end
 	end
 	return UDim2.new(0.5, 0, 0, top)
 end
 
 -- How many toasts fit between their place and the tool bar.
 local function fits(): number
-	local tall, place = if gui then gui.AbsoluteSize.Y else math.huge, toastPlace().Y
-	return ToastRule.fit(tall * (1 - place.Scale) - place.Offset - CombatUIConfig.lineTop(false))
+	local tall = if gui then gui.AbsoluteSize.Y else math.huge
+	return ToastRule.fit(tall - toastPlace().Y.Offset - CombatUIConfig.lineTop(false))
+end
+
+local function dismiss(slot: Frame)
+	local index = table.find(active, slot)
+	if index then
+		table.remove(active, index)
+	end
+	up[slot] = nil
+	local card = slot:FindFirstChildOfClass("CanvasGroup")
+	if not card then
+		slot:Destroy()
+		return
+	end
+	local edge = card:FindFirstChildOfClass("UIStroke")
+	if edge then
+		TweenService:Create(edge, FADE, { Transparency = 1 }):Play()
+	end
+	local out = TweenService:Create(card, FADE, { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
+	out.Completed:Once(function()
+		slot:Destroy()
+	end)
+	out:Play()
 end
 
 local function placeToasts()
 	if stack then
+		while #active > fits() do -- pushed down, the last ones would stand over the tool bar
+			dismiss(active[1])
+		end
 		TweenService:Create(stack, FADE, { Position = toastPlace() }):Play()
 		local limit = stack:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 		local view = workspace.CurrentCamera.ViewportSize.X
@@ -113,28 +141,6 @@ function Banners.makeRoom(foot: number?, who: "strip" | "dialogue")
 		feet[who] = foot :: any
 		placeToasts()
 	end
-end
-
-local function dismiss(slot: Frame)
-	local index = table.find(active, slot)
-	if index then
-		table.remove(active, index)
-	end
-	up[slot] = nil
-	local card = slot:FindFirstChildOfClass("CanvasGroup")
-	if not card then
-		slot:Destroy()
-		return
-	end
-	local edge = card:FindFirstChildOfClass("UIStroke")
-	if edge then
-		TweenService:Create(edge, FADE, { Transparency = 1 }):Play()
-	end
-	local out = TweenService:Create(card, FADE, { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
-	out.Completed:Once(function()
-		slot:Destroy()
-	end)
-	out:Play()
 end
 
 local toastCount = 0
@@ -354,9 +360,15 @@ function Banners.card(title: string, subtitle: string?, quiet: boolean?)
 		fadeIn, hold, fadeOut = 0.3, 0.8, 0.4
 	end
 	TweenService:Create(group, TweenInfo.new(fadeIn, Enum.EasingStyle.Sine), { GroupTransparency = 0 }):Play()
-	task.delay(fadeIn + hold, function()
-		TweenService:Create(group, TweenInfo.new(fadeOut, Enum.EasingStyle.Sine), { GroupTransparency = 1 }):Play()
-		task.wait(fadeOut)
+	task.spawn(function()
+		local left = fadeIn + hold
+		while left > 0 and not Players.LocalPlayer:GetAttribute("DialogueUp") do
+			left -= task.wait(0.1)
+		end
+		-- a talk opens over it: it goes at once, not under the box
+		local out = if left > 0 then FADE else TweenInfo.new(fadeOut, Enum.EasingStyle.Sine)
+		TweenService:Create(group, out, { GroupTransparency = 1 }):Play()
+		task.wait(out.Time)
 		group.Visible = false
 		CardsAside.set(Players.LocalPlayer, "chapter", false)
 		placeToasts()
