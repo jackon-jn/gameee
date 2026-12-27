@@ -1,7 +1,8 @@
 --!strict
--- Boss presentation: a nameplate (name and danger marks) over every boss, its entrance the first time (Entrance), a
--- circle in the sky over its ground (SkyCircle), and on a phase change the camera framing, screen tint, stinger and
--- Chronicler line; also draws the ground ring for BossPhases.telegraph (docs/MVP-SPEC.md).
+-- Boss presentation: a plate (danger marks and limbs) over every boss, its name and health at the top of the screen in
+-- a fight (HealthBar), its entrance the first time (Entrance), a circle in the sky over its ground (SkyCircle), and on a
+-- phase change the camera framing, screen tint, stinger and Chronicler line; also draws the ground ring for
+-- BossPhases.telegraph (docs/MVP-SPEC.md).
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -19,6 +20,7 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 local Chronicler = require(script.Parent.Chronicler)
 local Entrance = require(script.Entrance)
+local HealthBar = require(script.HealthBar)
 local SkyCircle = require(script.SkyCircle)
 
 local PLATE_DISTANCE = 220
@@ -232,6 +234,7 @@ local function plate(model: Model, bossId: string)
 	list.Parent = gui
 
 	local title = Theme.label(gui, name, { size = 18, bold = true, alignX = Enum.TextXAlignment.Center })
+	title.Name = "Title" -- hidden while the HealthBar names the boss
 	title.Size = UDim2.new(1, 0, 0, 22)
 	title.Visible = not model:GetAttribute("WorldEvent") -- its EventPlate (WorldEvent) names it
 
@@ -350,6 +353,9 @@ function BossPresentation.start()
 		return height
 	end, alive)
 	task.spawn(SkyCircle.watch, phases, alive)
+	task.spawn(HealthBar.watch, phases, function(bossId: string): string
+		return (info(bossId))
+	end, alive)
 	task.spawn(function() -- walking back into range of a boss still in a later phase brings the tint back
 		while true do
 			task.wait(TINT_RECHECK)

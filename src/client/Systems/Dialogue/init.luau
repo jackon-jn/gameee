@@ -310,13 +310,28 @@ function Dialogue.start()
 	rows.Padding = UDim.new(0, Theme.SPACE.s)
 	rows.Parent = box
 
+	-- the name stands on a small leather plate across the paper's top edge; its row takes no height of its own
+	local row = Instance.new("Frame")
+	row.Name = "Head"
+	row.BackgroundTransparency = 1
+	row.Size = UDim2.fromScale(1, 0)
+	row.LayoutOrder = 1
+	row.Parent = box
 	local head = Instance.new("Frame")
-	head.Name = "Head"
-	head.BackgroundTransparency = 1
-	head.AutomaticSize = Enum.AutomaticSize.Y
-	head.Size = UDim2.fromScale(1, 0)
-	head.LayoutOrder = 1
-	head.Parent = box
+	head.Name = "NamePlate"
+	head.AnchorPoint = Vector2.new(0, 0.5)
+	head.Position = UDim2.fromOffset(0, -Theme.SPACE.m) -- the paper's padding
+	head.AutomaticSize = Enum.AutomaticSize.XY
+	head.Size = UDim2.new()
+	head.BackgroundColor3 = Theme.LEATHER
+	head.BorderSizePixel = 0
+	Theme.corner(head)
+	Theme.stroke(head, Theme.LINE)
+	head.Parent = row
+	local rim = Instance.new("UIPadding")
+	rim.PaddingLeft, rim.PaddingRight = UDim.new(0, Theme.PADDING), UDim.new(0, Theme.PADDING)
+	rim.PaddingTop, rim.PaddingBottom = UDim.new(0, 2), UDim.new(0, 2)
+	rim.Parent = head
 	local headList = Instance.new("UIListLayout")
 	headList.FillDirection = Enum.FillDirection.Horizontal
 	headList.VerticalAlignment = Enum.VerticalAlignment.Bottom
