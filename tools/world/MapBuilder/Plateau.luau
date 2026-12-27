@@ -520,7 +520,7 @@ return function(Kit: any): string
 		local line = CFrame.new(o.X + 66, ground(o.X + 66, o.Y - 12) + 4 + i * 2.5, o.Y - 12)
 		box("SealLine", Vector3.new(4.5 - i, 0.5, 4.3), line, BANDS[1])
 	end
-	-- date palms in two clumps and a single one, unlike heights: a round trunk that bends, seven drooping leaves
+	-- date palms in two clumps and a single one, unlike heights: a trunk of square rings, each turned a little, that bends, seven drooping leaves
 	local bark, leaf = Color3.fromRGB(128, 88, 52), Color3.fromRGB(104, 148, 84)
 	for i, spot in P.PALMS do
 		local x, z = o.X + spot[1], o.Y + spot[2]

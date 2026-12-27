@@ -1,14 +1,20 @@
 --!strict
 -- Anime pass on the special surface places: adds the shapes the greybox lacks (silhouettes, frames, close-up finds)
--- and moves nothing that is there. Each place gets one folder `SpecialArt` inside its own folder, cleared on each run,
--- so a step can run again. Run after the place's own builder and after the road steps (its ground is raycast):
+-- and moves nothing that is there. Each place gets one folder `SpecialArt` inside its own folder (Noctis in OpenWorld.POIs,
+-- as its landmark is always loaded), drawn new and then swapped with the old one, so a step can run again and a draw
+-- that fails changes nothing. Run after the place's own builder and after the road steps (its ground is raycast), before
+-- 19-zones, 20-grass and 22-hearth:
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("SurfaceArt", "Noctis")   one place
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("SurfaceArt", "check")    PASS or FAIL for each place
 --   require(game.ServerStorage.WorldTools.MapBuilder:Clone())("SurfaceArt", "undo")     the greybox as it was
 -- Everything is a flat painted colour in three values (dark foot, body, light cap): no photo textures. The shapes come
 -- from a sine roll, not from Random, so a second run and a run outside Studio draw the same picture.
 type Colours = { [string]: Color3 }
-type Place = { path: { string }, seed: number, draw: () -> (), own: boolean? }
+-- a gate or lane: from, to (from a wild site's own frame, else in the world), the least width between what is solid on its
+-- two sides, and the height of its floor where that is not the ground
+type Way = { from: Vector3, to: Vector3, least: number, floor: number? }
+-- `own`: a place no other builder makes; `art`: where its art stands when a model above the place itself is Persistent
+type Place = { path: { string }, seed: number, draw: () -> (), own: boolean?, art: { string }?, ways: { Way }? }
 
 local SMOOTH = Enum.Material.SmoothPlastic
 local rgb = Color3.fromRGB
@@ -34,6 +40,54 @@ local function tagsIn(at: Instance): string
 	return table.concat(list, ", ")
 end
 
+-- An older piece keeps its look as attributes before the art changes it, so that "undo" can put it back: a property under
+-- its name (a material by its name), an attribute under `a_`, a tag the art adds under `t_`.
+local KEPT = "SurfaceArt_"
+local function alter(d: Instance, new: { [string]: any })
+	for name, value in new do
+		local old = (d :: any)[name]
+		if d:GetAttribute(KEPT .. name) == nil then
+			d:SetAttribute(KEPT .. name, if typeof(old) == "EnumItem" then old.Name else old)
+		end
+		(d :: any)[name] = value
+	end
+end
+local function remark(d: Instance, name: string, value: any)
+	local old = d:GetAttribute(name)
+	if old ~= nil and d:GetAttribute(`{KEPT}a_{name}`) == nil then
+		d:SetAttribute(`{KEPT}a_{name}`, old)
+	end
+	d:SetAttribute(name, value)
+end
+local function stand(d: Instance) -- an emitter's host, so that the client's StandingFx finds it
+	if not d:HasTag("StandingFx") then
+		d:SetAttribute(`{KEPT}t_StandingFx`, true)
+		d:AddTag("StandingFx")
+	end
+end
+local function smooth(d: BasePart, color: Color3?)
+	alter(d, { Material = SMOOTH, MaterialVariant = "", Color = color or d.Color })
+	remark(d, "PbrLook", nil) -- or the next matte_stone run would paint the old look over it
+	remark(d, "PbrOrig", nil)
+end
+local function restore(root: Instance)
+	for _, d in root:GetDescendants() do
+		for key, old in d:GetAttributes() do
+			local kind, name = string.match(key, "^SurfaceArt_([at]?)_?(%w+)$")
+			if not name then
+				continue
+			elseif kind == "a" then
+				d:SetAttribute(name, old)
+			elseif kind == "t" then
+				d:RemoveTag(name)
+			else
+				(d :: any)[name] = if name == "Material" then (Enum.Material :: any)[old] else old
+			end
+			d:SetAttribute(key, nil)
+		end
+	end
+end
+
 -- a colour in another value: 0.75 is the dark foot, 1.12 the light cap
 local function tone(color: Color3, k: number): Color3
 	return Color3.new(math.min(color.R * k, 0.95), math.min(color.G * k, 0.95), math.min(color.B * k, 0.95))
@@ -56,6 +110,28 @@ local CLEAR = { -- studs a solid piece keeps from what a player uses
 	WellElevator = 5,
 	Readable = 4,
 	PocketExit = 5,
+}
+local ORE = 14 -- studs a solid piece of the place keeps from an ore vein, so a miner can walk round it
+local BODY = 3 -- a player's chest above the ground
+local BIG, THICK = 8, 2.5 -- a piece this long and this thick looks like something that stops you
+local SOFT = { "Pine", "Leaf", "Water", "Foam", "Drift", "Mist", "Canvas", "Cloth" } -- nobody expects these to
+local PERCH_ROOT, STANDOFF = 2.5, 4.5 -- as in WorldSites
+local HEADROOM = 14 -- a gate is measured up to this height
+-- triangles of the kit meshes the art uses; a Part's follow from its shape
+local MESH = {
+	WarningPost_A_Rock = 80,
+	Foam = 80,
+	Boulder_C_Rock = 200,
+	Pine_A_Pine = 720,
+	Pine_A_Bark = 312,
+	DeadTree_A_Bark = 999,
+	Tent_A_Canvas = 524,
+	Tent_A_Wood = 292,
+	WindsweptPine_Leaf = 1050,
+	WindsweptPine_Bark = 896,
+	Campfire_A_Ash = 44,
+	Campfire_A_Rock = 264,
+	Campfire_A_Bark = 192,
 }
 local GRAIN = { [Enum.Material.Sandstone] = true, [Enum.Material.Mud] = true, [Enum.Material.Marble] = true }
 
@@ -165,6 +241,12 @@ local function touch(a: Box, b: Box): boolean
 	return true
 end
 
+-- is a point in the turned box, or within `grow` of it?
+local function inside(b: Box, p: Vector3, grow: number): boolean
+	local q = b.cf:PointToObjectSpace(p)
+	return math.abs(q.X) <= b.half.X + grow and math.abs(q.Y) <= b.half.Y + grow and math.abs(q.Z) <= b.half.Z + grow
+end
+
 -- how far a point is from the middle of the nearest road
 local function offRoad(Kit: any, at: Vector2): number
 	local near = math.huge
@@ -178,8 +260,32 @@ local function offRoad(Kit: any, at: Vector2): number
 	return near
 end
 
-local function check(Kit: any, map: any, art: Instance, ground: (number, number) -> number): { string }
-	local faults: { string } = {}
+local function weigh(art: Instance): string
+	local parts, n = 0, 0
+	for _, p in art:GetDescendants() do
+		parts += if p:IsA("BasePart") then 1 else 0
+		if p:IsA("MeshPart") then
+			n += assert(MESH[p.Name], `SurfaceArt: {p.Name} is not in MESH`)
+		elseif p:IsA("WedgePart") then
+			n += 8
+		elseif p:IsA("BasePart") then
+			n += if not p:IsA("Part") then 6 elseif p.Shape == Enum.PartType.Cylinder then 96 else 12
+		end
+	end
+	return `{parts} parts, {n} triangles`
+end
+
+-- `place`: the place's folder; `frame`: a wild site's centre at its arena's height, looking along its way in
+local function check(
+	Kit: any,
+	map: any,
+	place: Instance,
+	art: Instance,
+	ground: (number, number) -> number,
+	frame: CFrame?,
+	ways: { Way }?
+): ({ string }, string)
+	local faults: { string }, widths = {}, ""
 	local function fault(what: string, p: Instance)
 		local at = if p:IsA("BasePart") then p.CFrame.Position else (p.Parent :: any).CFrame.Position
 		table.insert(faults, string.format("%s %s (%d, %d, %d)", p.Name, what, at.X, at.Y, at.Z))
@@ -197,7 +303,7 @@ local function check(Kit: any, map: any, art: Instance, ground: (number, number)
 			elseif d.Material ~= SMOOTH and d.Material ~= Enum.Material.Neon or d.MaterialVariant ~= "" then
 				fault("has photo grain", d)
 			end
-		elseif d:IsA("Light") then
+		elseif d:IsA("Light") and d.Name ~= "FillLight" then -- step 22 adds that one: the soft spill of the light next to it
 			table.insert(lights, d)
 			if (d :: any).Range > 28 or d.Shadows then
 				fault("shines too far or casts shadows", d)
@@ -220,9 +326,20 @@ local function check(Kit: any, map: any, art: Instance, ground: (number, number)
 			end
 		end
 	end
+	for _, d in if #lights > 0 then map:GetDescendants() else {} do
+		if d:IsA("Light") and d.Name ~= "FillLight" and d.Parent:IsA("BasePart") and not d:IsDescendantOf(art) then
+			for _, a in lights do
+				local far = (a.Parent.CFrame.Position - d.Parent.CFrame.Position).Magnitude
+				if far < 60 then
+					fault(`is {math.round(far)} studs from the older light of {d.Parent.Name}`, a)
+				end
+			end
+		end
+	end
 
 	-- the things a player uses
 	local used, near = {}, {}
+	local solid: { Box } = {}
 	for _, d in map:GetDescendants() do
 		if d:IsDescendantOf(art) then
 			continue
@@ -237,6 +354,151 @@ local function check(Kit: any, map: any, art: Instance, ground: (number, number)
 			local at, r = d.CFrame.Position, d.Size.Magnitude / 2
 			if at.X + r > low.X and at.X - r < high.X and at.Z + r > low.Y and at.Z - r < high.Y then
 				table.insert(near, d)
+				if d.CanCollide then
+					table.insert(solid, boxOf(d))
+				end
+			end
+		end
+	end
+	for _, b in boxes do
+		if b.part.CanCollide then
+			table.insert(solid, b)
+		end
+	end
+	-- a rock or a wall a player walks into: room for a body inside it, on ground they reach, and nothing solid there
+	local sea = Kit.shared("WorldLayout").SEA_Y - 3
+	for _, b in boxes do
+		local s, soft = b.part.Size, b.part.CanCollide or b.part.Transparency > 0.5
+		for _, word in SOFT do
+			soft = soft or string.find(b.part.Name, word) ~= nil
+		end
+		if soft or math.max(s.X, s.Y, s.Z) < BIG or math.min(s.X, s.Y, s.Z) < THICK then
+			continue
+		end
+		local room, c, r = 0, b.cf.Position, math.min(b.r, 60)
+		for x = c.X - r, c.X + r, 2 do
+			for z = c.Z - r, c.Z + r, 2 do
+				if not inside(b, v3(x, c.Y, z), b.r) then
+					continue
+				end
+				local y = ground(x, z)
+				local p = v3(x, y + BODY, z)
+				if y > sea and inside(b, p, 0) and math.abs(ground(x + 3, z) - ground(x - 3, z)) < 10 then
+					local held = false
+					for _, w in solid do
+						held = held or (w.cf.Position - p).Magnitude < w.r + 2 and inside(w, p, 2)
+					end
+					room += if held then 0 else 1
+				end
+			end
+		end
+		if room >= 3 then
+			fault(`looks solid and has no collision ({room * 4} square studs)`, b.part)
+		end
+	end
+	-- an ore vein is worked from all round: no solid piece of the place, the art's or an older one, close beside it
+	local rows = {}
+	for _, spot in Kit.shared("MiningConfig").SPOTS do
+		if spot.at.X > low.X and spot.at.X < high.X and spot.at.Y > low.Y and spot.at.Y < high.Y then
+			table.insert(rows, spot.at)
+		end
+	end
+	for _, w in if #rows > 0 then solid else {} do
+		if not w.part:IsDescendantOf(place) and not w.part:IsDescendantOf(art) then
+			continue
+		end
+		for _, vein in rows do
+			local at, close = v3(vein.X, ground(vein.X, vein.Y), vein.Y), math.huge
+			if (w.cf.Position - at).Magnitude < w.r + ORE + 11 then
+				for turn = 0, 23 do -- beside it at a player's height; what lies under the ground there is no obstacle
+					for away = 0, math.min(close, ORE) - 0.5, 0.5 do
+						local p = CFrame.new(at) * CFrame.Angles(0, turn * math.pi / 12, 0) * CFrame.new(away, 0, 0)
+						for up = 2, 11, 3 do
+							close = if inside(w, p.Position + v3(0, up, 0), 0) then math.min(close, away) else close
+						end
+					end
+				end
+			end
+			if close < ORE then
+				fault(string.format("is %.1f studs from the ore at %d, %d", close, vein.X, vein.Y), w.part)
+			end
+		end
+	end
+	-- the ways in: the narrowest place between what is solid on their two sides, up to HEADROOM
+	for _, way in ways or {} do
+		local a, z = (frame or CFrame.identity) * way.from, (frame or CFrame.identity) * way.to
+		local from, along = Vector2.new(a.X, a.Z), Vector2.new(z.X - a.X, z.Z - a.Z)
+		local long = along.Magnitude
+		along /= long
+		local side = Vector2.new(-along.Y, along.X)
+		local beside = {}
+		for _, w in solid do
+			local flat = Vector2.new(w.cf.Position.X, w.cf.Position.Z) - from
+			local deck = string.match(w.part.Name, "^Deck") -- a landmark's floor of one mesh: its box says nothing
+			if
+				not deck
+				and math.abs(flat:Dot(side)) < 40 + w.r
+				and flat:Dot(along) > -w.r
+				and flat:Dot(along) < long + w.r
+			then
+				table.insert(beside, w)
+			end
+		end
+		local free, who = { 40, 40 }, nil
+		local floor = way.floor or ground(from.X, from.Y)
+		for step = 0, long do
+			if not way.floor then -- the floor under the line: a step up of 3 at most, else down to the next top
+				local at = from + along * step
+				local under, soil, held = floor + 3, ground(at.X, at.Y), false
+				while under > soil and not held do
+					under -= 0.25
+					for _, w in beside do
+						held = held or inside(w, v3(at.X, under, at.Y), 0)
+					end
+				end
+				floor = under
+			end
+			for up = 2, HEADROOM, 3 do
+				for hand, sign in { -1, 1 } do
+					for x = 0, free[hand] - 0.5, 0.5 do
+						local at = from + along * step + side * (x * sign)
+						local p = v3(at.X, floor + up, at.Y)
+						for _, w in beside do
+							if (w.cf.Position - p).Magnitude < w.r and inside(w, p, 0) and x < free[hand] then
+								free[hand], who = x, w.part
+							end
+						end
+						if free[hand] <= x then
+							break
+						end
+					end
+				end
+			end
+		end
+		local left, right = free[1], free[2]
+		if left + right < way.least and who then
+			fault(string.format("leaves a way only %.1f studs wide", left + right), who)
+		end
+		widths ..= string.format(", way %.1f", left + right)
+	end
+	-- WorldSites' rule for its own pieces: no top a beacon's boss cannot step onto, low enough that it still targets the
+	-- player there and wider than its swipe
+	local C = Kit.shared("WorldEventConfig")
+	for _, id in frame and C.BOSSES[place.Name] or {} do
+		local spec = Kit.shared("Bosses").MINI[id]
+		for _, b in boxes do
+			local cf, half = b.cf, b.part.Size / 2
+			local ext = (cf.RightVector * half.X):Abs() + (cf.UpVector * half.Y):Abs() + (cf.LookVector * half.Z):Abs()
+			local off = cf.Position - (frame :: CFrame).Position
+			local top = off.Y + ext.Y
+			if
+				b.part.CanCollide
+				and Vector2.new(off.X, off.Z).Magnitude - math.max(ext.X, ext.Z) <= C.ARENA_RADIUS + C.LEASH
+				and top > C.STEP_UP
+				and top + PERCH_ROOT <= spec.height + C.STEP_UP
+				and math.min(ext.X, ext.Z) + STANDOFF > spec.swipeRadius
+			then
+				fault(`is a safe perch from {id}, {math.round(top)} high`, b.part)
 			end
 		end
 	end
@@ -302,7 +564,7 @@ local function check(Kit: any, map: any, art: Instance, ground: (number, number)
 			fault("floats", b.part)
 		end
 	end
-	return faults
+	return faults, widths
 end
 
 return function(Kit: any, only: string?): string
@@ -440,8 +702,8 @@ return function(Kit: any, only: string?): string
 	-- a needle tower, 6 to 8 times as high as wide: foot, two shafts, courses, steep roof; `near` adds the corner piers
 	-- and the lancet windows, `broken` leaves the upper shaft open and jagged
 	local function needle(at: CFrame, w: number, h: number, body: Color3, roof: Color3, near: boolean, broken: boolean?)
-		block("TowerFoot", v3(w * 1.36, h * 0.07, w * 1.36), at * CFrame.new(0, h * 0.035, 0), tone(body, 0.75), near)
-		block("TowerShaft", v3(w, h * 0.44, w), at * CFrame.new(0, h * 0.22, 0), body, near)
+		block("TowerFoot", v3(w * 1.36, h * 0.07, w * 1.36), at * CFrame.new(0, h * 0.035, 0), tone(body, 0.75), true)
+		block("TowerShaft", v3(w, h * 0.44, w), at * CFrame.new(0, h * 0.22, 0), body, true)
 		block("TowerCourse", v3(w * 1.16, h * 0.014, w * 1.16), at * CFrame.new(0, h * 0.44, 0), tone(body, 1.4))
 		if broken then
 			for i, cut in { { 0.2, 0.5 }, { 0.11, 0.3 }, { 0.24, 0.2 } } do
@@ -540,7 +802,8 @@ return function(Kit: any, only: string?): string
 				local tall = roll(34, 60) * (if i % 2 == 0 then 1.25 else 1)
 				local lean = CFrame.Angles(roll(-0.05, 0.05), roll(0, 6.28), roll(-0.05, 0.05))
 				local size = v3(roll(10, 14), tall, roll(9, 12))
-				rock(size, CFrame.new(p.X, foot(p.X, p.Z, 5) + tall * 0.36, p.Z) * lean, tone(cliff, roll(0.72, 1.08)))
+				local at = CFrame.new(p.X, foot(p.X, p.Z, 5) + tall * 0.36, p.Z) * lean
+				rock(size, at, tone(cliff, roll(0.72, 1.08)), true)
 			end
 		end
 		local X, Z = Vector3.xAxis, Vector3.zAxis
@@ -556,12 +819,13 @@ return function(Kit: any, only: string?): string
 		for _, p in { { -2846, 344 }, { -2844, 396 }, { -2844, 452 }, { -2846, 502 }, { -2846, 564 } } do
 			local base = foot(p[1], p[2], 6)
 			local at = CFrame.new(p[1], base, p[2]) * CFrame.Angles(0, -math.pi / 2, 0)
-			block("PlinthPier", v3(8, 30, 14), at * CFrame.new(0, 15, 0), tone(NIGHT, 0.9))
-			slope("PlinthPier", v3(8, 12, 14), at * CFrame.new(0, 36, 0), tone(NIGHT, 1.15))
+			block("PlinthPier", v3(8, 30, 14), at * CFrame.new(0, 15, 0), tone(NIGHT, 0.9), true)
+			slope("PlinthPier", v3(8, 12, 14), at * CFrame.new(0, 36, 0), tone(NIGHT, 1.15), true)
 			block("PierCourse", v3(9, 1.2, 15), at * CFrame.new(0, 29.6, 0), tone(NIGHT, 1.5))
 		end
 
-		-- the way in: lamps on alternate sides, 24 to 40 studs apart; every third one throws light
+		-- the way in: lamps on alternate sides, 24 to 40 studs apart; one throws light, 60 clear of the
+		-- waystone's and the road lantern's
 		for i, l in
 			{
 				{ -2562, 402 },
@@ -578,7 +842,7 @@ return function(Kit: any, only: string?): string
 			block("LampFoot", v3(2.6, 2.4, 2.6), at * CFrame.new(0, 1.2, 0), tone(NIGHT, 0.8), true)
 			block("LampPost", v3(0.8, 13, 0.8), at * CFrame.new(0, 7.5, 0), IRON, true)
 			block("LampArm", v3(3.4, 0.6, 0.6), at * CFrame.new(1.4, 13.2, 0), IRON)
-			glow("LampGlass", v3(1.5, 2.2, 1.5), at * CFrame.new(2.6, 11.6, 0), if i % 3 == 1 then 26 else nil)
+			glow("LampGlass", v3(1.5, 2.2, 1.5), at * CFrame.new(2.6, 11.6, 0), if i == 5 then 26 else nil)
 			block("LampCap", v3(2.2, 0.7, 2.2), at * CFrame.new(2.6, 13, 0), IRON)
 		end
 		-- the field of leaning markers, its broken iron fence and the bare trees
@@ -628,7 +892,7 @@ return function(Kit: any, only: string?): string
 			}
 		do
 			local at = CFrame.new(t[1], foot(t[1], t[2], 3), t[2]) * CFrame.Angles(roll(-0.06, 0.06), roll(0, 6.28), 0)
-			piece("DeadTree_A", at, t[3], { Bark = DEADWOOD })
+			piece("DeadTree_A", at, t[3], { Bark = DEADWOOD }, true)
 		end
 	end
 
@@ -956,18 +1220,57 @@ return function(Kit: any, only: string?): string
 	-- (-1032, 276, -3388) to (-792, 428, -3148). The ground as it was is kept once in ServerStorage; mode "undo" puts it back
 	local PATCH_MIN, PATCH_MAX = v3(-1032, 276, -3388), v3(-792, 428, -3148)
 	local PATCH_KEPT = "SurfaceArtSnowGround"
+	local function snowCells(mats: { any }): number
+		local n = 0
+		for _, plane in mats do
+			for _, row in plane do
+				for _, m in row do
+					n += if m == Enum.Material.Snow then 1 else 0
+				end
+			end
+		end
+		return n
+	end
+	local function readPatch(): (any, any)
+		local region = Region3.new(PATCH_MIN, PATCH_MAX)
+		local channels = workspace.Terrain:ReadVoxelChannels(region, 4, { "SolidMaterial", "SolidOccupancy" })
+		return channels.SolidMaterial, channels.SolidOccupancy
+	end
+	-- the kept ground, unless the terrain was built again since: then the patch counts nearer to the snow cells it had
+	-- before than to those the art left, and the copy is older than what lies there
+	local function keptGround(): Instance?
+		local kept = ServerStorage:FindFirstChild(PATCH_KEPT)
+		local before, after = kept and kept:GetAttribute("Before"), kept and kept:GetAttribute("After")
+		if kept and before and after and snowCells((readPatch())) < (before + after) / 2 then
+			kept:Destroy()
+			return nil
+		end
+		return kept
+	end
+	local function snowBack(): string
+		local was = ServerStorage:FindFirstChild(PATCH_KEPT) ~= nil
+		local kept = keptGround()
+		if kept then
+			local low = PATCH_MIN / 4
+			workspace.Terrain:PasteRegion(kept, Vector3int16.new(low.X, low.Y, low.Z), true)
+			kept:Destroy()
+			return "is as it was"
+		end
+		return if was then "was built again since and stays" else "was never changed"
+	end
 	local function snowGround()
 		local terrain = workspace.Terrain
 		local region = Region3.new(PATCH_MIN, PATCH_MAX)
-		if not ServerStorage:FindFirstChild(PATCH_KEPT) then
+		local mats, occ = readPatch()
+		local kept: any = keptGround()
+		if not kept then
 			local low, high = PATCH_MIN / 4, PATCH_MAX / 4 - v3(1, 1, 1)
-			local kept = terrain:CopyRegion(
+			kept = terrain:CopyRegion(
 				Region3int16.new(Vector3int16.new(low.X, low.Y, low.Z), Vector3int16.new(high.X, high.Y, high.Z))
 			)
 			kept.Name, kept.Parent = PATCH_KEPT, ServerStorage
+			kept:SetAttribute("Before", snowCells(mats))
 		end
-		local channels = terrain:ReadVoxelChannels(region, 4, { "SolidMaterial", "SolidOccupancy" })
-		local mats, occ = channels.SolidMaterial, channels.SolidOccupancy
 		for i = 1, #mats do
 			for k = 1, #mats[1][1] do
 				local x, z = PATCH_MIN.X + (i - 0.5) * 4, PATCH_MIN.Z + (k - 0.5) * 4
@@ -985,6 +1288,7 @@ return function(Kit: any, only: string?): string
 			end
 		end
 		terrain:WriteVoxelChannels(region, 4, { SolidMaterial = mats, SolidOccupancy = occ })
+		kept:SetAttribute("After", snowCells(mats))
 	end
 	local function snowfield()
 		snowGround()
@@ -1142,7 +1446,7 @@ return function(Kit: any, only: string?): string
 	local function pieces(names: string): { any }
 		local found = {}
 		for _, d in site:GetDescendants() do
-			if d:IsA("BasePart") and string.match(d.Name, names) and not d:IsDescendantOf(home) then
+			if d:IsA("BasePart") and string.match(d.Name, names) and not d:FindFirstAncestor("SpecialArt") then
 				table.insert(found, d)
 			end
 		end
@@ -1163,6 +1467,9 @@ return function(Kit: any, only: string?): string
 			end
 		end
 		for _, d in found do
+			if d.Parent ~= site then -- its far copy's model, for "undo"
+				d:SetAttribute("SurfaceArtFrom", d.Parent.Name)
+			end
 			d.Parent = kept
 		end
 	end
@@ -1170,7 +1477,7 @@ return function(Kit: any, only: string?): string
 	local function repaint(names: string, color: Color3): { any }
 		local found = pieces(names)
 		for _, d in found do
-			d.Material, d.MaterialVariant, d.Color = SMOOTH, "", color
+			smooth(d, color)
 		end
 		assert(#found > 0, `SurfaceArt: no {names} in {site.Name}`)
 		return found
@@ -1269,7 +1576,7 @@ return function(Kit: any, only: string?): string
 	end
 	-- a matte crystal: a square prism under a point, on the frame of its foot
 	local function shard(at: CFrame, w: number, h: number, color: Color3)
-		block("Shard", v3(w, h * 0.72, w), at * CFrame.new(0, h * 0.36, 0), color)
+		block("Shard", v3(w, h * 0.72, w), at * CFrame.new(0, h * 0.36, 0), color, w >= THICK)
 		peak("Shard", at * CFrame.new(0, h * 0.72, 0), w, h * 0.28, tone(color, 1.24))
 	end
 	-- a root or horn in `n` pieces that bends by `bend` a piece and thins to `thin` of its first width
@@ -1310,8 +1617,7 @@ return function(Kit: any, only: string?): string
 			if chest.Name == "TrapChest" then
 				for _, d in chest:GetChildren() do
 					if d:IsA("BasePart") then
-						d.Material, d.MaterialVariant = SMOOTH, ""
-						d.Color = if d.Name == "Lid" then rgb(124, 86, 56) else rgb(98, 68, 48)
+						smooth(d, if d.Name == "Lid" then rgb(124, 86, 56) else rgb(98, 68, 48))
 					end
 				end
 				local lid = (chest :: any).Lid.CFrame
@@ -1532,11 +1838,10 @@ return function(Kit: any, only: string?): string
 				end
 			end
 			for _, crack in repaint(`^Fissure{i}$`, rgb(168, 74, 30)) do
-				crack.Size, crack.CFrame = v3(1.2, 0.3, 30), at -- its sparks still rise from here
-				crack.Transparency = 0
+				alter(crack, { Size = v3(1.2, 0.3, 30), CFrame = at, Transparency = 0 }) -- its sparks still rise from here
 				for _, e in crack:GetChildren() do
 					if e:IsA("ParticleEmitter") then
-						crack:AddTag("StandingFx")
+						stand(crack)
 					end
 				end
 			end
@@ -1619,20 +1924,22 @@ return function(Kit: any, only: string?): string
 			tornBanner(at * CFrame.new(-2.9, -0.6, roll(-3, 3)) * CFrame.Angles(0, math.pi / 2, 0), 3.4, 8, CLOTH)
 		end
 		-- the barrow: grass over it all, a kerb of stones, the passage walls running out from its door
-		-- the mound itself keeps its size (its top is out of every boss's reach); turf rounds it off, nothing to stand on
+		-- the mound itself keeps its size (its top is out of every boss's reach); turf rounds it off. Its two flanks are as
+		-- solid as they look and as high as the mound; the last two are low banks a boss steps onto, so no perch
 		for _, t in
 			{
 				{ 0, 25, 64, 48, 24, 25, 0, 1 },
 				{ 0, 30, 76, 54, 16, 40, 0, 1.12 },
-				{ -22, 6, 68, 27, 54, 38, 0.3, 0.86 },
-				{ 22, 5, 69, 28, 56, 40, -0.3, 0.92 },
+				{ -22, 6, 68, 27, 54, 38, 0.3, 0.86, true },
+				{ 22, 5, 69, 28, 56, 40, -0.3, 0.92, true },
 				{ -15, 13, 57, 22, 26, 13, 0.25, 0.94 },
 				{ 14, 10, 58, 24, 22, 12, -0.2, 1.04 },
-				{ -34, 0, 74, 26, 28, 34, 0.7, 0.78 },
-				{ 35, 0, 76, 28, 24, 36, -0.5, 0.84 },
+				{ -31, -6, 72, 24, 28, 32, 0.7, 0.78, true },
+				{ 32, -5, 74, 25, 25, 34, -0.5, 0.84, true },
 			}
 		do
-			rock(v3(t[4], t[5], t[6]), f * CFrame.new(t[1], t[2], t[3]) * CFrame.Angles(0, t[7], 0), tone(TURF, t[8]))
+			local at = f * CFrame.new(t[1], t[2], t[3]) * CFrame.Angles(0, t[7], 0)
+			rock(v3(t[4], t[5], t[6]), at, tone(TURF, t[8]), t[9])
 		end
 		slope("MoundBank", v3(37, 14, 9), f * CFrame.new(0, 23, 50.6), tone(TURF, 1.16)) -- grass runs down to the door
 		-- a face of laid stone round the door, stepping down to both sides
@@ -1709,7 +2016,9 @@ return function(Kit: any, only: string?): string
 			local at = seat(f * CFrame.new(math.cos(a) * 26, 0, math.sin(a) * 26), 4)
 				* CFrame.Angles(0, a + math.pi / 2 + roll(-0.2, 0.2), 0)
 			local cloth = ({ rgb(188, 158, 116), rgb(150, 92, 72), rgb(172, 146, 112) })[i]
-			piece("Tent_A", at, 0.92 + 0.12 * (i % 2), { Canvas = cloth, Wood = rgb(98, 72, 54) }, true)
+			for _, p in piece("Tent_A", at, 0.92 + 0.12 * (i % 2), { Canvas = cloth, Wood = rgb(98, 72, 54) }, true) do
+				p.CanCollide = p.Name == "Tent_A_Canvas" -- its poles reach over what a boss steps onto: a perch
+			end
 		end
 		local fire = f * CFrame.new(6, 0, 6)
 		for k = 0, 8 do
@@ -1755,7 +2064,7 @@ return function(Kit: any, only: string?): string
 				drum(
 					"Vertebra",
 					7,
-					9 * size,
+					8 * size,
 					at * CFrame.new(0, top - 3, 0) * CFrame.Angles(math.pi / 2, 0, 0),
 					SHADE,
 					true
@@ -1763,25 +2072,25 @@ return function(Kit: any, only: string?): string
 				drum(
 					"Vertebra",
 					4.4,
-					10.6 * size,
+					9 * size,
 					at * CFrame.new(0, top - 2.7, 0) * CFrame.Angles(math.pi / 2, 0, 0),
 					BONE,
 					true
 				)
-				slope("VertebraFin", v3(2, 8.5 * size, 6), at * CFrame.new(0, top + 4 * size, 0.6), tone(BONE, 1.08))
+				slope("VertebraFin", v3(2, 8.5 * size, 6), at * CFrame.new(0, top + 3.4 * size, 0.6), tone(BONE, 1.08))
 				for _, side in { -1, 1 } do
 					local wing = at
-						* CFrame.new(side * 6.4 * size, top - 3.4, 0)
+						* CFrame.new(side * 5.6 * size, top - 3.4, 0)
 						* CFrame.Angles(0, side * math.pi / 2, 0)
 						* CFrame.Angles(math.pi, 0, 0)
-					slope("VertebraWing", v3(3.6, 3, 6 * size), wing, tone(SHADE, 1.1))
+					slope("VertebraWing", v3(3.6, 3, 5 * size), wing, tone(SHADE, 1.1))
 				end
 			end
 			if i >= 2 and i <= 8 then
 				for _, side in { -1, 1 } do
 					local whole = not ((i == 4 and side == 1) or (i == 7 and side == -1))
 					local h = (40 + math.sin(i / 9 * math.pi) * 24) * roll(0.92, 1.06)
-					local foot2 = seat(f * CFrame.new(side * 14, 0, z + roll(-1, 1)), 3)
+					local foot2 = seat(f * CFrame.new(side * 21, 0, z + roll(-1, 1)), 3)
 						* CFrame.Angles(roll(-0.12, 0.05), 0, -side * 0.34)
 					limb(
 						foot2 * CFrame.new(0, -1.5, 0),
@@ -1789,7 +2098,7 @@ return function(Kit: any, only: string?): string
 						h / 5.2,
 						4.8,
 						if whole then 0.3 else 0.72,
-						CFrame.Angles(0, 0, side * 0.215),
+						CFrame.Angles(0, 0, side * 0.25),
 						BONE,
 						true
 					)
@@ -1938,12 +2247,12 @@ return function(Kit: any, only: string?): string
 		end
 		-- at the foot: a gate of two fallen crags on the hub's side, claw marks on the great spire
 		for _, side in { -1, 1 } do
-			local at = seat(f * CFrame.new(side * 17, 0, -62), 6) * CFrame.Angles(0, side * 0.3, side * 0.34)
+			local at = seat(f * CFrame.new(side * 21, 0, -62), 6) * CFrame.Angles(0, side * 0.3, side * 0.2)
 			rock(v3(15, 46, 13), at * CFrame.new(0, 14, 0), tone(CRAG, if side == 1 then 0.8 else 0.92), true)
-			rock(v3(24, 9, 20), at * CFrame.new(side * 3, 1, 0), tone(CRAG, 0.68))
+			rock(v3(24, 9, 20), at * CFrame.new(side * 3, 1, 0), tone(CRAG, 0.68), true)
 		end
 		local keystone = seat(f * CFrame.new(0, 0, -62), 6)
-		rock(v3(25, 10, 12), keystone * CFrame.new(1, 37, 0) * CFrame.Angles(0, 0, 0.16), tone(CRAG, 1.06), true)
+		rock(v3(32, 11, 12), keystone * CFrame.new(1, 35, 0) * CFrame.Angles(0, 0, 0.16), tone(CRAG, 1.06), true)
 		for k = -1, 1 do
 			local mark = f * CFrame.new(k * 3.4 - 4, 38 - math.abs(k) * 4, -17) * CFrame.Angles(0.06, 0, -0.3)
 			block("ClawMark", v3(1.1, 22 - math.abs(k) * 5, 6), mark, rgb(66, 54, 54))
@@ -2048,12 +2357,13 @@ return function(Kit: any, only: string?): string
 		end
 		for _, side in { -1, 1 } do
 			for k = 0, 3 do
-				local at = seat(f * CFrame.new(side * (15 + k * 9), 0, -14 - k * 4), 4)
+				local at = seat(f * CFrame.new(side * (17 + k * 9), 0, -14 - k * 4), 4)
 					* CFrame.Angles(0, roll(0, 3), 0)
 				rock(
 					v3(roll(8, 13), roll(5, 8), roll(7, 11)),
 					at * CFrame.new(0, 1.2, 0),
-					tone(if k % 2 == 0 then MOSS else STONE, roll(0.75, 0.95))
+					tone(if k % 2 == 0 then MOSS else STONE, roll(0.75, 0.95)),
+					true
 				)
 			end
 		end
@@ -2082,7 +2392,7 @@ return function(Kit: any, only: string?): string
 	local function foamAt(at: CFrame, wide: number)
 		for i = 1, 5 do
 			local spot = at * CFrame.new((i - 3) * wide / 4.4, 0, roll(-4, 3)) * CFrame.Angles(0, roll(0, 3), 0)
-			rock(v3(roll(8, 13), roll(2.6, 5), roll(7, 11)), spot, tone(FOAM, roll(0.9, 1)))
+			rock(v3(roll(8, 13), roll(2.6, 5), roll(7, 11)), spot, tone(FOAM, roll(0.9, 1))).Name = "Foam"
 		end
 	end
 	local function waterfalls()
@@ -2093,8 +2403,8 @@ return function(Kit: any, only: string?): string
 			if not fall or f.id == "GreatWaterfall" then
 				continue
 			end
-			fall.Sheet.Transparency = 1 -- the pane goes, its mist stays
-			fall.Sheet:AddTag("StandingFx")
+			alter(fall.Sheet, { Transparency = 1 }) -- the pane goes, its mist stays
+			stand(fall.Sheet)
 			local flow = CFrame.lookAt(v3(f.top.X, 0, f.top.Y), v3(f.bottom.X, 0, f.bottom.Y))
 			local function under(x: number, s: number): number
 				local p = flow * v3(x, 0, -s)
@@ -2117,11 +2427,11 @@ return function(Kit: any, only: string?): string
 			for i = -2, 2 do
 				local x = i * f.width / 3.6
 				local spot = flow * CFrame.new(x, river(x) - 0.4, -long - from + 3) * CFrame.Angles(0, roll(0, 3), 0)
-				rock(v3(roll(9, 13), roll(3, 5), roll(8, 12)), spot, tone(FOAM, roll(0.9, 1)))
+				rock(v3(roll(9, 13), roll(3, 5), roll(8, 12)), spot, tone(FOAM, roll(0.9, 1))).Name = "Foam"
 			end
 			local brow = flow * CFrame.new(0, under(0, from - 7) + 1.4, 7 - from)
 			rock(v3(f.width * 1.1, 13, 15), brow, tone(CLIFF, 0.7), true)
-			rock(v3(f.width * 0.9, 4, 13), brow * CFrame.new(1, 5.4, 1), tone(MOSS, 1.05))
+			rock(v3(f.width * 0.9, 4, 13), brow * CFrame.new(1, 5.4, 1), tone(MOSS, 1.05), true)
 			for _, side in { -1, 1 } do
 				for k = 0, 3 do
 					local s = from + long * (k + 0.2) / 4.4
@@ -2132,7 +2442,7 @@ return function(Kit: any, only: string?): string
 						* CFrame.Angles(0.3, roll(0, 3), side * 0.2)
 					rock(size, at, tone(CLIFF, roll(0.72, 0.95)), true)
 					if k % 2 == 0 then
-						rock(size * v3(0.86, 0.3, 0.86), at * CFrame.new(0, size.Y * 0.42, 0), tone(MOSS, 1.05))
+						rock(size * v3(0.86, 0.3, 0.86), at * CFrame.new(0, size.Y * 0.42, 0), tone(MOSS, 1.05), true)
 					end
 				end
 			end
@@ -2197,20 +2507,20 @@ return function(Kit: any, only: string?): string
 		do
 			local p = g * v3(r[1], 0, r[2])
 			local wet = boulder(p.X, p.Z, v3(r[3] * 1.3, r[3], r[3] * 1.1), tone(CLIFF, 0.72 + 0.05 * i), 0.12, true)
-			rock(v3(r[3], r[3] * 0.34, r[3] * 0.9), wet.CFrame * CFrame.new(0, r[3] * 0.4, 0), tone(CLIFF, 1.35))
+			rock(v3(r[3], r[3] * 0.34, r[3] * 0.9), wet.CFrame * CFrame.new(0, r[3] * 0.4, 0), tone(CLIFF, 1.35), true)
 		end
 		-- the buried mist moves to the foot of the new fall
 		local old = great.Sheet:FindFirstChildWhichIsA("ParticleEmitter")
-		old.Enabled = false
 		local mist = old:Clone()
+		alter(old, { Enabled = false })
 		mist.Enabled = true
 		mist.Rate = 24
 		mist.Parent = block("FoamGlow", v3(30, 1, 8), g * CFrame.new(0, level, -34), FOAM)
 		mist.Parent:AddTag("StandingFx")
 
 		-- where to stand and look: two leaning pillars and a lintel on the bank, open toward the fall
-		local stand = g * v3(-47, 0, -62)
-		local spot = CFrame.lookAt(v3(stand.X, foot(stand.X, stand.Z, 9), stand.Z), v3(river.X, 0, river.Z))
+		local beside = g * v3(-47, 0, -62)
+		local spot = CFrame.lookAt(v3(beside.X, foot(beside.X, beside.Z, 9), beside.Z), v3(river.X, 0, river.Z))
 		spot = CFrame.new(spot.Position) * CFrame.Angles(0, select(2, spot:ToEulerAnglesYXZ()), 0)
 		for _, side in { -1, 1 } do
 			local post = spot * CFrame.new(side * 6.4, 0, 0) * CFrame.Angles(0, 0, side * 0.05)
@@ -2327,7 +2637,8 @@ return function(Kit: any, only: string?): string
 				"PierCutwater",
 				v3(14, 30, 7),
 				p * CFrame.Angles(0, side * math.pi / 2, 0) * CFrame.new(0, 15, -11),
-				tone(STONE, 0.72)
+				tone(STONE, 0.72),
+				true
 			)
 		end
 		slope("PillarBreak", v3(12, 6, 5), p * CFrame.new(0, h + 3, 3), tone(STONE, 1.05))
@@ -3058,21 +3369,63 @@ return function(Kit: any, only: string?): string
 			A = rgb(194, 126, 42),
 		}
 		for letter, color in tones do
-			site.Kit[`LmTreeCrown{letter}`].LeafGold:SetAttribute("GlowColor", color)
+			remark(site.Kit[`LmTreeCrown{letter}`].LeafGold, "GlowColor", color)
 		end
 	end
 
 	local PLACES: { [string]: Place } = {
-		Noctis = { path = { "OpenWorld", "Landmarks", "Noctis" }, seed = 1, draw = noctis },
-		Plateau = { path = { "SandstonePlateau" }, seed = 2, draw = plateau },
+		Noctis = {
+			path = { "OpenWorld", "Landmarks", "Noctis" },
+			seed = 1,
+			draw = noctis,
+			ways = { { from = v3(-2620, 0, 424), to = v3(-2400, 0, 424), least = 24 } },
+			art = { "OpenWorld", "POIs", "Noctis" }, -- streams with the street; only NoctisNeedles is always loaded
+		},
+		Plateau = {
+			path = { "SandstonePlateau" },
+			seed = 2,
+			draw = plateau,
+			ways = { { from = v3(3217, 0, 90.5), to = v3(3255, 0, 101.5), least = 24 } },
+		},
 		Snowfield = { path = { "OpenWorld", "POIs", "SnowCamp" }, seed = 3, draw = snowfield, own = true },
 		TrapWest = { path = { "OpenWorld", "POIs", "TrapRuinsWest" }, seed = 5, draw = trapWest },
 		TrapEast = { path = { "OpenWorld", "POIs", "TrapRuinsEast" }, seed = 6, draw = trapEast },
-		Arena = { path = { "OpenWorld", "WildSites", "CinderScar" }, seed = 7, draw = cinderScar },
-		Barrow = { path = { "OpenWorld", "WildSites", "BarrowCamp" }, seed = 8, draw = barrow },
-		Ossuary = { path = { "OpenWorld", "WildSites", "AshenOssuary" }, seed = 9, draw = ossuary },
-		Roost = { path = { "OpenWorld", "WildSites", "WyvernRoost" }, seed = 10, draw = roost },
-		Undercroft = { path = { "OpenWorld", "WildSites", "HollowrootGate" }, seed = 11, draw = undercroft },
+		Arena = {
+			path = { "OpenWorld", "WildSites", "CinderScar" },
+			seed = 7,
+			draw = cinderScar,
+			ways = { { from = v3(-15, 0, -78), to = v3(-5.7, 0, -29.5), least = 16 } },
+		},
+		Barrow = {
+			path = { "OpenWorld", "WildSites", "BarrowCamp" },
+			seed = 8,
+			draw = barrow,
+			ways = {
+				{ from = v3(-14.5, 0, -54), to = v3(-8.3, 0, -31), least = 14 },
+				{ from = v3(14.5, 0, -54), to = v3(8.3, 0, -31), least = 14 },
+			},
+		},
+		Ossuary = {
+			path = { "OpenWorld", "WildSites", "AshenOssuary" },
+			seed = 9,
+			draw = ossuary,
+			ways = {
+				{ from = v3(-10, 0, -40), to = v3(-10, 0, 50), least = 12 },
+				{ from = v3(10, 0, -40), to = v3(10, 0, 50), least = 12 },
+			},
+		},
+		Roost = {
+			path = { "OpenWorld", "WildSites", "WyvernRoost" },
+			seed = 10,
+			draw = roost,
+			ways = { { from = v3(0, 0, -85), to = v3(0, 0, -40), least = 16 } },
+		},
+		Undercroft = {
+			path = { "OpenWorld", "WildSites", "HollowrootGate" },
+			seed = 11,
+			draw = undercroft,
+			ways = { { from = v3(0, 0, -40), to = v3(0, 0, -8), least = 15 } },
+		},
 		Falls = { path = { "OpenWorld", "POIs", "Falls" }, seed = 12, draw = waterfalls },
 		Sunder = { path = { "OpenWorld", "POIs", "SunderBridge" }, seed = 13, draw = sunder, own = true },
 		Hollowmere = { path = { "OpenWorld", "POIs", "DrownedChapel" }, seed = 14, draw = hollowmere, own = true },
@@ -3084,44 +3437,85 @@ return function(Kit: any, only: string?): string
 		Sylvan = { path = { "OpenWorld", "POIs", "SylvanGate" }, seed = 20, draw = sylvan, own = true },
 		Gullstone = { path = { "OpenWorld", "POIs", "GullstoneArch" }, seed = 21, draw = gullstone, own = true },
 		Quill = { path = { "OpenWorld", "POIs", "QuillStacks" }, seed = 22, draw = quills, own = true },
-		Inkwell = { path = { "OpenWorld", "POIs", "Inkwell" }, seed = 23, draw = inkwell, own = true },
+		Inkwell = {
+			path = { "OpenWorld", "POIs", "Inkwell" },
+			seed = 23,
+			draw = inkwell,
+			own = true,
+			ways = { { from = v3(1879, 0, 5109), to = v3(1891, 0, 5132), least = 14, floor = -8 } },
+		},
 		WorldTree = { path = { "OpenWorld", "LandmarkGreybox", "WorldTreeGreybox" }, seed = 24, draw = worldTree },
 	}
 
-	if only == "undo" then
-		local kept, back = ServerStorage:FindFirstChild(PATCH_KEPT), 0
-		if kept then
-			local low = PATCH_MIN / 4
-			workspace.Terrain:PasteRegion(kept, Vector3int16.new(low.X, low.Y, low.Z), true)
-			kept:Destroy()
+	local map: any = workspace:FindFirstChild("Map")
+	local function find(path: { string }): any
+		local at: any = map
+		for _, step in path do
+			at = at and at:FindFirstChild(step)
 		end
-		local replaced, world = ServerStorage:FindFirstChild(REPLACED), (workspace :: any).Map.OpenWorld
-		for _, place in PLACES do
-			local at = world.Parent
-			for _, step in place.path do
-				at = at and at:FindFirstChild(step)
-			end
-			local art = at and at:FindFirstChild("SpecialArt")
-			if art then
-				art:ClearAllChildren()
-			end
+		return at
+	end
+	local function owned(name: string, at: Instance?)
+		local owner, up = nil, at
+		while up and owner == nil do
+			owner, up = up:GetAttribute("Owner"), up.Parent
 		end
-		for _, old in if replaced then replaced:GetChildren() else {} do
-			local place = world.POIs:FindFirstChild(old.Name)
-				or world.WildSites:FindFirstChild(old.Name)
-				or world.Sea:FindFirstChild(old.Name)
-			assert(place, `SurfaceArt: {old.Name} is gone, its greybox stays in ServerStorage`)
-			for _, d in old:GetChildren() do
-				d.Parent = place
+		assert(owner == "jackon-jn", `SurfaceArt: {name} belongs to {owner}`)
+	end
+	-- the greybox of one place as its own builder left it: returns the pieces brought back and those dropped, because
+	-- that builder has run again since and their like stand there already
+	local function giveBack(at: Instance): (number, number)
+		local replaced = ServerStorage:FindFirstChild(REPLACED)
+		local kept, back, dropped = replaced and replaced:FindFirstChild(at.Name), 0, 0
+		local fresh = {}
+		for _, d in at:GetDescendants() do
+			fresh[d.Name] = fresh[d.Name] or d:IsA("BasePart")
+		end
+		for _, d in if kept then kept:GetChildren() else {} do
+			if fresh[d.Name] then
+				d:Destroy()
+				dropped += 1
+			else
+				local from = d:GetAttribute("SurfaceArtFrom")
+				d.Parent = from and at:FindFirstChild(from, true) or at
+				d:SetAttribute("SurfaceArtFrom", nil)
 				back += 1
 			end
-			old:Destroy()
 		end
-		return `SurfaceArt: the snowfield's ground {if kept then "is as it was" else "was never changed"}, {back} greybox pieces are back; `
-			.. "repainted pieces get their old look from their own builder"
+		if kept then
+			kept:Destroy()
+		end
+		restore(at)
+		return back, dropped
 	end
 
-	local map: any = workspace:FindFirstChild("Map")
+	if only == "undo" then
+		for name, place in PLACES do
+			local at = find(place.path)
+			if at then
+				owned(name, at)
+			end
+		end
+		local patch = snowBack()
+		local back, dropped = 0, 0
+		for _, place in PLACES do
+			local at, under = find(place.path), find(place.art or place.path)
+			local art = under and under:FindFirstChild("SpecialArt")
+			if art then
+				art:Destroy()
+			end
+			if under and (place.own or place.art) and #under:GetChildren() == 0 then
+				under:Destroy()
+			end
+			if at and not place.own then
+				local b, d = giveBack(at)
+				back, dropped = back + b, dropped + d
+			end
+		end
+		return `SurfaceArt: the snowfield's ground {patch}, {back} greybox pieces are back, {dropped} older than the ones `
+			.. "their builder has made since are gone; repainted pieces have their old look"
+	end
+
 	local report = {}
 	local checking = only ~= nil and string.sub(only, 1, 5) == "check"
 	if checking then
@@ -3131,21 +3525,25 @@ return function(Kit: any, only: string?): string
 		if only and only ~= name then
 			continue
 		end
-		local at: any = map
-		for i, step in place.path do
-			local found = at and at:FindFirstChild(step)
-			-- `own`: a place no other builder makes
-			at = if found == nil and place.own and i == #place.path then Kit.folder(at, step) else found
+		local at = find(place.path)
+		if place.own and not checking then
+			at = Kit.folder(find({ "OpenWorld", "POIs" }), place.path[#place.path])
+		end
+		if checking and place.own and not at then
+			table.insert(report, `FAIL {name}: nothing is built`)
+			continue
 		end
 		assert(at, `SurfaceArt: no {table.concat(place.path, ".")}; run its own builder first`)
-		local owner, up = nil, at
-		while up and owner == nil do
-			owner, up = up:GetAttribute("Owner"), up.Parent
-		end
-		assert(owner == "jackon-jn", `SurfaceArt: {name} belongs to {owner}`)
-		local folder = Kit.folder(at, "SpecialArt")
+		owned(name, at)
+		local under = if place.art and not checking
+			then Kit.folder(find({ "OpenWorld", "POIs" }), (place.art :: any)[#place.art])
+			else find(place.art or place.path)
+		local was = under and under:FindFirstChild("SpecialArt")
 		if checking then
-			local faults = check(Kit, map, folder, ground)
+			local folder = was or Instance.new("Folder")
+			site = at
+			local frame = if table.find(place.path, "WildSites") then wild() else nil
+			local faults, widths = check(Kit, map, at, folder, ground, frame, place.ways)
 			if name ~= "WorldTree" and #folder:GetChildren() == 0 then
 				table.insert(faults, "nothing is built")
 			end
@@ -3157,18 +3555,31 @@ return function(Kit: any, only: string?): string
 			table.insert(
 				report,
 				if #faults == 0
-					then `PASS {name}`
+					then `PASS {name}: {weigh(folder)}{widths}`
 					else `FAIL {name}: {#faults}: {table.concat(faults, ", ", 1, math.min(#faults, 12))}`
 			)
 			continue
 		end
-		folder:ClearAllChildren()
+		-- drawn beside the old art and then swapped: a draw that fails leaves what stood there
+		local folder = Instance.new("Folder")
+		folder.Name = "SpecialArt"
 		home, site, seed, rolls = folder, at, place.seed, 0
 		local tags = tagsIn(at)
-		place.draw()
+		local drawn, why = pcall(place.draw)
+		if not drawn then
+			folder:Destroy()
+			if not was then
+				giveBack(at)
+			end
+			error(`SurfaceArt: {name} is as it was: {why}`)
+		end
+		if was then
+			was:Destroy()
+		end
+		folder.Parent = under
 		for _, d in at:GetDescendants() do -- what the greybox keeps loses its photo texture, not its colour
 			if d:IsA("BasePart") and GRAIN[d.Material] then
-				d.Material, d.MaterialVariant = SMOOTH, ""
+				smooth(d)
 			end
 		end
 		farCopies(folder)
