@@ -42,7 +42,8 @@ return function()
 	assert(distance(trail, swamp.ribs.X, swamp.ribs.Y) < 1, "the trail runs through the ribs")
 	assert(LandmarkLayout.swampMist(swamp.ribs.X, swamp.ribs.Y) == 1, "mist: full between the ribs")
 	assert(LandmarkLayout.swampMist(0, 0) == 0, "mist: none in the capital")
-	for id: string, zoneId in { Vale = "GoldenVale", Tarn = "MirrorTarn" } do
+	local places: { [string]: string } = { Vale = "GoldenVale", Tarn = "MirrorTarn" }
+	for id, zoneId in places do
 		local air = LandmarkLayout.AIR[id]
 		for _, zone in WorldLayout.ZONES do
 			local centre = (zone.min + zone.max) / 2
