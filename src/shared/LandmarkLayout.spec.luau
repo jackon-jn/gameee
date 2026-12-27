@@ -42,6 +42,17 @@ return function()
 	assert(distance(trail, swamp.ribs.X, swamp.ribs.Y) < 1, "the trail runs through the ribs")
 	assert(LandmarkLayout.swampMist(swamp.ribs.X, swamp.ribs.Y) == 1, "mist: full between the ribs")
 	assert(LandmarkLayout.swampMist(0, 0) == 0, "mist: none in the capital")
+	for id: string, zoneId in { Vale = "GoldenVale", Tarn = "MirrorTarn" } do
+		local air = LandmarkLayout.AIR[id]
+		for _, zone in WorldLayout.ZONES do
+			local centre = (zone.min + zone.max) / 2
+			local off = (Vector2.new(centre.X, centre.Z) - air.centre).Magnitude
+			assert(zone.id ~= zoneId or off < 1, `{zoneId} has moved: move the air of {id} with it`)
+		end
+		assert(LandmarkLayout.air(id, air.centre.X, air.centre.Y) == 1, `air of {id}: full in the middle`)
+		assert(LandmarkLayout.air(id, air.centre.X + air.far, air.centre.Y) == 0, `air of {id}: gone outside`)
+		assert(LandmarkLayout.air(id, 0, 0) == 0, `air of {id}: none in the capital`)
+	end
 	for i, clover in LandmarkLayout.CLOVERS do
 		local off = distance(trail, clover.at.X, clover.at.Y)
 		assert(off >= swamp.clear + 1, `clover {i} stands {off} from the middle of the path`)

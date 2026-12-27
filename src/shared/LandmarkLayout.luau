@@ -84,6 +84,18 @@ function LandmarkLayout.distance(points: { Vector2 }, x: number, z: number, clos
 	return best
 end
 
+-- Two places with an air of their own (Ambience/Moods): full within `near` studs of the centre, gone at `far`.
+LandmarkLayout.AIR = {
+	Vale = { centre = V2(-1267, 312), near = 300, far = 480 },
+	Tarn = { centre = V2(1050, 1600), near = 130, far = 260 },
+}
+
+-- How far the air of `id` is up at (x, z), 0..1.
+function LandmarkLayout.air(id: string, x: number, z: number): number
+	local air = LandmarkLayout.AIR[id]
+	return math.clamp((air.far - (V2(x, z) - air.centre).Magnitude) / (air.far - air.near), 0, 1)
+end
+
 -- How far the swamp trail's mist is up at (x, z), 0..1.
 function LandmarkLayout.swampMist(x: number, z: number): number
 	local swamp = LandmarkLayout.SWAMP

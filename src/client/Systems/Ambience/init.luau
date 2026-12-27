@@ -412,6 +412,7 @@ function Ambience.start()
 	local nextStar = 0
 	local moodWeights: { [string]: number } = {} -- mood zone id -> 0..1; the zone we are in eases up, the rest ease down
 	local swampWeight = 0 -- eases the same way, along the swamp trail
+	local valeWeight, tarnWeight = 0, 0 -- the same, in the Golden Vale and round Mirror Tarn
 	local lairWeight = 0 -- eases like the zone moods, so a waystone arrival or respawn near a lair does not pop
 	local seaWeight = 0 -- the same, for the coast
 	local plateauWeight = 0 -- the same, for the sandstone plateau
@@ -657,14 +658,26 @@ function Ambience.start()
 		if plateauWeight > 0.001 then
 			look = Moods.apply(look, "Plateau", plateauWeight)
 		end
-		local lair, swamp = 0, 0
+		local lair, swamp, vale, tarn = 0, 0, 0, 0
 		if camPos.Y > WorldLayout.UNDER_Y / 2 then -- overworld only: the Crimson Mire cave lies under Thornmaw's home
 			swamp = LandmarkLayout.swampMist(camPos.X, camPos.Z) * clearSky
+			tarn = LandmarkLayout.air("Tarn", camPos.X, camPos.Z) * (clearSky - swamp)
+			if arrival == 0 then -- the arrival hill stands in the vale: a new player's first view keeps its own clear air
+				vale = LandmarkLayout.air("Vale", camPos.X, camPos.Z) * clearSky
+			end
 			local camXZ = Vector2.new(camPos.X, camPos.Z)
 			for _, boss in WorldLayout.MINIBOSSES do
 				local d = (camXZ - boss.home).Magnitude
 				lair = math.max(lair, math.clamp((LAIR_FAR - d) / (LAIR_FAR - LAIR_NEAR), 0, 1))
 			end
+		end
+		valeWeight += math.clamp(vale - valeWeight, -zoneStep, zoneStep)
+		if valeWeight > 0.001 then
+			look = Moods.apply(look, "Vale", valeWeight)
+		end
+		tarnWeight += math.clamp(tarn - tarnWeight, -zoneStep, zoneStep)
+		if tarnWeight > 0.001 then
+			look = Moods.apply(look, "Tarn", tarnWeight)
 		end
 		swampWeight += math.clamp(swamp - swampWeight, -zoneStep, zoneStep)
 		if swampWeight > 0.001 then
