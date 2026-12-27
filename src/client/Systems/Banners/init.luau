@@ -127,18 +127,17 @@ local function held(): boolean
 	return ToastRule.held(Players.LocalPlayer, narrated)
 end
 
--- Shows what waits in `queue`, oldest first: on every screen what ToastRule held back, on a phone each toast in turn.
+-- Shows what waits in `queue`, oldest first and one at a time: on every screen what ToastRule held back, on a phone every
+-- toast.
 local function release()
 	releasing = true
-	local last = 0
 	while #queue > 0 do
 		if not held() then
 			local _, list = ensureGui()
 			local up = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
-			if ToastRule.nextMay(up, onPhone(), os.clock() - last) then
+			if ToastRule.nextMay(up) then
 				local entry = ToastRule.take(queue, os.clock())
 				if entry then
-					last = os.clock()
 					task.spawn(show, entry.title, entry.body, entry.color, entry.big)
 				end
 			end
