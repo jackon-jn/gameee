@@ -21,6 +21,7 @@ local WHITE = Color3.fromHex("fffaf0")
 local GOLD = Color3.fromHex("ffc94a")
 local ORANGE = Color3.fromHex("ff7a2e")
 local RED = Color3.fromHex("b3230f")
+local EMBER = Color3.fromHex("e2450c")
 local COAL = Color3.fromHex("2a1512")
 local SMOKE = Color3.fromHex("4a3b38")
 local BLUE = Color3.fromHex("4aa8ff")
@@ -871,7 +872,7 @@ Fire["Relight"] = {
 	threadEnd = function(fx)
 		threads[fx.caster] = nil
 	end,
-	relight = streak(1.7, "trap_go", 1.3),
+	relight = streak(0.8, "trap_go", 1.3), -- small: the camera flies through this trail
 }
 
 Fire["Snuffed Out"] = {
@@ -888,11 +889,11 @@ Fire["Snuffed Out"] = {
 			end, 0.16, 0, 0.4 + layers * 0.08)
 		end
 		fx:after(0.18, function()
-			local size = 1 + layers * 0.35
 			fx:puff("ember", { at = from, amount = 14 + layers * 10, spread = 180, speed = { 16, 30 + layers * 8 } })
 			fx:puff(
 				"smoke",
-				{ at = from, amount = 6 + layers * 3, area = 2, dir = UP, scale = size * 1.6, color = SMOKE }
+				-- small: the body stands between the camera and the caster, large smoke blacks out the screen
+				{ at = from, amount = 5 + layers, area = 1.5, dir = UP, scale = 0.8 + layers * 0.1, color = SMOKE }
 			)
 			fx:shake(0.15 + layers * 0.08, from)
 			fx:sound("trap_go", { volume = 0.4 + layers * 0.1, pitch = 1.2 - layers * 0.1 })
@@ -902,7 +903,33 @@ Fire["Snuffed Out"] = {
 
 -- The trickster -------------------------------------------------------------------------------------------------------
 
-local coalBall = ball(1.6, ORANGE)
+-- A tumbling lump: dark crust, orange inside.
+-- A glowing core under a rough black crust: the first piece is the core, so its colour can change.
+local function lump(size: number): { Piece }
+	local pieces: { Piece } = { { at = CFrame.new(), size = Vector3.one * size, color = EMBER, round = true } }
+	for i = 1, 9 do
+		local up = 1 - (i - 0.5) * 2 / 9
+		local turn = CFrame.Angles(0, i * 2.4, 0) * CFrame.Angles(math.asin(up), 0, 0)
+		table.insert(pieces, {
+			at = turn * CFrame.new(0, 0, -size * 0.3) * CFrame.Angles(i, i * 2, 0),
+			size = Vector3.new(0.52, 0.46, 0.5) * size,
+			color = COAL,
+			dull = true,
+		})
+	end
+	return pieces
+end
+
+local function coalBall(fx: Fx)
+	local started = os.clock()
+	local where = rides(fx)
+	model(fx, lump(1.6), function()
+		local at = where()
+		return if at then at * CFrame.Angles((os.clock() - started) * 7, 0.6, 0) else nil, 1
+	end)
+	fx:stream("ember", { on = fx.part, rate = 40, dir = UP, spread = 50 })
+	fx:light({ on = fx.part, range = 14 })
+end
 Fire["Hot Coal"] = {
 	coal = coalBall,
 	coalLies = coalBall,
@@ -919,15 +946,12 @@ Fire["Hot Coal"] = {
 		local started = os.clock()
 		local time = math.max(fx.time, 0.5)
 		local parts: { Part }
-		parts = model(fx, {
-			{ at = CFrame.new(), size = Vector3.one * 1.5, color = ORANGE },
-			{ at = CFrame.Angles(0.7, 0.7, 0), size = Vector3.one * 1.45, color = COAL, dull = true },
-		}, function()
+		parts = model(fx, lump(1.8), function()
 			local age = os.clock() - started
 			local k = math.clamp(age / time, 0, 1)
 			local at = Paint.where(fx.target) or fx.part.Position
 			if parts then
-				parts[1].Color = ORANGE:Lerp(WHITE, k)
+				parts[1].Color = EMBER:Lerp(WHITE, k)
 			end
 			local hop = math.abs(math.sin(age * (6 + 8 * k)))
 			return CFrame.new(at + UP * (3.6 + hop * 1.6)) * CFrame.Angles(age * 5, age * 7, 0), 1 + 0.3 * k

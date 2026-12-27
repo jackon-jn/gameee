@@ -109,7 +109,7 @@ return {
 			style = "Assassin",
 			role = "Assassin",
 			rarity = "1",
-			text = "You jump like a spark, flat and very fast, through everyone on the way, and end behind the enemy under your mouse. Hit someone who burns with your weapon and the next jump is ready at once, up to three in a row.",
+			text = "You jump like a spark, flat and very fast, through everyone on the way, and stop right at the enemy under your mouse. Hit someone who burns with your weapon and the next jump is ready at once, up to three in a row.",
 			versus = "Put the fire out, or block his blows: without them he has no second jump.",
 			earn = "Prototype: free to try",
 			myth = "",

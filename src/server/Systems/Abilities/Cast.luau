@@ -1421,14 +1421,28 @@ function Cast.dash(c: Cast, spec: DashSpec): { Model }
 	local ghost = if spec.ghost then c:guard({ time = time + 0.05, look = "" }) else nil
 	local attachment = Instance.new("Attachment")
 	attachment.Parent = c.root
-	local force = Instance.new("LinearVelocity")
-	force.Attachment0 = attachment
-	force.MaxForce = math.huge
 	local up = spec.up or 0
-	force.VectorVelocity = dir * (distance / time) + Vector3.new(0, up, 0)
+	local start = c.root.Position
+	local force: Constraint
+	if up == 0 then
+		-- A push with an end point: the player's own machine moves the body and hears late that the dash is over.
+		-- With a plain speed it flew on for up to 12 studs.
+		local pull = Instance.new("AlignPosition")
+		pull.Mode = Enum.PositionAlignmentMode.OneAttachment
+		pull.Position = start + dir * distance
+		pull.MaxForce = math.huge
+		pull.MaxVelocity = distance / time
+		pull.Responsiveness = 200
+		force = pull
+	else
+		local push = Instance.new("LinearVelocity")
+		push.MaxForce = math.huge
+		push.VectorVelocity = dir * (distance / time) + Vector3.new(0, up, 0)
+		force = push
+	end
+	force.Attachment0 = attachment
 	force.Parent = c.root
 	local hits, seen = {}, {}
-	local start = c.root.Position
 	local t = 0
 	while t < time and c:alive() and not c.caster:GetAttribute("Stunned") do
 		if spec.damage or spec.onHit then
@@ -1456,17 +1470,17 @@ function Cast.dash(c: Cast, spec: DashSpec): { Model }
 			break
 		end
 		t += task.wait()
-		if up ~= 0 and force.Parent then
+		if force:IsA("LinearVelocity") and force.Parent then
 			force.VectorVelocity = dir * (distance / time) + Vector3.new(0, up * (1 - 2 * t / time), 0)
 		end
 	end
-	force:Destroy()
-	attachment:Destroy()
 	-- The server sees a player's body late. What follows a full dash must happen where it ended, so wait for it to arrive.
 	local late = 0
 	while t >= time and late < 0.15 and c:alive() and (c.root.Position - start):Dot(dir) < distance - 2 do
 		late += task.wait()
 	end
+	force:Destroy()
+	attachment:Destroy()
 	if ghost then
 		ghost.stop()
 	end

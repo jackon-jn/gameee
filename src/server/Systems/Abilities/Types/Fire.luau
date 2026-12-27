@@ -475,6 +475,7 @@ end
 
 local JUMPS = 3 -- in a row
 local sparks: { [Model]: { n: number, at: number, ready: boolean } } = setmetatable({}, { __mode = "k" }) :: any
+local preys: { [Model]: Model? } = setmetatable({}, { __mode = "k" }) :: any -- the enemy each assassin is after
 local cuts: { [Model]: { by: Model, ends: number } } = setmetatable({}, { __mode = "k" }) :: any -- bodies with a glowing cut
 
 -- Turns up behind a body and looks at it. A very large body or a wall keeps you in front.
@@ -490,7 +491,8 @@ local function behind(c: Cast, prey: Model, way: Vector3)
 	end
 end
 
--- A flat jump through everyone on the way. With an enemy under the mouse it ends just behind it.
+-- A flat jump through everyone on the way. With an enemy under the mouse it ends right in front of it:
+-- behind it the camera would look away from the fight.
 Fire["Spark Jump"] = function(c)
 	local RANGE = 26
 	local known = sparks[c.caster]
@@ -499,20 +501,21 @@ Fire["Spark Jump"] = function(c)
 	local to = if target then c:at(target) else c:spot(RANGE)
 	local way = (to - c.root.Position) * FLAT
 	local dir = if way.Magnitude > 0.5 then way.Unit else c:flat()
-	local far = if target then math.min(RANGE, way.Magnitude) else math.clamp(way.Magnitude, 12, RANGE)
+	local far = if target then math.clamp(way.Magnitude - 3.5, 1, RANGE) else math.clamp(way.Magnitude, 12, RANGE)
 	slip(c, dir * far, 0.5)
-	c:dash({
+	preys[c.caster] = target
+	local hits = c:dash({
 		dir = dir,
 		distance = far,
-		time = far / 150,
+		time = math.max(0.05, far / 150),
 		radius = 4.5,
 		look = "spark",
 		onHit = function(prey: Model)
 			burn(c, prey, 90, 2, c.root.Position)
 		end,
 	})
-	if target and World.living(target) then
-		behind(c, target, dir)
+	if target and not table.find(hits, target) and (c:at(target) - c.root.Position).Magnitude < 9 then
+		burn(c, target, 90, 2, c.root.Position)
 	end
 end
 
@@ -542,6 +545,7 @@ Fire["White Cut"] = function(c)
 		return
 	end
 	local hurt = prey
+	preys[c.caster] = hurt
 	burn(c, hurt, 320, 1, from, "deepCut")
 	cuts[hurt] = { by = c.caster, ends = os.clock() + 4 }
 	c:every(1, 4, function()
@@ -559,7 +563,7 @@ Fire["Relight"] = function(c)
 	local old = c.root.Position
 	local tied, near = nil :: Model?, 40
 	for _, enemy in c:enemies(old, near) do
-		local away = (c:at(enemy) - old).Magnitude
+		local away = if enemy == preys[c.caster] then 0 else (c:at(enemy) - old).Magnitude
 		if c:layers(enemy, "Fire") > 0 and away < near then
 			tied, near = enemy, away
 		end
@@ -680,7 +684,8 @@ Fire["Hot Coal"] = function(c)
 			coals[me] = nil
 		end
 		coal.pass = function(to: Model?)
-			if gone or os.clock() - got < 0.4 then
+			local now = os.clock()
+			if gone or now - got < 0.4 or now >= ends then -- its time is up: it cracks here
 				return
 			end
 			-- Alone it has nowhere to go: it jumps up and falls back into the same hands.
@@ -689,8 +694,9 @@ Fire["Hot Coal"] = function(c)
 			passes += 1
 			c:tell("coalHop", { from = c:at(holder), target = other, time = 0.2 })
 			c:after(0.2, function()
-				if World.living(other) then
-					carry(other, holder)
+				local next = if World.living(other) then other else nearest(c, c:at(other), 24, other)
+				if next then
+					carry(next, holder)
 				else
 					coals[me] = nil
 				end
@@ -884,14 +890,14 @@ Fire["Smoke in Their Eyes"] = function(c)
 		look = "haze",
 		onBeat = function(thing: Thing)
 			beat += 1
-			local caught: { Model } = if beat % 3 == 1 then c:enemies(thing.at, RADIUS) else {}
+			local caught: { Model } = if beat % 3 == 1 and beat < 9 then c:enemies(thing.at, RADIUS) else {}
 			for _, target in caught do
 				burn(c, target, 60, 0, thing.at, "choke")
 				if not Players:GetPlayerFromCharacter(target) then
 					local other = nearest(c, c:at(target), 9, target)
 					if other then
 						c:tell("astray", { from = c:at(target), target = other })
-						burn(c, other, 110, 0, c:at(target), "")
+						burn(c, other, 50, 0, c:at(target), "")
 					end
 				end
 			end

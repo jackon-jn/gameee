@@ -165,7 +165,7 @@ local function flourish(fx: Paint.Fx, look: string)
 		local size = 6 + math.min(ability.mana, 50) * 0.12
 		fx:sigil({ size = size, from = 0.15, time = 0.75, fadeIn = 0.08, fadeOut = 0.45, spin = 150 })
 		fx:ring({ from = 1, to = size * 0.6, time = 0.3, thick = 0.12, color = fx.c.accent })
-	elseif fx.data.base == "hit" and fx.target then
+	elseif fx.data.base == "hit" and fx.target and fx.kind ~= "Fire" then -- fire burns: no spikes and no ring, its own looks show the hit
 		local now, damage = os.clock(), fx.data.damage or 0
 		local small = damage < 8
 		if damage <= 0 or now - (struck[fx.target] or 0) < (if small then 0.5 else 0.12) then
@@ -180,7 +180,7 @@ local function flourish(fx: Paint.Fx, look: string)
 		local burst: any = table.clone(common)
 		burst.size, burst.time, burst.fadeOut, burst.color = size, 0.24, 0.14, fx.c.main
 		fx:flat("impactBurst", burst)
-		if not small and fx.c.main ~= Paint.colors("Fire").main then -- fire burns: it sends out no ring
+		if not small then
 			local ring: any = table.clone(common)
 			ring.size, ring.time, ring.fadeOut, ring.color = size * 1.35, 0.32, 0.22, fx.c.accent
 			fx:flat("ringBroken", ring)
