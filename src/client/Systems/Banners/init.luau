@@ -127,18 +127,17 @@ local function held(): boolean
 	return ToastRule.held(Players.LocalPlayer, narrated)
 end
 
--- Shows what waits in `queue`, oldest first: on every screen what ToastRule held back, on a phone each toast in turn.
+-- Shows what waits in `queue`, oldest first and one at a time: on every screen what ToastRule held back, on a phone every
+-- toast.
 local function release()
 	releasing = true
-	local last = 0
 	while #queue > 0 do
 		if not held() then
 			local _, list = ensureGui()
 			local up = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
-			if ToastRule.nextMay(up, onPhone(), os.clock() - last) then
+			if ToastRule.nextMay(up) then
 				local entry = ToastRule.take(queue, os.clock())
 				if entry then
-					last = os.clock()
 					task.spawn(show, entry.title, entry.body, entry.color, entry.big)
 				end
 			end
@@ -149,7 +148,7 @@ local function release()
 end
 
 -- `big` makes a taller, gold-edged toast for rare events. `lasts` is for news of the world: seconds it may wait before it
--- is too old to show (10 with a time left in it, else 30). `over`: the title of a waiting toast that this one makes
+-- is too old to show (10 with a time left in it, the omen 120, else 30). `over`: the title of a waiting toast that this one makes
 -- untrue; that one goes and this one waits first.
 function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, over: string?)
 	local new = { title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }
@@ -431,7 +430,7 @@ local function announceOmen()
 	local id = workspace:GetAttribute("Omen")
 	local omen = if type(id) == "string" then OmenConfig.byId(id) else nil
 	if omen then
-		Banners.toast(omen.title, omen.body, Theme.GOLD, true)
+		Banners.toast(omen.title, omen.body, Theme.GOLD, true, 120)
 	end
 end
 
@@ -504,9 +503,7 @@ function Banners.start()
 		announceOmen()
 	end
 	Net.onClient("Referral.Paid", function(side: string, gold: number)
-		while not player:GetAttribute("IntroDone") do -- sent at load, under the title screen
-			player:GetAttributeChangedSignal("IntroDone"):Wait()
-		end
+		-- sent at load, under the title screen: the queue in `toast` holds it
 		if side == "Invited" then
 			Banners.toast("A friend's welcome", `+{gold} gold for joining by invite`, Theme.GOLD, true)
 		else
