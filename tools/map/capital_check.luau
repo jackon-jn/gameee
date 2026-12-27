@@ -464,6 +464,7 @@ for i, name in { "HouseD_6", "HouseD_20", "HouseD_32" } do
 	mesh(house, "DarkStone", "Aev_WeatheredStone", Vector3.new(24, 4, 22), foot * CFrame.new(0, 2, 0))
 	mesh(house, "Stone", "Aev_CarvedStone", Vector3.new(22, 14, 20), foot * CFrame.new(0, 11, 0))
 	mesh(house, "RoofBlue", "Aev_BlueRoofTiles", Vector3.new(26, 14, 24), foot * CFrame.new(0, 25, 0))
+	mesh(house, "RuneRing", "Pbr_KerbSetts", Vector3.new(4, 1, 12), foot * CFrame.new(0, 0.5, 30))
 	mesh(house, "Leaf", "Aev_Leaf", Vector3.new(2, 20, 8), foot * CFrame.new(0, 12, 11))
 	mesh(glow, "Glow", "", Vector3.new(4, 4, 1), foot * CFrame.new(0, 10, 10))
 end
@@ -492,6 +493,9 @@ for i, name in { "HouseD_6", "HouseD_20", "HouseD_32" } do
 	local house, foot = houses[name], Vector3.new(-455, 31, 90 * i)
 	local roof, wall = house.RoofBlue, house.DarkStone
 	roofs[`{roof.MaterialVariant} {roof.Color}`] = true
+	if house.RuneRing.MaterialVariant ~= "Cap_CastleAshlar" then
+		table.insert(wrong, `{name} kept its dark setts`)
+	end
 	if math.abs(wall.CFrame.Y - wall.Size.Y / 2 - foot.Y) > 0.01 then
 		table.insert(wrong, `{name} left the ground`)
 	end
@@ -520,7 +524,8 @@ if kinds ~= 3 then
 	table.insert(wrong, `{kinds} kinds of roof`)
 end
 check("the three houses differ, stand on the ground, wear painted looks, and a second run changes nothing", wrong)
--- the open world's Waystones and signposts: the dark photo goes, tint and marble stay, a second run finds nothing
+-- the open world's Waystones and signposts: the dark photo goes, tint, carved stone and marble stay, a second run finds
+-- nothing
 local world = Kit.area("OpenWorld", "jackon-jn")
 local stand, dress = roblox.Instance.new("Folder"), roblox.Instance.new("Folder")
 local signs, sign = roblox.Instance.new("Folder"), roblox.Instance.new("Model")
@@ -530,11 +535,15 @@ local shaft = mesh(stand, "HStone", "Aev_CarvedStone", Vector3.one, CFrame.ident
 shaft.Color = roblox.Color3.fromRGB(190, 182, 170)
 local marble = mesh(stand, "HMarble", "Aev_WeatheredMarble", Vector3.one, CFrame.identity)
 local rock = mesh(sign, "Rock", "", Vector3.one, CFrame.identity)
+local post = mesh(sign, "Post", "Aev_WeatheredStone", Vector3.one, CFrame.identity)
+post.Color = roblox.Color3.fromRGB(120, 110, 90)
 local looks = load("tools/world/MapBuilder/CapitalLooks.luau")
 local first, again = looks(Kit, "roads"), looks(Kit, "roads")
 check(
 	`the roads' stones and signposts lose the dark photo ({first})`,
-	if shaft.MaterialVariant == "Cap_CastleAshlar"
+	if post.MaterialVariant == "Cap_CastleAshlar"
+			and post.Color == roblox.Color3.fromRGB(120, 110, 90)
+			and shaft.MaterialVariant == "Aev_CarvedStone"
 			and shaft.Color == roblox.Color3.fromRGB(190, 182, 170)
 			and marble.MaterialVariant == "Aev_WeatheredMarble"
 			and rock.Color == roblox.Color3.fromRGB(196, 188, 176)
@@ -542,6 +551,95 @@ check(
 		then {}
 		else { again }
 )
+-- plain stone gets a stone of its own, lighter; leaves, hidden boxes and what already names a variant stay
+for _, path in
+	{
+		"Ashford.Grey",
+		"Millbrook.Grey",
+		"Pinehollow.Grey",
+		"Riverbend.Grey",
+		"SpawnHub.SpawnGrove",
+		"OpenWorld.KitDress.Trees",
+		"OpenWorld.LandmarkGreybox.CitadelGreybox",
+		"OpenWorld.MicroPois",
+		"OpenWorld.VistaHook.CathedralRuins",
+		"OpenWorld.WildSites.BarrowCamp",
+		"OpenWorld.WildSites.FrontierWatch",
+	}
+do
+	local names = string.split(path, ".")
+	local at = Kit.area(table.remove(names, 1) :: string, "jackon-jn")
+	for _, name in names do
+		at = Kit.folder(at, name)
+	end
+end
+local grey = workspace.Map.Ashford.Grey
+local function plain(name: string, material: any, variant: string)
+	local part = mesh(grey, name, variant, Vector3.one, CFrame.identity)
+	part.Material, part.Color = material, roblox.Color3.fromRGB(100, 90, 250)
+	return part
+end
+local wall, hidden = plain("Wall", Enum.Material.Limestone, ""), plain("Hidden", Enum.Material.Rock, "")
+local rune = plain("Rune", Enum.Material.Slate, "")
+rune.Parent = workspace.Map.SpawnHub.SpawnGrove
+local moss, done = plain("Moss", Enum.Material.LeafyGrass, ""), plain("Done", Enum.Material.Rock, "Aev_MossyRock")
+hidden.Transparency = 1
+local perch = roblox.Instance.new("Model")
+perch.Name, perch.Parent = "ArcherPerch_A", world.MicroPois
+local planks, crate = plain("Wood", Enum.Material.Wood, ""), plain("Wood", Enum.Material.Wood, "")
+planks.Parent = perch
+first, again = looks(Kit, "stones"), looks(Kit, "stones")
+check(
+	`plain stone loses the terrain's photo ({first})`,
+	if first == "repainted: Ashford.Grey 1, SpawnHub.SpawnGrove 1, OpenWorld.MicroPois 1"
+			and again == "repainted: "
+			and looks(Kit) == "repainted: " -- the city's own pass leaves the grove's stone
+			and rune.MaterialVariant == "Pbr_Flagstone"
+			and wall.MaterialVariant == "Cap_CastleAshlar"
+			and wall.Color == roblox.Color3.new(120 / 255, 108 / 255, 1)
+			and hidden.MaterialVariant == ""
+			and planks.MaterialVariant == Kit.LOOKS.Wood.variant
+			and crate.MaterialVariant == ""
+			and moss.MaterialVariant == ""
+			and done.MaterialVariant == "Aev_MossyRock"
+		then {}
+		else { first, again, tostring(wall.Color) }
+)
+-- leaves turn smooth in their own colour, in the kits too; turf on stone keeps the terrain's photo; runes take rune stone
+local kit = roblox.Instance.new("Folder")
+SERVICES.ServerStorage.FoliageKit = kit
+SERVICES.ServerStorage.FindFirstChild = function(services: any, name: string)
+	return services[name]
+end
+local bank, carved = plain("Bank", Enum.Material.LeafyGrass, ""), plain("HRune", Enum.Material.Slate, "")
+local oak, fern = plain("Leaf", Enum.Material.LeafyGrass, "Aev_LeafCanopy"), plain("Fern", Enum.Material.Grass, "")
+oak.Color, oak.Parent, fern.Parent = roblox.Color3.fromRGB(104, 112, 58), kit, kit
+first, again = looks(Kit, "plain"), looks(Kit, "plain")
+check(
+	`leaves turn smooth, turf stays ({first})`,
+	if first == "repainted: Fern 1, HRune 1, Moss 1"
+			and again == "repainted: "
+			and moss.Material == Enum.Material.SmoothPlastic
+			and moss.Color == roblox.Color3.fromRGB(100, 90, 250)
+			and bank.Material == Enum.Material.LeafyGrass
+			and oak.Material == Enum.Material.LeafyGrass
+			and carved.MaterialVariant == "Aev_RuneStone2"
+			and looks(Kit, "stones") == "repainted: "
+		then {}
+		else { first, again }
+)
+local bright = looks(Kit, "lighter")
+check(
+	`the dark tint over the leaf photo turns light, and back ({bright})`,
+	if bright == "repainted: Leaf 1"
+			and looks(Kit, "lighter") == "repainted: "
+			and oak.Color == roblox.Color3.fromRGB(191, 197, 139)
+			and looks(Kit, "darker") == bright
+			and oak.Color == roblox.Color3.fromRGB(104, 112, 58)
+		then {}
+		else { bright, tostring(oak.Color) }
+)
+SERVICES.ServerStorage.FoliageKit = nil
 -- a house without its light model is repainted all the same
 houses.HouseD_20_Glow:Destroy()
 houses.HouseD_20:SetAttribute("Twin", nil) -- so the builder takes it for a new one

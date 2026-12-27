@@ -37,7 +37,7 @@ do
 	for k, v in hero do
 		LOOKS[k] = v
 	end
-	LOOKS.HRune = LOOKS.InlayTeal -- carved rune details stay matte (PBRMaterialRegistry)
+	LOOKS.HRune = look(M.Slate, "Aev_RuneStone2", 86, 116, 112) -- InlayTeal's matte tint on a carved stone photo
 end
 
 -- A fresh copy of a shared module (Studio caches require by instance, and Rojo edits the same instance). The whole
@@ -93,6 +93,18 @@ function Kit.slot(parent: Instance, name: string, pivot: CFrame): Model
 	m:SetAttribute("MeshSlot", name)
 	m.WorldPivot = pivot
 	return m
+end
+
+-- Where a meadow wood keeps WorldTerrain's dirt and leaf patches: on its flat floor, 200 studs clear of any village.
+-- On hillsides, round villages and on open meadow (which the callers leave out themselves) they read as stains.
+local villages = Kit.shared("Villages")
+function Kit.woodFloor(x: number, z: number, slope: number): boolean
+	for _, village in villages do
+		if (Vector2.new(x, z) - village.centre).Magnitude < 200 then
+			return false
+		end
+	end
+	return slope < 0.25
 end
 
 -- Small detail: no shadow, and the lower quality tiers may hide it far away (tag FarCull).
@@ -203,6 +215,35 @@ function Kit.apply(part: BasePart, lookName: string)
 	part.Material = look.material
 	part.MaterialVariant = look.variant or ""
 	part.Color = look.color
+end
+
+local PLAIN_STONE: any = Kit.shared("PBRMaterialRegistry").PLAIN_STONE
+
+-- A visible stone part that names no variant shows the terrain's photo: it takes the registry's stone of the same
+-- material and a colour as much lighter. Returns whether it did; a second call finds the variant and does nothing.
+function Kit.stone(part: BasePart): boolean
+	local stone = PLAIN_STONE[part.Material.Name]
+	if not stone or part.MaterialVariant ~= "" or part.Transparency >= 1 then
+		return false
+	end
+	local c, lift = part.Color, stone.lift
+	part.MaterialVariant = stone.variant
+	part.Color = Color3.new(math.min(1, c.R * lift), math.min(1, c.G * lift), math.min(1, c.B * lift))
+	return true
+end
+
+-- Masonry on a part that was flat paint: the registry's ashlar, `color` lifted by what the map takes away (its mean is
+-- about 0.6 grey), so the wall is as light as the paint was. A colour too light for that keeps its hue.
+function Kit.masonry(part: BasePart, color: Color3)
+	local r, g, b = color.R / 0.62, color.G / 0.6, color.B / 0.6
+	local over = math.max(1, r, g, b)
+	part.Material, part.MaterialVariant = Enum.Material.Limestone, PLAIN_STONE.Limestone.variant
+	part.Color = Color3.new(r / over, g / over, b / over)
+end
+
+-- the parts of Sunder Gorge's ruined bridge (SurfaceArt) that are stone: all but its slate roofs and its plants
+function Kit.isBridgeStone(name: string): boolean
+	return name == "PillarBreak" or name ~= "BridgeRoof" and (name:match("^Bridge") or name:match("^Pier")) ~= nil
 end
 
 local function finish(

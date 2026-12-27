@@ -577,7 +577,7 @@ return function(Kit: any, only: string?): string
 			end
 			brazier("Beacon", 6, 6, 3, 6) -- off the centre, so the boss waits on the ground, not on the fire
 			-- the mound stands over every boss's swipe height, so a player on it is out of the fight, never a free perch
-			block("Mound", 0, 70, V3(40, 20, 30), 30, "Moss").Color = Color3.fromRGB(150, 182, 112) -- moss lit through the
+			block("Mound", 0, 70, V3(40, 20, 30), 30, "Turf").Color = Color3.fromRGB(150, 182, 112) -- moss lit through the
 			-- place's LeafyGrass override, which turns the look's own green near-black
 			block("MoundDoor", 0, 54, V3(8, 10, 3), 10, "NightStone")
 			for side = -1, 1, 2 do -- the door's stone frame

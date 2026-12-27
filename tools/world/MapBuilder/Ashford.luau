@@ -38,12 +38,15 @@ return function(Kit: any): string
 	local TIMBER: Finish = { look = "Timber", plain = true, tones = { rgb(190, 158, 128), rgb(172, 142, 116) } }
 	local COPPER: Finish =
 		{ look = "Iron", plain = true, tones = { rgb(184, 112, 66), rgb(166, 100, 60), rgb(200, 122, 68) } }
-	local IRON: Finish = { look = "Iron", tones = { rgb(74, 72, 74) } }
+	local IRON: Finish = { look = "Iron", tones = { rgb(170, 166, 164) } } -- over a dark map
 	local CLOTH: Finish = { look = "Cloth", tones = { rgb(158, 84, 44) } }
 	local AWNING: Finish = { look = "Cloth", tones = { rgb(212, 124, 60), rgb(198, 108, 52) } }
 	local RUST: Finish = { look = "Timber", plain = true, tones = { rgb(156, 80, 50), rgb(144, 72, 46) } }
 	local COAL: Finish = { look = "Basalt", tones = { rgb(46, 43, 44), rgb(58, 54, 54) } }
-	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
+	-- by day panes are the capital's blue grey and lamps its pale horn (CapitalStreet): GlowConfig's dark glass read as black
+	-- holes in Play; NightGlow keeps whatever the day look is
+	local PANE: Finish = { look = "Glass", tones = { rgb(62, 74, 92) } }
+	local LAMP: Finish = { look = "Glass", tones = { rgb(214, 194, 158) } }
 	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
 
 	local into: Instance = folder -- the slot model being built
@@ -55,6 +58,7 @@ return function(Kit: any): string
 			part.MaterialVariant = ""
 		end
 		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
+		Kit.stone(part)
 		count += 1
 		return part
 	end
@@ -133,7 +137,7 @@ return function(Kit: any): string
 	end
 	-- A copper cage lamp with a heavy stone cap; with a range it is a real light.
 	local function lantern(frame: CFrame, at: Vector3, size: number, range: number?)
-		local glass = box(frame, "LampGlass", Vector3.new(size, size * 1.4, size), at, PANE, nil, false)
+		local glass = box(frame, "LampGlass", Vector3.new(size, size * 1.4, size), at, LAMP, nil, false)
 		P.night(glass, Glow.NIGHT_LAMP)
 		if range then
 			Kit.light(glass, P.WARM, range, 1.1)
@@ -482,7 +486,11 @@ return function(Kit: any): string
 	for _, z in { -8.2, -11.8 } do
 		round(track, "CartWheels", Vector3.new(0, 1.7, z), 3.9, 1.6, IRON)
 	end
-	box(track, "CartBody", Vector3.new(4.6, 2.6, 6.6), Vector3.new(0, 3.4, -10), TIMBER)
+	box(track, "CartBody", Vector3.new(3.4, 1.8, 6), Vector3.new(0, 3, -10), TIMBER)
+	for _, s in { -1, 1 } do -- the tub's boards lean out over the wheels
+		local lean = CFrame.Angles(0, 0, s * -0.25)
+		box(track, "CartSide", Vector3.new(0.5, 2.6, 5.4), Vector3.new(s * 1.95, 3.7, -10), TIMBER, lean)
+	end
 	for _, z in { -7.4, -12.6 } do
 		trim(track, "CartBand", Vector3.new(4.9, 2.7, 0.6), Vector3.new(0, 3.4, z), COPPER)
 	end
@@ -545,7 +553,7 @@ return function(Kit: any): string
 	trim(wall, "MissingHammer", Vector3.new(0.5, 2.4, 0.1), Vector3.new(1.4, 3.6, -0.92), MARK)
 	trim(wall, "MissingHammer", Vector3.new(1.7, 0.8, 0.1), Vector3.new(1.4, 4.9, -0.92), MARK)
 	trim(wall, "Candle", Vector3.new(0.4, 0.8, 0.4), Vector3.new(1.4, 2, -1.2), MARK)
-	P.night(trim(wall, "CandleFlame", Vector3.new(0.2, 0.4, 0.2), Vector3.new(1.4, 2.6, -1.2), PANE), Glow.FLAME)
+	P.night(trim(wall, "CandleFlame", Vector3.new(0.2, 0.4, 0.2), Vector3.new(1.4, 2.6, -1.2), LAMP), Glow.FLAME)
 	trim(wall, "AxeHandle", Vector3.new(0.35, 3.1, 0.3), Vector3.new(3.4, 4, -1.2), TIMBER)
 	trim(wall, "AxeBlade", Vector3.new(1.5, 1.1, 0.3), Vector3.new(3.8, 5, -1.25), IRON)
 	hammer(wall, Vector3.new(5, 4.6, -1.2), 1.7, 0.06)

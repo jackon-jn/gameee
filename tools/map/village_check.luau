@@ -205,8 +205,10 @@ local AFLOAT = { Reed = true, Hull = true, Board = true, Sail = true, Pole = tru
 local WAY_OFF = 10 -- studs a deck's rail may leave open: a bridge is 8 wide, and about one more on each side
 local TOUCH = 0.1 -- studs between two parts that still count as touching
 
-local MOUND_CLEAR = 14 -- studs from a mound's foot to a road, a lane, a place to stand, the pond and the Waystone
+local MOUND_CLEAR = 14 -- studs from a mound's foot to a road, a lane, a place to stand, water and the Waystone
 local MOUND_STEEP = 30 -- degrees
+
+local PLAIN_STONE = load("src/shared/PBRMaterialRegistry.luau").PLAIN_STONE
 
 local failures = 0
 local function check(what: string, bad: { string })
@@ -365,8 +367,9 @@ end
 local function checkGround(name: string, village: any, parts: { any })
 	local plan = load(`{BUILDERS}/VillageGround.luau`)(Kit, "plan")
 	local ground, centre = plan.ground[name], village.centre
+	local W = load("src/shared/WorldLayout.luau")
 	local ways: { any } = {} -- the roads through the village and every lane, with half their width
-	for _, road in load("src/shared/WorldLayout.luau").ROADS do
+	for _, road in W.ROADS do
 		if distance(centre, road.points) < 30 then
 			table.insert(ways, { points = road.points, half = road.width / 2 })
 		end
@@ -427,8 +430,14 @@ local function checkGround(name: string, village: any, parts: { any })
 		if name == POND.village then
 			clear = math.min(clear, (centre + POND.at - at).Magnitude - POND.radius - r)
 		end
+		for _, river in W.RIVERS do
+			clear = math.min(clear, distance(at, river.points) - river.width / 2 - r)
+		end
+		for _, lake in W.LAKES do
+			clear = math.min(clear, (lake.c - at).Magnitude - lake.r - r)
+		end
 		if clear < MOUND_CLEAR then
-			table.insert(bad, `mound {i} is {round2(clear)} studs from a way or a spot`)
+			table.insert(bad, `mound {i} is {round2(clear)} studs from a way, a spot or water`)
 		end
 		if from - r < 140 or from + r > 200 then
 			table.insert(bad, `mound {i} leaves the ring 140 to 200`)
@@ -460,7 +469,7 @@ local function checkGround(name: string, village: any, parts: { any })
 			end
 		end
 	end
-	check(`{#ground.mounds} mounds clear of everything, steepest slope {math.round(steepest)} degrees`, bad)
+	check(`{#ground.mounds} mounds clear of ways, spots, water and parts, steepest slope {math.round(steepest)} degrees`, bad)
 end
 
 local function checkVillage(name: string, folder: any)
@@ -558,6 +567,20 @@ local function checkVillage(name: string, folder: any)
 	end
 	check(`nothing within {WAYSTONE_CLEAR} studs of the Waystone`, bad)
 	check("nothing on the roads", onRoad)
+
+	-- a part that names no variant wears the terrain's photo (PbrMaps' base material overrides), near-black on a leaf;
+	-- only turf laid on stone may
+	bad = {}
+	for _, part in parts do
+		local material = part.Material.Name
+		if part.MaterialVariant == "" and part.Transparency < 1 then
+			local leaf = (material == "Grass" or material == "LeafyGrass") and part.Name ~= "Bank"
+			if PLAIN_STONE[material] or material == "Sandstone" or leaf then
+				table.insert(bad, `{part.Name} {material}`)
+			end
+		end
+	end
+	check("no stone and no leaf wears the terrain's photo", bad)
 	bad = {}
 	for _, part in parts do
 		local size, cf = part.Size / 2, part.CFrame
@@ -711,7 +734,6 @@ local function checkVillage(name: string, folder: any)
 		end
 	end
 	check("at most two lights reach one place", bad)
-	bad = {}
 	checkGround(name, village, parts)
 
 	bad = {}

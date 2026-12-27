@@ -349,7 +349,7 @@ local function ivy(m: Model, count: number, wide: number): number
 				Name = "Ivy",
 				Size = Vector3.new(rng:NextNumber(1.4, 3) * wide, h, 0.3),
 				CFrame = CFrame.lookAt(pos, pos + n),
-				Material = Enum.Material.LeafyGrass,
+				Material = Enum.Material.SmoothPlastic,
 				Color = pick(IVY),
 			}, m)
 			made += 1

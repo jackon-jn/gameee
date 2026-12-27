@@ -437,8 +437,8 @@ return function(Kit: any, mode: string?): string
 			place(grove, ({ "Oak_A", "Oak_C", "Oak_B" })[k % 3 + 1], cf, V3(s, s, s), function(p)
 				local n = string.lower(p.Name)
 				if string.find(n, "lea") or string.find(n, "canopy") or string.find(n, "foliage") then
-					-- plain Grass is matte; the canopy photo variant turns these round clumps dark and glossy
-					p.Material, p.MaterialVariant = M.Grass, ""
+					-- plain Grass wears the terrain's photo, and the canopy photo turns these clumps dark and glossy
+					p.Material, p.MaterialVariant = M.SmoothPlastic, ""
 					p.CastShadow = n ~= "leafdark" -- the inner clumps: their shadow falls inside the outer ones'
 					p.Color = if n == "leafdark" then LEAF_SHADE else leaf:Lerp(LEAF[1], rng:NextNumber(0, 0.5))
 				end

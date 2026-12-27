@@ -3,6 +3,7 @@
 -- and through Terrain_* variants set as base-material overrides on Grass, Ground, Rock and the kingdom bases (LeafyGrass, Limestone, Pavement, Sandstone, Mud, Slate, Basalt, CrackedLava, Asphalt, Cobblestone) everywhere. The map ids a
 -- variant had before stay in its Old<Map> attributes so it can be put back. Run again safely: it only sets values.
 --   return require(game.ServerStorage.WorldTools.MapBuilder:Clone())("PbrMaps")
+--   PbrMaps "Aev_CarvedStone"   -- this one variant only
 
 type Maps = { c: number, n: number, r: number, m: number?, tile: number? }
 
@@ -58,6 +59,10 @@ local MAPS: { [string]: Maps } = {
 	Terrain_Sand = { c = 122868482188763, n = 95148870886516, r = 74639395637924 },
 }
 
+-- Wears the maps of a variant that exists in the place alone (generated in Studio, so its ids are only printed): the
+-- photo in MAPS is near-black under any tint (mean 76, 65, 47), this one is light. Undo: empty the table, run again.
+local SAME: { [string]: string } = { Aev_CarvedStone = "Aev_CarvedStone2" }
+
 local TERRAIN: { [string]: Enum.Material } = {
 	Terrain_Grass = Enum.Material.Grass,
 	Terrain_Ground = Enum.Material.Ground,
@@ -105,10 +110,13 @@ local function id(n: number?): string
 	return if n then `rbxassetid://{n}` else ""
 end
 
-return function(_: any): string
+return function(_: any, only: string?): string
 	local service = game:GetService("MaterialService")
-	local set, made, missing = 0, 0, {}
+	local set, made, missing, shared = 0, 0, {}, ""
 	for name, maps in MAPS do
+		if only and only ~= name then
+			continue
+		end
 		local found = service:FindFirstChild(name, true)
 		local variant: MaterialVariant
 		if found and found:IsA("MaterialVariant") then
@@ -129,9 +137,17 @@ return function(_: any): string
 				variant:SetAttribute("Old" .. key, (variant :: any)[key])
 			end
 		end
-		variant.ColorMap = id(maps.c)
-		variant.NormalMap = id(maps.n)
-		variant.RoughnessMap = id(maps.r)
+		variant.ColorMap, variant.NormalMap, variant.RoughnessMap = id(maps.c), id(maps.n), id(maps.r)
+		if SAME[name] then
+			local twin = service:FindFirstChild(SAME[name], true) :: any
+			if twin then
+				variant.ColorMap, variant.NormalMap, variant.RoughnessMap =
+					twin.ColorMap, twin.NormalMap, twin.RoughnessMap
+				shared ..= `; {name} = {SAME[name]}: {twin.ColorMap} {twin.NormalMap} {twin.RoughnessMap}`
+			else
+				shared ..= `; {name} keeps its own maps, no {SAME[name]} here`
+			end
+		end
 		variant.StudsPerTile = maps.tile or variant.StudsPerTile
 		if name == "Terrain_Grass" then
 			-- the meadows showed the tile in rows from far; Organic turns the tiles against each other
@@ -141,9 +157,11 @@ return function(_: any): string
 		variant.MetalnessMap = id(maps.m)
 		set += 1
 	end
-	for name, base in TERRAIN do
-		service:SetBaseMaterialOverride(base, name)
+	for name, base in TERRAIN do -- parts of these materials wear it too, unless they name a variant (Kit.stone)
+		if not only then
+			service:SetBaseMaterialOverride(base, name)
+		end
 	end
 	table.sort(missing)
-	return `set {set} variants ({made} new), missing: {table.concat(missing, ", ")}`
+	return `set {set} variants ({made} new), missing: {table.concat(missing, ", ")}{shared}`
 end

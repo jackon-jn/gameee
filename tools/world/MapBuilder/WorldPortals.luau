@@ -36,7 +36,7 @@ local SITES: { Site } = {
 		reach = 600,
 		frame = "Wood",
 		wall = "Bark",
-		floor = "Moss",
+		floor = "Turf",
 		trim = "LeafGold",
 		light = Color3.fromRGB(255, 214, 140),
 	},

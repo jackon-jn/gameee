@@ -4,6 +4,8 @@
 -- Draconic ground) stretched from the ravine floor to the road, under the kit's matching deck at the road's height.
 -- The abyss arcade mesh holds only two thin courses (under the deck and 30 studs lower), no piers or arches, so this
 -- builder gives it a body: a spandrel wall under the deck, stepped piers and round arches, each ravine to its own STYLE.
+-- All of it is the castle's ashlar (Kit.masonry), the moss flat paint; the ground under both ends of a deck goes down
+-- until no grass comes through it.
 -- Mist emitters every MIST_STEP studs along each ravine floor are tagged ValleyMist. Run after WorldTerrain; safe to
 -- re-run (rebuilds OpenWorld.Viaducts and OpenWorld.ValleyMist; removes the old OpenWorld.NoctisGorge).
 local CollectionService = game:GetService("CollectionService")
@@ -11,6 +13,8 @@ local CollectionService = game:GetService("CollectionService")
 local MIST_STEP = 120
 local EDGE = 24 -- the deck reaches this far past each rim onto the road
 local SINK = 8 -- the arcade's feet go this far under the ravine floor
+local SEAT = 32 -- the stretch of a deck that can lie on the ground, from each end
+local RES, LIFT = 4, 2 -- WorldTerrain's voxels: a column's surface is LIFT above its solid part
 
 type Style = {
 	stone: Color3,
@@ -75,9 +79,54 @@ local STYLE: { [string]: Style } = {
 -- half an arch as wedges {share of its reach, share of its rise}: a steep one and a shallow one leave a round opening
 local HAUNCH = { { 0.36, 1 }, { 0.85, 0.45 } }
 
-local function paint(p: BasePart, color: Color3, k: number)
-	p.Material, p.MaterialVariant = Enum.Material.SmoothPlastic, ""
-	p.Color = Color3.new(math.min(color.R * k, 1), math.min(color.G * k, 1), math.min(color.B * k, 1))
+local function tone(c: Color3, k: number): Color3
+	return Color3.new(math.min(c.R * k, 1), math.min(c.G * k, 1), math.min(c.B * k, 1))
+end
+
+-- The ground under a deck's ends: a terrain column that comes within 0.3 of the walking line goes down to where the road
+-- lies before the deck, half a stud under it. Returns how many columns went down; a second run finds none.
+local function seat(ea: Vector3, eb: Vector3, width: number): number
+	local run = Vector3.new(eb.X - ea.X, 0, eb.Z - ea.Z)
+	local dir, slope = run.Unit, (eb.Y - ea.Y) / run.Magnitude
+	local reach, lowered = (SEAT + width) / 2 + RES, 0
+	for _, middle in { SEAT / 2, run.Magnitude - SEAT / 2 } do
+		local at = ea + dir * middle + Vector3.new(0, slope * middle, 0)
+		local lo = Vector3.new(at.X - reach, at.Y - 12, at.Z - reach) // RES * RES
+		local hi = (Vector3.new(at.X + reach, at.Y + 12, at.Z + reach) // RES + Vector3.one) * RES
+		local region = Region3.new(lo, hi)
+		local channels = workspace.Terrain:ReadVoxelChannels(region, RES, { "SolidMaterialIndex", "SolidOccupancy" })
+		local ids, occ = channels.SolidMaterialIndex, channels.SolidOccupancy
+		local before = lowered
+		for i = 1, #occ do
+			for k = 1, #occ[1][1] do
+				local off = Vector3.new(lo.X + (i - 0.5) * RES - ea.X, 0, lo.Z + (k - 0.5) * RES - ea.Z)
+				local along = off:Dot(dir)
+				if math.abs(along - middle) > SEAT / 2 or (off - dir * along).Magnitude > width / 2 + RES then
+					continue
+				end
+				local line, top, air = ea.Y + slope * along, -math.huge, ids[i][#occ[1]][k]
+				for j, layer in occ[i] do
+					if layer[k] > 0 then
+						top = lo.Y + (j - 1 + layer[k]) * RES + LIFT
+					end
+				end
+				if top <= line - 0.3 then
+					continue
+				end
+				lowered += 1
+				for j, layer in occ[i] do
+					local fill = math.clamp((line - 0.5 - LIFT - lo.Y) / RES - (j - 1), 0, 1)
+					if layer[k] > fill then
+						layer[k], ids[i][j][k] = fill, if fill > 0 then ids[i][j][k] else air
+					end
+				end
+			end
+		end
+		if lowered > before then
+			workspace.Terrain:WriteVoxelChannels(region, RES, { SolidMaterialIndex = ids, SolidOccupancy = occ })
+		end
+	end
+	return lowered
 end
 
 -- The body round the mesh arcade. ea and eb are the ends of the deck's walking line, ground the terrain height.
@@ -115,7 +164,11 @@ local function dress(
 	): BasePart
 		local make = if wedge then Kit.wedge else Kit.part
 		local p = make(model, name, size, cf, "HStone", hit)
-		paint(p, color or style.stone, k)
+		if color then -- moss
+			p.Material, p.MaterialVariant, p.Color = Enum.Material.SmoothPlastic, "", tone(color, k)
+		else
+			Kit.masonry(p, tone(style.stone, k))
+		end
 		p.CastShadow = math.min(size.X, size.Y, size.Z) > 2.5
 		return p
 	end
@@ -250,6 +303,8 @@ local function dress(
 				true
 			)
 		end
+		-- a sill across the road where the deck starts, between the posts: it hides the mesh's rounded lip
+		piece("Threshold", Vector3.new(30.2, 1.6, 4.5), line * CFrame.new(0, -0.7, way * (deckHalf + 0.75)), 1.08, true)
 	end
 	for i, p in style.parapets do
 		local side, from, to, high = p[1], p[2] * deckHalf, p[3] * deckHalf, p[4]
@@ -306,6 +361,7 @@ return function(Kit: any): string
 
 	local viaducts = Kit.folder(area, "Viaducts")
 	local built: { string } = {}
+	local lowered = 0
 	for k, road in W.ROADS do
 		for r, rv in H.ravines do
 			local rp = W.RAVINES[r].points
@@ -357,10 +413,11 @@ return function(Kit: any): string
 					arc.CFrame = frame * (if alongX then CFrame.Angles(0, math.pi / 2, 0) else CFrame.identity)
 						+ Vector3.new(0, (top + bottom) / 2, 0)
 					arc.Parent = model
+					lowered += seat(ea, eb, width)
 					local style = STYLE[rv.id]
 					if style and body == kit.abyss.AbyAqueduct_Stone then -- the other realms' meshes have their own piers
-						paint(arc, style.stone, 1)
-						paint(d, style.stone, 1.1)
+						Kit.masonry(arc, style.stone)
+						Kit.masonry(d, tone(style.stone, 0.95)) -- a shade under its parapets
 						dress(Kit, model, arc, ea, eb, style, H.sample, floorY)
 					end
 					model:SetAttribute("Road", k)
@@ -421,5 +478,6 @@ return function(Kit: any): string
 			mists += 1
 		end
 	end
-	return `{#built} viaducts ({table.concat(built, ", ")}), {Kit.tally(viaducts)}; {mists} ValleyMist emitters`
+	return `{#built} viaducts ({table.concat(built, ", ")}), {Kit.tally(viaducts)}; {lowered} columns of ground lowered `
+		.. `under their decks; {mists} ValleyMist emitters`
 end
