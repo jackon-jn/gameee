@@ -97,6 +97,11 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 							local patch = math.noise(x / 70, z / 70, 3.3) -- WorldTerrain's patch field
 							local keepGround = slope > GRASS_SLOPE or (slope < FLAT and Kit.dirtPatch(x, z, patch))
 							local keepLeafy = patch < leafyAt
+							-- open meadow is one green: on it both patches read as stains (seen in Play, 2026-12-28)
+							if realm == "meadows" and kind == H.S_PLAIN then
+								keepGround, keepLeafy = keepGround and slope >= FLAT, false
+							end
+							local turned: { [Enum.Material]: boolean } = {}
 							local low = math.min(
 								solid[i + 1][k],
 								solid[i - 1][k],
@@ -104,11 +109,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 								solid[i][k - 1],
 								solid[i][k] - 1
 							)
-							-- open meadow is one green: on it both patches read as stains (seen in Play, 2026-12-28)
-							if realm == "meadows" and kind == H.S_PLAIN then
-								keepGround, keepLeafy = keepGround and slope >= FLAT, false
-							end
-							local turned: { [Enum.Material]: boolean } = {}
+							local changedHere = false
 							for j = top, math.max(low - 1, 1), -1 do
 								local m = mats[i][j][k]
 								if
@@ -117,9 +118,10 @@ return function(Kit: any, mode: string?, a: number?, b: number?): string
 								then
 									turned[m] = true
 									cells += 1
+									changedHere = true
 								end
 							end
-							if next(turned) then
+							if changedHere then
 								columns += 1
 							end
 							-- by column, not by chunk: painted slots read as Grass here and a written chunk would lose them
