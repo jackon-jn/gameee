@@ -74,7 +74,7 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
 
 ## PlayerIsland
 - Same-server private sky islands. Slot `i` origin from `IslandCatalog.slotOrigin(i)`: Y 4000, 1000-stud
-  spacing, 28 slots, inside `WorldLayout.HALF`, away from the World Tree. Built on join in
+  spacing, 31 slots, inside `WorldLayout.HALF`, away from the World Tree. Built on join in
   `Workspace.PlayerIslands.<UserId>`: stone body, grass top, rim, return portal (prompt "Return to Aevrathos"),
   landing. Torn down when the owner leaves; anyone still on it is sent to the hub. Player attribute `IslandOrigin`
   (Vector3) is set for the owner.
