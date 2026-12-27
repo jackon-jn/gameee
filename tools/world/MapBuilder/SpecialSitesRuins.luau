@@ -1347,8 +1347,8 @@ return function(ground: Sheet.Ground, L: any): { Sheet.Site }
 	return {
 		shrine(ground, poi.hilltopShrine),
 		temple(ground, poi.templeRuins),
-		-- 74 studs off the sign: the pad's middle lies 120 from the golem's walk, this keeps every wall 48 or more away.
-		catacombs(ground, V2(-1073, -240), V2(-793, -395)),
+		-- the pad's middle lies 120 studs from the golem's walk, which keeps every wall 48 or more away
+		catacombs(ground, poi.catacombs, V2(-793, -395)),
 		mine(ground, poi.crystalMineGate, V2(1039, -204)),
 	}
 end
