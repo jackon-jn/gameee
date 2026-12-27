@@ -30,15 +30,18 @@ local PROBE = Vector3.new(0, -900, 0) -- from y 400 past the deepest floor
 local MATS: { [string]: Enum.Material } = { sand = M.Sand, grass = M.Grass, rock = M.Slate, wall = M.Basalt }
 local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 
--- the sea arch's crosspiece: {along from the middle toward the second leg, length, width, bottom, top (above the sea),
--- yaw, pitch}
+-- the sea arch's crosspiece: points along its underside, one shallow curve. {along from the middle toward the second leg,
+-- height above the sea, sideways, then the width and thickness of the block from here to the next point}. The outer
+-- points lie inside the legs, so the ends sink into their rock; the crown is thinner and stays under the legs' tops.
 local LINTEL = {
-	{ -57, 34, 40, 60, 82, 0.07, 0.09 },
-	{ -34, 30, 33, 63.5, 83, -0.16, 0.13 },
-	{ -11, 30, 26, 68, 82, 0.11, 0.05 },
-	{ 12, 28, 30, 69, 83.5, -0.09, -0.04 },
-	{ 35, 30, 37, 64, 80, 0.17, -0.13 },
-	{ 57, 34, 39, 60.5, 80, -0.06, -0.09 },
+	{ -64, 53, 0, 36, 18.5 },
+	{ -46, 61, 1, 34, 16.5 },
+	{ -29, 66.5, -1, 31, 14.5 },
+	{ -10, 69.3, 0.5, 29, 13.5 },
+	{ 10, 69.7, -0.5, 30, 14 },
+	{ 29, 66.8, 1, 33, 15.5 },
+	{ 46, 61.4, -0.5, 36, 17.5 },
+	{ 64, 53.6, 0, 0, 0 },
 }
 
 return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: number?): string
@@ -176,39 +179,41 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 
 	if mode == "arch" or mode == "dress" then
 		-- "arch" is this part alone: a step on a built map need not rebuild OpenWorld.Sea (and its far copies)
-		-- the arch's crosspiece: blocks in a shallow curve, thick where they grow out of the legs, under their tops
+		-- the arch's crosspiece: overlapping blocks along one curve, thick where they grow out of the legs
 		local legA, legB = S.ARCH.legs[1], S.ARCH.legs[2]
 		local mid = (legA.c + legB.c) / 2
 		local along = legB.c - legA.c
-		local dir = Vector3.new(along.X, 0, along.Y).Unit
-		-- clear the old box outside the legs first (column by column, so their rock is never cut): a re-run, and a place
+		-- clear the old box first, column by column from the ground's own top up (the legs' rock too, exactly as "rows"
+		-- wrote it), so nothing of the box is left beside or on the legs and no leg rock is cut. A re-run, and a place
 		-- that still has the straight block, end the same. One voxel of margin takes its half-filled cells too.
 		local frame = CFrame.lookAt(Vector3.new(mid.X, 0, mid.Y), Vector3.new(legB.c.X, 0, legB.c.Y))
 		local halfWide = S.ARCH.lintelWidth / 2 + 4
 		local halfLong = (along.Magnitude + legA.r + legB.r) / 2 + 4
-		local low = math.floor((sea + S.ARCH.lintelBottom - 4) / 4) * 4
-		local high = math.ceil((sea + S.ARCH.lintelTop + 4) / 4) * 4
-		local reach = math.ceil((halfWide + halfLong) / 4) * 4
-		for x = math.floor(mid.X / 4) * 4 - reach + 2, mid.X + reach, 4 do
-			for z = math.floor(mid.Y / 4) * 4 - reach + 2, mid.Y + reach, 4 do
+		local low = math.floor((sea + S.ARCH.lintelBottom - 4) / RES) * RES
+		local high = math.ceil((sea + S.ARCH.lintelTop + 4) / RES) * RES
+		local reach = math.ceil((halfWide + halfLong) / RES) * RES
+		for x = math.floor(mid.X / RES) * RES - reach + 2, mid.X + reach, RES do
+			for z = math.floor(mid.Y / RES) * RES - reach + 2, mid.Y + reach, RES do
 				local q = frame:PointToObjectSpace(Vector3.new(x, 0, z))
-				local at = Vector2.new(x, z)
-				local free = (at - legA.c).Magnitude > legA.r + 3 and (at - legB.c).Magnitude > legB.r + 3
-				if free and math.abs(q.X) <= halfWide and math.abs(q.Z) <= halfLong then
-					terrain:FillBlock(CFrame.new(x, (low + high) / 2, z), Vector3.new(4, high - low, 4), M.Air)
+				local from = math.max(low, math.ceil(((S.groundAt(x, z)) - LIFT) / RES) * RES)
+				if from < high and math.abs(q.X) <= halfWide and math.abs(q.Z) <= halfLong then
+					terrain:FillBlock(CFrame.new(x, (from + high) / 2, z), Vector3.new(RES, high - from, RES), M.Air)
 				end
 			end
 		end
-		for _, block in LINTEL do
-			local at = Vector3.new(mid.X, sea + (block[4] + block[5]) / 2, mid.Y) + dir * block[1]
+		for i = 2, #LINTEL do
+			local p, q = LINTEL[i - 1], LINTEL[i]
+			local from = frame * Vector3.new(p[3], sea + p[2], -p[1])
+			local to = frame * Vector3.new(q[3], sea + q[2], -q[1])
+			-- 2 studs into both neighbours: on a curve like this the extra length lies inside them, never below them
 			terrain:FillBlock(
-				CFrame.lookAt(at, at + dir) * CFrame.Angles(0, block[6], 0) * CFrame.Angles(block[7], 0, 0),
-				Vector3.new(block[3], block[5] - block[4], block[2]),
+				CFrame.lookAt((from + to) / 2, to) * CFrame.new(0, p[5] / 2, 0),
+				Vector3.new(p[4], p[5], (to - from).Magnitude + 4),
 				M.Slate
 			)
 		end
 		if mode == "arch" then
-			return `arch: {#LINTEL} blocks`
+			return `arch: {#LINTEL - 1} blocks`
 		end
 
 		local area = Kit.area("OpenWorld", "jackon-jn")
