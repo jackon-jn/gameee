@@ -2671,7 +2671,7 @@ return function(Kit: any, only: string?): string
 			local from: Vector3? = nil
 			for k = 0, 2 do
 				local s = along(share + k * (if tall then 0.055 else 0.11))
-				local sway, out = if tall then 1.5 else 0.6, if tall then 1.8 else 1 -- in front of the thickest pane
+				local sway, out = if tall then 1.5 else 0.6, if tall then 1.8 else 1.1 -- in front of the thickest pane
 				local to = lipAt * v3(x * (0.86 + 0.26 * share) + k * roll(-sway, sway), height(x, s) + out, -s - out)
 				if from then
 					local w = wide * roll(0.05, 0.09) * (if k == 2 then 0.55 else 1) + 0.1 -- its side out of every pane
@@ -4123,7 +4123,7 @@ return function(Kit: any, only: string?): string
 			if name ~= "WorldTree" and #folder:GetChildren() == 0 then
 				table.insert(faults, "nothing is built")
 			end
-			if name == "Snowfield" and was and not ServerStorage:FindFirstChild(PATCH_KEPT) then
+			if name == "Snowfield" and was and not keptGround() then
 				table.insert(faults, "its ground is not under snow")
 			end
 			for _, d in at:GetDescendants() do
