@@ -277,12 +277,15 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	S.wedge("SwimRamp", "Walk", "cap", -13.5, -10, -34, 15, 10 + top, 20)
 	S.box("QuayEdge", "Wall", "base", 15, top, -22, 16, 1.6, 4)
 	S.box("QuayWay", "Route", "path", 0, top - 0.4, 3, 12, 0.8, 42)
-	S.box("Jetty", "Walk", "cap", 0, top - 2.7, -53, 12, 1.2, 58)
-	S.wedge("JettySlip", "Walk", "body", -13, -10, -54.5, 12.4, 8.5 + top, 14, { turn = 90 })
+	S.box("Jetty", "Walk", "cap", 0, top - 2.7, -53, 16, 1.2, 58)
+	S.wedge("JettySlip", "Walk", "body", -15, -10, -54.5, 12.4, 8.5 + top, 14, { turn = 90 })
 	for k = 0, 3 do
 		for side = -1, 1, 2 do
+			if side > 0 and k == 3 then
+				continue -- the skiff's berth
+			end
 			local tall = Sheet.pick(k * 2 + side, 11, 2, 5)
-			S.box("JettyPost", "Wall", "base", side * 6.4, -30, -30 - k * 14, 2.6, 30 + top + tall, 2.6, {
+			S.box("JettyPost", "Wall", "base", side * 8.4, -30, -30 - k * 14, 2.6, 30 + top + tall, 2.6, {
 				lean = Sheet.pick(k * 2 + side, 12, -1, 1),
 			})
 		end
@@ -293,12 +296,18 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	S.spot("LandingSign", "Signpost", 10, top, 20, 5, 7, 1.6)
 	S.spot("Ferryman", "NPC_Anchor", -9, top, -8, 3, 6, 3)
 
-	for i, p in { { -16, 14, 30 }, { 17, 6, 17 } } do
-		S.box("TowerFoot", "Mass", "base", p[1], top - 6, p[2], 11, 11, 11, { turn = i * 14 })
-		S.box("FireTower", "Mass", "body", p[1], top + 4, p[2], 8, p[3] - 4, 8, { turn = i * 14, lean = 4 - i * 2.6 })
-		S.box("FireBowl", "Wall", "base", p[1] - 2 + i, top + p[3], p[2], 10, 2.5, 10, { turn = i * 14 + 20 })
-		S.box("Flame", "Danger", "accent", p[1] - 2 + i, top + p[3] + 2, p[2], 5, 5, 5, {
-			turn = i * 31,
+	-- The beacon stands in the water against the jetty's north side, so it has the sky behind it from the sea; its foot
+	-- comes up beside the deck. The low fire is on the quay.
+	for i, p in { { 15, -44, 80, 12, 16, -30, top - 1 }, { 17, 6, 34, 8, 11, top - 6, top + 5 } } do
+		local x, z, tall, wide, foot, low, high = p[1], p[2], p[3], p[4], p[5], p[6], p[7]
+		local turn, lean, up = i * 14 - 14, 4 - i * 2.6, top + tall - high + 1
+		S.box("TowerFoot", "Mass", "base", x, low, z, foot, high - low, foot, { turn = turn })
+		S.box("FireTower", "Mass", "body", x, high - 1, z, wide, up, wide, { turn = turn, lean = lean })
+		S.box("FireBowl", "Wall", "base", x, high - 1, z, wide + 3, 3, wide + 3, { turn = turn, lean = lean, up = up })
+		S.box("Flame", "Danger", "accent", x, high - 1, z, wide - 3, wide - 3, wide - 3, {
+			turn = turn + 31,
+			lean = lean,
+			up = up + 2.5,
 			loose = true,
 			lamp = if i == 1 then 40 else nil,
 			flame = 6,

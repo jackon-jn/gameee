@@ -41,21 +41,21 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	-- The ring: 14 pieces with the upper right gone, so the outline is a broken sun and not a hoop. It turns its face to
 	-- the road from the town, where most people first see it, and still shows more than half of it from the other end
 	-- and from the lookout: square to the terrace, everybody who comes along the road would see it edge-on.
-	local hub, radius, ringTurn = V3(-12, 34, 59), 28, 120
+	local hub, radius, ringTurn = V3(-12, 55, 56), 28, 120
 	local across = V3(math.cos(math.rad(ringTurn)), 0, -math.sin(math.rad(ringTurn)))
 	for i = 0, 13 do
 		if i ~= 2 and i ~= 3 then
 			local a = math.rad(i * 360 / 14 + 6)
 			local at = hub + across * (math.sin(a) * radius) + V3(0, math.cos(a) * radius, 0)
 			local along = (across * math.cos(a) - V3(0, math.sin(a), 0)) * 6.9
-			local thick = if i % 3 == 0 then 6 else 5
+			local thick = if i % 3 == 0 then 10 else 9
 			local tone = if i % 4 == 1 then "accent" elseif i % 2 == 0 then "body" else "cap"
-			S.beam("SunRing", "Mass", tone, at - along, at + along, 5, thick)
+			S.beam("SunRing", "Mass", tone, at - along, at + along, 9, thick)
 		end
 	end
-	for _, f in { { -12, 11, 10, 8 }, { 14, 7, 8, 6 } } do
+	for _, f in { { -12, 16, 30, 12 }, { 14, 12, 28, 10 } } do -- from the ground: they stand over the terrace's edge
 		local at = hub + across * f[1]
-		S.box("RingFoot", "Wall", "base", at.X, 4, at.Z, f[2], f[3], f[4], { turn = ringTurn })
+		S.box("RingFoot", "Wall", "base", at.X, -1, at.Z, f[2], f[3] + 5, f[4], { turn = ringTurn })
 	end
 	S.box("RingPiece", "Wall", "cap", -17, 4, 33, 5, 4, 13, { turn = 80, lean = 8 })
 
@@ -64,7 +64,7 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		{
 			{ -40, 24, 22, 0 },
 			{ 47, 31, 14, 1 },
-			{ -54, 48, 31, 0 },
+			{ -60, 22, 31, 0 },
 			{ 43, 53, 8, 1 },
 			{ -31, -24, 17, 0 },
 			{ 38, -32, 27, 0 },
