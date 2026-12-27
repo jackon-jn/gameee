@@ -1,11 +1,14 @@
 --!strict
 -- StoryTriggers (server): a Part tagged StoryTriggerZone with LineId (a Chronicle.LINES key) and Once (default true)
--- fires that Chronicler line to a player who walks into it. Once = fire once per player per session. Clients send nothing.
+-- fires that Chronicler line to a player who walks into it. Once = fire once per player per session. With Entry (and
+-- EntryNote) instead of LineId it writes that Memory Book entry, which says its own line the first time. Clients send nothing.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
+local Chapters = require(ReplicatedStorage.Shared.Chapters)
 local Chronicle = require(ReplicatedStorage.Shared.Chronicle)
+local MemoryBook = require(script.Parent.MemoryBook)
 local Net = require(ReplicatedStorage.Shared.Net)
 
 local TAG = "StoryTriggerZone"
@@ -38,8 +41,9 @@ local function step()
 			if not zone:IsA("BasePart") then
 				continue
 			end
-			local lineId = zone:GetAttribute("LineId")
-			if type(lineId) ~= "string" or not Chronicle.LINES[lineId] then
+			local lineId, entry = zone:GetAttribute("LineId"), zone:GetAttribute("Entry")
+			local spoken = type(lineId) == "string" and Chronicle.LINES[lineId] ~= nil
+			if type(entry) ~= "string" and not spoken then
 				if not warned[zone] then
 					warned[zone] = true
 					warn(`[StoryTriggers] {zone:GetFullName()}: LineId {tostring(lineId)} is not a Chronicle line`)
@@ -49,7 +53,9 @@ local function step()
 			if contains(zone, root.Position) then
 				if not here[zone] then
 					here[zone] = true
-					if zone:GetAttribute("Once") == false or not done[zone] then
+					if type(entry) == "string" then
+						MemoryBook.record(player, entry, tostring(zone:GetAttribute("EntryNote") or ""))
+					elseif zone:GetAttribute("Once") == false or not done[zone] then
 						done[zone] = true
 						Net.fire("Chronicle.Line", player, lineId)
 					end
@@ -61,7 +67,28 @@ local function step()
 	end
 end
 
+-- The spot that ends chapter 6, until the map brings its own.
+local function placeEdge()
+	for _, zone in CollectionService:GetTagged(TAG) do
+		if zone:GetAttribute("Entry") == Chapters.SEALS[1] then
+			return
+		end
+	end
+	local edge = Instance.new("Part")
+	edge.Name = "StoryEdge"
+	edge.Anchored = true
+	edge.CanCollide, edge.CanQuery, edge.CanTouch = false, false, false
+	edge.Transparency = 1
+	edge.Size = Chapters.EDGE.size
+	edge.Position = Chapters.EDGE.at
+	edge:SetAttribute("Entry", Chapters.SEALS[1])
+	edge:SetAttribute("EntryNote", Chapters.EDGE.note)
+	edge:AddTag(TAG)
+	edge.Parent = workspace
+end
+
 function StoryTriggers.start()
+	placeEdge()
 	local function add(player: Player)
 		inside[player] = {}
 		fired[player] = {}

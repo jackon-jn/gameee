@@ -17,6 +17,13 @@ return function()
 			assert(type(line) == "string" and #line > 0 and #line <= 160, `{person.id}.{key} is a short line`)
 		end
 	end
+	for id, person in Townsfolk.PASSERSBY do
+		assert(person.id == id and Townsfolk.BY_ID[id] == nil, `{id} is one person`)
+		assert(#person.chat > 0, `{id} has something to say`)
+		for _, line in person.chat do
+			assert(#line > 0 and #line <= 80, `{id} speaks short lines`)
+		end
+	end
 	assert(Townsfolk.fill("{n} of {goal}, {gold} gold", 2.6, 3, 150) == "2 of 3, 150 gold", "fill")
 	assert(Townsfolk.SERVER_RANGE > Townsfolk.TALK_RANGE, "server range has slack")
 end

@@ -10,6 +10,7 @@ local FishData = require(ReplicatedStorage.Shared.FishData)
 local FishingConfig = require(ReplicatedStorage.Shared.FishingConfig)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local MenuKeys = require(script.Parent.Parent.Parent.MenuKeys)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 local Banners = require(script.Parent.Parent.Banners)
@@ -62,7 +63,7 @@ local function row(list: Instance, order: number, height: number): Frame
 	frame.BackgroundTransparency = 0.35
 	frame.BorderSizePixel = 0
 	Theme.corner(frame)
-	Theme.stroke(frame, Theme.GOLD, 1, 0.7)
+	Theme.stroke(frame, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	frame.Parent = list
 	return frame
 end
@@ -87,7 +88,7 @@ end
 local function frame(name: string, title: string, about: string): (Frame, ScrollingFrame)
 	local gui = Theme.screen(name, 21) -- as the Bag
 	screen = gui
-	local panel = Theme.panel(Reel.safeArea(gui, true), "Panel")
+	local panel = Theme.panel(Reel.safeArea(gui, false), "Panel") -- drawn over the skills, so full width
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.new(1, 0, 1, -8)
@@ -103,7 +104,7 @@ local function frame(name: string, title: string, about: string): (Frame, Scroll
 	under.Position = UDim2.fromOffset(14, 50) -- below "Sell all" and the seal
 	under.Size = UDim2.new(1, -28, 0, 16)
 	status = under
-	Theme.sealButton(panel).Activated:Connect(close)
+	MenuKeys.window(Theme.sealButton(panel), close)
 	Theme.ornaments(panel)
 
 	local list = Instance.new("ScrollingFrame")
@@ -283,6 +284,9 @@ function Panels.start(getCreel: () -> { FishingConfig.Caught }, changed: RBXScri
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
 		local parent = prompt.Parent
 		if who ~= player or not parent or not parent:IsA("PVInstance") then
+			return
+		end
+		if player:GetAttribute("Cinematic") then -- no window opens in a camera shot
 			return
 		end
 		if prompt.Name == "SellFish" then

@@ -17,6 +17,7 @@ local gameSettings = UserSettings():GetService("UserGameSettings")
 local STEP = "BagCamera"
 local HOME_FOV = 70 -- the engine's default, which every system here rests at; reading it live could catch a zoom kick
 local HAND_BACK = 10 -- seconds after letting go in which a camera held Scriptable at our zoom is still ours to free
+local LIGHT = 1 -- the soft light on the character's front, so it reads at night
 local TAKEN_JUMP = 2 -- studs the camera may be off from where this put it before someone else is steering it
 
 type Shot = {
@@ -33,6 +34,7 @@ type Shot = {
 	writtenFov: number,
 	fovs: { [number]: boolean }, -- every zoom written in this shot, but the player's own
 	rotation: Enum.RotationType, -- CameraRelative under shift lock, which would turn the character's back again
+	light: PointLight, -- this client's own
 	dof: DepthOfFieldEffect?,
 	dofBase: { far: number, focus: number, radius: number }?,
 }
@@ -78,6 +80,10 @@ end
 local function release(s: Shot, restoreView: boolean)
 	RunService:UnbindFromRenderStep(STEP)
 	shot = nil
+	local front = s.light.Parent -- gone already when the root was destroyed under us
+	if front then
+		front:Destroy()
+	end
 	gameSettings.RotationType = s.rotation
 	setDof(s, 0)
 	if restoreView or math.abs(s.camera.FieldOfView - s.writtenFov) < 0.01 then -- not a view the new owner has set
@@ -156,6 +162,7 @@ local function step(dt: number)
 	if s.writtenFov ~= HOME_FOV then
 		s.fovs[s.writtenFov] = true
 	end
+	s.light.Brightness = LIGHT * alpha
 	setDof(s, alpha)
 end
 
@@ -193,6 +200,15 @@ function InventoryCameraController.open(fraction: number): boolean
 	local _, yaw = root.CFrame:ToOrientation()
 	local dof = Lighting:FindFirstChild("QualityDof") -- made by Quality, off on the low tiers
 	local effect = if dof and dof:IsA("DepthOfFieldEffect") then dof else nil
+	local front = Instance.new("Attachment")
+	front.Name = "BagLight"
+	front.Position = Vector3.new(2, 2, -5) -- in front of the face, a little to the side
+	front.Parent = root
+	local light = Instance.new("PointLight")
+	light.Brightness = 0
+	light.Color = Color3.fromRGB(255, 238, 220)
+	light.Range = 10
+	light.Parent = front
 	shot = {
 		camera = camera,
 		root = root,
@@ -206,6 +222,7 @@ function InventoryCameraController.open(fraction: number): boolean
 		written = camera.CFrame,
 		writtenFov = camera.FieldOfView,
 		fovs = {},
+		light = light,
 		rotation = gameSettings.RotationType,
 		dof = effect,
 		dofBase = if effect

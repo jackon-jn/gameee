@@ -82,7 +82,7 @@ local function makeSack(player: Player, itemId: string, at: Vector3): Sack
 end
 
 -- `add` and `remove` are Inventory's own: this module never touches saved data.
-function Drops.start(add: Change, remove: Change)
+function Drops.start(add: Change, remove: Change, locked: (Player, string) -> boolean)
 	folder = Instance.new("Folder")
 	folder.Name = "DroppedItems"
 	folder.Parent = workspace
@@ -108,7 +108,7 @@ function Drops.start(add: Change, remove: Change)
 				break
 			end
 		end
-		if (not sack and #owned >= MAX_SACKS) or not remove(player, itemId, 1) then
+		if locked(player, itemId) or (not sack and #owned >= MAX_SACKS) or not remove(player, itemId, 1) then
 			return
 		end
 		if not sack then

@@ -34,6 +34,7 @@ local SPACE: Look = {
 	cloudColor = c(255, 255, 255),
 	rays = 0.08,
 	motes = 0,
+	bloom = 0.35,
 }
 
 function Looks.at(look: Look, clock: number, mist: number, above: number, space: number): Look

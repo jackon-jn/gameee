@@ -7,9 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Net = require(ReplicatedStorage.Shared.Net)
 local SeaLayout = require(ReplicatedStorage.Shared.SeaLayout)
 local SwimConfig = require(ReplicatedStorage.Shared.SwimConfig)
+local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
 local Skiffs = require(script.Skiffs)
 
 local SHORE_Z = SeaLayout.HALF - 256 -- the water starts north of SeaLayout's own sea, at the Southern Shore
+local SHORE_X = -WorldLayout.PLAY_HALF -- the west coast: every lake and river ends inland of it
 local CELL = 4
 
 local OceanSwim = {}
@@ -26,7 +28,7 @@ end
 
 local function underSea(at: Vector3): boolean
 	return at.Y < SeaLayout.SEA_Y
-		and at.Z > SHORE_Z
+		and (at.Z > SHORE_Z or at.X < SHORE_X)
 		and at.Z <= SeaLayout.SOUTH
 		and at.X >= SeaLayout.WEST
 		and at.X <= SeaLayout.EAST

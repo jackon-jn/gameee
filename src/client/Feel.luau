@@ -27,7 +27,8 @@ local function step()
 		return
 	end
 	local camera = workspace.CurrentCamera
-	if not camera then
+	-- a scripted view (held map, waystone travel, title) owns the camera: a write reads to HeldPaper as "taken"
+	if not camera or camera.CameraType ~= Enum.CameraType.Custom then
 		return
 	end
 	local amount = trauma * trauma * FeelConfig.SCALE

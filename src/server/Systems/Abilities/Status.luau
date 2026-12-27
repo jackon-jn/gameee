@@ -26,6 +26,7 @@ local Status = {}
 Status.TICK = 0.5
 Status.reactions = {} :: { [string]: (target: Model, by: Model, layers: number) -> () } -- filled by Reactions
 Status.onLayer = {} :: { [string]: (target: Model, by: Model, n: number) -> () } -- a type's own rule for a new layer
+Status.onReaction = nil :: ((target: Model, by: Model, older: string) -> ())? -- after two types met; SkillTree sets it
 
 local bodies: { [Model]: Body } = {}
 
@@ -103,6 +104,9 @@ local function react(target: Model, body: Body, kind: string, by: Model)
 			Status.take(target, kind)
 			Status.take(target, other)
 			run(target, by, n)
+			if Status.onReaction then
+				Status.onReaction(target, by, other)
+			end
 			return
 		end
 	end

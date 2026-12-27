@@ -144,13 +144,6 @@
  "WallLantern": [
 
  ],
- "Windmill": [
-  {"name": "Base", "cx": 0.0, "cy": 7.5, "cz": 0.0, "sx": 19.0, "sy": 15.0, "sz": 19.0, "yawDeg": 0.0, "pitchDeg": 0.0},
-  {"name": "Tower", "cx": 0.0, "cy": 29.5, "cz": 0.0, "sx": 11.0, "sy": 29.0, "sz": 11.0, "yawDeg": 0.0, "pitchDeg": 0.0}
- ],
- "WindmillSails": [
-
- ],
  "WineCart": [
   {"name": "Body", "cx": -1.9, "cy": 3.2, "cz": 0.0, "sx": 11.4, "sy": 6.4, "sz": 7.0, "yawDeg": 0.0, "pitchDeg": 0.0}
  ]

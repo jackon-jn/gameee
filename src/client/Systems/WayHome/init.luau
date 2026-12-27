@@ -63,12 +63,11 @@ function WayHome.start()
 
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-		-- touch: beside the vitals, on the hotbar's right end and left of the combat arc; desktop: bottom left, above the
-		-- island Build button, clear of the centred vitals
-		local bar, vitals = CombatUIConfig.HOTBAR, CombatUIConfig.VITALS
-		button.Position = if touch
-			then UDim2.new(0.5, vitals.touchWidth / 2 + bar.gap, 1, -(bar.touchBottom + bar.touchSlot + bar.gap))
-			else UDim2.new(0, 16, 1, -68)
+		-- touch: right of the Tools and potion places and left of the combat arc; desktop: bottom left, above the island
+		-- Build button, clear of the centred vitals
+		local bar = CombatUIConfig.HOTBAR
+		local line = (3 * CombatUIConfig.SIZES.touch + 2 * bar.gap) / 2 + bar.gap
+		button.Position = if touch then UDim2.new(0.5, line, 1, -bar.touchBottom) else UDim2.new(0, 16, 1, -68)
 		button.Text = if touch then "Return" else `Return ({OpenWorld.RETURN.key})`
 		button.TextSize = if touch then 14 else 16
 		button.Size = if touch then UDim2.fromOffset(48, 48) else UDim2.fromOffset(110, 44)

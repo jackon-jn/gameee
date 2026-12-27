@@ -49,7 +49,8 @@ type Ride = {
 	lv: LinearVelocity,
 	ao: AlignOrientation,
 	track: AnimationTrack?,
-	offset: number,
+	stand: number, -- root height over the ground on the board
+	offset: number, -- the same while riding: higher over grass
 	heading: Vector3,
 	speed: number,
 	vy: number,
@@ -331,6 +332,7 @@ local function swordStep(r: Ride, dt: number)
 		note("Swords sink: press V out at sea for a page")
 		return endRide(true)
 	end
+	r.offset = r.stand + (if hit and Board.GRASSY[hit.Material] then S.GRASS_LIFT else 0)
 	local normal = if hit then hit.Normal else Vector3.yAxis
 	local gap = if hit then pos.Y - (hit.Position.Y + r.offset) else math.huge
 	if r.hopping and r.vy < 0 and gap <= 0.5 then
@@ -436,7 +438,7 @@ local function startRide(mode: string)
 		return
 	end
 	local hum, root = liveCharacter()
-	if not hum or not root then
+	if not hum or not root or root.AssemblyLinearVelocity.Y < -SurfConfig.FALLING then
 		return
 	end
 	local char = player.Character :: Model
@@ -473,6 +475,7 @@ local function startRide(mode: string)
 		lv = lv,
 		ao = ao,
 		track = idleTrack(hum, char),
+		stand = Board.rideOffset(char),
 		offset = Board.rideOffset(char),
 		heading = if start.Magnitude > 0 then start else Vector3.zAxis,
 		speed = if mode == "Sword" then math.min(Vector3.new(v.X, 0, v.Z).Magnitude, SurfConfig.SWORD.MAX_SPEED) else 0,
@@ -508,7 +511,21 @@ local function startRide(mode: string)
 			end
 		end)
 	)
+	-- The server takes "Surfing" back from a ride it will not allow. Waited out, since the nil of the last ride's end
+	-- can arrive after this one started.
+	local function dropIfRefused()
+		if ride == r and player:GetAttribute("Surfing") == nil then
+			endRide(true)
+		end
+	end
+	table.insert(
+		r.conns,
+		player:GetAttributeChangedSignal("Surfing"):Connect(function()
+			task.delay(0.6, dropIfRefused)
+		end)
+	)
 	Net.fireServer("Surf.Set", true, mode)
+	task.delay(2, dropIfRefused) -- refused from the start: the attribute never changes
 	Fx.begin(mode)
 	Sounds.play("Whoosh", root)
 	if mode == "Page" then
@@ -588,7 +605,7 @@ function Surf.start()
 				hinted = true
 				Banners.toast("Surf the sea", `Press {keyName()} to ride a page across the water`, Theme.GOLD)
 			end
-			local sword = ride == nil and not can and swordStartNow()
+			local sword = ride == nil and not can and not player:GetAttribute("Riding") and swordStartNow()
 			if sword and not swordHinted then
 				local _, root = liveCharacter()
 				local hit = root and groundUnder(root, Board.rideOffset(player.Character :: Model))

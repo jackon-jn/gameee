@@ -1,7 +1,8 @@
 --!strict
 -- The ways into the sky isles and the underworld, client only: the updrafts that carry this player's own character,
--- the slow fall home, the fade over the underworld's door, and the underworld's light (a step in Ambience's order,
--- docs/MVP-SPEC.md "Environment by layer"). The door itself is the server's (LandmarkPortals). Numbers: shared/Realms.
+-- the slow fall home, the fade over the underworld's door, the underworld's light (a step in Ambience's order,
+-- docs/MVP-SPEC.md "Environment by layer") and what floats in the air there (Air). The door itself is the server's
+-- (LandmarkPortals). Numbers: shared/Realms.
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -11,12 +12,16 @@ local Workspace = game:GetService("Workspace")
 
 local CaveLayout = require(ReplicatedStorage.Shared.CaveLayout)
 local Config = require(ReplicatedStorage.Shared.Realms)
+local Air = require(script.Air)
 local Palettes = require(script.Parent.Ambience.Palettes)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local WARM = Color3.fromRGB(255, 236, 196)
-local SECTION = 2000 -- longest cylinder; a part stops at 2048
+local SHAFT = Color3.fromRGB(214, 160, 96) -- the updraft's column: pale tones read as a white pole from afar
+local SHAFT_TOP = 0.35 -- its width at the top, as a share of the foot's
+local SHAFT_CLEAR = 0.985 -- its transparency at the top
+local SECTION = 1000 -- studs per step of the column
 local GUST_SECONDS = 3
 local FADE_IN, FADE_OUT = 0.2, 0.9
 local LONGEST_FADE = 7 -- the server gives streaming 5 seconds
@@ -29,20 +34,21 @@ local function rgb(r: number, g: number, b: number): Color3
 	return Color3.fromRGB(r, g, b)
 end
 
--- Dark smoke against strong fire. Its air is classic fog, not the Atmosphere: an Atmosphere scatters the open sky's blue
--- into its haze even down here. Ambience takes the Atmosphere out while the camera is inside, which turns FOG on.
+-- Wine-red haze behind dark rock: the haze is lighter than the rock, so pillars and the keep read as shapes, and it is
+-- not the Starlight Abyss's violet. Its air is classic fog, not the Atmosphere: an Atmosphere scatters the open sky's
+-- blue into its haze even down here. Ambience takes the Atmosphere out while the camera is inside, which turns FOG on.
 local EMBER = {
-	ambient = rgb(150, 112, 98),
-	outdoor = rgb(150, 112, 98),
+	ambient = rgb(132, 112, 140),
+	outdoor = rgb(132, 112, 140),
 	brightness = 0.4,
 	exposure = 0.3,
-	tint = rgb(255, 230, 218),
+	tint = rgb(248, 236, 250),
 	saturation = -0.1,
 	contrast = 0,
 	rays = 0,
 	motes = 0,
 }
-Realms.FOG = { color = rgb(96, 40, 26), from = 40, to = 950 }
+Realms.FOG = { color = rgb(124, 58, 78), from = 60, to = 1250 }
 
 -- The isles' warm bounce light: marble and gold in any hour's light, night included.
 local HALCYON = { ambient = rgb(176, 158, 132), outdoor = rgb(196, 176, 146), blend = 0.55, exposure = 0.12 }
@@ -84,9 +90,11 @@ local function blend(look: Palettes.Look, change: { [string]: any }, share: numb
 	return Palettes.lerp(look, to, share)
 end
 
--- Called by Ambience with its finished look. Returns the look and the share of the sky's fill light left, 0 to 1.
-function Realms.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, number)
-	local warm = Config.halcyonShare(eye)
+-- Called by Ambience with its finished look, the embers per second over the volcano and WeatherConfig.particleScale.
+-- Returns the look and the share of the sky's fill light left, 0 to 1.
+function Realms.step(look: Palettes.Look, eye: Vector3, embers: number, particleScale: number): (Palettes.Look, number)
+	local warm, share = Config.halcyonShare(eye), Config.underworldShare(eye)
+	Air.step(eye, embers, warm, share, particleScale)
 	if warm > 0 then
 		local lit = blend(look, { ambient = HALCYON.ambient, outdoor = HALCYON.outdoor }, HALCYON.blend * warm)
 		lit.exposure += HALCYON.exposure * warm
@@ -103,7 +111,6 @@ function Realms.step(look: Palettes.Look, eye: Vector3): (Palettes.Look, number)
 		end
 		return lit, 1 + (CAVE_FILL - 1) * gloom
 	end
-	local share = Config.underworldShare(eye)
 	if share == 0 then
 		return look, 1
 	end
@@ -138,19 +145,23 @@ local function motes(parent: BasePart, rate: number, speed: number): ParticleEmi
 	return emitter
 end
 
--- A pale column of light, wide and faint with a thinner core, and dust rising from its foot.
+-- A soft amber column, wide and faint with a thinner core, that narrows and pales toward the top, and dust rising from
+-- its foot.
 local function drawLift(lift: Config.Lift, parent: Instance)
 	local tall = lift.hover - lift.base
-	for _, layer in { { width = 2, clear = 0.93 }, { width = 0.9, clear = 0.9 } } do
-		for i = 0, math.ceil(tall / SECTION) - 1 do
-			local long = math.min(SECTION, tall - i * SECTION)
+	local steps = math.max(4, math.ceil(tall / SECTION))
+	local long = tall / steps
+	for _, layer in { { width = 2, clear = 0.955 }, { width = 0.9, clear = 0.93 } } do
+		for i = 0, steps - 1 do
+			local up = i / (steps - 1)
+			local wide = lift.radius * layer.width * (1 + (SHAFT_TOP - 1) * up)
 			local tube = scenery("Column", parent)
 			tube.Shape = Enum.PartType.Cylinder
 			tube.Material = Enum.Material.Neon
-			tube.Color = WARM
-			tube.Transparency = layer.clear
-			tube.Size = Vector3.new(long, lift.radius * layer.width, lift.radius * layer.width)
-			tube.CFrame = CFrame.new(lift.at.X, lift.base + i * SECTION + long / 2, lift.at.Y)
+			tube.Color = SHAFT
+			tube.Transparency = layer.clear + (SHAFT_CLEAR - layer.clear) * up
+			tube.Size = Vector3.new(long, wide, wide)
+			tube.CFrame = CFrame.new(lift.at.X, lift.base + (i + 0.5) * long, lift.at.Y)
 				* CFrame.Angles(0, 0, math.pi / 2)
 		end
 	end
@@ -159,6 +170,7 @@ local function drawLift(lift: Config.Lift, parent: Instance)
 	foot.Size = Vector3.new(lift.radius * 1.6, 1, lift.radius * 1.6)
 	foot.CFrame = CFrame.new(lift.at.X, lift.base + 1, lift.at.Y)
 	motes(foot, lift.radius * 1.5, 18)
+	foot:AddTag("StandingFx") -- Rays thins it out on a phone
 end
 
 local function groundUnder(character: Model, root: BasePart): number?
@@ -174,6 +186,7 @@ local function rideLoop(home: Instance)
 	trail.Transparency = 1
 	trail.Size = Vector3.new(40, 1, 40)
 	local dust = motes(trail, 60, 2)
+	trail:AddTag("StandingFx")
 	dust.Enabled = false
 	local soft = false -- falls slowly from the first ride until the next landing on the ground
 	local lastGust = 0

@@ -1,5 +1,6 @@
 --!strict
--- Tells the local player when they step off the arrival ground, where players can hurt each other, and back onto it.
+-- Tells the local player when they step off the arrival pads and the first-arrival hill, where players can hurt each
+-- other, and back onto them.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,7 +24,14 @@ function PvpNotice.start()
 				if safe then
 					Banners.toast("Safe ground", "No player can hurt you here", Theme.MUTED)
 				else
-					Banners.toast("Player fights are on", "Other players can attack you, and you them", Theme.GOLD)
+					Banners.toast(
+						"Player fights are on",
+						"Other players can attack you, and you them",
+						Theme.GOLD,
+						nil,
+						nil,
+						"Safe ground"
+					)
 				end
 			end
 		end

@@ -7,9 +7,11 @@ local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Banners = require(script.Parent.Banners)
 local Blood = require(script.Blood)
 local Dressing = require(script.Dressing)
@@ -109,12 +111,22 @@ local function onHelped(limb: any, other: any, iHelped: any)
 	end
 end
 
+local function kitPrice(): number
+	return ReputationConfig.shown(Players.LocalPlayer, Limbs.KIT_PRICE, nil, true) or Limbs.KIT_PRICE
+end
+
+local function onPromptShown(prompt: ProximityPrompt)
+	if prompt:GetAttribute("FirstAidKit") then
+		prompt.ActionText = `Buy first-aid kit ({kitPrice()} gold)`
+	end
+end
+
 local function onShop(result: any)
 	if result == "bought" then
 		Sounds.play("PaperRustle")
 		Banners.toast("First-aid kit", "1 splint and 1 bandage", Theme.GOLD)
 	elseif result == "gold" then
-		Banners.toast("Not enough gold", `The kit costs {Limbs.KIT_PRICE} gold`)
+		Banners.toast("Not enough gold", `The kit costs {kitPrice()} gold`)
 	elseif result == "full" then
 		Banners.toast("Your bag cannot hold more")
 	end
@@ -182,6 +194,7 @@ function System.start()
 	Net.onClient("Limbs.Sync", onSync)
 	Net.onClient("Limbs.Helped", onHelped)
 	Net.onClient("Limbs.Shop", onShop)
+	ProximityPromptService.PromptShown:Connect(onPromptShown)
 	player:GetAttributeChangedSignal("Splints"):Connect(refresh)
 	player:GetAttributeChangedSignal("Bandages"):Connect(refresh)
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)

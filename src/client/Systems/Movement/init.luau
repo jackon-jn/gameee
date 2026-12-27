@@ -89,7 +89,8 @@ local function tryDash(hum: Humanoid, now: number)
 	if hum.Parent and (hum.Parent :: Instance):GetAttribute("Crawling") then
 		return
 	end
-	if bound(hum) then
+	-- PlatformStand: on a zipline, a vine or knocked over, where a dash would only burn stamina
+	if bound(hum) or hum.PlatformStand then
 		return
 	end
 	if stamina < Config.DASH_COST or now - lastDash < Config.DASH_COOLDOWN or (air and airDashUsed) then
@@ -106,12 +107,13 @@ end
 
 local function shiftPressed()
 	local hum = humanoid
-	-- no dash under the title screen or the cinematic, with a sheet held up, or on the stag
+	-- no dash under the title screen or the cinematic, with a sheet held up, on the stag or on a board
 	if
 		hum
 		and player:GetAttribute("IntroDone")
 		and not player:GetAttribute("Reading")
 		and not player:GetAttribute("Riding")
+		and player:GetAttribute("Surfing") == nil
 	then
 		tryDash(hum, os.clock())
 	end
@@ -405,6 +407,13 @@ end
 
 function Movement.start()
 	player:SetAttribute("StaminaMax", Config.STAMINA_MAX)
+	-- Stamina that runes give back: the server counts up a total, and what is new of it is added here.
+	local given = player:GetAttribute("StaminaGiven") or 0
+	player:GetAttributeChangedSignal("StaminaGiven"):Connect(function()
+		local total = player:GetAttribute("StaminaGiven") or 0
+		stamina = math.min(Config.STAMINA_MAX, stamina + math.max(total - given, 0))
+		given = total
+	end)
 	makeInput()
 	makeButton()
 	TaggedSet.watch("Windstream", addWind, removeWind)

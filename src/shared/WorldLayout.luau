@@ -27,7 +27,7 @@ local NOCTIS = V2(-2900, 300) -- the Noctis cathedral precinct
 W.POI = {
 	hilltopShrine = V2(760, -760), -- stays out of the hub square and the hub mountain's skirt
 	castle = CASTLE, -- the White Royal Castle on its cliff, NE in the Solarian lands
-	greatWaterfall = CASTLE + V2(-140, -180),
+	greatWaterfall = V2(2048, -2531), -- the water gate in the citadel's outer wall, where its river comes out
 	cinderhold = V2(-2200, -2200), -- NW Ashfall caldera keep (Draconic)
 	worldTree = V2(2300, 2000), -- the Golden World Tree (Sylvana, SE), 1,200+ tall
 	wellHouse = V2(-450, 1900), -- in the south forest; its elevator drops to the Starlight Abyss
@@ -38,7 +38,7 @@ W.POI = {
 	templeRuins = V2(867, -333), -- overgrown temple, sealing-circle arena (mini-boss)
 	sealCircleWest = V2(-933, -667),
 	sealCircleSouth = V2(467, 1067),
-	catacombs = V2(-1133, -200), -- behind a golden seal gate
+	catacombs = V2(-1073, -240), -- behind a golden seal gate
 	crystalMineGate = V2(1267, -600), -- behind a golden seal gate
 	trapRuinsWest = V2(-790, -340), -- trap chests and obelisks
 	trapRuinsEast = V2(1000, 333),
@@ -265,6 +265,48 @@ do
 	end
 end
 
+-- Places with a name card and a narrator line of their own but no zone: only client ZoneDiscovery reads them
+-- (ShotRules.placeAt), and AudioMix.heardAt for the ones with a sound of their own, so the map, the moods, the saves, the
+-- tiers and the shards for a new place never see them. Smaller places come first. The spec checks the tower against
+-- HubLayout and the halls against OpenWorld.DELVES.
+-- shortcut: each is new once per session, card and line, because only zones are saved; save the ids if that gets old.
+local DELVE_LOW, DELVE_HIGH = -1000, -700 -- the halls stand at Y -900 under their doors (WorldPortals)
+W.PLACES = {
+	zone("RootHollow", "The Root Hollow", "Underground", V2(2344, 2015), 40, DELVE_LOW, DELVE_HIGH, false),
+	zone("NoctisCrypt", "The Crypt of Vigils", "Underground", V2(-3000, 424), 40, DELVE_LOW, DELVE_HIGH, false),
+	zone("SunVault", "The Sun Vault", "Underground", V2(2025, -1615), 40, DELVE_LOW, DELVE_HIGH, false),
+	zone("DragonForge", "The Dragon Forge", "Underground", V2(-2201, -2208), 40, DELVE_LOW, DELVE_HIGH, false),
+	zone("BookTower", "The Book Tower", "Overworld", V2(0, -260), 90, -60, 1400, false),
+	-- the camp in the hollow under the northern ridge: below the snow line, so the Snow Heights never name it
+	zone("SnowCamp", "Snowfield Camp", "Overworld", V2(-900, -3265), 80, -100, 400, false),
+	zone("TrapRuinsWest", "The West Ruins", "Overworld", P.trapRuinsWest, 80, -100, 400, false),
+	zone("TrapRuinsEast", "The East Ruins", "Overworld", P.trapRuinsEast, 80, -100, 400, false),
+	-- the water gate, its pool and the bank to see them from; clear of the citadel's first terrace (radius 369)
+	zone("GreatWaterfall", "The Great Waterfall", "Overworld", V2(1962, -2654), 130, -100, 400, false),
+	zone("EmbermawGate", "The Embermaw Gate", "Overworld", V2(-2100, -3168), 120, -100, 300, false), -- the way down
+	zone("EmberLanding", "The Ember Landing", "Overworld", V2(-3850, -1450), 120, -100, 200, false),
+	zone("HarbourReach", "Harbour Reach", "Overworld", V2(-2894, 2926), 130, -100, 400, false),
+	zone("TwinEnclave", "Astral & Abyssal Enclave", "Overworld", V2(-404, 2898), 130, -100, 400, false),
+	zone("MirrorTarn", "Mirror Tarn", "Overworld", V2(1050, 1600), 140, -100, 300, false),
+	zone("SilverMouth", "The Silvermouth", "Overworld", V2(3050, -1800), 270, -100, 300, false),
+	zone("SkyArchipelago", "The Sky Archipelago", "Overworld", V2(3800, -801), 300, 850, 1300, false), -- up in the air
+	zone("MossHead", "Mosshead Water", "Overworld", V2(-3250, -700), 200, -100, 300, false),
+	-- the ravines from inside: each box ends below the rims
+	zone("MistfallRavine", "Mistfall Ravine", "Overworld", V2(1580, 1170), 180, -140, 25, false),
+	zone("SunderGorge", "The Sunder Gorge", "Overworld", V2(1245, -1260), 130, -140, 25, false),
+	zone("Hollowmere", "Hollowmere", "Overworld", V2(-1697, 290), 200, -140, 25, false),
+	zone("GoldenVale", "The Golden Vale", "Overworld", V2(-1267, 312), 450, -100, 400, false),
+	zone("SunscarPlateau", "The Sunscar Plateau", "Overworld", V2(2750, 0), 600, -100, 900, false),
+	{ -- the snow over the northern heights: from the snow line up (WorldTerrain)
+		id = "SnowHeights",
+		name = "The Snow Heights",
+		layer = "Overworld",
+		min = V3(-1600, 330, -3900),
+		max = V3(1600, 1400, -2400),
+		safe = false,
+	},
+} :: { Zone }
+
 -- Zone tiers: how dangerous and how rewarding a place is. 0 = safe (the hub and the Dawn Meadow), 1 = the meadows,
 -- villages and the Wilds, 2 = underground and the far wild sites, 3 = the kingdoms. A zone not named here takes its
 -- layer's default. Combat (owner omivie) reads W.tierAt for enemy strength and loot tier.
@@ -417,8 +459,9 @@ W.RAVINES = {
 	},
 } :: { Ravine }
 
--- Waterfalls: a sheet from `top` (a cliff rim) down to `bottom` (its foot), built by WorldTerrain "dress".
-export type Fall = { id: string, top: Vector2, bottom: Vector2, width: number }
+-- Waterfalls: a sheet from `top` (a cliff rim) down to `bottom` (its foot), built by WorldTerrain "dress". `heard`: where
+-- its water comes down now, when a later builder has moved it (client Soundscape).
+export type Fall = { id: string, top: Vector2, bottom: Vector2, width: number, heard: Vector2? }
 local function wallFall(id: string, ravine: Ravine, seg: number, u: number, side: number): Fall
 	local a, b = ravine.points[seg], ravine.points[seg + 1]
 	local dir = (b - a).Unit
@@ -427,16 +470,24 @@ local function wallFall(id: string, ravine: Ravine, seg: number, u: number, side
 	return { id = id, top = p + n * (ravine.width / 2 + 6), bottom = p + n * (ravine.width * 0.12), width = 26 }
 end
 do
-	local fallDir = (W.POI.greatWaterfall - CASTLE).Unit
+	-- the old cliff, inside the citadel's first terrace since the citadel stands there; the water leaves by the gate
+	local fallDir = V2(-140, -180).Unit
 	W.FALLS = {
-		{ id = "GreatWaterfall", top = CASTLE + fallDir * 188, bottom = CASTLE + fallDir * 290, width = 34 },
+		{
+			id = "GreatWaterfall",
+			top = CASTLE + fallDir * 188,
+			bottom = CASTLE + fallDir * 290,
+			width = 34,
+			heard = W.POI.greatWaterfall + V2(-13, -31), -- the pool at the foot of the gate
+		},
 		wallFall("MistfallCascade", W.RAVINES[2], 3, 0.55, -1),
 		wallFall("HollowmereFalls", W.RAVINES[3], 3, 0.5, 1),
 	} :: { Fall }
 end
 
 -- Roads (width, polyline) joining the hub avenues to the villages and to each kingdom's entrance; mossy cobbles,
--- graded for walking, no foliage. Indexes matter (Ecosystem.PATROL_ROADS; road 1 starts at the hub's north-east avenue).
+-- graded for walking, no foliage. `calm`: studs beside the road within which the wild ridges come down to it (320 if
+-- not given; MapBuilder/WorldHeight). Indexes matter (Ecosystem.PATROL_ROADS; road 1 starts at the hub's north-east avenue).
 W.ROADS = {
 	-- the royal causeway: straight up the castle's axis to its gate (south-west face), ramped onto the plateau
 	{ width = 20, points = { V2(389, -389), P.hilltopShrine, CASTLE + V2(-680, 680), CASTLE + V2(-100, 100) } },
@@ -457,7 +508,11 @@ W.ROADS = {
 	},
 	{ width = 18, points = { V2(1333, 67), V2(1600, 333), P.villageAshford } },
 	{ width = 20, points = { V2(0, 550), V2(0, 733), P.sealCircleSouth, P.villageRiverbend } },
-	{ width = 20, points = { V2(-550, 0), V2(-800, 133), P.villageMillbrook } },
+	-- roads 5 and 9 pass north of Millbrook's waystone
+	{
+		width = 20,
+		points = { V2(-550, 0), V2(-800, 133), P.villageMillbrook + V2(18, -4), P.villageMillbrook + V2(0, -14) },
+	},
 	{ width = 18, points = { V2(-800, 133), V2(-760, 700), V2(-600, 1300), P.wellHouse } },
 	{ width = 20, points = { V2(0, -560), V2(-300, -1200), P.villagePinehollow } },
 	-- Cinderhold road: from the west gate past the western seal circle, then on the keep's axis to the foot of its
@@ -467,8 +522,34 @@ W.ROADS = {
 		points = { V2(-550, 0), P.sealCircleWest, P.cinderhold + V2(520, 520), P.cinderhold + V2(255, 255) },
 	},
 	-- the Pilgrim Road west: Millbrook over the Hollowmere viaduct to the foot of the Noctis cathedrals' ramp
-	{ width = 20, points = { P.villageMillbrook, NOCTIS + V2(326, 124) } },
-} :: { { width: number, points: { Vector2 } } }
+	{
+		width = 20,
+		points = { P.villageMillbrook + V2(0, -14), P.villageMillbrook + V2(-18, 0), NOCTIS + V2(326, 124) },
+	},
+	-- the shepherds' road: leaves the Pilgrim Road at the Noctis edge, passes Barrow Camp and ends at the Forest Well
+	-- (road 6), so the old trees stay where they stand; its stops are MapBuilder/RoadStops
+	{
+		width = 18,
+		calm = 160,
+		points = {
+			V2(-1915, 377),
+			V2(-1920, 454),
+			V2(-2047, 809),
+			V2(-2155, 1078),
+			V2(-2141, 1479),
+			V2(-2058, 1721),
+			V2(-1950, 1993),
+			V2(-1885, 2030),
+			V2(-1683, 1991),
+			V2(-1496, 2025),
+			V2(-1199, 2124),
+			V2(-940, 2060),
+			V2(-713, 2037),
+			V2(-595, 1915),
+			P.wellHouse,
+		},
+	},
+} :: { { width: number, points: { Vector2 }, calm: number? } }
 
 -- Waystones (Waystones system): id, label, (x, z), layer. Overworld stones stand on the terrain surface; underground
 -- ones on their pocket's floor. "Hub" is the gazebo pedestal (HubLayout.GAZEBO), the only stone unlocked from the start.

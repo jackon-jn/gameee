@@ -29,7 +29,6 @@ local function row(parent: Instance, y: number, color: Color3): TextLabel
 	label.Position = UDim2.fromOffset(0, y)
 	label.Size = UDim2.new(1, 0, 0, 16)
 	label.TextXAlignment = Enum.TextXAlignment.Center
-	label.TextStrokeTransparency = 0.3
 	return label
 end
 

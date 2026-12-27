@@ -1,10 +1,12 @@
 --!strict
 -- The tracked spot's marker over the world: icon, distance in metres and the pin's note. Off screen it waits on an
--- oval round the middle of the view (clear of the HUD in the corners) with an arrow the way to turn. It is a low HUD
--- screen, so it fades away with the rest while a map is held.
+-- oval round the middle of the view (clear of the HUD in the corners; on touch beside the character,
+-- CombatUIConfig.beaconSpot) with an arrow the way to turn. It is a low HUD screen, so it fades away with the rest while
+-- a map is held.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local MapArt = require(script.Parent.Parent.Parent.MapArt)
@@ -13,7 +15,6 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 local ORDER = 1
 local ABOVE = 7 -- studs over the ground
 local HIDE_WITHIN = 10 -- studs along the ground: standing on it, the marker would only be in the way
-local OVAL = Vector2.new(0.22, 0.18) -- half axes as shares of the view: right of the minimap, above the health bar
 
 export type Look = { glyph: string, color: Color3, note: string }
 
@@ -65,13 +66,17 @@ function BeaconMark.show(at: Vector3, look: Look)
 		label.Name = name
 		label.AnchorPoint = Vector2.new(0.5, 0)
 		label.Position = UDim2.new(0.5, 0, 1, y)
-		label.Size = UDim2.fromOffset(220, size + 4)
-		label.TextStrokeColor3 = Theme.INK
-		label.TextStrokeTransparency = 0.3
+		-- as wide as its words: a wide empty box would lie over the skill buttons
+		label.AutomaticSize = Enum.AutomaticSize.X
+		label.TextWrapped = false
+		label.Size = UDim2.fromOffset(0, size + 4)
 		return label
 	end
 	local distance = line("Distance", 0, 16, Theme.PARCHMENT)
-	line("Note", 19, 14, Theme.GOLD).Text = look.note
+	local note = line("Note", 19, 14, Theme.GOLD)
+	note.Text = look.note
+	local noteHalf = 0 -- px; kept, because a hidden label may have no size
+	local right = false -- it stood right of the character last
 
 	local target = at + Vector3.new(0, ABOVE, 0)
 	local shown = -1
@@ -98,14 +103,24 @@ function BeaconMark.show(at: Vector3, look: Look)
 			local side = camera.CFrame:PointToObjectSpace(target)
 			from = Vector2.new(side.X, math.max(-side.Y, 0) + math.abs(side.Z)) -- behind: low in the view, to its side
 		end
-		local reach = (from / (view * OVAL)).Magnitude
-		local outside = point.Z < 0 or reach > 1
-		if outside and reach > 0 then
+		local reach = (from / (view * CombatUIConfig.BEACON.oval)).Magnitude
+		local way = if from.Magnitude > 0 then from.Unit else nil
+		local off = point.Z < 0 or reach > 1
+		if way and off then
 			from /= reach
 		end
+		local held, noted = from, true
+		if UserInputService.PreferredInput == Enum.PreferredInput.Touch then
+			noteHalf = math.max(noteHalf, note.AbsoluteSize.X / 2)
+			local half, words = distance.AbsoluteSize.X / 2, if look.note == "" then nil else noteHalf
+			held, noted = CombatUIConfig.beaconSpot(view, from, off, half, words, right)
+			right = held.X > 0
+		end
+		note.Visible = noted
+		local outside = off or held ~= from
+		from = held
 		arrow.Visible = outside
-		if outside and from.Magnitude > 0 then
-			local way = from.Unit
+		if outside and way then
 			arrow.Position = UDim2.new(0.5, way.X * 30, 0.5, way.Y * 30)
 			arrow.Rotation = math.deg(math.atan2(way.X, -way.Y))
 		end

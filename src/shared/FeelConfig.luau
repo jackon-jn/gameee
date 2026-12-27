@@ -14,7 +14,7 @@ FeelConfig.SCALE = 1 -- global multiplier on every shake: a future "reduce shake
 FeelConfig.TIERS = {
 	small = { trauma = 0.15, hitstop = 0 },
 	medium = { trauma = 0.35, hitstop = 0.05 },
-	large = { trauma = 0.8, hitstop = 0.12 },
+	large = { trauma = 0.8, hitstop = 0.07 },
 } :: { [string]: { trauma: number, hitstop: number } }
 
 FeelConfig.HIT_RADIUS = 14 -- studs: the local character must be this close to a damaged dummy or boss to get hit feedback

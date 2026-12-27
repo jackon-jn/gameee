@@ -108,7 +108,8 @@ function Volumetrics.start()
 		if pending < UPDATE_SECONDS then
 			return
 		end
-		local id = workspace:GetAttribute("Weather")
+		local firstArrival = Players.LocalPlayer:GetAttribute("FirstArrival") == true -- a new player's vista stays clear
+		local id = if firstArrival then "Clear" else workspace:GetAttribute("Weather")
 		local goal = VolumetricConfig.THICKNESS[if type(id) == "string" then id else "Clear"] or 0
 		weatherFog += math.clamp(goal - weatherFog, -pending / EASE_SECONDS, pending / EASE_SECONDS)
 		pending = 0

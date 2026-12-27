@@ -1,14 +1,14 @@
 --!strict
--- Readables client: shows the page of a triggered Readable prompt on a glass panel with a wax seal to close it.
+-- Readables client: shows the page of a triggered Readable prompt on a sheet of paper with a wax seal to close it.
 local CollectionService = game:GetService("CollectionService")
-local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
-local UserInputService = game:GetService("UserInputService")
 
 local Data = require(ReplicatedStorage.Shared.Readables)
+local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Readables = {}
@@ -25,9 +25,6 @@ local function close()
 	end
 	open = nil
 	current.conn:Disconnect()
-	if GuiService.SelectedObject and GuiService.SelectedObject:IsDescendantOf(current.frame) then
-		GuiService.SelectedObject = nil
-	end
 	current.frame:Destroy()
 end
 
@@ -36,7 +33,7 @@ local function openPage(part: BasePart, page: Data.Page)
 	if not (gui and gui.Parent) then
 		gui = Theme.screen("Readables", 15)
 	end
-	local panel = Theme.panel(gui :: ScreenGui, "Page")
+	local panel = Theme.paper(gui :: ScreenGui, "Page")
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.AutomaticSize = Enum.AutomaticSize.Y
@@ -76,8 +73,7 @@ local function openPage(part: BasePart, page: Data.Page)
 		line.TextWrapped = true
 		line.LayoutOrder = 1 + i
 	end
-	local closeButton = Theme.sealButton(panel)
-	closeButton.Activated:Connect(close)
+	MenuKeys.window(Theme.sealButton(panel), close)
 	Theme.ornaments(panel)
 
 	local conn = RunService.Heartbeat:Connect(function()
@@ -88,9 +84,6 @@ local function openPage(part: BasePart, page: Data.Page)
 		end
 	end)
 	open = { frame = panel, conn = conn }
-	if UserInputService.PreferredInput == Enum.PreferredInput.Gamepad then
-		GuiService.SelectedObject = closeButton
-	end
 end
 
 function Readables.start()
@@ -99,11 +92,18 @@ function Readables.start()
 		if player ~= Players.LocalPlayer or not (part and part:IsA("BasePart")) then
 			return
 		end
+		if player:GetAttribute("Cinematic") then -- no window opens in a camera shot
+			return
+		end
 		if not CollectionService:HasTag(part, "Readable") then
 			return
 		end
 		local id = part:GetAttribute("Page")
 		local page = if type(id) == "string" then Data.PAGES[id] else nil
+		if page and id == "WorldMap" then
+			page = table.clone(page)
+			page.lines = Data.worldMapLines(ZoneDiscovery.decode(player:GetAttribute("ZonesDiscovered")))
+		end
 		if page then
 			openPage(part, page)
 		end

@@ -14,7 +14,7 @@ export type Worn = { id: string, left: number }
 local LimbGear = {}
 
 LimbGear.STOCK = 2 -- enemies stop dropping a piece while this many are in the bag
-LimbGear.LOOT_RADIUS = 60 -- studs from a fallen wolf or knight; bosses pay by their own radius
+LimbGear.LOOT_RADIUS = 60 -- studs from a fallen wolf or knight; bosses pay who fought them (BossCredit)
 
 LimbGear.PIECES = {
 	LeatherBracer = { group = "Arm", class = "Leather", share = 0.25, durability = 60, repair = 20 },

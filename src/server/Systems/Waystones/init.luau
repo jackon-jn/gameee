@@ -184,6 +184,12 @@ local function groundAt(landing: Vector3): Vector3?
 	return if hit then hit.Position else nil
 end
 
+-- Studs from the ground to the root of a standing body. An R6 body has a HipHeight of 0: its legs are 2 studs.
+local function rootHeight(humanoid: Humanoid, root: BasePart): number
+	local legs = if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else humanoid.HipHeight
+	return legs + root.Size.Y / 2
+end
+
 -- The landing, moved sideways and outward from the stone at random so a crowd arriving together does not stack on one
 -- spot; the plain landing when the moved spot is not open ground at the same height (a wall, a lamp, a drop).
 local function spreadLanding(stone: BasePart): Vector3
@@ -247,8 +253,7 @@ local function startTrip(player: Player, session: Session, fromPos: Vector3, tar
 			abortTrip(player)
 			return
 		end
-		local lift = humanoid.HipHeight + currentRoot.Size.Y / 2
-		local position = ground + Vector3.new(0, lift, 0)
+		local position = ground + Vector3.new(0, rootHeight(humanoid, currentRoot), 0)
 		character:PivotTo(CFrame.lookAt(position, position + target.CFrame.LookVector))
 		Net.fireAll("Waystones.Burst", ground, "Arrive")
 	end)
@@ -453,7 +458,7 @@ local function respawnAtStone(player: Player, session: Session, character: Model
 	if not ground then
 		return
 	end
-	local position = ground + Vector3.new(0, humanoid.HipHeight + root.Size.Y / 2, 0)
+	local position = ground + Vector3.new(0, rootHeight(humanoid, root), 0)
 	character:PivotTo(CFrame.lookAt(position, position + stone.CFrame.LookVector))
 	-- held in place until a slow phone has the ground there, as on a trip
 	root.Anchored = true

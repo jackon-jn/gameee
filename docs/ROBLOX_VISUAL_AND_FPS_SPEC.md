@@ -14,7 +14,7 @@ All numbers live in `src/shared/VisualDirection.luau` (checked by its `.spec`). 
 - `ShadowSoftness` 0.4 (`SHADOW_SOFTNESS`): soft low-sun shadows. Bloom intensity 0.35, size 32, threshold 1.6 (`BLOOM`, 2026-12-25): a soft glow on sun-lit clouds, flames and night windows. `WIND` (9, 0, 5) is `workspace.GlobalWind`: terrain grass and clouds sway with it.
 - Colour grade: saturation -0.12 and contrast +0.05, added to every palette and mood by client `Ambience`. Muted colour with soft contrast and readable, cool shade is the golden-hour look; kingdom moods and the Blood Moon still blend on top.
 - Ambient floor `AMBIENT_FLOOR` (a cool blue-grey, 58/62/76): `Ambient` and `OutdoorAmbient` never fall below it, so canopy undersides and night shade stay readable, not black.
-- `Terrain.GrassLength` 0.85 (`GRASS_LENGTH`): tall, swaying meadow grass.
+- `Terrain.GrassLength` 0.4 (a place setting, written by `MapBuilder("TerrainPaletteSetup")`): short, swaying meadow grass.
 - Animated grass grows only on the `Grass` terrain material (docs: parts/terrain). The meadows and Sylvana are Grass on their flats and on slopes up to 45 degrees (`WorldTerrain` `GRASS_SLOPE`); Ground stays on dirt patches and steeper banks and LeafyGrass in its noise patches. `tools/world` pass `WorldGrass` repainted the live terrain to this rule on 2026-12-22 (before it: Sylvana 0% Grass, the meadows 42%). Measured cost (2026-12-22, Studio playtest on a Mac, saved quality 10, Terrain.Decoration on against off): Sylvana wildwood about 1.1 ms GPU and 4.8 ms render CPU (still at the 60 FPS cap), meadows about 0.7 ms GPU and 0.8 ms render CPU. Not yet measured on a phone; if the wildwood drops a phone under 30 FPS, give it back LeafyGrass patches first.
 
 ## Future lighting
@@ -90,7 +90,7 @@ What the work showed, for the next cut:
 
 ## Culling
 
-God-rays and valley mist are switched on only within 350 studs (`CULL_DISTANCE`) of the camera, checked twice a second by client `Rays`. Beyond that they cost nothing.
+God-rays and valley mist are switched on only within 350 studs (`CULL_DISTANCE`) of the camera, checked twice a second by client `Rays`. Beyond that they cost nothing. The nearest god-rays come first while the beam budget lasts (`EffectBudget.godRays`), and a phone runs only the nearest box of mist. Of the fires, sparks, lifts and updrafts it runs only the nearest few emitters (`EffectBudget.fires`), but only of those it finds by a tag: `StandingFx`, which the builders set, or one of the older fire tags. In a place whose fires were built before the builders set it, the untagged ones run in full on a phone until one tagging pass has run there: worst the Embermaw lava field (204 a second in 18 emitters), then the Ashford forge (76 in 7), the arrival gate, each pocket hall and the Cathedral Ruins (68 in 6), and the two roadside campfires, the Sablevein Mine, Mistfall Hollow and the Seedkeeper Ledge (34 in 3 each). Waterfalls, the lighthouses' wind rings and the World Tree's motes carry no such tag and always run in full.
 
 ## Quality tiers
 

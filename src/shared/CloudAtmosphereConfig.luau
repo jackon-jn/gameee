@@ -27,6 +27,13 @@ Config.TEXTURES = {
 		"rbxassetid://126997677750452",
 	}, -- in order round the horizon: neighbours join up
 	sunVeil = "rbxassetid://136496979142438",
+	-- Painted skies of their own: 8 ids in dome order, from uploads/clouds/<name>/dome_1..8.png once uploaded. Left
+	-- empty, `dome` stands in by day and the night and storm skies keep their clouds away.
+	sets = {
+		golden = {} :: { string },
+		night = {} :: { string },
+		storm = {} :: { string },
+	},
 }
 
 -- The painted clouds round the horizon at ground level (the painterly default sky): one picture on upright panels.
@@ -45,6 +52,9 @@ Config.HERO_CLOUDS = {
 	low = Color3.fromRGB(255, 222, 198),
 	brightNoon = 4.5, -- the picture's light; far haze dims it, so more than 1
 	brightLow = 2.8,
+	-- the night and storm sets' light (untuned until their pictures are uploaded)
+	brightNight = 1,
+	brightStorm = 1.5,
 	veilColor = Color3.fromRGB(255, 226, 170),
 	veil = 0.75, -- how far the low sun melts the clouds round it into its own light
 	veilWidth = 1.5, -- the veil's width as a share of `reach`
@@ -89,12 +99,27 @@ local function smooth(a: number, b: number, v: number): number
 	return t * t * (3 - 2 * t)
 end
 
+-- Which painted sky belongs to this hour and cover: "golden", "night" or "storm" when that set has its ids, else "day".
+function Config.cloudSet(clock: number, cover: number): string
+	local H, sets = Config.HERO_CLOUDS, Config.TEXTURES.sets
+	if #sets.storm > 0 and cover >= H.hideCover - 0.05 then
+		return "storm"
+	end
+	if #sets.night > 0 and (clock < H.dayFrom + H.dusk / 2 or clock > H.dayTo - H.dusk / 2) then
+		return "night"
+	end
+	return if #sets.golden > 0 and Config.lowSun(clock) >= 0.5 then "golden" else "day"
+end
+
 -- How much of the painted clouds shows at this hour under this much engine cloud, 0 to 1.
 function Config.heroShare(clock: number, cover: number): number
 	local H = Config.HERO_CLOUDS
-	return smooth(H.dayFrom, H.dayFrom + H.dusk, clock)
-		* (1 - smooth(H.dayTo - H.dusk, H.dayTo, clock))
-		* (1 - smooth(H.hideCover - 0.1, H.hideCover, cover))
+	local set = Config.cloudSet(clock, cover)
+	local hours = if set == "night"
+		then 1
+		else smooth(H.dayFrom, H.dayFrom + H.dusk, clock) * (1 - smooth(H.dayTo - H.dusk, H.dayTo, clock))
+	local calm = if set == "storm" then 1 else 1 - smooth(H.hideCover - 0.1, H.hideCover, cover)
+	return hours * calm
 end
 
 -- 0 with the sun high, 1 with it low (and at night).

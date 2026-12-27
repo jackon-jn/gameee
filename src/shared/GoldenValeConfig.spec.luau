@@ -33,15 +33,6 @@ return function()
 		for k = 0, 200 do
 			local p = from:Lerp(to, k / 200)
 			assert(lift(p.X, p.Y) == 0, `the Golem's path is lifted at {p.X}, {p.Y}`)
-			for _, prop in V.PROPS do
-				local gap = (Vector2.new(prop.x, prop.z) - p).Magnitude
-				assert(gap > 30, `{prop.asset} at {prop.x}, {prop.z} stands in the Golem's path`)
-			end
-			for _, house in V.HOUSES do
-				local dx = math.max(math.abs(house.x - p.X) - house.w / 2, 0)
-				local dz = math.max(math.abs(house.z - p.Y) - house.d / 2, 0)
-				assert(dx * dx + dz * dz > 900, `the house at {house.x}, {house.z} stands in the Golem's path`)
-			end
 		end
 	end
 

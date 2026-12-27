@@ -15,6 +15,7 @@ local HubSafeZone = require(script.Parent.HubSafeZone)
 local Inventory = require(script.Parent.Inventory)
 local Journal = require(script.Parent.Journal)
 local LimbGear = require(script.Parent.LimbGear)
+local Credit = require(script.Parent.WorldEvent.Credit)
 
 local STEP = 0.25 -- seconds between recovery steps
 
@@ -181,6 +182,8 @@ local function help(helper: Player, patient: Player)
 	if (from.Position - to.Position).Magnitude > Limbs.HELP_RANGE * 2 or not spend(helper, item) then
 		return
 	end
+	-- in a boss fight it earns a reward (docs/MVP-SPEC.md "Boss credit"), for the limb health it gives back
+	Credit.mended(helper, patient, to.Position, Limbs.HEALTH - bodyOf(patient, character).limbs[limb].health)
 	System.healLimb(patient, limb)
 	Journal.count(helper, "mend", 1)
 	Net.fire("Limbs.Helped", helper, limb, patient.DisplayName, true)

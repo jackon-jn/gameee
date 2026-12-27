@@ -67,7 +67,7 @@ function Bubbles.line(kind: string): string
 end
 
 -- Shows a line over `root`. False when all bubbles are in use, unless it is urgent: then the oldest gives way.
-function Bubbles.say(root: BasePart, kind: string, urgent: boolean?): boolean
+function Bubbles.say(root: BasePart, kind: string, urgent: boolean?, gold: number?): boolean
 	local chosen: Bubble? = nil
 	for _, bubble in pool do
 		if bubble.gui.Adornee == root then
@@ -95,7 +95,7 @@ function Bubbles.say(root: BasePart, kind: string, urgent: boolean?): boolean
 	local bubble = chosen
 	bubble.turn += 1
 	bubble.since = os.clock()
-	bubble.label.Text = Bubbles.line(kind)
+	bubble.label.Text = (Bubbles.line(kind):gsub("{gold}", tostring(gold or 0)))
 	bubble.gui.Adornee = root
 	bubble.gui.Enabled = true
 	bubble.grow.Scale = 0.8

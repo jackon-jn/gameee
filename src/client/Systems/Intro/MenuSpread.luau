@@ -31,14 +31,11 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 
 	local center = Enum.TextXAlignment.Center
 	Page.list(left, if compact then 0 else 4, Enum.VerticalAlignment.Center)
-	if not compact then -- on a phone it would lie on the page's printed frame
-		Page.text(left, "AEVRATHOS", 20, { size = 15, title = true, color = Theme.MUTED, alignX = center })
-	end
-	Page.text(
+	Page.text( -- the game's name is the biggest thing on the page; over 30 so Theme keeps the size asked
 		left,
-		"Main Menu",
-		if compact then 34 else 52,
-		{ size = if compact then 30 else 44, title = true, alignX = center }
+		"AEVRATHOS",
+		if compact then 38 else 68,
+		{ size = if compact then 34 else 56, title = true, alignX = center }
 	)
 	local under = Page.text(
 		left,
@@ -48,7 +45,7 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	)
 	under.FontFace = Page.ITALIC
 	Page.rule(left, 180)
-	Page.box(left, "Space", UDim2.fromOffset(0, if compact then 6 else 14))
+	Page.box(left, "Space", UDim2.fromOffset(0, if compact then 2 else 14))
 
 	local plate: Frame
 	local function showPlate(inked: boolean?)
@@ -100,13 +97,13 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 	end
 
 	local function entry(text: string, onPress: () -> ()): TextButton
-		local button = Page.entry(left, text, if compact then Page.ROW else 52, if compact then 22 else 28)
+		local button = Page.entry(left, text, if compact then Page.ROW else 52, if compact then 20 else 26)
 		button.Activated:Connect(onPress)
 		return button
 	end
 	-- The way on: larger than the rest.
 	local function primary(text: string, onPress: () -> ()): TextButton
-		local button = Page.primary(left, text, if compact then 24 else 32)
+		local button = Page.primary(left, text, if compact then 20 else 26)
 		button.Size = UDim2.new(0.8, 0, 0, if compact then 52 else 68)
 		button.Activated:Connect(onPress)
 		return button
@@ -137,7 +134,7 @@ return function(left: Frame, right: Frame, ctx: Page.Context)
 				left,
 				table.concat(parts, ", "),
 				if compact then 18 else 24,
-				{ size = 17, color = Theme.MUTED, alignX = center }
+				{ size = 16, color = Theme.MUTED, alignX = center }
 			)
 			line.FontFace = Page.ITALIC
 		end

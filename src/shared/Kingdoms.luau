@@ -1,8 +1,8 @@
 --!strict
--- Kingdom data for the zone banner, the world map labels and the per-realm mood, particles and sound bed. Keyed by the
--- WorldLayout zone id of each realm; a missing zone id simply never matches. Mood numbers are blend targets for client
--- Ambience (colours, haze, multipliers); `clock` holds the hour a client shows inside a realm, while WorldClock still
--- owns the day cycle (night events, spawns).
+-- Kingdom data for the world map (names, crests and mottos; the card on entering a realm shows neither crest nor motto)
+-- and the per-realm mood and particles. Keyed by the WorldLayout zone id of each realm; a missing zone id simply never
+-- matches. Mood numbers are blend targets for client Ambience (colours, haze, multipliers); `clock` holds
+-- the hour a client shows inside a realm, while WorldClock still owns the day cycle (night events, spawns).
 local ZoneRules = require(script.Parent.ZoneDiscovery)
 
 export type Crest = { image: string, color: Color3, trim: Color3 }
@@ -40,9 +40,9 @@ export type NightMood = {
 	cover: number,
 	cloudDensity: number,
 	cloudColor: Color3,
+	exposureAdd: number, -- the day's offset does not carry into the night, so the night names its own
 }
 export type Fx = { texture: string, color: Color3, rate: number, speed: number, size: number, drift: number }
-export type Bed = { sound: string, volume: number, dayOnly: boolean } -- sound is a key of client Sounds.IDS
 export type Kingdom = {
 	id: string,
 	name: string,
@@ -50,7 +50,6 @@ export type Kingdom = {
 	crest: Crest,
 	mood: Mood,
 	fx: Fx,
-	bed: Bed,
 }
 
 local function c(r: number, g: number, b: number): Color3
@@ -82,7 +81,6 @@ Kingdoms.BY_ID = {
 			exposureAdd = 0.05,
 		},
 		fx = { texture = SPARK, color = c(255, 214, 120), rate = 8, speed = 1, size = 0.3, drift = 0.5 },
-		bed = { sound = "BirdsLoop", volume = 0.25, dayOnly = true },
 	},
 	RealmSolarian = {
 		id = "RealmSolarian",
@@ -103,7 +101,6 @@ Kingdoms.BY_ID = {
 			rays = 0.45,
 		},
 		fx = { texture = SPARK, color = c(255, 246, 215), rate = 10, speed = 1.2, size = 0.28, drift = 0.8 },
-		bed = { sound = "FountainLoop", volume = 0.2, dayOnly = false },
 	},
 	RealmSylvana = {
 		id = "RealmSylvana",
@@ -123,7 +120,6 @@ Kingdoms.BY_ID = {
 			cover = 0.46,
 		},
 		fx = { texture = SPARK, color = c(190, 245, 140), rate = 20, speed = 0.8, size = 0.35, drift = 0.6 },
-		bed = { sound = "BirdsLoop", volume = 0.35, dayOnly = true },
 	},
 	RealmNoctis = {
 		id = "RealmNoctis",
@@ -150,8 +146,8 @@ Kingdoms.BY_ID = {
 				tint = c(196, 204, 255),
 				atmoColor = c(49, 47, 81),
 				decay = c(76, 71, 116),
-				ambient = c(74, 78, 132),
-				outdoor = c(84, 88, 146),
+				ambient = c(175, 162, 241),
+				outdoor = c(176, 164, 242),
 				saturation = 0,
 				haze = 1.4,
 				density = 0.3,
@@ -159,10 +155,10 @@ Kingdoms.BY_ID = {
 				cover = 0.2,
 				cloudDensity = 0.35,
 				cloudColor = c(52, 50, 90),
+				exposureAdd = 0.72,
 			},
 		},
 		fx = { texture = SPARK, color = c(160, 150, 240), rate = 14, speed = 0.7, size = 0.3, drift = 0.3 },
-		bed = { sound = "CrowdLoop", volume = 0.12, dayOnly = false },
 	},
 	RealmDraconic = {
 		id = "RealmDraconic",
@@ -182,7 +178,6 @@ Kingdoms.BY_ID = {
 			cover = 0.95,
 		},
 		fx = { texture = SMOKE, color = c(120, 100, 90), rate = 40, speed = 4, size = 0.6, drift = -3 },
-		bed = { sound = "FireLoop", volume = 0.3, dayOnly = false },
 	},
 } :: { [string]: Kingdom }
 

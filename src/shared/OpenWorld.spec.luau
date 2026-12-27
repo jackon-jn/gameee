@@ -29,7 +29,6 @@ return function()
 		assert(Chronicle.LINES[line] ~= nil, `notice line {line} exists`)
 	end
 	assert(OpenWorld.NOTICES.stirRange > 0, "stir range positive")
-	assert(OpenWorld.CYBER_TEASE.x > 1500 and #OpenWorld.CYBER_TEASE.note > 0, "the tease sits east")
 
 	local stones = {}
 	for _, s in WorldLayout.WAYSTONES do

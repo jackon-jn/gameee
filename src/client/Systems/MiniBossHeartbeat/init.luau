@@ -1,7 +1,7 @@
 --!strict
 -- Mini-boss proximity warning: within 300 studs of a living MiniBoss a heartbeat starts (a pitched-down looping rumble
 -- pulsed lub-dub) and the screen edges flash red with each beat; faster and stronger up to 50 studs. No heartbeat
--- sample exists in Sounds, so the Rumble asset stands in. The player's own broken limbs beat the same heart, without the
+-- sample exists in Sounds, so the lava rumble (EmberLoop) stands in. The player's own broken limbs beat the same heart, without the
 -- red edges. Nothing plays when neither calls for it or the player is dead.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -17,7 +17,7 @@ local Theme = require(script.Parent.Parent.Theme)
 local FAR, NEAR = 300, 50 -- studs: the heartbeat starts at FAR and is strongest at NEAR
 local POLL = 0.1 -- seconds between searches for bosses
 local MIN_BPM, MAX_BPM = 50, 140
-local MAX_VOLUME = 0.9
+local MAX_VOLUME = 2.3 -- the recording is 2.5 times quieter than the one this level was set for
 local EDGE = 0.22 -- screen share each edge vignette covers
 
 local player = Players.LocalPlayer
@@ -55,7 +55,7 @@ local function build()
 		table.insert(edges, edge)
 	end
 
-	local id = Sounds.IDS.Rumble
+	local id = Sounds.IDS.EmberLoop
 	if id and id ~= "" then
 		local audio = Instance.new("AudioPlayer")
 		audio.Name = "BossHeartbeat"
@@ -64,12 +64,7 @@ local function build()
 		audio.PlaybackSpeed = 0.45
 		audio.Volume = 0
 		audio.Parent = screen
-		local out = Instance.new("AudioDeviceOutput")
-		out.Parent = screen
-		local wire = Instance.new("Wire")
-		wire.SourceInstance = audio
-		wire.TargetInstance = out
-		wire.Parent = screen
+		Sounds.wire(audio)
 		sound = audio
 	end
 end

@@ -1,5 +1,5 @@
 --!strict
--- The Golden Vale: rock pillars, a natural arch, turning windmills, half-timbered houses round a dirt square, and round
+-- The Golden Vale: rock pillars, a natural arch, turning windmills, a dirt square, and round
 -- tree groves on the rolling hills west of the hub (numbers in src/shared/GoldenValeConfig). Edit mode, command bar:
 --   local B = require(game.ServerStorage.WorldTools.MapBuilder:Clone())
 --   B("GoldenVale")            -- builds everything again from scratch in Workspace.Map.GoldenVale (the reset for props)
@@ -144,8 +144,9 @@ return function(Kit: any, mode: string?): string
 	local rocks = Kit.folder(area, "Rocks")
 	for i, s in V.PILLARS do
 		local wide = s.wide
-		local cf = CFrame.new(s.x, footing(s.x, s.z, 60) - 6, s.z) * CFrame.Angles(0, i * 1.9, 0)
-		local m = place(rocks, "Mesa_A", cf, V3(wide, s.tall, wide), rockTint)
+		local foot = footing(s.x, s.z, 80 * wide) - 6
+		local cf = CFrame.new(s.x, foot, s.z) * CFrame.Angles(0, s.turn, 0)
+		local m = place(rocks, "Mesa_A", cf, V3(wide, (s.top - foot) / 200, wide), rockTint) -- the kit's mesa is 200 tall
 		m.Name = `Pillar{i}`
 		stream(m, true, true)
 	end
@@ -343,6 +344,7 @@ return function(Kit: any, mode: string?): string
 		end
 		sails.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0)
 		Kit.tag(sails, "Hover", { Hover = true, Spin = V.SAIL_SPIN, HoverRange = V.SAIL_RANGE })
+		Kit.tag(sails:FindFirstChild("Hub") :: BasePart, "AmbientLoop", { Loop = "WindmillLoop", Range = 60 * k })
 		stream(sails, true, false)
 		for _, p in sails:GetChildren() do
 			if p:IsA("BasePart") then
@@ -373,57 +375,6 @@ return function(Kit: any, mode: string?): string
 		Hint = "West road, over the golden meadow",
 	})
 
-	-- the village: closed half-timbered houses, plaster over a stone ground floor
-	local village = Kit.folder(area, "Village")
-	for i, h in V.HOUSES do
-		local m = Kit.model(village, `House{i}`)
-		local x0, x1, z0, z1 = h.x - h.w / 2, h.x + h.w / 2, h.z - h.d / 2, h.z + h.d / 2
-		local y = footing(h.x, h.z, h.w / 2)
-		local cx, cz = h.x, h.z
-		local mid, top = y + 11, y + 21
-		stone(Kit.part(m, "Stone", V3(h.w, 15, h.d), CFrame.new(cx, mid - 7.5, cz), "HStone"))
-		plaster(Kit.part(m, "Upper", V3(h.w + 2, 10, h.d + 2), CFrame.new(cx, mid + 5, cz), "HPaper"))
-		for _, ry in { mid, top - 0.5 } do
-			Kit.part(m, "Beam", V3(h.w + 2.8, 1, h.d + 2.8), CFrame.new(cx, ry, cz), "HTimber", false)
-		end
-		-- posts, windows and braces on the four upper walls
-		local walls: { { any } } = {
-			{ CFrame.new(cx, mid + 5, z1 + 1), h.w + 2 },
-			{ CFrame.new(cx, mid + 5, z0 - 1) * CFrame.Angles(0, math.pi, 0), h.w + 2 },
-			{ CFrame.new(x1 + 1, mid + 5, cz) * CFrame.Angles(0, math.pi / 2, 0), h.d + 2 },
-			{ CFrame.new(x0 - 1, mid + 5, cz) * CFrame.Angles(0, -math.pi / 2, 0), h.d + 2 },
-		}
-		for _, wall in walls do
-			local cf, w = wall[1] :: CFrame, wall[2] :: number
-			local bays = math.round(w / 6)
-			local step = w / bays
-			for b = 0, bays do
-				Kit.part(m, "Post", V3(0.9, 9, 0.8), cf * CFrame.new(-w / 2 + b * step, 0, 0.1), "HTimber", false)
-			end
-			for b = 1, bays do
-				local at = cf * CFrame.new(-w / 2 + (b - 0.5) * step, 0, 0.1)
-				if b == 1 or b == bays then
-					local turn = CFrame.Angles(0, 0, math.atan2(step, 9) * (if b == 1 then -1 else 1))
-					Kit.part(m, "Brace", V3(0.7, math.sqrt(step * step + 81) - 1, 0.5), at * turn, "HTimber", false)
-				elseif b % 2 == 0 then
-					lit(Kit.part(m, "Window", V3(2.6, 3.6, 0.4), at * CFrame.new(0, 0.6, 0.1), "HGlass", false))
-					Kit.part(m, "Sill", V3(3.6, 0.5, 1), at * CFrame.new(0, -1.5, 0.3), "HTimber", false)
-				end
-			end
-		end
-		Kit.gable(m, "Roof", { x0 = x0 - 1, z0 = z0 - 1, x1 = x1 + 1, z1 = z1 + 1 }, top, 12, 2.5, "HRoof")
-		for _, p in m:GetDescendants() do
-			if p:IsA("BasePart") and p.Material == M.RoofShingles then
-				tiles(p)
-			end
-		end
-		stone(Kit.part(m, "Chimney", V3(3.4, 14, 3.4), CFrame.new(cx + h.w * 0.28, top + 7, cz - h.d * 0.2), "HStone"))
-		local doorZ = if h.door > 0 then z1 else z0
-		Kit.part(m, "DoorFrame", V3(7, 9.5, 1), CFrame.new(cx, y + 4.7, doorZ), "HTimber", false)
-		wood(Kit.part(m, "Door", V3(5.2, 8.4, 1.4), CFrame.new(cx, y + 4.2, doorZ), "HTimber", false))
-		stream(m, false, false)
-	end
-
 	-- the vale's roads are warm packed earth from the hub's edge out: their cobbles turn to Ground, chunk by chunk
 	for cx = chunk(x0), chunk(x1) do
 		for cz = chunk(z0), chunk(z1) do
@@ -447,11 +398,6 @@ return function(Kit: any, mode: string?): string
 			end
 		end
 	end
-	for _, p in V.PROPS do
-		local cf = CFrame.new(p.x, footing(p.x, p.z, 3) - 0.3, p.z) * CFrame.Angles(0, math.rad(p.yaw), 0)
-		stream(place(village, p.asset, cf, Vector3.one), false, true)
-	end
-
 	-- round clumped trees, never on a road, a pad or a steep bank
 	local groves = Kit.folder(area, "Groves")
 	local others = OverlapParams.new()
@@ -511,5 +457,5 @@ return function(Kit: any, mode: string?): string
 			end
 		end
 	end
-	return `{settled}; {#V.PILLARS} pillars, 1 arch, {#V.WINDMILLS} windmills, {#V.HOUSES} houses, {#V.PROPS} props, {trees} trees, {parts} parts`
+	return `{settled}; {#V.PILLARS} pillars, 1 arch, {#V.WINDMILLS} windmills, {trees} trees, {parts} parts`
 end

@@ -175,7 +175,14 @@ function Ambient.start()
 				m.home = Vector3.zero
 				local butterfly = i <= A.butterflies
 				m.part.Size = if day then Vector3.new(0.9, 0.1, 0.7) else Vector3.new(0.5, 0.5, 0.5)
-				m.part.Color = if day then Color3.fromHSV(math.random(), 0.7, 1) else Color3.fromRGB(255, 240, 150)
+				m.part.Color = if day
+					then ({
+						Color3.fromRGB(244, 242, 232), -- white
+						Color3.fromRGB(248, 228, 140), -- pale yellow
+						Color3.fromRGB(240, 168, 96), -- soft orange
+						Color3.fromRGB(170, 204, 240), -- pale blue
+					})[math.random(4)]
+					else Color3.fromRGB(255, 240, 150)
 				m.part.Material = if day then Enum.Material.SmoothPlastic else Enum.Material.Neon
 				local light = m.part:FindFirstChildOfClass("PointLight")
 				if light then

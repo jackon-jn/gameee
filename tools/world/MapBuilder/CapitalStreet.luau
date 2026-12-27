@@ -77,8 +77,6 @@ local KITS: { [string]: HK.KitSpec } = {
 			MusicStage = 520,
 			Signpost = 560,
 			FounderStatue = 600,
-			Windmill = 640,
-			WindmillSails = 680,
 			CrateSet = 720,
 			BarrelSet = 760,
 			Bunting = 800,
@@ -283,11 +281,17 @@ local function cameraCore(Kit: any, box: BasePart)
 	core.CastShadow = false
 end
 
+-- `which` 1 is the district's paving, which also turns reflective in rain (tag WetPaving); 2 puts the hub's own back.
 local function pave(Kit: any, hub: Instance, which: number)
 	for _, d in (hub:FindFirstChild("Streets") :: Instance):GetDescendants() do
 		local looks = PAVING[d.Name]
 		if looks and d:IsA("BasePart") then
 			Kit.apply(d, looks[which])
+			if which == 1 then
+				d:AddTag("WetPaving")
+			else
+				d:RemoveTag("WetPaving")
+			end
 		end
 	end
 end
@@ -372,18 +376,6 @@ function BUILD.Planter(_Kit, parent, b, y)
 	tree(parent, base * CFrame.new(0, 2, 0), if b.size.X > 17 then "Oak_A" else "Oak_C", b.height - 2)
 end
 
--- Its front with the sails faces the plaza; HubFx turns them around their pivot's y axis.
-function BUILD.Mill(Kit, parent, b, y, low)
-	local base = P.cf(b.c.X, y, b.c.Y, 90)
-	asset("Windmill", parent, base)
-	foundation(Kit, parent, b, y, low, 0)
-	local hub = base * CFrame.new(0, b.height - 13, 0.8 - b.size.X / 2) -- the end of the mesh's axle
-	local sails = asset("WindmillSails", parent, hub)
-	sails.WorldPivot = hub * CFrame.Angles(math.pi / 2, 0, 0)
-	sails.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- a sail that streams in late would keep a wrong angle
-	Kit.tag(sails, "Hover", { Hover = true, Spin = 20, HoverRange = 1400 })
-end
-
 -- Two arms for people coming out of the gatehouse: the forge street to the left, the shrine and the inn to the right.
 function BUILD.Signpost(Kit, parent, b, y)
 	local base = P.cf(b.c.X, y, b.c.Y)
@@ -392,6 +384,24 @@ function BUILD.Signpost(Kit, parent, b, y)
 	for i, arm in { { -1, "\u{2190} Forge & Market" }, { 1, "Shrine & Inn \u{2192}" } } do
 		local at = base * CFrame.new(arm[1] * 2.5, b.height + 1.5 - i * 2.7, 0.6)
 		board(Kit, parent, at, V3(10, 2.4, 0.4), arm[2], Enum.NormalId.Back)
+	end
+end
+
+-- The city's own sounds (tag AmbientLoop): unseen points at the forge and the tavern door (the bell is the clock tower's).
+local SOUNDS = {
+	{ loop = "ForgeLoop", spot = "FORGE", height = 6, range = 40 },
+	{ loop = "TavernLoop", spot = "Tavern", height = 8, range = 50 },
+}
+
+local function sounds(Kit: any, parent: Instance, HL: any)
+	for _, s in SOUNDS do
+		local house = HL.BUILDINGS[s.spot]
+		-- the tavern's door is on its south side
+		local at: Vector2 = HL[s.spot] or house.c + Vector2.new(0, house.size.Y / 2 + 2)
+		local part =
+			Kit.part(parent, s.loop, Vector3.one, P.cf(at.X, HL.groundY(at.X, at.Y) + s.height, at.Y), "Iron", false)
+		part.Transparency = 1
+		Kit.tag(part, "AmbientLoop", { Loop = s.loop, Range = s.range })
 	end
 end
 
@@ -562,6 +572,10 @@ return function(Kit: any, mode: string?): string
 		asset("Bunting", strings, cf, V3((z - a).Magnitude / BUNTING_LENGTH, 1, 1))
 	end
 	arrival(Kit, Kit.model(gate, "Arrival"), HL, CL)
+	sounds(Kit, Kit.model(own, "Sounds"), HL)
+	for _, name in { "Floor", "Ramp" } do
+		(gate:FindFirstChild(name, true) :: Instance):AddTag("WetPaving")
+	end
 	for _, d in own:GetDescendants() do
 		if d:IsA("BasePart") then
 			d.CanTouch = d:IsA("SpawnLocation")
@@ -570,6 +584,7 @@ return function(Kit: any, mode: string?): string
 				cameraCore(Kit, d)
 			elseif d.Name == "Glass" then
 				d.Color = DAY_PANE
+				d:SetAttribute("GlowVariant", "Cap_LitWindow") -- leaded panes at night instead of a flat slab
 				P.night(d, Glow.NIGHT_WINDOW:Lerp(Color3.new(), 0.3)) -- softer: these fronts are mostly window
 			elseif d.Name == "Glow" then
 				d.Material, d.Color = Enum.Material.SmoothPlastic, DAY_LANTERN

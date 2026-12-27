@@ -4,6 +4,7 @@
 -- to draw the board. Cleared on death, respawn and leave. "Surf.Crash" from a sword rider costs health by impact speed
 -- and ragdolls the character (Ragdoll.luau). Contract: docs/MVP-SPEC.md "Surfing" and "Sword surfing".
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -14,6 +15,11 @@ local Ragdoll = require(script.Ragdoll)
 
 local Surf = {}
 local nextCrash: { [Player]: number } = {} -- os.clock before which a crash is ignored (ragdoll plus cooldown)
+
+-- What the last check saw of a surfer, and how many checks in a row it failed.
+type Watch = { root: BasePart, at: Vector3, when: number, misses: number }
+local watches: { [Player]: Watch } = {}
+local barred: { [Player]: number } = {} -- os.clock before which "Surf.Set" is refused
 
 local charConns: { [Player]: { RBXScriptConnection } } = {}
 
@@ -45,6 +51,11 @@ local function bindCharacter(player: Player, char: Model)
 	}
 end
 
+-- The page rides the sea, with room for a hop.
+local function nearSea(y: number): boolean
+	return y >= WorldLayout.SEA_Y - 8 and y <= WorldLayout.SEA_Y + 12
+end
+
 local function allowed(player: Player, mode: string): boolean
 	local char = player.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -52,11 +63,43 @@ local function allowed(player: Player, mode: string): boolean
 	if not char or not hum or hum.Health <= 0 or not root or not root:IsA("BasePart") then
 		return false
 	end
+	if os.clock() < (barred[player] or 0) or root.AssemblyLinearVelocity.Y < -SurfConfig.FALLING then
+		return false
+	end
 	if mode == "Sword" then
 		return not SurfConfig.noSword(root.Position) and char:GetAttribute("Ragdolled") == nil
 	end
-	local y = root.Position.Y
-	return y >= WorldLayout.SEA_Y - 8 and y <= WorldLayout.SEA_Y + 12
+	return nearSea(root.Position.Y)
+end
+
+-- Movement is the client's, so this only takes back what "Surfing" grants (no fall damage, no teleport check).
+local function watch(player: Player, now: number)
+	local mode = player:GetAttribute("Surfing")
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if type(mode) ~= "string" or not root or not root:IsA("BasePart") then
+		watches[player] = nil
+		return
+	end
+	local seen = watches[player]
+	if not seen or seen.root ~= root then
+		watches[player] = { root = root, at = root.Position, when = now, misses = 0 }
+		return
+	end
+	local dt = now - seen.when
+	if dt < SurfConfig.WATCH_SECONDS then
+		return
+	end
+	local pos, move = root.Position, root.Position - seen.at
+	local placed = if mode == "Sword" then not SurfConfig.noSword(pos) else nearSea(pos.Y)
+	local missed = not placed or SurfConfig.tooFar(mode, Vector3.new(move.X, 0, move.Z).Magnitude, dt)
+	seen.at, seen.when = pos, now
+	seen.misses = if missed then seen.misses + 1 else 0
+	if seen.misses >= 2 then
+		barred[player] = now + SurfConfig.BAN_SECONDS
+		watches[player] = nil
+		clear(player)
+	end
 end
 
 -- A sword rider hit a wall at `speed`: small damage by speed (server numbers), then a ragdoll. The claimed speed is
@@ -121,6 +164,14 @@ function Surf.start()
 		disconnect(player)
 		clear(player)
 		nextCrash[player] = nil
+		watches[player] = nil
+		barred[player] = nil
+	end)
+	RunService.Heartbeat:Connect(function()
+		local now = os.clock()
+		for _, player in Players:GetPlayers() do
+			watch(player, now)
+		end
 	end)
 end
 

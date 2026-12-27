@@ -101,7 +101,7 @@ local function refresh(entry: Entry, quiet: boolean?)
 		and os.clock() - startedAt > JOIN_GRACE
 	then
 		local prefix = if mutationId ~= "" then mutationId .. " " else ""
-		Banners.toast("Finest this server", `{prefix}{rarityId} {item}, forged by {forger}`, color)
+		Banners.toast("Finest this server", `{prefix}{rarityId} {item}, forged by {forger}`, color, nil, 30)
 	end
 end
 

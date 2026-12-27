@@ -24,7 +24,6 @@ OmenConfig.OMENS = {
 OmenConfig.DAY = 86400
 OmenConfig.GOLD_SCALE = 2 -- the featured mini-boss's gold
 OmenConfig.ITEM_SCALE = 2 -- and its item count
-OmenConfig.STAR_GAP_SCALE = 0.5 -- the Stars omen halves the rare-weather gaps
 
 -- The omen of the UTC day `unixTime` falls in; the same on every server.
 function OmenConfig.today(unixTime: number): Omen

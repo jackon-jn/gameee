@@ -4,6 +4,7 @@
 --   WorldSea "rows" a b       -- terrain chunk rows a..b (0 = the band under the old beach, 8 = the far edge)
 --   WorldSea "rows" a b c d   -- only chunk columns c..d of 32 (west to east), to try a change on a small piece
 --   WorldSea "dress"      -- the lintel (terrain) and Workspace.Map.OpenWorld.Sea (Tome, wreck, chests); safe to rerun
+--   WorldSea "arch"       -- only the arch's crosspiece (dress writes it too)
 --   WorldSea "rows" 2 6 25 30 -- just the chunks of the Inkdeep (then "dress" for its chests, and WorldDeep)
 --   WorldSea "check"      -- raycast samples against SeaLayout.groundAt
 --   WorldSea "apron"      -- water EDGE_APRON studs on past the north, west and east edges of the terrain square (#53)
@@ -28,6 +29,20 @@ local PROBE = Vector3.new(0, -900, 0) -- from y 400 past the deepest floor
 
 local MATS: { [string]: Enum.Material } = { sand = M.Sand, grass = M.Grass, rock = M.Slate, wall = M.Basalt }
 local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
+
+-- the sea arch's crosspiece: points along its underside, one shallow curve. {along from the middle toward the second leg,
+-- height above the sea, sideways, then the width and thickness of the block from here to the next point}. The outer
+-- points lie inside the legs, so the ends sink into their rock; the crown is thinner and stays under the legs' tops.
+local LINTEL = {
+	{ -64, 53, 0, 36, 18.5 },
+	{ -46, 61, 1, 34, 16.5 },
+	{ -29, 66.5, -1, 31, 14.5 },
+	{ -10, 69.3, 0.5, 29, 13.5 },
+	{ 10, 69.7, -0.5, 30, 14 },
+	{ 29, 66.8, 1, 33, 15.5 },
+	{ 46, 61.4, -0.5, 36, 17.5 },
+	{ 64, 53.6, 0, 0, 0 },
+}
 
 return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: number?): string
 	local W = Kit.shared("WorldLayout")
@@ -162,17 +177,44 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 		return `apron: {edge} studs north, west and east`
 	end
 
-	if mode == "dress" then
-		-- the arch lintel: a stone block from leg to leg, under the legs' tops
+	if mode == "arch" or mode == "dress" then
+		-- "arch" is this part alone: a step on a built map need not rebuild OpenWorld.Sea (and its far copies)
+		-- the arch's crosspiece: overlapping blocks along one curve, thick where they grow out of the legs
 		local legA, legB = S.ARCH.legs[1], S.ARCH.legs[2]
 		local mid = (legA.c + legB.c) / 2
 		local along = legB.c - legA.c
-		local lintelY = sea + (S.ARCH.lintelBottom + S.ARCH.lintelTop) / 2
-		terrain:FillBlock(
-			CFrame.lookAt(Vector3.new(mid.X, lintelY, mid.Y), Vector3.new(legB.c.X, lintelY, legB.c.Y)),
-			Vector3.new(S.ARCH.lintelWidth, S.ARCH.lintelTop - S.ARCH.lintelBottom, along.Magnitude + legA.r + legB.r),
-			M.Slate
-		)
+		-- clear the old box first, column by column from the ground's own top up (the legs' rock too, exactly as "rows"
+		-- wrote it), so nothing of the box is left beside or on the legs and no leg rock is cut. A re-run, and a place
+		-- that still has the straight block, end the same. One voxel of margin takes its half-filled cells too.
+		local frame = CFrame.lookAt(Vector3.new(mid.X, 0, mid.Y), Vector3.new(legB.c.X, 0, legB.c.Y))
+		local halfWide = S.ARCH.lintelWidth / 2 + 4
+		local halfLong = (along.Magnitude + legA.r + legB.r) / 2 + 4
+		local low = math.floor((sea + S.ARCH.lintelBottom - 4) / RES) * RES
+		local high = math.ceil((sea + S.ARCH.lintelTop + 4) / RES) * RES
+		local reach = math.ceil((halfWide + halfLong) / RES) * RES
+		for x = math.floor(mid.X / RES) * RES - reach + 2, mid.X + reach, RES do
+			for z = math.floor(mid.Y / RES) * RES - reach + 2, mid.Y + reach, RES do
+				local q = frame:PointToObjectSpace(Vector3.new(x, 0, z))
+				local from = math.max(low, math.ceil(((S.groundAt(x, z)) - LIFT) / RES) * RES)
+				if from < high and math.abs(q.X) <= halfWide and math.abs(q.Z) <= halfLong then
+					terrain:FillBlock(CFrame.new(x, (from + high) / 2, z), Vector3.new(RES, high - from, RES), M.Air)
+				end
+			end
+		end
+		for i = 2, #LINTEL do
+			local p, q = LINTEL[i - 1], LINTEL[i]
+			local from = frame * Vector3.new(p[3], sea + p[2], -p[1])
+			local to = frame * Vector3.new(q[3], sea + q[2], -q[1])
+			-- 2 studs into both neighbours: on a curve like this the extra length lies inside them, never below them
+			terrain:FillBlock(
+				CFrame.lookAt((from + to) / 2, to) * CFrame.new(0, p[5] / 2, 0),
+				Vector3.new(p[4], p[5], (to - from).Magnitude + 4),
+				M.Slate
+			)
+		end
+		if mode == "arch" then
+			return `arch: {#LINTEL - 1} blocks`
+		end
 
 		local area = Kit.area("OpenWorld", "jackon-jn")
 		local old = area:FindFirstChild("Sea")
@@ -217,7 +259,7 @@ return function(Kit: any, mode: string, a: number?, b: number?, c: number?, d: n
 		spine.Shape = Enum.PartType.Cylinder
 		Kit.part(tome, "Ribbon", Vector3.new(8, 140, 0.8), base * CFrame.new(0, H - 60, -14), "BanCrimson", false)
 		local clasp = Kit.part(tome, "Clasp", Vector3.new(24, 20, 24), base * CFrame.new(0, H + 16, 4), "HGold", false)
-		Kit.light(clasp, Color3.fromRGB(255, 200, 120), 60, 2)
+		Kit.light(clasp, Color3.fromRGB(255, 200, 120), 28, 2)
 
 		-- The Driftwood wreck: a broken hull on its side on the key's south-east beach.
 		local drift = S.ISLANDS[2]

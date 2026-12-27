@@ -29,11 +29,13 @@ return function()
 	assert(g.posPeriod >= 1, "GolemPos at most once per second")
 	assert(g.senseInterval > 0 and g.probePeriod > 0 and g.groundCheck > 0 and g.detourHold > 0, "periods positive")
 	assert(g.probeRadius > 0 and g.probeDistance > g.probeRadius, "probe reaches past its own radius")
+	assert(g.restRange > g.giveUpRange and g.restRange > g.shakeRange, "full rate for everyone it can fight or shake")
+	local stride = WorldLayout.GOLEM.speed * g.restStep
+	assert(stride < g.waypointRadius and stride < g.probeDistance / 4, "a resting step skips no waypoint and no wall")
 	assert(g.eyeShare > g.probeShare and g.eyeShare <= 1, "eye above the probe")
 	assert(g.staggerCooldown > g.staggerTime and g.staggerDamage > 0 and g.staggerWindow > 0, "stagger numbers sane")
 	assert(g.staggerDamageScale >= 1, "staggered it takes at least normal damage")
 	assert(g.shakeRange <= 400, "shake range capped at 400")
-	assert(g.lootRadius == 300, "loot radius 300")
 	assert(g.item == "GolemCore", "golem drops the core")
 
 	-- no ring reaches the meadow from the nearest spot the golem may stand
@@ -68,11 +70,22 @@ return function()
 		assert(mini.swipeRange <= mini.emergeRange, "swipe reach is inside the wake range")
 		assert(mini.swipeCooldown > mini.swipeWindup, "swipe cooldown outlasts the windup")
 		assert(mini.giveUpRange > mini.emergeRange, "it keeps chasing beyond the wake range")
+		assert(mini.emergeRange / Bosses.SLEEP_POLL >= 100, "nobody runs past it between two looks")
 		assert(mini.health > 0 and mini.swipeDamage > 0 and mini.respawn > 0 and mini.gold > 0, "numbers positive")
 		assert(mini.item == "WardenSigil", "mini-bosses drop the sigil")
 		count += 1
 	end
 	assert(count == 3, "three mini-bosses")
+
+	assert(Bosses.healthAfter(0, 100, false, true) == 0, "a boss felled in its sleep stays down")
+	assert(Bosses.healthAfter(0, 100, true, true) == 0, "and so does one felled awake")
+	assert(Bosses.healthAfter(40, 100, true, true) == 40, "a fight wears it down")
+	assert(Bosses.healthAfter(40, 100, false, true) == 100, "its wounds close in its sleep")
+	assert(Bosses.healthAfter(0, 100, false, false) == 100, "by day nobody fells a night-only boss in its sleep")
+	assert(Bosses.healthAfter(0, 100, true, false) == 100, "nor on its way home")
+
+	assert(Bosses.away(100, 0) == 60 and Bosses.away(100, 0.5) == 100, "a boss returns around its respawn time")
+	assert(Bosses.away(100, 0.999) < 140, "and at most two fifths later")
 
 	assert(Bosses.shakeScale(0, 400) == 1, "full shake at the stomp")
 	assert(Bosses.shakeScale(400, 400) == 0, "no shake at the range")
@@ -84,6 +97,7 @@ return function()
 	assert(Bosses.inRing(c, Vector3.new(70, 10, 0), 70, 40), "exactly on the edge counts")
 	assert(not Bosses.inRing(c, Vector3.new(71, 10, 0), 70, 40), "outside the ring")
 	assert(not Bosses.inRing(c, Vector3.new(0, 80, 0), 70, 40), "far above the ring")
+	assert(Bosses.inRing(c, Vector3.new(9, 29.5, 0), 17, 24), "a player up a steep slope is within a warden's swipe")
 	assert(Bosses.beyondLeash(c, Vector3.new(300, 0, 0), 260), "beyond the leash")
 	assert(not Bosses.beyondLeash(c, Vector3.new(200, 90, 0), 260), "inside the leash")
 

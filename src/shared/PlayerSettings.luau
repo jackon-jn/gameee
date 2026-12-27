@@ -13,6 +13,8 @@ PlayerSettings.RANGES = {
 	UiVolume = { low = 0, high = 100, default = 100 },
 	AmbienceVolume = { low = 0, high = 100, default = 100 },
 	MusicVolume = { low = 0, high = 100, default = 100 },
+	QualityPc = { low = 0, high = 3, default = 0 }, -- 0 Auto, 1 High, 2 Balanced, 3 Low
+	QualityPhone = { low = 0, high = 3, default = 0 }, -- the same, chosen on a touch screen
 } :: { [string]: Range }
 
 PlayerSettings.TOUCH_SCALE = 0.7

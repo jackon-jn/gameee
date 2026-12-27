@@ -4,6 +4,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local FunnelConfig = require(ReplicatedStorage.Shared.FunnelConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Admins = require(script.Parent.Parent.Admins)
 local PlayerData = require(script.Parent.PlayerData)
 
 local Funnel = {}
@@ -13,9 +14,10 @@ PlayerData.register("Intro", { seen = false })
 
 local sent: { [Player]: { [string]: boolean } } = setmetatable({}, { __mode = "k" }) :: any
 
--- Logs step `id` once per player per session; analytics never breaks the caller.
+-- Logs step `id` once per player per session; analytics never breaks the caller. An admin's test powers would bend the
+-- numbers, so an admin is not counted.
 function Funnel.log(player: Player, id: string)
-	if sent[player] and sent[player][id] then
+	if Admins.has(player) or (sent[player] and sent[player][id]) then
 		return
 	end
 	for index, step in FunnelConfig.STEPS do

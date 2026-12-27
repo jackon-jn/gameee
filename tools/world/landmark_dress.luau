@@ -10,6 +10,7 @@
 -- streaks blow off each glide lip, with gold motes drifting under the tree's crowns.
 -- Run through Studio MCP execute_luau in Edit:
 --   return require(game.ServerStorage.WorldTools.landmark_dress:Clone())
+-- After the section "Meshes" run the MapBuilder's "TowerRead" again: it paints the Book Tower's kit and its far copy.
 -- Each section sets an attribute on Workspace.Map.SpawnHub.LandmarkGreybox and is skipped once set.
 
 local CS = game:GetService("CollectionService")
@@ -368,7 +369,11 @@ function sections.Crowns(): string
 		local letter = string.match(asset.Name, "^LmTreeCrown(%u)$")
 		local gold = asset:FindFirstChild("LeafGold")
 		if letter and gold then
-			gold:SetAttribute("GlowColor", order[(string.byte(letter) - 65) % #order + 1])
+			local tone = order[(string.byte(letter) - 65) % #order + 1]
+			if letter == "F" then
+				tone = Color3.fromRGB(255, 176, 84) -- the top crown is the lightest: the tone SurfaceArt gave it
+			end
+			gold:SetAttribute("GlowColor", tone)
 			CS:AddTag(gold, "FarGlow")
 			n += 1
 		end
@@ -432,6 +437,7 @@ function sections.Air(): string
 		e.Rotation = NumberRange.new(0, 360)
 		e.LightInfluence = 1
 		e.Parent = a
+		a:AddTag("StandingFx") -- client Rays runs only the nearest few on a phone
 	end
 	local n = 0
 	for _, lobe in (LANDMARKS[3].greybox :: any).Impostor:GetChildren() do

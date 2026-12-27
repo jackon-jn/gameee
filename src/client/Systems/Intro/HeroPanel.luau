@@ -51,7 +51,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	root.BackgroundTransparency = 0
 	root.Position = UDim2.fromOffset(margin, margin)
 	Theme.corner(root)
-	Theme.stroke(root, Theme.GOLD, 2, 0)
+	Theme.stroke(root, Theme.EDGE, 2, 0)
 	if compact then
 		root.Size = UDim2.new(0, 330, 1, -2 * margin)
 	else
@@ -59,15 +59,6 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 		limit.MaxSize = Vector2.new(470, math.huge)
 		limit.MinSize = Vector2.new(330, 0)
 		limit.Parent = root
-	end
-	local inner = Page.box(root, "Inner", UDim2.new(1, -8, 1, -8))
-	inner.Position = UDim2.fromOffset(4, 4)
-	Theme.corner(inner)
-	Theme.stroke(inner, Theme.GOLD, 1, 0.35)
-	for _, x in { 0, 1 } do
-		for _, y in { 0, 1 } do
-			Page.diamond(root, x, y, 9, Theme.GOLD).ZIndex = 3
-		end
 	end
 
 	-- Step marks, joined by a thin gold line, and the step's title.
@@ -97,7 +88,7 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 		button.Text = ""
 		button.Parent = top
 		local gem = Page.diamond(button, 0.5, 0.5, 24)
-		Theme.stroke(gem, Theme.GOLD, 1, 0)
+		Theme.stroke(gem, Theme.EDGE, 1, 0)
 		local number =
 			Theme.label(button, tostring(i), { size = 18, title = true, alignX = Enum.TextXAlignment.Center })
 		number.Size = UDim2.fromScale(1, 1)
@@ -170,6 +161,8 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	foot.AnchorPoint = Vector2.new(0, 1)
 	foot.Position = UDim2.new(0, pad, 1, -pad)
 	local back = Picker.quiet(foot, "Back", Theme.TEXT, TARGET)
+	local backEdge = back:FindFirstChildOfClass("UIStroke") :: UIStroke
+	backEdge.Enabled = false -- the sheet cut its edge off halfway; a plain word reads better
 	back.Size = UDim2.fromScale(0.3, 1)
 	local nextButton = Page.primary(foot, "Next", if compact then 20 else 22)
 	nextButton.AnchorPoint = Vector2.new(1, 0)
@@ -183,7 +176,12 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 			local done, open = i < shown, i == shown
 			mark.gem.BackgroundColor3 = if done then Theme.GOLD elseif open then TomeArt.TILE else TomeArt.CLOTH
 			mark.gem.Size = UDim2.fromOffset(if open then 30 else 24, if open then 30 else 24)
-			Theme.stroke(mark.gem, Theme.GOLD, if open then 2 else 1, if done or open then 0 else 0.3)
+			Theme.stroke(
+				mark.gem,
+				if done or open then Theme.GOLD else Theme.EDGE,
+				if open then 2 else 1,
+				if done or open then 0 else 0.3
+			)
 			mark.number.TextColor3 = if done then TomeArt.CLOTH elseif open then Theme.INK_TEXT else Theme.GOLD
 		end
 	end
@@ -298,18 +296,11 @@ return function(holder: Frame, ctx: Page.Context, stage: HeroStage.Stage)
 	local sized = root:GetPropertyChangedSignal("AbsoluteSize"):Connect(inset)
 
 	-- A quiet hint of the camera controls for the input in use; it fades after the first drag or a few seconds.
-	local hint = Instance.new("TextLabel")
+	local hint = Theme.label(holder, "", { size = 16, color = Theme.TEXT, alignX = Enum.TextXAlignment.Right })
 	hint.Name = "Hint"
 	hint.AnchorPoint = Vector2.new(1, 1)
-	hint.BackgroundTransparency = 1
-	hint.FontFace = Theme.BODY_FONT
 	hint.Position = UDim2.new(1, -16, 1, -12)
 	hint.Size = UDim2.fromOffset(320, 22)
-	hint.TextColor3 = Theme.TEXT
-	hint.TextStrokeColor3 = Theme.SHADOW
-	hint.TextStrokeTransparency = 0.3
-	hint.TextXAlignment = Enum.TextXAlignment.Right
-	hint.Parent = holder
 	Picker.fit(hint, 16)
 	local function hintText()
 		local input = UserInputService.PreferredInput

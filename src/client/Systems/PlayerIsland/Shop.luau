@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Items = require(ReplicatedStorage.Shared.Items)
 local Net = require(ReplicatedStorage.Shared.Net)
+local MenuKeys = require(script.Parent.Parent.Parent.MenuKeys)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local player = Players.LocalPlayer
@@ -19,6 +20,7 @@ local gui: ScreenGui? = nil
 local body: Frame? = nil
 local status: TextLabel? = nil -- what the server last answered
 local owned: { [string]: number } = {}
+local locked: { [string]: boolean } = {}
 local picked: string? = nil
 local shownOwner = 0
 
@@ -62,7 +64,7 @@ local function numberBox(parent: Instance, placeholder: string, order: number, w
 	box.TextSize = 14
 	box.ClearTextOnFocus = false
 	Theme.corner(box)
-	Theme.stroke(box, Theme.GOLD, 1, 0.4)
+	Theme.stroke(box, Theme.EDGE, 1, Theme.EDGE_ALPHA)
 	box.Parent = parent
 	return box
 end
@@ -119,7 +121,12 @@ local function render(ownerId: number, rows: { any })
 		for id, pick in picks do
 			local on = id == picked
 			pick.TextColor3 = if on then Theme.GOLD else Theme.PARCHMENT
-			Theme.stroke(pick, Theme.GOLD, if on then 2 else 1, if on then 0 else 0.35)
+			Theme.stroke(
+				pick,
+				if on then Theme.GOLD else Theme.EDGE,
+				if on then 2 else 1,
+				if on then 0 else Theme.EDGE_ALPHA
+			)
 		end
 	end
 	for id, count in owned do
@@ -128,15 +135,20 @@ local function render(ownerId: number, rows: { any })
 			local pick = Theme.button(list, `{def.name}  x{count}`, 14)
 			pick.LayoutOrder = C.SHOP.maxListings + 2
 			pick.Size = UDim2.new(1, -6, 0, 44)
-			pick.Activated:Connect(function()
-				picked = id
-				showPicked()
-			end)
-			picks[id] = pick
+			if locked[id] then -- locked in the bag: the server refuses it
+				pick.Text = `{def.name}  x{count}  -  Locked`
+				pick.TextColor3 = Theme.MUTED
+			else
+				pick.Activated:Connect(function()
+					picked = id
+					showPicked()
+				end)
+				picks[id] = pick
+			end
 		end
 	end
 	showPicked()
-	if next(picks) == nil then
+	if next(picks) == nil and next(owned) == nil then
 		local none = Theme.label(list, "Your bag is empty.", { color = Theme.MUTED })
 		none.LayoutOrder = C.SHOP.maxListings + 2
 		none.Size = UDim2.new(1, 0, 0, 28)
@@ -192,6 +204,9 @@ function Shop.open(ownerId: number, rows: { any })
 	end
 	shownOwner = ownerId
 	if not gui then
+		if player:GetAttribute("Cinematic") then -- no window opens in a camera shot
+			return
+		end
 		Theme.claimPanel(Shop.close)
 		local screen = Theme.screen("IslandShop", 21) -- as the Bag
 		local panel = Theme.panel(screen, "Window")
@@ -214,7 +229,7 @@ function Shop.open(ownerId: number, rows: { any })
 		answer.Position = UDim2.fromOffset(12, 40)
 		answer.Size = UDim2.new(1, -80, 0, 18)
 		answer.TextScaled = true -- a long name shrinks to fit
-		Theme.sealButton(panel).Activated:Connect(Shop.close)
+		MenuKeys.window(Theme.sealButton(panel), Shop.close)
 		Theme.ornaments(panel)
 		local content = Instance.new("Frame")
 		content.BackgroundTransparency = 1
@@ -227,9 +242,10 @@ function Shop.open(ownerId: number, rows: { any })
 end
 
 function Shop.start()
-	Net.onClient("Inventory.Sync", function(items: any)
+	Net.onClient("Inventory.Sync", function(items: any, locks: any)
 		if type(items) == "table" then
 			owned = items
+			locked = if type(locks) == "table" then locks else {}
 		end
 	end)
 end

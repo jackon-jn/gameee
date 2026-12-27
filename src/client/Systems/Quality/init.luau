@@ -1,7 +1,7 @@
 --!strict
 -- Picks the visual quality tier (Ultra, Balanced, Performance) from the saved graphics level, then steps it down or up
 -- by the measured frame time. Publishes it as the LocalPlayer attribute `QualityTier` (Ambience and Rays read it) and
--- owns the depth-of-field effect, which is on only for Ultra.
+-- owns the depth-of-field effect, which is on only for Ultra. Also sets this client's grass and water and runs FarCull.
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +9,7 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
+local FarCull = require(script.FarCull)
 
 local WARMUP = 10 -- seconds after join before frame times count (loading spikes are not the machine's speed)
 
@@ -40,6 +41,13 @@ function Quality.tier(): string
 	return chosen
 end
 
+-- The setting this session restored from: the panel saves to the same one, whatever input is in hand later.
+local saveKey = "QualityPc"
+
+function Quality.savedKey(): string
+	return saveKey
+end
+
 function Quality.start()
 	local player = Players.LocalPlayer
 	local dof = Instance.new("DepthOfFieldEffect")
@@ -51,13 +59,60 @@ function Quality.start()
 	dof.Parent = Lighting
 
 	local index = startingIndex()
-	local function apply()
-		local name = VisualDirection.TIER_ORDER[index]
-		player:SetAttribute("QualityTier", name)
-		dof.Enabled = VisualDirection.TIERS[name].dof
+	local terrain = workspace.Terrain
+	local wave, reflect = terrain.WaterWaveSize, terrain.WaterReflectance -- the place's own water
+	-- A game script may not write Terrain.Decoration, but it may move a material slot off Grass: LeafyGrass in the same
+	-- colour has no blades, and steps, surfing and the breeze already read it as grass.
+	local grassSlots: { [number]: boolean } = {} -- the slots the place built on Grass
+	local function setBlades(on: boolean)
+		local want = if on then Enum.Material.Grass else Enum.Material.LeafyGrass
+		for slot = 2, 63 do
+			local base, variant, color = (terrain :: any):GetMaterialSlot(slot)
+			if base == Enum.Material.Grass and variant == "" then
+				grassSlots[slot] = true
+			end
+			if grassSlots[slot] and base ~= want then
+				(terrain :: any):SetMaterialSlot(slot, want, "", color)
+			end
+		end
 	end
-	apply()
+	local function apply()
+		local tier = VisualDirection.TIERS[player:GetAttribute("QualityTier") :: string]
+		if not tier then
+			return
+		end
+		dof.Enabled = tier.dof
+		terrain.WaterWaveSize = if tier.flatWater then 0 else wave
+		terrain.WaterReflectance = if tier.flatWater then reflect / 2 else reflect
+		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
+		FarCull.set(tier.cull, VisualDirection.treeCull(tier, touch))
+		setBlades(VisualDirection.blades(tier, touch))
+	end
+	FarCull.start()
+	-- from the attribute, so tools/perf/measure.luau can force a tier by setting it
+	player:GetAttributeChangedSignal("QualityTier"):Connect(apply)
+	local function pick()
+		player:SetAttribute("QualityTier", VisualDirection.TIER_ORDER[index])
+	end
+	pick()
+	-- The choice saved for this kind of device (server Settings): 1, 2, 3 = the tier in TIER_ORDER, 0 or missing = Auto.
+	-- It arrives after the data loads; once the player has pressed the button, their press wins.
+	local pressed = false
+	saveKey = if UserInputService.PreferredInput == Enum.PreferredInput.Touch then "QualityPhone" else "QualityPc"
+	local key = "Setting_" .. saveKey
+	local function restore()
+		local saved = player:GetAttribute(key)
+		local name = if type(saved) == "number" then VisualDirection.TIER_ORDER[saved] else nil
+		if name and not pressed then
+			index, manual = saved :: number, true
+			chosen = VisualDirection.TIER_NAMES[name]
+			pick()
+		end
+	end
+	player:GetAttributeChangedSignal(key):Connect(restore)
+	restore()
 	cycleHook = function(): string
+		pressed = true
 		-- Auto -> Ultra -> Balanced -> Performance -> Auto
 		if not manual then
 			manual, index = true, 1
@@ -66,8 +121,8 @@ function Quality.start()
 		else
 			manual = false
 		end
-		apply()
-		chosen = if manual then VisualDirection.TIER_ORDER[index] else "Auto"
+		pick()
+		chosen = if manual then VisualDirection.TIER_NAMES[VisualDirection.TIER_ORDER[index]] else "Auto"
 		return chosen
 	end
 
@@ -92,11 +147,11 @@ function Quality.start()
 			dropped[index] = true
 			index += 1
 			slow, fast = 0, 0
-			apply()
+			pick()
 		elseif fast >= VisualDirection.STEP_UP_SECONDS and index > 1 and not dropped[index - 1] then
 			index -= 1
 			slow, fast = 0, 0
-			apply()
+			pick()
 		end
 	end)
 end

@@ -126,6 +126,9 @@ local function onList(player: Player, item: string, price: number, amount: numbe
 	elseif #rows >= SHOP.maxListings then
 		return ctx.say(player, false, `A shop holds {SHOP.maxListings} listings`)
 	end
+	if Inventory.locked(player, item) then
+		return ctx.say(player, false, "That item is locked in your bag")
+	end
 	if not Inventory.remove(player, item, amount) then
 		return ctx.say(player, false, "You do not have that many")
 	end

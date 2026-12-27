@@ -48,4 +48,22 @@ return function()
 	assert(C.heroShare(12, 0.95) == 0, "painted clouds in a storm")
 	assert(C.lowSun(12) == 0 and C.lowSun(17) == 1, "the low sun's colours and veil")
 	assert(#C.TEXTURES.dome == 8, "the picture is cut into 8 panels (tools/make_sky_dome.py)")
+
+	local sets: { [string]: { string } } = C.TEXTURES.sets
+	for name, ids in sets do
+		assert(#ids == 0 or #ids == 8, `the {name} set needs 8 ids or none`)
+	end
+	local real = table.clone(sets)
+	local function clear()
+		sets.golden, sets.night, sets.storm = {}, {}, {}
+	end
+	clear()
+	assert(C.cloudSet(17, 0.5) == "day" and C.cloudSet(0, 0.5) == "day", "an empty set falls back")
+	assert(C.heroShare(0, 0.5) == 0 and C.heroShare(12, 0.95) == 0, "an empty set shows night or storm clouds")
+	local filled = table.create(8, "rbxassetid://1")
+	sets.golden, sets.night, sets.storm = filled, filled, filled
+	assert(C.cloudSet(12, 0.5) == "day" and C.cloudSet(17, 0.5) == "golden", "the golden set is not used")
+	assert(C.cloudSet(0, 0.5) == "night" and C.heroShare(0, 0.5) == 1, "the night set is not used")
+	assert(C.cloudSet(12, 0.95) == "storm" and C.heroShare(12, 0.95) == 1, "the storm set is not used")
+	sets.golden, sets.night, sets.storm = real.golden, real.night, real.storm
 end

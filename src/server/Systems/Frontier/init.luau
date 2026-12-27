@@ -1,7 +1,6 @@
 --!strict
--- Frontier server: locked regions are sealed off for regular players, developers bypass (docs/MVP-SPEC.md, Frontier).
+-- Frontier server: locked regions are sealed off for regular players, admins bypass (docs/MVP-SPEC.md, Frontier).
 local CollectionService = game:GetService("CollectionService")
-local GroupService = game:GetService("GroupService")
 local PhysicsService = game:GetService("PhysicsService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -10,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Net = require(ReplicatedStorage.Shared.Net)
 local Rules = require(ReplicatedStorage.Shared.Frontier)
 local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
+local Admins = require(script.Parent.Parent.Admins)
 
 local SEAL_GROUP = "FrontierSeal"
 local DEV_GROUP = "DevCharacter"
@@ -20,24 +20,16 @@ local FALLBACK_SPAWN = Vector3.new(0, 24, 19) -- the hub lawn by the gazebo, use
 local lastGood: { [Player]: CFrame } = {}
 local lastBlockedAt: { [Player]: number } = {}
 local atWall: { [Player]: boolean } = {} -- touching a locked border wall since the last check
+local bodyless: { [Player]: Model } = {} -- the character that had no root part at the last check
+local settled: { [Player]: Model } = {} -- the character that needs no rescue: it died, or its rescue has begun
 
 local function debugOpen(): boolean
 	return RunService:IsStudio() and workspace:GetAttribute("DebugFrontierOpen") == true -- a saved attribute never opens live servers
 end
 
+-- Asked on every use. In Studio nobody bypasses, because playtests must meet the barriers.
 local function isBypass(player: Player): boolean
-	if RunService:IsStudio() then
-		return false -- playtests must meet the barriers
-	end
-	if table.find(Rules.DEV_USER_IDS, player.UserId) then
-		return true
-	end
-	local ok, result = pcall(GroupService.GetRolesInGroupAsync, GroupService, player.UserId, Rules.DEV_GROUP_ID)
-	if not ok or type(result) ~= "table" or type(result.Roles) ~= "table" then
-		return false -- a failed lookup counts as not a dev
-	end
-	local top = result.Roles[1] -- ordered from the highest role down
-	return type(top) == "table" and type(top.Rank) == "number" and top.Rank >= Rules.DEV_MIN_RANK
+	return not RunService:IsStudio() and Admins.has(player)
 end
 
 local function setGroup(root: Instance, group: string)
@@ -81,28 +73,23 @@ local function updateSeal(seal: Instance)
 end
 
 local function watchPlayer(player: Player)
-	task.spawn(function()
-		local bypass = isBypass(player)
-		if player.Parent ~= Players then
-			return
-		end
-		player:SetAttribute("FrontierBypass", bypass)
-		if not bypass then
-			return
-		end
-		local function onCharacter(character: Model)
-			setGroup(character, DEV_GROUP)
-			character.DescendantAdded:Connect(function(part)
-				if part:IsA("BasePart") then
-					part.CollisionGroup = DEV_GROUP
-				end
-			end)
-		end
-		player.CharacterAdded:Connect(onCharacter)
-		if player.Character then
-			onCharacter(player.Character)
-		end
-	end)
+	local bypass = isBypass(player)
+	player:SetAttribute("FrontierBypass", bypass) -- a hint for the client's haze; no check here reads it
+	if not bypass then
+		return
+	end
+	local function onCharacter(character: Model)
+		setGroup(character, DEV_GROUP)
+		character.DescendantAdded:Connect(function(part)
+			if part:IsA("BasePart") then
+				part.CollisionGroup = DEV_GROUP
+			end
+		end)
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		onCharacter(player.Character)
+	end
 end
 
 -- Set by MemoryBook (which requires this system, so this one cannot require it back).
@@ -157,11 +144,49 @@ local function check(player: Player)
 	blocked(player, region)
 end
 
--- True when progress may be credited at this spot: an open region, a developer who bypasses the seals, or the Studio
+-- A fall out of the world destroys the body at workspace.FallenPartsDestroyHeight, but a Humanoid with RequiresNeck off
+-- never dies of it, not even at Health 0, so the engine never respawns the player. Two checks in a row without a root
+-- part mean that, and a new character starts at the usual spawn. A body that already died is left to the engine.
+local function rescue(player: Player)
+	local character = player.Character
+	if not character or character == settled[player] or character:FindFirstChild("HumanoidRootPart") then
+		bodyless[player] = nil
+	elseif bodyless[player] == character then
+		settled[player] = character
+		task.spawn(function() -- the load yields; the other players' checks must not wait
+			local ok, problem = pcall(player.LoadCharacterAsync, player)
+			if not ok and player.Parent then
+				settled[player] = nil -- tried again at the next checks
+				warn(`[Frontier] No new character for {player.Name} after a fall: {problem}`)
+			end
+		end)
+	else
+		bodyless[player] = character
+	end
+end
+
+local function watchDeath(player: Player)
+	local function onCharacter(character: Model)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Once(function()
+				if player.Parent then
+					settled[player] = character
+				end
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		task.spawn(onCharacter, player.Character)
+	end
+end
+
+-- True when progress may be credited at this spot: an open region, an admin who bypasses the seals, or the Studio
 -- debug switch. Systems that credit by position ask this, so a character teleported into a sealed region earns
 -- nothing in the second before check() sends it back.
 function Frontier.allows(player: Player, position: Vector3): boolean
-	return player:GetAttribute("FrontierBypass") == true
+	return isBypass(player)
 		or debugOpen()
 		or position.Y >= Rules.SKY_Y
 		or Rules.isOpen(Rules.regionAt(position.X, position.Z), Rules.CURRENT_WEEK)
@@ -188,19 +213,24 @@ function Frontier.start()
 	end)
 
 	Players.PlayerAdded:Connect(watchPlayer)
+	Players.PlayerAdded:Connect(watchDeath)
 	for _, player in Players:GetPlayers() do
 		watchPlayer(player)
+		watchDeath(player)
 	end
 	Players.PlayerRemoving:Connect(function(player)
 		lastGood[player] = nil
 		lastBlockedAt[player] = nil
 		atWall[player] = nil
+		bodyless[player] = nil
+		settled[player] = nil
 	end)
 
 	while true do
 		task.wait(Rules.CHECK_PERIOD)
 		for _, player in Players:GetPlayers() do
-			if player:GetAttribute("FrontierBypass") ~= true then -- nil until the group lookup returns: checked meanwhile
+			rescue(player)
+			if not isBypass(player) then
 				check(player)
 			end
 		end

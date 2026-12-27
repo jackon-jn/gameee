@@ -9,6 +9,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Net = require(ReplicatedStorage.Shared.Net)
+local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local player = Players.LocalPlayer
@@ -86,6 +87,9 @@ end
 local function refreshBar()
 	levelLabel.Text = `Level {level}`
 	for id, button in pieceButtons do
+		local def = C.PIECES[id]
+		local price = ReputationConfig.shown(player, def.cost)
+		button.Text = `{def.name}\n{if price then `{price}g` else "Wanted"}`
 		button.BackgroundTransparency = if id == selected and not removing then 0 else 0.5
 	end
 end
@@ -284,7 +288,7 @@ function Build.start()
 	scroll.Parent = bar
 	for i, id in C.ORDER do
 		local def = C.PIECES[id]
-		local button = Theme.button(scroll, `{def.name}\n{def.cost}g`, 13)
+		local button = Theme.button(scroll, def.name, 13)
 		button.LayoutOrder = i
 		button.Size = UDim2.fromOffset(100, 44)
 		button.Activated:Connect(function()
@@ -315,6 +319,9 @@ function Build.start()
 	end)
 	toolButton(controls, "Place", 78, 6, commit)
 	refreshBar()
+	for _, attribute in { "Reputation", "Bounty", "Debt" } do -- the prices follow the player's name
+		player:GetAttributeChangedSignal(attribute):Connect(refreshBar)
+	end
 
 	-- Keys go through the Input Action System: R rotates, B toggles building.
 	local context = Instance.new("InputContext")

@@ -104,6 +104,72 @@ for _, person in Townsfolk.PEOPLE do
 	Townsfolk.BY_ID[person.id] = person
 end
 
+export type Passerby = {
+	id: string, -- the `Giver` attribute of the NPC_Anchor they stand on
+	name: string,
+	title: string,
+	skin: Color3,
+	shirt: Color3,
+	trousers: Color3,
+	chat: { string }, -- one is said at each talk, in turn
+}
+
+-- People who only talk: no request, no choices.
+Townsfolk.PASSERSBY = {
+	foreman = {
+		id = "foreman",
+		name = "Hesk",
+		title = "the Foreman",
+		skin = Color3.fromRGB(176, 128, 96),
+		shirt = Color3.fromRGB(96, 84, 70),
+		trousers = Color3.fromRGB(50, 46, 42),
+		chat = {
+			"Shift's over. It has been over for a good while.",
+			"Take what's lying in the yard. Leave the door be.",
+			"If you hear tapping, that isn't one of mine.",
+		},
+	},
+	ferryman = {
+		id = "ferryman",
+		name = "Oda",
+		title = "the Ferryman",
+		skin = Color3.fromRGB(214, 172, 138),
+		shirt = Color3.fromRGB(62, 84, 98),
+		trousers = Color3.fromRGB(54, 50, 46),
+		chat = {
+			"Tide's fine. It's the walk from here I wouldn't fancy.",
+			"Mind the planks. The third one has opinions.",
+			"I count them out and I count them back. Mostly.",
+		},
+	},
+	hilltraveller = {
+		id = "hilltraveller",
+		name = "Wim",
+		title = "the Traveller",
+		skin = Color3.fromRGB(198, 150, 116),
+		shirt = Color3.fromRGB(122, 98, 66),
+		trousers = Color3.fromRGB(66, 62, 54),
+		chat = {
+			"Blisters on both feet. The view had better be worth it.",
+			"I left before the bread was out. Don't tell my sister.",
+			"Wind picks up past the bend. Hold on to your hat.",
+		},
+	},
+	stallkeeper = {
+		id = "stallkeeper",
+		name = "Odile",
+		title = "the Stallkeeper",
+		skin = Color3.fromRGB(232, 194, 160),
+		shirt = Color3.fromRGB(120, 58, 52),
+		trousers = Color3.fromRGB(58, 48, 44),
+		chat = {
+			"Pears went first today. They always do.",
+			"Mind the crate, it's only got three good corners.",
+			"If the rain holds off I might break even.",
+		},
+	},
+} :: { [string]: Passerby }
+
 -- A line with its {n}, {goal} and {gold} filled in.
 function Townsfolk.fill(line: string, n: number, goal: number, gold: number): string
 	return (line:gsub("{n}", tostring(math.floor(n))):gsub("{goal}", tostring(goal)):gsub("{gold}", tostring(gold)))

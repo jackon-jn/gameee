@@ -1,16 +1,21 @@
 --!strict
--- Checks the sea monster table: bites can be dodged, homes are in fitting water, pay stays near the other bosses.
+-- Checks the sea monster table: bites can be dodged, homes are in fitting water, pay stays near the other bosses and
+-- goes to who fought.
+local BossCredit = require(script.Parent.BossCredit)
 local Bosses = require(script.Parent.Bosses)
+local Chronicle = require(script.Parent.Chronicle)
+local ChronicleRank = require(script.Parent.ChronicleRank)
 local Items = require(script.Parent.Items)
 local Data = require(script.Parent.SeaMonsterData)
 local SeaLayout = require(script.Parent.SeaLayout)
+local WorldLayout = require(script.Parent.WorldLayout)
+local Zones = require(script.Parent.ZoneDiscovery)
 
 return function()
 	for id, kind in Data.KINDS do
 		assert(kind.windup * Data.SWIM_SPEED > kind.radius + 1, `{id}: a swimmer can leave the mark in time`)
 		assert(kind.sense < kind.giveUp and kind.roam < kind.leash, `{id}: ranges in order`)
 		assert(kind.strikeRange > kind.radius and kind.cooldown > kind.windup, `{id}: strike numbers in order`)
-		assert(kind.lootRadius >= kind.strikeRange * 2, `{id}: a fighter is always in loot range`)
 		assert(kind.gold >= 0 and kind.gold <= kind.health / 20, `{id}: gold follows health`)
 		assert(kind.gold / kind.respawn * 3600 <= 2300, `{id}: pays no more an hour than the land bosses`)
 		assert(kind.item == nil or Items[kind.item], `{id}: drops a known item`)
@@ -49,4 +54,33 @@ return function()
 	local wyrm = Vector3.new(3050, -220, 5080)
 	assert(not Data.reaches(Data.KINDS.Blotwyrm, wyrm, Vector3.new(3196, -70, 4708)), "no safe spot on the shelf")
 	assert(Data.keep(Data.KINDS.Blotwyrm, Vector3.new(0, -40, 4900)) == nil, "the wyrm stays in the deep")
+
+	-- the ledger of the land bosses: player 1 fights from where it can bite, player 2 only watches, and a hit from out of
+	-- its reach counts for nobody
+	local kind = Data.KINDS.Blotwyrm
+	local ledger = BossCredit.new()
+	BossCredit.hit(ledger, 1, kind.health / 2, kind.health / 2, kind.health)
+	BossCredit.hit(ledger, nil, kind.health / 4, kind.health / 4, kind.health)
+	BossCredit.hit(ledger, 1, kind.health / 4, 0, kind.health)
+	local parts = BossCredit.parts(ledger)
+	local paid = 0
+	for _ in parts do
+		paid += 1
+	end
+	assert(parts[1] == 1 and paid == 1, "whoever fought it is paid, and nobody else")
+
+	-- its fall is a note the server's book takes, at a place the book knows
+	local zone = Zones.zoneAt(WorldLayout.ZONES, wyrm)
+	assert(zone and Chronicle.place(zone.id), "the wyrm lives at a place of the book")
+	local fell: Chronicle.Data =
+		{ boss = kind.name, place = zone.id, x = wyrm.X, z = wyrm.Z, seconds = 90, last = 1, most = 1 }
+	for id, share in BossCredit.shares(ledger) do
+		fell["credit:" .. id] = share
+	end
+	assert(Chronicle.problem("bossFell", fell) == nil, "the book takes the note of its fall")
+	local points = ChronicleRank.points("bossFell", fell)
+	assert(
+		points[1] == ChronicleRank.FOUGHT + ChronicleRank.DAMAGE and points[2] == nil,
+		"and it gives the fighter points"
+	)
 end

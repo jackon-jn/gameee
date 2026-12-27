@@ -18,19 +18,24 @@ local EMBER = Color3.fromRGB(255, 150, 90)
 local MOSS = Color3.fromRGB(150, 220, 120)
 local BLOOD = Color3.fromRGB(220, 80, 90)
 
--- Phases after the first, in order of `at` (highest first). Keys are the models' BossId attributes.
+-- Phases after the first, in order of `at` (highest first). Keys are the models' BossId attributes. In the last phase of
+-- a fight that the whole server knows of, the sky goes dark too (server WorldEvent/Eclipse).
 BossPhases.LIST = {
 	StoneGolem = {
 		{ at = 0.5, frame = 1.4, tint = EMBER, tintStrength = 0.35, stinger = "Rumble", vfx = "GolemAwaken" },
+		{ at = 0.2, frame = 1.4, tint = BLOOD, tintStrength = 0.45, stinger = "Rumble", vfx = "GolemLast" },
 	},
 	Thornmaw = {
 		{ at = 0.5, frame = 1, tint = MOSS, tintStrength = 0.25, stinger = "Rumble", vfx = "ThornmawRage" },
+		{ at = 0.2, frame = 1, tint = BLOOD, tintStrength = 0.35, stinger = "Rumble", vfx = "ThornmawLast" },
 	},
 	["Ashen Warden"] = {
 		{ at = 0.5, frame = 1, tint = EMBER, tintStrength = 0.3, stinger = "Rumble", vfx = "WardenIgnite" },
+		{ at = 0.2, frame = 1, tint = BLOOD, tintStrength = 0.4, stinger = "Rumble", vfx = "WardenLast" },
 	},
 	Mirefang = {
 		{ at = 0.5, frame = 1, tint = BLOOD, tintStrength = 0.3, stinger = "DistantHowl", vfx = "MirefangFrenzy" },
+		{ at = 0.2, frame = 1, tint = BLOOD, tintStrength = 0.4, stinger = "DistantHowl", vfx = "MirefangLast" },
 	},
 } :: { [string]: { Cue } }
 

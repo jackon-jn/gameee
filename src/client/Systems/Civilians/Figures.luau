@@ -4,6 +4,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Config = require(ReplicatedStorage.Shared.CivilianConfig)
+local Kin = require(script.Parent.Kin)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local IRON = Color3.fromRGB(62, 64, 70)
@@ -19,7 +20,11 @@ export type Figure = {
 	root: BasePart,
 	height: number, -- from the feet up to the root
 	spear: Weld?,
+	hover: number?, -- studs a fairy floats above its feet
 }
+
+-- A villager's people, place among the village's six and the village's colour.
+export type Folk = { race: string, i: number, accent: Color3 }
 
 local Figures = {}
 
@@ -116,7 +121,7 @@ local function dress(model: Model, look: Config.Look)
 end
 
 -- A new figure, not yet in the world; nil until the rig has arrived (or for good when the place has none).
-function Figures.build(role: string, look: Config.Look): Figure?
+function Figures.build(role: string, look: Config.Look, folk: Folk?): Figure?
 	local model = if rig then rig:Clone() else nil
 	local root = model and model:FindFirstChild("HumanoidRootPart")
 	local humanoid = model and model:FindFirstChildOfClass("Humanoid")
@@ -131,15 +136,38 @@ function Figures.build(role: string, look: Config.Look): Figure?
 	colors.HeadColor3 = look.skin
 	colors.TorsoColor3, colors.LeftArmColor3, colors.RightArmColor3 = look.shirt, look.shirt, look.shirt
 	colors.LeftLegColor3, colors.RightLegColor3 = look.trousers, look.trousers
+	if folk and folk.race == "beastfolk" then
+		colors.LeftArmColor3, colors.RightArmColor3 = look.skin, look.skin -- bare arms
+	end
 	colors.Parent = model
 	if role ~= "Guard" then
 		dress(model, look)
 	end
+	local body: Kin.Body = if folk then Kin.body(folk.race, folk.i) else { scale = 1 }
+	local spear = if role == "Guard" then arm(model) else nil
+	if folk then
+		local function add(
+			on: BasePart,
+			size: Vector3,
+			offset: CFrame,
+			color: Color3,
+			material: Enum.Material,
+			class: string?
+		): BasePart
+			local part = piece(model :: Model, on, size, offset, color, material, class)
+			return part
+		end
+		Kin.dress(add, model, folk.race, folk.i, look.skin, look.hair or look.trousers, folk.accent)
+		model:ScaleTo(body.scale)
+	end
 	return {
 		model = model,
 		root = root,
-		height = humanoid.HipHeight + root.Size.Y / 2 + (if humanoid.RigType == Enum.HumanoidRigType.R6 then 2 else 0),
-		spear = if role == "Guard" then arm(model) else nil,
+		height = humanoid.HipHeight + root.Size.Y / 2 + (if humanoid.RigType == Enum.HumanoidRigType.R6
+			then 2 * body.scale
+			else 0),
+		spear = spear,
+		hover = body.hover,
 	}
 end
 

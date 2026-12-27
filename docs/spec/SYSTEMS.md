@@ -9,8 +9,8 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
 - Saved key `ZoneDiscovery` = `{ found = { zoneId, ... } }` (ids sanitized against `WorldLayout.ZONES` on load).
 - Player attributes (set by server): `Zone` (current id), `ZonesDiscovered` (comma-separated ids).
 - Server -> client `ZoneDiscovery.Entered(zoneId: string, first: boolean)` when the zone changes.
-- Client: banner (tween in 0.6 s, hold 2.5 s, out 0.8 s), "NEW LOCATION DISCOVERED" header when `first`, never two
-  at once (a newer replaces the older). Chime: `Sounds` "ShardTake".
+- Client: a name card on entry, full when `first`, small and short later (`docs/MVP-SPEC.md`, "Shots, cards and
+  narrator lines"). Chime: `Sounds` "ShardTake".
 
 ## WorldMap (client only)
 - Opens with M (InputAction `ToggleMap`, also gamepad Select), the bottom-right Map button, or the client
@@ -74,7 +74,7 @@ All remotes go through `src/shared/Net.luau`; every `Net.on` has a `check` (type
 
 ## PlayerIsland
 - Same-server private sky islands. Slot `i` origin from `IslandCatalog.slotOrigin(i)`: Y 4000, 1000-stud
-  spacing, 28 slots, inside `WorldLayout.HALF`, away from the World Tree. Built on join in
+  spacing, 31 slots, inside `WorldLayout.HALF`, away from the World Tree. Built on join in
   `Workspace.PlayerIslands.<UserId>`: stone body, grass top, rim, return portal (prompt "Return to Aevrathos"),
   landing. Torn down when the owner leaves; anyone still on it is sent to the hub. Player attribute `IslandOrigin`
   (Vector3) is set for the owner.

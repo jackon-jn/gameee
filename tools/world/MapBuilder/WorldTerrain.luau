@@ -34,6 +34,8 @@ local REALM: { [string]: { flat: Enum.Material, patch: Enum.Material, slope: Enu
 	noctis = { flat = M.Mud, patch = M.Slate, slope = M.Slate, cliff = M.Slate },
 	draconic = { flat = M.Basalt, patch = M.Asphalt, slope = M.Basalt, cliff = M.Basalt },
 }
+-- Sand reads as floor, Sandstone and Limestone as wall: the Plateau builder repaints both gold by that split.
+local PLATEAU = { flat = M.Sand, patch = M.Sand, slope = M.Sandstone, cliff = M.Limestone }
 local GRASSY = { [REALM.meadows] = true, [REALM.sylvana] = true }
 local GRASS_SLOPE = 1 -- rise over run (45 degrees): grassy realms grow Grass on slopes up to this
 local LEAFY_PATCH = { [REALM.meadows] = -0.35, [REALM.sylvana] = -0.25 } -- patch noise below this stays LeafyGrass
@@ -231,7 +233,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 					local h = (h00 * (1 - fx) + h10 * fx) * (1 - fz) + (h01 * (1 - fx) + h11 * fx) * fz
 					local nidx = nearA * NN + nb + (if fz >= 0.5 then 1 else 0) + 1
 					local liq, liqKind, surf = liqN[nidx], kindN[nidx], surfN[nidx]
-					local pal = REALM[realmN[nidx]] or REALM.meadows
+					local pal = if surf == H.S_PLATEAU then PLATEAU else REALM[realmN[nidx]] or REALM.meadows
 					local slope = math.max(
 						math.abs(h10 - h00),
 						math.abs(h01 - h00),
@@ -271,7 +273,7 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 						if top == pal.flat then
 							if pal == REALM.draconic and math.noise(x / 50, z / 50, 9.1) > 0.45 then
 								top = M.CrackedLava
-							elseif patch > 0.3 then
+							elseif if pal.patch == M.Ground then Kit.dirtPatch(x, z, patch) else patch > 0.3 then
 								top = pal.patch
 							elseif GRASSY[pal] and patch < LEAFY_PATCH[pal] then
 								top = M.LeafyGrass

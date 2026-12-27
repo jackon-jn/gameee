@@ -1,7 +1,8 @@
 --!strict
 -- Runs the pure modules of src/ without Studio, for `lune run test` and the scripts that make tables.
 -- Shims `script` / `require(script.Parent.X)` / `script:GetChildren()` onto files, and Vector3/Color3/CFrame from
--- @lune/roblox. `load(path)` loads a file; `replace(path, value)` puts a value in place of a file first.
+-- @lune/roblox. `game` knows only ReplicatedStorage.Shared and an empty Lighting. `load(path)` loads a file;
+-- `replace(path, value)` puts a value in place of a file first.
 local fs = require("@lune/fs")
 local luau = require("@lune/luau")
 local roblox = require("@lune/roblox") :: any
@@ -82,6 +83,13 @@ function node(path: string): any
 	return n
 end
 
+local SERVICES: { [string]: any } = { ReplicatedStorage = { Shared = node("src/shared") }, Lighting = {} }
+local game = {
+	GetService = function(_self, name: string): any
+		return SERVICES[name] or error(`no headless {name}`, 2)
+	end,
+}
+
 local load: (string) -> any
 
 local function shimRequire(target: any): any
@@ -95,12 +103,14 @@ end
 function load(file: string): any
 	if cache[file] == nil then
 		local env = {
+			game = game,
 			script = node((string.gsub(file, "/init%.luau$", ""))), -- a folder's init is the folder itself, as in Rojo
 			require = shimRequire,
 			Vector3 = roblox.Vector3,
 			Vector2 = roblox.Vector2,
 			Color3 = roblox.Color3,
 			CFrame = roblox.CFrame,
+			readFile = fs.readFile, -- for specs that check a doc against the data (nil in Studio)
 		}
 		cache[file] = luau.load(assert(sources[file], `no source: {file}`), { debugName = file, environment = env })()
 	end

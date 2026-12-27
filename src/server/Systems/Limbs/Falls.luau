@@ -1,13 +1,14 @@
 --!strict
 -- Hard landings (docs/MVP-SPEC.md "Limb injuries"): the server follows each character's fall and reports a landing that
--- is hard enough to hurt a leg. The client sends nothing. Never touches HP. Safe: the hub, water, surfing, seats, being
--- carried, a glide or a second jump before the ground, and any teleport.
+-- is hard enough to hurt a leg. The client sends nothing. Never touches HP. Safe: the hub, the arrival hill, water,
+-- surfing, seats, being carried, a glide or a second jump before the ground, and any teleport.
 -- ponytail: trusts the replicated position, as all movement here does; Server Authority would be the real fix.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
+local Pvp = require(ReplicatedStorage.Shared.Pvp)
 local HubSafeZone = require(script.Parent.Parent.HubSafeZone)
 
 local FALLING = 20 -- studs/s; faster down than this is a fall
@@ -89,6 +90,7 @@ local function step(player: Player, dt: number): boolean
 	return top ~= nil
 		and Limbs.hardLanding(top - at.Y, track.fastest)
 		and not HubSafeZone.inHub(at)
+		and not Pvp.safe(at) -- the first-arrival hill
 		and onSolidGround(character, at)
 end
 

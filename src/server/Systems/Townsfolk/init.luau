@@ -116,6 +116,34 @@ local function build(anchor: BasePart, person: Townsfolk.Person): Model?
 	return model
 end
 
+-- A passerby says their next line to whoever asks; the client holds the words, the server picks which.
+local function buildPasserby(anchor: BasePart, person: Townsfolk.Passerby): Model?
+	local model, root = System.figure(anchor, person)
+	if not model or not root then
+		return nil
+	end
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.KeyboardKeyCode = Enum.KeyCode.T
+	prompt.ActionText = "Talk"
+	prompt.ObjectText = `{person.name} {person.title}`
+	prompt.HoldDuration = 0
+	prompt.MaxActivationDistance = Townsfolk.TALK_RANGE
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = root
+	local said = 0
+	prompt.Triggered:Connect(function(player)
+		local character = player.Character
+		local from = character and character:FindFirstChild("HumanoidRootPart")
+		if from and from:IsA("BasePart") and (from.Position - root.Position).Magnitude <= Townsfolk.SERVER_RANGE then
+			said = said % #person.chat + 1
+			Net.fire("Townsfolk.Talk", player, person.id, "chat", said)
+		end
+	end)
+	model:SetAttribute("Person", person.id)
+	CollectionService:AddTag(model, "Townsfolk")
+	return model
+end
+
 function System.start()
 	Net.declare("Townsfolk.Talk")
 	local folder = Instance.new("Folder")
@@ -126,7 +154,14 @@ function System.start()
 	local function added(anchor: Instance)
 		local id = anchor:GetAttribute("Giver")
 		local person = if type(id) == "string" then Townsfolk.BY_ID[id] else nil
-		if person and anchor:IsA("BasePart") and (roots :: { [string]: BasePart? })[person.id] == nil then
+		local passerby = if type(id) == "string" then Townsfolk.PASSERSBY[id] else nil
+		if passerby and anchor:IsA("BasePart") and not spawned[anchor] then
+			local model = buildPasserby(anchor, passerby)
+			if model then
+				model.Parent = folder
+				spawned[anchor] = model
+			end
+		elseif person and anchor:IsA("BasePart") and (roots :: { [string]: BasePart? })[person.id] == nil then
 			local model = build(anchor, person)
 			if model then
 				model.Parent = folder

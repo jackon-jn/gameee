@@ -13,6 +13,7 @@ local BodyGear = require(script.Parent.BodyGear)
 local HubSafeZone = require(script.Parent.HubSafeZone)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
+local Reputation = require(script.Parent.Reputation)
 local Look = require(script.Look)
 
 type Save = { Worn: { [string]: Rules.Worn }, Used: { [string]: { number } } }
@@ -101,8 +102,9 @@ local function repair(player: Player, limb: Limbs.Limb)
 	if not save or not worn or not root or not root:IsA("BasePart") then
 		return
 	end
-	local price = Rules.repairPrice(worn)
-	if price <= 0 then
+	local base = Rules.repairPrice(worn)
+	local price = Reputation.price(player, base)
+	if base <= 0 or not price then
 		return
 	elseif not HubSafeZone.inHub(root.Position) then
 		Net.fire("LimbGear.Result", player, "hub")

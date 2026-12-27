@@ -2,6 +2,9 @@
 -- Everything broken with a tool: the numbers of a swing, the sweet spot, the kinds of ore rock and tree, where each rock
 -- stands and which tree models are which kind (docs/MVP-SPEC.md "Gathering"). Pure: the server decides with it and the
 -- client draws with it.
+local Frontier = require(script.Parent.Frontier)
+local PlateauLayout = require(script.Parent.PlateauLayout)
+
 local MiningConfig = {}
 
 local V2 = Vector2.new
@@ -140,7 +143,8 @@ MiningConfig.TREES = {
 -- `at` is (x, z); the server finds the ground below `from`. On the surface iron stands near the hub and the Pilgrim
 -- Road, amethyst farther out and starglass by the far kingdoms (all checked bare and gentle in Gameeee on 2026-12-25);
 -- the rest is on the floor of Amethyst Hollow and down the levels of the two caves of CaveLayout.
-export type Spot = { kind: string, at: Vector2, from: number }
+-- `site` names the WorldLayout pad of a special place the rock stands in.
+export type Spot = { kind: string, at: Vector2, from: number, site: string? }
 local LAND, CAVE = 400, -520
 MiningConfig.SPOTS = {
 	-- one outside each cave mouth, by daylight
@@ -188,6 +192,14 @@ MiningConfig.SPOTS = {
 	{ kind = "Starglass", at = V2(2892, 1812), from = LAND },
 	{ kind = "Starglass", at = V2(-2556, -2868), from = LAND },
 	{ kind = "Starglass", at = V2(-2988, -1716), from = LAND },
+	-- the Crystal Mine Gate (tools/world/MapBuilder/SpecialSitesRuins.luau): three iron in the yard and one on the way
+	-- there, amethyst in the old adit (looked for under its roof) and starglass at the chained door
+	{ kind = "Iron", at = V2(1258, -628), from = LAND, site = "CrystalMineGate" },
+	{ kind = "Iron", at = V2(1249, -613), from = LAND, site = "CrystalMineGate" },
+	{ kind = "Iron", at = V2(1294, -595), from = LAND, site = "CrystalMineGate" },
+	{ kind = "Iron", at = V2(1095, -306), from = LAND },
+	{ kind = "Amethyst", at = V2(1243, -669), from = 90, site = "CrystalMineGate" },
+	{ kind = "Starglass", at = V2(1310, -604), from = LAND, site = "CrystalMineGate" },
 	{ kind = "Amethyst", at = V2(1596, 1275), from = CAVE },
 	{ kind = "Amethyst", at = V2(1505, 1344), from = CAVE },
 	{ kind = "Amethyst", at = V2(1392, 1329), from = CAVE },
@@ -215,6 +227,11 @@ MiningConfig.SPOTS = {
 	{ kind = "Starglass", at = V2(172, 1864), from = 8 },
 	{ kind = "Starglass", at = V2(178, 1829), from = 8 },
 } :: { Spot }
+for _, at in PlateauLayout.ORE do
+	if Frontier.isOpen(Frontier.regionAt(at.X, at.Y), Frontier.CURRENT_WEEK) then
+		table.insert(MiningConfig.SPOTS, { kind = "Iron", at = at, from = LAND })
+	end
+end
 
 -- Whether a rock stands, or will stand again, where something else is about to grow.
 function MiningConfig.onSpot(at: Vector3): boolean

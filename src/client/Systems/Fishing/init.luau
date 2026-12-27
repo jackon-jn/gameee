@@ -13,6 +13,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Sounds = require(script.Parent.Parent.Sounds)
 local ToolPress = require(script.Parent.Parent.ToolPress)
 local Banners = require(script.Parent.Banners)
+local Held = require(script.Held)
 local Panels = require(script.Panels)
 local Reel = require(script.Reel)
 local Shake = require(script.Shake)
@@ -84,9 +85,8 @@ local function castAlong(charge: number)
 	if look.Magnitude < 0.01 then
 		look = root.CFrame.LookVector * flat
 	end
-	local distance = FishingConfig.MIN_CAST + (FishingConfig.MAX_CAST - FishingConfig.MIN_CAST) * charge
 	rating = FishingConfig.rate(charge).id
-	Net.fireServer("Fishing.Cast", root.Position + look.Unit * distance, rating)
+	Net.fireServer("Fishing.Cast", root.Position + look.Unit * FishingConfig.reach(charge))
 	Sounds.play("Whoosh")
 end
 
@@ -246,6 +246,7 @@ function Fishing.start()
 	Net.onClient("Fishing.State", onState)
 	workspace.ChildAdded:Connect(onBobber)
 	Panels.start(Fishing.creel, Fishing.changed)
+	Held.start()
 
 	player.ChildAdded:Connect(function(child)
 		if child:IsA("Backpack") then

@@ -104,6 +104,27 @@ function Body.ground(x: number, y: number, z: number): Vector3?
 	return if hit and hit.Material ~= Enum.Material.Water then hit.Position else nil
 end
 
+local SKY = 500 -- studs from which the ground under a spot is looked for
+
+-- Where one stands at a village spot: found from just over the terrain, so a floor or a bridge counts and a roof does not.
+function Body.land(spot: Vector2): Vector3?
+	local land = RaycastParams.new()
+	land.FilterType = Enum.RaycastFilterType.Include
+	land.FilterDescendantsInstances = { workspace.Terrain }
+	local down = Vector3.new(0, -2 * SKY, 0)
+	local terrain = workspace:Raycast(Vector3.new(spot.X, SKY, spot.Y), down, land)
+	local from = if terrain then terrain.Position.Y + 10 else SKY
+	local hit = workspace:Raycast(Vector3.new(spot.X, from, spot.Y), down, Body.mapRays())
+	return if hit then hit.Position else nil
+end
+
+-- Near enough to see a blow struck at `at` from `here`, with nothing in between.
+function Body.sees(here: Vector3, at: Vector3): boolean
+	local way = at - here
+	local chest = Vector3.new(0, 3, 0)
+	return way.Magnitude <= Config.WITNESS and workspace:Raycast(here + chest, way, Body.mapRays()) == nil
+end
+
 -- A leg of at most one second toward `goal`, its end on the ground. False when there is no ground to walk on.
 function Body.toward(p: Person, goal: Vector3, speed: number, state: string, now: number): boolean
 	local here = Body.at(p, now)
@@ -170,10 +191,22 @@ function Body.new(id: string, role: string, name: string, look: number, at: Vect
 	model:SetAttribute("Id", id)
 	model:SetAttribute("Role", role)
 	model:SetAttribute("Look", look)
+	model:SetAttribute("Race", "humans") -- the villages' people overwrite it
 	Body.place(person, at, "Idle", now)
 	Body.step(person, now)
 	model:AddTag(Config.TAG)
 	return person
+end
+
+-- They remember who struck; the mark is taken away once it has run out, so none pile up.
+function Body.wary(person: Person, player: Player)
+	local name = `Wary{player.UserId}`
+	person.model:SetAttribute(name, workspace:GetServerTimeNow() + Config.WARY)
+	task.delay(Config.WARY + 1, function()
+		if (tonumber(person.model:GetAttribute(name)) or 0) <= workspace:GetServerTimeNow() then
+			person.model:SetAttribute(name, nil)
+		end
+	end)
 end
 
 return Body

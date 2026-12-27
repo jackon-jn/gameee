@@ -21,5 +21,4 @@ return function()
 	assert(O.today(day) ~= O.today(day + O.DAY), "next day differs")
 	assert(O.untilNext(day) == O.DAY and O.untilNext(day + 100) == O.DAY - 100, "seconds to midnight")
 	assert(O.GOLD_SCALE >= 1 and O.ITEM_SCALE >= 1, "an omen never pays less")
-	assert(O.STAR_GAP_SCALE > 0 and O.STAR_GAP_SCALE <= 1, "stars come no slower")
 end

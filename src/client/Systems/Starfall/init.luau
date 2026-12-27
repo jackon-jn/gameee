@@ -64,7 +64,7 @@ local function onFall(position: Vector3, landsAt: number, label: string)
 		return
 	end
 	local wait = math.max(0.1, landsAt - workspace:GetServerTimeNow())
-	Banners.toast("A star is falling", label, VIOLET, true)
+	Banners.toast("A star is falling", label, VIOLET, true, 30)
 
 	local beam = effectPart(position + Vector3.new(0, BEAM_HEIGHT / 2, 0), Vector3.new(BEAM_HEIGHT, 4, 4))
 	beam.CFrame = CFrame.new(beam.Position) * CFrame.Angles(0, 0, math.pi / 2) -- cylinder axis is X; stand it up
@@ -154,7 +154,7 @@ local function buildChip()
 	local chip = Theme.panel(screen, "Chip")
 	chip.AnchorPoint = Vector2.new(0.5, 1)
 	local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
-	chip.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.stackTop(touch)) -- just above the vitals
+	chip.Position = UDim2.new(0.5, 0, 1, -CombatUIConfig.lineTop(touch)) -- above the vitals and the tool bar
 	chip.Size = UDim2.fromScale(0.5, 0.06)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MinSize = Vector2.new(0, 30)

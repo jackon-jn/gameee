@@ -6,7 +6,7 @@ local SITES = {
 	{ id = "RiftWestRuins", poi = "trapRuinsWest", off = Vector2.new(46, -52) },
 	{ id = "RiftEastRuins", poi = "trapRuinsEast", off = Vector2.new(-44, 50) },
 	{ id = "RiftTemple", poi = "templeRuins", off = Vector2.new(-120, -110) },
-	{ id = "RiftCatacombs", poi = "catacombs", off = Vector2.new(70, 80) },
+	{ id = "RiftCatacombs", poi = "catacombs", off = Vector2.new(10, 120) },
 	{ id = "RiftSealCircle", poi = "sealCircleWest", off = Vector2.new(-60, 56) },
 }
 

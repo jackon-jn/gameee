@@ -1,0 +1,96 @@
+--!strict
+-- The four villages (pure data): who lives there, its roof, when its people are about and where they stand (their
+-- words are in VillagerLines). Keys are WorldLayout.POI names
+-- (docs/spec/PHASE1.md). Spots are world X and Z on walkable ground: the builder and the people read the same ones, so a
+-- home's spot is its door and a stall's spot is where its keeper stands. Heights come from a ray onto the ground.
+local WorldLayout = require(script.Parent.WorldLayout)
+
+export type Village = {
+	race: string,
+	accent: Color3, -- banners, doors, lantern glass, the map point
+	roof: string,
+	hours: { wake: number, work: number, sleep: number }, -- WorldClock hours, 0 to 24
+	centre: Vector2,
+	radius: number, -- every spot lies inside this
+	meeting: Vector2,
+	homes: { Vector2 },
+	work: { Vector2 },
+	stalls: { Vector2 },
+	guards: { Vector2 },
+}
+
+local RADIUS = 160
+
+-- World positions from offsets round a village's centre (x east, z south).
+local function around(centre: Vector2, offsets: { { number } }): { Vector2 }
+	local spots = {}
+	for i, o in offsets do
+		spots[i] = centre + Vector2.new(o[1], o[2])
+	end
+	return spots
+end
+
+local millbrook = WorldLayout.POI.villageMillbrook
+local pinehollow = WorldLayout.POI.villagePinehollow
+local riverbend = WorldLayout.POI.villageRiverbend
+local ashford = WorldLayout.POI.villageAshford
+
+local Villages: { [string]: Village } = {
+	villageMillbrook = {
+		race = "humans",
+		accent = Color3.fromRGB(226, 186, 74), -- wheat yellow
+		roof = "steep thatch over timber gables",
+		hours = { wake = 5, work = 7, sleep = 21 },
+		centre = millbrook,
+		radius = RADIUS,
+		meeting = millbrook + Vector2.new(10, 14),
+		homes = around(millbrook, { { -74, -46 }, { -52, -72 }, { 36, -70 }, { 90, -18 }, { 70, 58 }, { -62, 62 } }),
+		-- the mill, the bakery, the inn and three places in the wheat
+		work = around(millbrook, { { -8, -40 }, { 44, 0 }, { -42, 18 }, { -110, 34 }, { -96, 88 }, { -128, -23 } }),
+		stalls = around(millbrook, { { 30, 40 }, { 6, 46 }, { -14, 52 } }),
+		guards = around(millbrook, { { 118, -66 }, { -118, -44 } }),
+	},
+	villagePinehollow = {
+		race = "elves and fairies",
+		accent = Color3.fromRGB(226, 160, 60), -- amber
+		roof = "tall curved moss roofs with pointed tips",
+		hours = { wake = 8, work = 10, sleep = 2 },
+		centre = pinehollow,
+		radius = RADIUS,
+		meeting = pinehollow + Vector2.new(30, 30),
+		-- at the doors of the five house trees and of the mother tree, which stands north of the waystone's square
+		homes = around(pinehollow, { { 66, 24 }, { -4, 57 }, { -66, 38 }, { -53, -36 }, { 41, -71 }, { -4, -46 } }),
+		work = around(pinehollow, { { 44, -8 }, { -30, -14 }, { -86, -4 }, { -22, 90 }, { 96, -30 } }),
+		stalls = around(pinehollow, { { 40, 58 }, { -14, 66 } }),
+		guards = around(pinehollow, { { 20, 116 }, { 62, 106 } }), -- either side of the road
+	},
+	villageRiverbend = {
+		race = "beastfolk",
+		accent = Color3.fromRGB(52, 140, 132), -- teal
+		roof = "low overturned-boat roofs of tarred plank",
+		hours = { wake = 4, work = 5, sleep = 20 },
+		centre = riverbend,
+		radius = RADIUS,
+		meeting = riverbend + Vector2.new(0, -18),
+		homes = around(riverbend, { { -70, -30 }, { -56, 22 }, { -6, 40 }, { 44, 38 }, { 76, -6 }, { 56, -54 } }),
+		work = around(riverbend, { { -96, 14 }, { -30, 82 }, { 24, 91 }, { 92, 40 }, { -44, -56 } }),
+		stalls = around(riverbend, { { -20, -38 }, { 16, -40 }, { 34, -2 } }),
+		guards = around(riverbend, { { -112, -32 }, { -112, -5 } }),
+	},
+	villageAshford = {
+		race = "dwarves",
+		accent = Color3.fromRGB(190, 108, 52), -- copper orange
+		roof = "flat slate slabs weighted with stone",
+		hours = { wake = 6, work = 6, sleep = 23 },
+		centre = ashford,
+		radius = RADIUS,
+		meeting = ashford + Vector2.new(18, 22),
+		-- two groups of three houses face each other across the road; the forge stands behind the waystone's square
+		homes = around(ashford, { { -9, -36 }, { -22, -66 }, { -48, -87 }, { -41, -20 }, { -54, -49 }, { -74, -75 } }),
+		work = around(ashford, { { 2, 27 }, { 24, 8 }, { 2, 43 }, { 72, 4 }, { 92, -26 } }),
+		stalls = around(ashford, { { 34, -14 }, { 30, -36 } }),
+		guards = around(ashford, { { -60, -98 }, { -78, -85 } }),
+	},
+}
+
+return Villages

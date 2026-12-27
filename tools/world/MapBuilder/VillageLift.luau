@@ -14,8 +14,8 @@ return function(Kit: any): string
 		BookTowerEntrance = Vector2.new(0, -147), -- the forecourt; the tower interior is relative to it
 	}
 	local RIGID_OWN_CENTRE = { WorldMapKiosk = true }
-	-- built at their final heights on the terrain (HubGround, HubLamps, HubTerraces): never lifted
-	local ON_GROUND = { Streets = true, Terraces = true, CapitalStreet = true }
+	-- built at their final heights on the terrain (HubGround, HubLamps, HubTerraces, UpperTown): never lifted
+	local ON_GROUND = { Streets = true, Terraces = true, CapitalStreet = true, UpperTown = true }
 
 	local function partsOf(inst: Instance): { BasePart }
 		local list = {}

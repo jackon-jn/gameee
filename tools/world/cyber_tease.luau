@@ -13,7 +13,7 @@ local NEON_DIM = 0.6 -- Neon parts move this share toward black: a far glow, not
 local BODY_HAZE = 0.45 -- other parts move this share toward HAZE
 local HAZE = Color3.fromRGB(62, 70, 84)
 local WALL_FACE = 2094 -- west face of the seal wall; every collidable part stays west of it
-local PORTAL = Vector2.new(2066, -162) -- x, z, on the valley floor between the trees; keep OpenWorld.CYBER_TEASE on it
+local PORTAL = Vector2.new(2066, -162) -- x, z, on the valley floor between the trees
 local SLATE = Color3.fromRGB(48, 50, 58)
 local GLITCH = Color3.fromRGB(70, 190, 210)
 

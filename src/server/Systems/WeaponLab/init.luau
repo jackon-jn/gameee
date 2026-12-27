@@ -1,9 +1,10 @@
 --!strict
--- TEMPORARY test tool (remove before release): puts a drawn weapon in the player's hands, picked in the client half.
+-- TEMPORARY test tool (remove before release): puts a drawn weapon in an admin's hands, picked in the client half.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local WeaponStyles = require(ReplicatedStorage.Shared.WeaponStyles)
+local Admins = require(script.Parent.Parent.Admins)
 
 local WeaponLab = {}
 
@@ -33,13 +34,13 @@ function WeaponLab.build(id: string): Tool
 	return tool
 end
 
--- "" puts the test weapon away.
-local function pick(player: Player, id: string)
+-- "" puts the test weapon away. False when there is no living character to do it for.
+function WeaponLab.pick(player: Player, id: string): boolean
 	local character = player.Character
 	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
 	local backpack = player:FindFirstChildOfClass("Backpack")
 	if not (character and humanoid and humanoid.Health > 0 and backpack) then
-		return
+		return false
 	end
 	for _, place in { character, backpack } :: { Instance } do
 		for _, tool in place:GetChildren() do
@@ -50,20 +51,25 @@ local function pick(player: Player, id: string)
 	end
 	humanoid:UnequipTools()
 	if not WeaponStyles.DATA[id] then
-		return
+		return true
 	end
 	local tool = WeaponLab.build(id)
 	tool.Parent = backpack
 	humanoid:EquipTool(tool)
+	return true
 end
 
 function WeaponLab.start()
 	Net.on("WeaponLab.Pick", {
-		check = function(_player: Player, id: any): boolean
-			return type(id) == "string" and (id == "" or WeaponStyles.DATA[id] ~= nil)
+		check = function(player: Player, id: any): boolean
+			return Admins.check(player, "WeaponLab.Pick")
+				and type(id) == "string"
+				and (id == "" or WeaponStyles.DATA[id] ~= nil)
 		end,
 		perSecond = 4,
-	}, pick)
+	}, function(player: Player, id: string)
+		WeaponLab.pick(player, id)
+	end)
 end
 
 return WeaponLab

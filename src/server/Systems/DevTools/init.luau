@@ -1,20 +1,19 @@
 --!strict
--- Test tools, server half: sets the time of day and puts a recipe-tree weapon in the caller's hands. For developers
--- only: this file decides who is one and marks them with the Player attribute "Developer" (the client half shows its
--- button to nobody else), and refuses a call from anyone without it.
-local GroupService = game:GetService("GroupService")
+-- Test tools, server half: the admin commands (Commands.luau), and the older remotes for the time of day and a
+-- recipe-tree weapon. For admins only: every call asks Server.Admins, and a call from anyone else is dropped without an
+-- answer.
+local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local StarterPack = game:GetService("StarterPack")
 
+local AdminCommands = require(ReplicatedStorage.Shared.AdminCommands)
 local Clock = require(ReplicatedStorage.Shared.WorldClock)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Admins = require(script.Parent.Parent.Admins)
+local Commands = require(script.Commands)
 
 local DevTools = {}
-
-local OWNER_RANK = 255 -- the group's owner
-local DEVELOPER_ROLE = 928308067 -- the "co-owner" role of the group that owns the game (its rank is 1, like a plain member's)
 
 -- The weapon tree is not in this repo yet: without its table the weapon half does nothing.
 local stylesModule = ReplicatedStorage.Shared:FindFirstChild("WeaponStyles")
@@ -22,35 +21,65 @@ local STYLES: { [string]: { name: string, moves: string } } = if stylesModule
 	then (require :: any)(stylesModule).DATA
 	else {}
 
--- Studio: everyone. A live server: the group's owner and whoever holds the role; a request that fails three times
--- counts as no.
-local function isDeveloper(player: Player): boolean
-	if RunService:IsStudio() then
-		return true
-	end
-	for _ = 1, 3 do
-		local ok, info = pcall(GroupService.GetRolesInGroupAsync, GroupService, player.UserId, game.CreatorId)
-		if ok then
-			for _, role in info.Roles do
-				if role.Id == DEVELOPER_ROLE or role.Rank == OWNER_RANK then
-					return true
-				end
-			end
-			return false
-		end
-		task.wait(2)
-	end
-	return false
-end
-
-local function mark(player: Player)
-	if isDeveloper(player) then
+-- Only a hint for the client half, which draws its button for whoever has it. No check may read it.
+local function hint(player: Player)
+	if Admins.has(player) then
 		player:SetAttribute("Developer", true)
 	end
 end
 
-local function marked(player: Player): boolean
-	return player:GetAttribute("Developer") == true
+-- No flight survives the character it was given to.
+local function ground(player: Player)
+	player:SetAttribute("AdminFly", nil)
+	player:SetAttribute("AdminNoclip", nil)
+end
+
+local function watch(player: Player)
+	hint(player)
+	local function onCharacter(character: Model)
+		ground(player)
+		local humanoid = character:WaitForChild("Humanoid", 10)
+		if humanoid and humanoid:IsA("Humanoid") then
+			humanoid.Died:Once(function()
+				ground(player)
+			end)
+		end
+	end
+	player.CharacterAdded:Connect(onCharacter)
+	if player.Character then
+		onCharacter(player.Character)
+	end
+end
+
+-- Whoever is off the list keeps nothing it gave them. Only the test account of a Studio server can leave it.
+local function sweep()
+	for _, player in Players:GetPlayers() do
+		if Admins.has(player) then
+			hint(player)
+		else
+			ground(player)
+			player:SetAttribute("AdminSpeed", nil)
+			player:SetAttribute("Developer", nil)
+		end
+	end
+end
+
+-- The caller is an admin by now, so a mistake in the panel gets an answer. Every command leaves a line in the log.
+local function run(player: Player, command: string, args: { [string]: any })
+	if not AdminCommands.known(command) then
+		Net.fire("DevTools.Reply", player, command, false, "Unknown command")
+		return
+	elseif not AdminCommands.valid(command, args) then
+		Net.fire("DevTools.Reply", player, command, false, "Wrong arguments")
+		return
+	end
+	local ran, ok, message = pcall(Commands[command], player, args)
+	if not ran then
+		warn(`[Admin] {command} failed: {ok}`)
+		ok, message = false, "That failed. The reason is in the server log"
+	end
+	print(`[Admin] {player.UserId} {command} {HttpService:JSONEncode(args)}: {ok}, {message}`)
+	Net.fire("DevTools.Reply", player, command, ok, message)
 end
 
 -- Until the tree's own models are in the game, a weapon is a copy of the StarterPack Tool whose moves it borrows.
@@ -101,9 +130,10 @@ local function pick(player: Player, id: string)
 end
 
 function DevTools.start()
+	Net.declare("DevTools.Reply") -- there from the start, so that its first use tells nobody anything
 	Net.on("DevTools.Clock", {
 		check = function(player: Player, clock: any): boolean
-			return marked(player) and type(clock) == "number" and clock >= 0 and clock <= 24
+			return Admins.check(player, "DevTools.Clock") and type(clock) == "number" and clock >= 0 and clock <= 24
 		end,
 		perSecond = 4,
 	}, function(_player: Player, clock: number)
@@ -111,23 +141,24 @@ function DevTools.start()
 	end)
 	Net.on("DevTools.Weapon", {
 		check = function(player: Player, id: any): boolean
-			return marked(player) and type(id) == "string" and (id == "" or STYLES[id] ~= nil)
+			return Admins.check(player, "DevTools.Weapon") and type(id) == "string" and (id == "" or STYLES[id] ~= nil)
 		end,
 		perSecond = 4,
 	}, pick)
-	-- Phase 1 admin commands (docs/spec/PHASE1.md). Locked: no command exists yet, so every allowed call is refused.
 	Net.on("DevTools.Run", {
 		check = function(player: Player, command: any, args: any): boolean
-			return marked(player) and type(command) == "string" and #command <= 24 and type(args) == "table"
+			return Admins.check(player, "DevTools.Run")
+				and type(command) == "string"
+				and #command <= 24
+				and type(args) == "table"
 		end,
 		perSecond = 5,
-	}, function(player: Player, command: string)
-		Net.fire("DevTools.Reply", player, command, false, "Not built yet")
-	end)
-	Players.PlayerAdded:Connect(mark)
+	}, run)
+	Players.PlayerAdded:Connect(watch)
 	for _, player in Players:GetPlayers() do
-		task.spawn(mark, player)
+		task.spawn(watch, player)
 	end
+	workspace:GetAttributeChangedSignal("AdminTestUser"):Connect(sweep)
 end
 
 return DevTools

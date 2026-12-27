@@ -43,14 +43,6 @@ OpenWorld.NOTICES = {
 	stirRange = 400, -- studs from the night boss's lair where its howl is heard at nightfall
 }
 
--- The sealed Cyber tease (world map pin and the far silhouette): a portal mark at the east seal.
-OpenWorld.CYBER_TEASE = {
-	x = 2066, -- on the rift portal (tools/world/cyber_tease.luau PORTAL)
-	z = -162,
-	title = "The Glitch Frontier",
-	note = "Sealed. The rift opens in Week 2.",
-}
-
 -- Nearest stone in `stones` (x, z) to (x, z) whose id passes `keep`; nil when none passes.
 function OpenWorld.nearest(
 	stones: { { id: string, x: number, z: number } },

@@ -77,11 +77,16 @@ SwimConfig.BOAT_TURN = 0.9 -- radians a second at full speed
 SwimConfig.BOAT_DRAFT = 3 -- studs of water its hull needs
 SwimConfig.BOAT_RETURN = 45 -- seconds an empty skiff waits before it goes back to its mooring
 SwimConfig.BOAT_EDGE = 90 -- studs from the sea's edge at which it turns no further out
+-- The west coast's own sailing water, between the Ember Landing and the Mossmouth. It ends before the sandbar at
+-- z 3,870, which leaves 2 studs of water, so it does not join the Southern Sea.
+SwimConfig.WEST_LANE = { north = -1600, south = 3850, east = SeaLayout.WEST + 240 }
 export type Mooring = { at: Vector2, yaw: number }
 SwimConfig.MOORINGS = {
 	{ at = V2(-380, 3930), yaw = math.pi }, -- Southern Shore; yaw pi = the bow points south, out to sea
 	{ at = V2(-209, 3906), yaw = math.pi }, -- beside the old pier: its fallen deck lies in the water off the end
 	{ at = V2(60, 5345), yaw = 0 }, -- Farshore's north shore, bow toward the mainland
+	{ at = V2(-3906, -1463), yaw = math.pi / 2 }, -- beside the Ember Landing's jetty (SpecialSites), bow west
+	{ at = V2(-3908, 400), yaw = math.pi / 2 }, -- the other end: where the water deepens off the old pier by the Mossmouth
 } :: { Mooring }
 
 -- One shared swell, so every client sees the same bob: height above the sea and the tilt (pitch, roll) at a place.
@@ -112,10 +117,11 @@ function SwimConfig.leaps(depth: number, dir: Vector3): boolean
 	return depth <= SwimConfig.LEAP_DEPTH and dir.Y >= SwimConfig.LEAP_AIM
 end
 
--- True where a skiff may sail: inside the sea's edges.
+-- True where a skiff may sail: inside the edges of the Southern Sea, or in the west coast's lane.
 function SwimConfig.sails(x: number, z: number): boolean
 	local edge = SwimConfig.BOAT_EDGE
-	return z > SeaLayout.HALF - 200
+	local lane = SwimConfig.WEST_LANE
+	return (z > SeaLayout.HALF - 200 or (z > lane.north and z < lane.south and x < lane.east))
 		and z < SeaLayout.SOUTH - edge
 		and x > SeaLayout.WEST + edge
 		and x < SeaLayout.EAST - edge

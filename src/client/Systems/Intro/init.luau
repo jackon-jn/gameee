@@ -8,8 +8,8 @@ local UserInputService = game:GetService("UserInputService")
 
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
+local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
-local CombatHud = require(script.Parent.CombatHud)
 local TomeMenu = require(script.TomeMenu)
 
 local Intro = {}
@@ -68,27 +68,41 @@ local function showHint()
 	local function place()
 		local touch = UserInputService.PreferredInput == Enum.PreferredInput.Touch
 		-- A short phone has room for one slim line between the quest card and the health bar.
-		text.Text = "Find the Forge to the west"
+		text.Text = "Find the Forge"
 		text.TextSize = if touch then 14 else 16
-		local up = CombatUIConfig.stackTop(touch)
-		if not touch and screen.AbsoluteSize.X / 2 - 210 < CombatHud.reach() then
-			up += CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap -- a narrow window: over the lifted skills
-		end
+		local up = CombatUIConfig.lineTop(touch)
 		panel.Position = UDim2.new(0.5, 0, 1, -up)
-		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(420, 32)
+		-- 260: wide enough for the words, and clear of the Bag button in a small window (872 px).
+		panel.Size = if touch then UDim2.fromOffset(230, 20) else UDim2.fromOffset(260, 32)
+		local centre, width = Minimap.lineSpan(screen.AbsoluteSize.X)
+		if touch and centre then
+			panel.Position = UDim2.new(0, centre, 1, -up)
+			panel.Size = UDim2.fromOffset(math.min(230, width), 20)
+		end
 		-- On a phone a tracked quest's card needs that line, and the player has already picked a goal.
 		-- The panel, not the screen: the Bag hides whole screens, and a resize must not bring this one back.
-		panel.Visible = not touch or (Players.LocalPlayer:GetAttribute("TrackedQuest") or "") == ""
+		local goal = not Players.LocalPlayer:GetAttribute("FirstArrival") -- not on the arrival hill
+			and (not touch or (Players.LocalPlayer:GetAttribute("TrackedQuest") or "") == "")
 		-- One goal at a time: while this shows, StoryQuest hides its card and turns its light to the forge.
-		Players.LocalPlayer:SetAttribute("ForgeHint", if panel.Visible then true else nil)
+		Players.LocalPlayer:SetAttribute("ForgeHint", if goal then true else nil)
+		-- The narrator's paper and the dialogue box stand on the same line.
+		panel.Visible = goal
+			and not Players.LocalPlayer:GetAttribute("ProseUp")
+			and not Players.LocalPlayer:GetAttribute("DialogueUp")
 	end
 	place()
 	local placing = UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(place)
 	local tracking = Players.LocalPlayer:GetAttributeChangedSignal("TrackedQuest"):Connect(place)
+	local arriving = Players.LocalPlayer:GetAttributeChangedSignal("FirstArrival"):Connect(place)
+	local reading = Players.LocalPlayer:GetAttributeChangedSignal("ProseUp"):Connect(place)
+	local talking = Players.LocalPlayer:GetAttributeChangedSignal("DialogueUp"):Connect(place)
 	screen:GetPropertyChangedSignal("AbsoluteSize"):Connect(place) -- goes with the screen
 	screen.Destroying:Once(function()
 		placing:Disconnect()
 		tracking:Disconnect()
+		arriving:Disconnect()
+		reading:Disconnect()
+		talking:Disconnect()
 		Players.LocalPlayer:SetAttribute("ForgeHint", nil)
 	end)
 	local conn: RBXScriptConnection
@@ -110,7 +124,7 @@ local function showHint()
 		while screen.Parent do
 			local character = Players.LocalPlayer.Character
 			local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
-			if root and root:IsA("BasePart") then
+			if root and root:IsA("BasePart") and not Players.LocalPlayer:GetAttribute("FirstArrival") then
 				start = start or root.Position
 				if (root.Position - (start :: Vector3)).Magnitude > HINT_RANGE or atAnvil(root.Position) then
 					conn:Disconnect()

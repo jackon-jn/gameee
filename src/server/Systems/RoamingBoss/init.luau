@@ -3,7 +3,8 @@
 -- a fixed state machine in one Heartbeat loop: Patrol, Aggro (a seen player in range), Telegraph (a ground ring the
 -- clients draw), Strike (damage to players still inside the ring) and Stagger (a vulnerable pause after a combo or
 -- a burst of damage). The server never animates: it writes the state on the model and each client poses the body.
--- On death it pays gold and a GolemCore to every player within lootRadius and returns after `respawn` seconds.
+-- On death it pays gold and a GolemCore to everyone who fought it (WorldEvent/Credit) and returns around `respawn`
+-- seconds later at a point of its circuit, likelier near what the server's book points at.
 -- All numbers live in Bosses.GOLEM; workspace GolemPos and GolemAlive feed the map.
 local PathfindingService = game:GetService("PathfindingService")
 local Players = game:GetService("Players")
@@ -14,14 +15,21 @@ local Bosses = require(ReplicatedStorage.Shared.Bosses)
 local MovementConfig = require(ReplicatedStorage.Shared.MovementConfig)
 local BreakRules = require(ReplicatedStorage.Shared.PartBreaks)
 local Net = require(ReplicatedStorage.Shared.Net)
+local WorldEventConfig = require(ReplicatedStorage.Shared.WorldEventConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local BossCredit = require(ReplicatedStorage.Shared.BossCredit)
 local BodyGear = require(script.Parent.BodyGear)
-local Frontier = require(script.Parent.Frontier)
+local Chronicle = require(script.Parent.Chronicle)
+local Credit = require(script.Parent.WorldEvent.Credit)
+local Newcomers = require(script.Parent.WorldEvent.Newcomers)
+local Told = require(script.Parent.WorldEvent.Told)
 local Harm = require(script.Parent.Combat.Harm)
 local GolemModel = require(script.GolemModel)
 local Inventory = require(script.Parent.Inventory)
 local Journal = require(script.Parent.Journal)
+local JustDodge = require(script.Parent.JustDodge)
 local Limbs = require(script.Parent.Limbs)
+local MemoryBook = require(script.Parent.MemoryBook)
 
 local RULES = Bosses.GOLEM
 local RAY_UP, RAY_DOWN = 400, 1200
@@ -73,6 +81,17 @@ local function within(p: Vector3, radius: number): boolean
 	return p.X * p.X + p.Z * p.Z < radius * radius
 end
 
+-- Whether anybody could be watching it, alive or not.
+local function anyoneNear(p: Vector3): boolean
+	for _, player in Players:GetPlayers() do
+		local away = player:DistanceFromCharacter(p) -- 0 without a character
+		if away > 0 and away <= RULES.restRange then
+			return true
+		end
+	end
+	return false
+end
+
 local function flatDistance(a: Vector3, b: Vector3): number
 	return Vector2.new(a.X - b.X, a.Z - b.Z).Magnitude
 end
@@ -82,35 +101,53 @@ local function headingTo(from: Vector3, to: Vector3): number
 	return math.atan2(-(to.X - from.X), -(to.Z - from.Z))
 end
 
-local function pay(model: Model, position: Vector3)
-	for _, player in Players:GetPlayers() do
-		local root = rootOf(player)
-		-- a character standing in a sealed region gets nothing (Frontier.allows)
-		if
-			root
-			and (root.Position - position).Magnitude <= RULES.lootRadius
-			and Frontier.allows(player, root.Position)
-		then
-			BodyGear.winGold(player, RULES.gold)
-			Inventory.add(player, RULES.item, RULES.itemCount)
-			Limbs.bossFelled(player, "Golem", model)
-			Journal.count(player, "golem", 1)
-		end
-	end
+local function pay(ledger: BossCredit.Ledger, model: Model, position: Vector3, called: boolean)
+	Credit.pay(ledger, position, RULES.name, function(player, part)
+		BodyGear.winGold(player, math.round(RULES.gold * part))
+		Inventory.add(player, RULES.item, RULES.itemCount)
+		Limbs.bossFelled(player, "Golem", model)
+		Journal.count(player, "golem", 1)
+		MemoryBook.record(player, "boss:StoneGolem", RULES.name)
+	end)
+	Told.fell(RULES.name, position, ledger, nil, called)
 end
 
--- Runs one life of the giant; returns when it dies or is removed.
-local function live(points: { Vector3 })
+local forced = false -- RoamingBoss.force: ends this life without a reward, or the wait for the next one
+
+-- A point of its circuit it may stand up at: outside the villages, and not close to a new player unless an admin calls
+-- it. The server's book draws it like an event. Nil while there is none.
+local function startAt(points: { Vector3 }): number?
+	local clear, spots = {}, {}
+	for i, p in points do
+		if WorldEventConfig.openAt(p) and (forced or not Newcomers.near(p, WorldEventConfig.NEW_CLEAR)) then
+			table.insert(clear, i)
+			table.insert(spots, Vector2.new(p.X, p.Z))
+		end
+	end
+	if #clear == 0 then
+		return nil
+	end
+	local picks = {}
+	for n, weight in WorldEventConfig.drawn(spots, Chronicle.omens()) do
+		picks[n] = { point = clear[n], weight = weight }
+	end
+	return WorldEventConfig.draw(picks, math.random()).point
+end
+
+-- Runs one life of the giant, from the point `waypoint` of its circuit; returns when it dies or is removed. `called`: an
+-- admin brought this one.
+local function live(points: { Vector3 }, waypoint: number, called: boolean)
 	local model = GolemModel.build(RULES.height, RULES.health)
 	local humanoid = model:FindFirstChildOfClass("Humanoid") :: Humanoid
 	local root = model.PrimaryPart :: BasePart
-	local start = points[1]
+	local start = points[waypoint]
 	-- PivotTo moves every part: the joints only drag their parts once the model is in the workspace.
 	model:PivotTo(CFrame.new(start.X, groundY(start.X, start.Z, 0) + 0.5, start.Z))
 	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	model:SetAttribute("BossId", "StoneGolem")
 	model:AddTag("Enemy")
 	model.Parent = workspace
+	local ledger = Credit.open(model)
 	workspace:SetAttribute("GolemAlive", true)
 	workspace:SetAttribute("GolemPos", root.Position)
 
@@ -122,14 +159,15 @@ local function live(points: { Vector3 })
 
 	local now = os.clock()
 	local state = ""
+	local sighted = false -- in this life
 	local stateUntil = 0
-	local waypoint = 1
 	local heading = 0
 	local target: Player? = nil
 	local lostSince: number? = nil
 	local calmUntil, nextAttackAt, staggerReadyAt = 0, 0, 0
 	local attack, lastAttack, comboHit = "Stomp", "", 0
 	local strikeCenter, strikeRadius = Vector3.zero, 0
+	local judgeDodges: (() -> ())? = nil
 	local detour, detourUntil = 0, 0
 	local groundAt = root.Position.Y
 	local sink = 0 -- studs the body is lowered: on a knee after a leg breaks, for good once both are broken
@@ -151,18 +189,18 @@ local function live(points: { Vector3 })
 		model:SetAttribute("GolemState", newState)
 	end
 
-	local lastHealth = humanoid.Health
+	local lastLeft = 1 -- as a share: Credit changes how much health there is, and that is no hit
 	-- read Health, not the event argument: with deferred events two hits in one frame arrive as one change
 	humanoid.HealthChanged:Connect(function()
-		local health = humanoid.Health
-		local lost = lastHealth - health
-		lastHealth = health
+		local health, most = humanoid.Health, humanoid.MaxHealth
+		local lost = (lastLeft - health / most) * most
+		lastLeft = health / most
 		if lost <= 0 or health <= 0 then
 			return
 		end
 		if state == "Stagger" then
-			lastHealth = math.max(health - lost * (RULES.staggerDamageScale - 1), 0)
-			humanoid.Health = lastHealth
+			humanoid.Health = math.max(health - lost * (RULES.staggerDamageScale - 1), 0)
+			lastLeft = humanoid.Health / most
 		end
 		table.insert(hits, { at = os.clock(), amount = lost })
 	end)
@@ -332,6 +370,12 @@ local function live(points: { Vector3 })
 		walk(goal, speed * MovementConfig.speedShare(humanoid:GetAttribute("SpeedShare")), dt)
 	end
 
+	-- In the ring of the blow being wound up, outside the meadow.
+	local function struck(p: Vector3): boolean
+		local maxDy = if attack == "Stomp" then RULES.stompMaxDy else RULES.comboMaxDy
+		return not within(p, MEADOW_R) and Bosses.inRing(strikeCenter, p, strikeRadius, maxDy)
+	end
+
 	local function telegraph(at: Vector3)
 		local pos = root.Position
 		local windup
@@ -351,6 +395,7 @@ local function live(points: { Vector3 })
 		model:SetAttribute("StrikeCenter", strikeCenter)
 		model:SetAttribute("StrikeRadius", strikeRadius)
 		model:SetAttribute("StrikeAt", workspace:GetServerTimeNow() + windup)
+		judgeDodges = JustDodge.watch(windup, struck)
 		enter("Telegraph", windup)
 	end
 
@@ -364,22 +409,15 @@ local function live(points: { Vector3 })
 		for _, player in Players:GetPlayers() do
 			local theirs = rootOf(player)
 			local victim = player.Character
-			if
-				theirs
-				and victim
-				and not within(theirs.Position, MEADOW_R)
-				and Bosses.inRing(
-					strikeCenter,
-					theirs.Position,
-					strikeRadius,
-					if attack == "Stomp" then RULES.stompMaxDy else RULES.comboMaxDy
-				)
-			then
+			if theirs and victim and struck(theirs.Position) then
 				local done = Harm.deal(model, victim, damage, "weapon")
 				if done > 0 then
 					Limbs.hit(player, done, attack, strikeCenter)
 				end
 			end
+		end
+		if judgeDodges then
+			judgeDodges()
 		end
 		Net.fireAll("RoamingBoss.Stomp", strikeCenter, strikeRadius)
 	end
@@ -396,6 +434,10 @@ local function live(points: { Vector3 })
 			if now >= calmUntil then
 				target = findTarget(eye)
 				if target then
+					if not sighted then
+						sighted = true
+						Told.sighted(RULES.name, root.Position, target)
+					end
 					lostSince = nil
 					enter("Aggro", 0)
 				end
@@ -427,13 +469,17 @@ local function live(points: { Vector3 })
 		end
 	end
 
+	local watched = false
 	enter("Patrol", 0)
-	while humanoid.Health > 0 and model.Parent do
-		local dt = RunService.Heartbeat:Wait()
+	while humanoid.Health > 0 and model.Parent and not forced do
+		-- alone and unhurt on patrol it takes the same way in fewer, longer steps
+		local resting = state == "Patrol" and not watched and hits[1] == nil
+		local dt = if resting then task.wait(RULES.restStep) else RunService.Heartbeat:Wait()
 		now = os.clock()
 
 		if now >= nextSense then
 			nextSense = now + RULES.senseInterval
+			watched = anyoneNear(root.Position)
 			sense()
 		end
 
@@ -531,7 +577,7 @@ local function live(points: { Vector3 })
 
 	workspace:SetAttribute("GolemAlive", false)
 	if humanoid.Health <= 0 then
-		pay(model, root.Position)
+		pay(ledger, model, root.Position, called)
 	end
 	model:Destroy()
 end
@@ -542,11 +588,19 @@ function RoamingBoss.start()
 	Net.declare("RoamingBoss.Stomp")
 	workspace:SetAttribute("GolemAlive", false)
 	local points = circuit()
+	local due = 0
 	while true do
+		local from: number?
+		repeat
+			task.wait(0.5)
+			from = if forced or os.clock() >= due then startAt(points) else nil
+		until from
+		local called = forced
+		forced = false
 		-- a broken life must not stop the boss for good: clear what is left of it, then respawn as usual
 		local ok = xpcall(live, function(err)
 			warn(`RoamingBoss: {err}`)
-		end, points)
+		end, points, from :: number, called)
 		if not ok then
 			workspace:SetAttribute("GolemAlive", false)
 			for _, model in workspace:GetChildren() do
@@ -555,8 +609,18 @@ function RoamingBoss.start()
 				end
 			end
 		end
-		task.wait(RULES.respawn)
+		due = os.clock() + Bosses.away(RULES.respawn, math.random())
 	end
+end
+
+-- For the admin command `boss`. "spawn" brings the golem back now, "reset" swaps the standing one for a fresh one and
+-- pays nobody. False when there is nothing to do it to.
+function RoamingBoss.force(action: string): boolean
+	if (action == "reset") ~= (workspace:GetAttribute("GolemAlive") == true) then
+		return false
+	end
+	forced = true
+	return true
 end
 
 return RoamingBoss

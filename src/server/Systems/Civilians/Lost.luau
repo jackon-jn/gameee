@@ -59,6 +59,7 @@ local function leave(t: Traveller, now: number)
 end
 
 local function rescue(t: Traveller, player: Player, now: number)
+	Reputation.deed(player, if t.mode == "Carried" then "carried" else "led", t.body.model.Name)
 	setDown(t, "Safe", now)
 	setMode(t, "Safe", nil)
 	t.untilAt = now + THANKS

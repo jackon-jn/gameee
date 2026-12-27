@@ -8,7 +8,7 @@ local C = {}
 
 export type Block = {
 	id: string,
-	kind: "House" | "Pier" | "Stall" | "Cart" | "Well" | "Statue" | "Planter" | "Mill" | "Signpost" | "Lamp" | "Stock",
+	kind: "House" | "Pier" | "Stall" | "Cart" | "Well" | "Statue" | "Planter" | "Signpost" | "Lamp" | "Stock",
 	c: Vector2, -- centre
 	size: Vector2, -- footprint (x, z)
 	height: number, -- to the eaves of a House, to the top of anything else
@@ -155,7 +155,6 @@ C.BLOCKS = {
 	{ id = "MerchantCart", kind = "Cart", c = V2(-384, -14.5), size = V2(20, 12), height = 13 },
 	{ id = "WestOak", kind = "Planter", c = V2(-396, 15), size = V2(16, 16), height = 26 },
 	-- the landmark that pulls walkers on to the far end
-	{ id = "Windmill", kind = "Mill", c = V2(-420, 42), size = V2(20, 20), height = 52 },
 
 	-- street lamps, on the kerb and clear of the doors; the arm reaches over the road
 	{ id = "LampGateN", kind = "Lamp", c = V2(-170, -22.5), size = V2(3, 3), height = 10.9 },

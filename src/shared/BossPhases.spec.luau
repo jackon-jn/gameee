@@ -5,6 +5,7 @@ local Bosses = require(script.Parent.Bosses)
 
 return function()
 	for id, list in BossPhases.LIST do
+		assert(#list >= 2, `{id}: the last phase is one of its own, not the first turn of the fight`)
 		assert(id == "StoneGolem" or Bosses.MINI[id] ~= nil, `{id} is a boss`)
 		local last = 1
 		for i, cue in list do
@@ -21,10 +22,12 @@ return function()
 
 	assert(BossPhases.phaseAt("StoneGolem", 1) == 1, "full health: phase 1")
 	assert(BossPhases.phaseAt("StoneGolem", 0.5) == 2, "at the threshold: phase 2")
-	assert(BossPhases.phaseAt("StoneGolem", 0.1) == 2, "below it: still phase 2")
+	assert(BossPhases.phaseAt("StoneGolem", 0.3) == 2, "below it: still phase 2")
+	assert(BossPhases.phaseAt("StoneGolem", 0.1) == 3, "nearly down: the last phase")
 	assert(BossPhases.phaseAt("Nobody", 0.1) == 1, "unknown boss: phase 1")
 	assert(BossPhases.cue("StoneGolem", 1) == nil, "phase 1 has no cue")
 	assert(BossPhases.cue("StoneGolem", 2) ~= nil, "phase 2 has one")
+	assert(BossPhases.cue("StoneGolem", 4) == nil, "nothing comes after the last phase")
 
 	local t = BossPhases.TELEGRAPH
 	assert(t.minDelay > 0 and t.maxDelay > t.minDelay and t.minRadius > 0 and t.maxRadius > t.minRadius, "limits")

@@ -10,6 +10,8 @@ local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Inventory = require(script.Parent.Inventory)
 local PlayerData = require(script.Parent.PlayerData)
+local Reputation = require(script.Parent.Reputation)
+local Body = require(script.Body)
 local Shop = require(script.Shop)
 
 local TELEPORT_GAP = 2 -- seconds between two teleports per player
@@ -133,79 +135,8 @@ end
 ----------------------------------------------------------------------------------------------------------------------
 -- Building the island
 
-local function block(
-	parent: Instance,
-	name: string,
-	size: Vector3,
-	pos: Vector3,
-	color: Color3,
-	material: Enum.Material
-)
-	local part = Instance.new("Part")
-	part.Name = name
-	part.Anchored = true
-	part.Size = size
-	part.Position = pos
-	part.Color = color
-	part.Material = material
-	part.TopSurface = Enum.SurfaceType.Smooth
-	part.BottomSurface = Enum.SurfaceType.Smooth
-	part.Parent = parent
-	return part
-end
-
 local function buildBase(isle: any)
-	local origin: Vector3 = isle.origin
-	local base = Instance.new("Model")
-	base.Name = "Base"
-	local w = C.PLATFORM
-	block(
-		base,
-		"Grass",
-		Vector3.new(w, 2, w),
-		origin - Vector3.new(0, 1, 0),
-		Color3.fromRGB(104, 160, 88),
-		Enum.Material.Grass
-	)
-	block(
-		base,
-		"Rock",
-		Vector3.new(w - 8, 14, w - 8),
-		origin - Vector3.new(0, 9, 0),
-		Color3.fromRGB(120, 112, 104),
-		Enum.Material.Slate
-	)
-	block(
-		base,
-		"Tip",
-		Vector3.new(w - 40, 16, w - 40),
-		origin - Vector3.new(0, 24, 0),
-		Color3.fromRGB(96, 90, 86),
-		Enum.Material.Slate
-	)
-	local half = w / 2 - 2
-	local rim = Color3.fromRGB(170, 160, 140)
-	block(base, "RimN", Vector3.new(w, 2, 4), origin + Vector3.new(0, 1, -half), rim, Enum.Material.Cobblestone)
-	block(base, "RimS", Vector3.new(w, 2, 4), origin + Vector3.new(0, 1, half), rim, Enum.Material.Cobblestone)
-	block(base, "RimW", Vector3.new(4, 2, w - 8), origin + Vector3.new(-half, 1, 0), rim, Enum.Material.Cobblestone)
-	block(base, "RimE", Vector3.new(4, 2, w - 8), origin + Vector3.new(half, 1, 0), rim, Enum.Material.Cobblestone)
-
-	-- Return portal on the north rim: two gold pillars, a lintel and a glowing plane carrying the prompt.
-	local at = origin + Vector3.new(C.PORTAL[1], 0, C.PORTAL[3])
-	local gold = Color3.fromRGB(201, 164, 92)
-	block(base, "PillarL", Vector3.new(3, 16, 3), at + Vector3.new(-7, 8, 0), gold, Enum.Material.Metal)
-	block(base, "PillarR", Vector3.new(3, 16, 3), at + Vector3.new(7, 8, 0), gold, Enum.Material.Metal)
-	block(base, "Lintel", Vector3.new(17, 3, 3), at + Vector3.new(0, 17.5, 0), gold, Enum.Material.Metal)
-	local plane = block(
-		base,
-		"ReturnPortal",
-		Vector3.new(11, 15, 0.5),
-		at + Vector3.new(0, 7.5, 0),
-		Color3.fromRGB(255, 222, 150),
-		Enum.Material.Neon
-	)
-	plane.CanCollide = false
-	plane.Transparency = 0.35
+	local base, plane = Body.build(isle.origin, isle.slot)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.KeyboardKeyCode = Enum.KeyCode.T
 	prompt.ActionText = "Return to Aevrathos"
@@ -352,13 +283,17 @@ local function onPlace(player: Player, id: string, x: number, z: number, level: 
 	if not supported(isle, cells, level) then
 		return say(player, false, "Nothing underneath to build on")
 	end
-	if not Inventory.spendGold(player, def.cost) then
+	local price = Reputation.price(player, def.cost)
+	if not price then
+		return say(player, false, "Nobody sells you timber while the Watch wants you")
+	end
+	if not Inventory.spendGold(player, price) then
 		return say(player, false, "Not enough gold")
 	end
 	local entry: { any } = { id, x, z, level, rot }
 	local ok = pcall(place, isle, entry, keys)
 	if not ok then
-		Inventory.addGold(player, def.cost)
+		Inventory.addGold(player, price)
 		return say(player, false, "Could not place that")
 	end
 	table.insert(isle.state.pieces, entry)

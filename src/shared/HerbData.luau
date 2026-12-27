@@ -1,6 +1,9 @@
 --!strict
 -- Herbs and their poison twins: the clues, the tips, what poison does and where they grow (docs/MVP-SPEC.md
 -- "Gathering"). Pure: the server decides with it and the client draws with it.
+local Frontier = require(script.Parent.Frontier)
+local PlateauLayout = require(script.Parent.PlateauLayout)
+
 local HerbData = {}
 
 local V2 = Vector2.new
@@ -87,7 +90,8 @@ HerbData.ORDER = {
 
 -- `herb` is the harmless one of the pair; `at` is (x, z). Each plant takes a random gentle, dry spot within `radius`,
 -- found below `from`, so these are only rough places.
-export type Patch = { herb: string, at: Vector2, radius: number, count: number, from: number }
+-- `site` names the WorldLayout pad of a special place the patch lies in.
+export type Patch = { herb: string, at: Vector2, radius: number, count: number, from: number, site: string? }
 local SKY = 600
 HerbData.PATCHES = {
 	{ herb = "WildHerb", at = V2(640, 560), radius = 70, count = 5, from = SKY }, -- the first meadow below the spawn terrace
@@ -98,6 +102,7 @@ HerbData.PATCHES = {
 	{ herb = "WildHerb", at = V2(1620, 470), radius = 90, count = 5, from = SKY },
 	{ herb = "WildHerb", at = V2(-790, -540), radius = 80, count = 5, from = SKY },
 	{ herb = "WildHerb", at = V2(960, -460), radius = 80, count = 5, from = SKY },
+	{ herb = "WildHerb", at = V2(-1093, -306), radius = 14, count = 5, from = SKY, site = "Catacombs" },
 	-- Noctis, off the end of the Pilgrim Road
 	{ herb = "Moonpetal", at = V2(-2250, 560), radius = 90, count = 5, from = SKY },
 	{ herb = "Moonpetal", at = V2(-2350, 60), radius = 90, count = 5, from = SKY },
@@ -118,6 +123,12 @@ HerbData.PATCHES = {
 	{ herb = "Glowcap", at = V2(345, 1835), radius = 18, count = 2, from = 60 },
 	{ herb = "Glowcap", at = V2(190, 1850), radius = 24, count = 2, from = 8 },
 } :: { Patch }
+for _, spot in PlateauLayout.HERBS do
+	if Frontier.isOpen(Frontier.regionAt(spot.at.X, spot.at.Y), Frontier.CURRENT_WEEK) then
+		local patch = { herb = "WildHerb", at = spot.at, radius = spot.radius, count = spot.count, from = SKY }
+		table.insert(HerbData.PATCHES, patch)
+	end
+end
 
 local bySpeciesOfRaw: { [string]: string } = {}
 for id in HerbData.SPECIES do

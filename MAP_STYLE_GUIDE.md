@@ -69,7 +69,7 @@ The targets are this project's working estimates, not Roblox limits. Whole view 
 - [ ] `ModelStreamingMode` Atomic. Persistent only for skyline landmarks.
 - [ ] No scripts inside the model. Behaviour comes from a tag (`docs/MVP-SPEC.md` lists them).
 - [ ] Outside models: licence and source written in `docs/CREDITS.md` before the pull request.
-- [ ] Put the model in the right ServerStorage kit, then add or change its row in `GoldenValeConfig.PROPS`.
+- [ ] Put the model in the right ServerStorage kit, then place it from the area's builder in `tools/world/MapBuilder`.
 
 ## Swapping a model without breaking the map
 

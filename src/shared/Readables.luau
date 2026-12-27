@@ -1,6 +1,7 @@
 --!strict
 -- Text pages for Readable world props (books, boards, shrine, racks) and the player attributes they may grant.
 local Frontier = require(script.Parent.Frontier)
+local WorldLayout = require(script.Parent.WorldLayout)
 
 local Readables = {}
 
@@ -9,6 +10,25 @@ export type Page = { action: string, title: string, lines: { string }, grant: st
 Readables.GRANTS = { ShrineWindSlash = true } :: { [string]: boolean }
 
 Readables.PAGES = {
+	PlateauGate = {
+		action = "Read",
+		title = "Cut into the Leaning Stone",
+		lines = {
+			"Water east: follow the pale sand and keep it under your feet.",
+			"Where it forks under the arch, the chest side gets the morning shade.",
+		},
+		lore = true,
+	},
+	PlateauCistern = {
+		action = "Read",
+		title = "Scratched on the Cistern Rim",
+		lines = {
+			"Five rope marks on the north side, each worn two fingers deep.",
+			"Under them a count in short strokes: forty-one days below the third course.",
+			"And smaller: the pool up the river bed never once went dry.",
+		},
+		lore = true,
+	},
 	NarratorBook = {
 		action = "Read",
 		title = "The Narrator's Book",
@@ -45,7 +65,7 @@ Readables.PAGES = {
 		lines = {
 			"The weather turns without warning. Mind the rain and the fog.",
 			"Falling stars are rare, so make a wish if you see one.",
-			"The bell tolls when night comes. More events are coming soon.",
+			"The bell tolls at nightfall. The reed-cutters say something hunts the southern marsh only after dark.",
 		},
 	},
 	BookClub = {
@@ -175,11 +195,21 @@ Readables.PAGES = {
 	},
 } :: { [string]: Page }
 
--- The World Map kiosk lists the regions from the Frontier data, so it stays right when a week opens one.
-local function worldMapLines(): { string }
+-- The World Map kiosk lists the regions from the Frontier data, so it stays right when a week opens one. A region keeps
+-- its name to itself until the reader has a zone of it in `found` (ZonesDiscovered), as on the map.
+function Readables.worldMapLines(found: { [string]: boolean }): { string }
+	local seen = { cyber = true } -- the plateau has no zone to find, so nothing could ever reveal its name
+	for _, zone in WorldLayout.ZONES do
+		if found[zone.id] then
+			seen[Frontier.regionAt((zone.min.X + zone.max.X) / 2, (zone.min.Z + zone.max.Z) / 2).id] = true
+		end
+	end
 	local open, soon, sealed = {}, {}, {}
+	local blank = false
 	for _, region in Frontier.REGIONS do
-		if Frontier.isOpen(region, Frontier.CURRENT_WEEK) then
+		if not seen[region.id] then
+			blank = true
+		elseif Frontier.isOpen(region, Frontier.CURRENT_WEEK) then
 			table.insert(open, region.name)
 		elseif region.opensWeek then
 			table.insert(soon, `{region.name} (week {region.opensWeek})`)
@@ -196,6 +226,9 @@ local function worldMapLines(): { string }
 	add("Open now: ", open)
 	add("Opening soon: ", soon)
 	add("Still sealed: ", sealed)
+	if blank then
+		table.insert(lines, "The rest of the paper is blank until you have walked there.")
+	end
 	return lines
 end
 Readables.PAGES.LoreHalcyon = {
@@ -236,6 +269,148 @@ Readables.PAGES.LoreThrone = {
 		"The fire still keeps his place. What was his is yours, if your hand is steady.",
 	},
 }
-Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = worldMapLines() }
+Readables.PAGES.HillSignpost = {
+	action = "Read",
+	title = "Signpost",
+	lines = {
+		"Town is behind you. The hill road goes on up.",
+		"Someone has scratched underneath: it is farther than it looks.",
+	},
+}
+Readables.PAGES.RuneTable = {
+	action = "Read",
+	title = "Cut into the Pale Stone",
+	lines = {
+		"Three lines, each cut by a different hand.",
+		"The first is worn almost smooth. The second has been gone over twice.",
+		"The third is sharp, and there is still dust in the grooves.",
+	},
+}
+Readables.PAGES.TempleTablet = {
+	action = "Read",
+	title = "Rules of the House",
+	lines = {
+		"Shoes off at the inner step.",
+		"Speak beside the stone, not across it.",
+		"Whoever trims the tree leaves the highest branch.",
+		"Nobody has trimmed it for a long while.",
+	},
+}
+Readables.PAGES.DoorSeal = {
+	action = "Read",
+	title = "The Crimson Seal",
+	lines = {
+		"Pressed once, while the wax was still soft.",
+		"Three thin cuts cross it, all made from this side.",
+		"Whoever made them stopped at three.",
+	},
+}
+Readables.PAGES.LockStone = {
+	action = "Read",
+	title = "Notice beside the Lock",
+	lines = {
+		"The side tomb holds three names. One is missing.",
+		"Do not ask the door which. It has been asked.",
+	},
+}
+Readables.PAGES.MissingName = {
+	action = "Read",
+	title = "Tomb Wall",
+	lines = {
+		"HALDE, who kept the key.",
+		"ORREN, who lent it.",
+		"Under them the stone is scraped flat, and a sooty thumbprint shows that somebody still checks.",
+	},
+}
+Readables.PAGES.SmallGrave = {
+	action = "Read",
+	title = "Small Marker",
+	lines = {
+		"No name. One line: liked the shade of the tall one.",
+		"The two flowers were not picked in the same week.",
+	},
+}
+Readables.PAGES.LockPlate = {
+	action = "Read",
+	title = "Iron Plate",
+	lines = {
+		"SHUT BY ORDER OF THE SHIFT.",
+		"The lower gallery began to answer the picks.",
+		"Nobody goes down until it stops.",
+		"Scratched under it: it has not stopped. It has got more polite.",
+	},
+}
+Readables.PAGES.AditTablet = {
+	action = "Read",
+	title = "Adit Notice",
+	lines = {
+		"Props are checked on the first day of each week.",
+		"Violet stone is weighed before anyone eats.",
+		"A chalk tally runs below. It ends in the middle of a week, with a full basket ticked.",
+	},
+}
+Readables.PAGES.CalderaTablet = {
+	action = "Read",
+	title = "Cut on Both Faces",
+	lines = {
+		"This face: the fire under the keep is fed.",
+		"The other face: the fire under the keep feeds.",
+		"The same hand cut both.",
+	},
+}
+Readables.PAGES.OutpostLog = {
+	action = "Read",
+	title = "Watch Log",
+	lines = {
+		"Day 12. Glow as usual. Stew thin.",
+		"Day 30. Glow higher on the east lip.",
+		"Day 31. East lip.",
+		"Day 32. Moving our beds to the west side of the tower.",
+	},
+}
+Readables.PAGES.HarbourLog = {
+	action = "Read",
+	title = "Harbour Log",
+	lines = {
+		"Skiffs out: two. Skiffs back: two.",
+		"Passengers out: five. Passengers back: three.",
+		"The ferryman has initialled it without comment.",
+	},
+}
+Readables.PAGES.LandingSign = {
+	action = "Read",
+	title = "Signpost",
+	lines = {
+		"Cinderhold: east and uphill. Bring water.",
+		"Home: the skiff south, then a long walk.",
+		"Under both, in red paint: the last skiff does not wait.",
+	},
+}
+Readables.PAGES.CartNote = {
+	action = "Read",
+	title = "Note on the Cart",
+	lines = {
+		"Axle broke here. Gone to the landing for another.",
+		"Leave the slag.",
+		"And on the back: who would take slag?",
+	},
+}
+-- The pages of the special places. tools/world/MapBuilder/SpecialSites.luau gives each the part of the same name.
+Readables.SITE_PAGES = {
+	"RuneTable",
+	"TempleTablet",
+	"DoorSeal",
+	"LockStone",
+	"MissingName",
+	"SmallGrave",
+	"LockPlate",
+	"AditTablet",
+	"CalderaTablet",
+	"OutpostLog",
+	"HarbourLog",
+	"LandingSign",
+	"CartNote",
+}
+Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = Readables.worldMapLines({}) }
 
 return Readables

@@ -156,6 +156,10 @@ local function ride(start: BasePart, finish: Vector3)
 	if riding or not root or not humanoid then
 		return
 	end
+	if player:GetAttribute("Surfing") ~= nil then
+		Banners.toast("Step off your board first", nil, Theme.MUTED)
+		return
+	end
 	if player:GetAttribute("Riding") == true then -- the mount moves the same root
 		Banners.toast("Get off your mount first", nil, Theme.MUTED)
 		return
@@ -259,7 +263,11 @@ local function inside(part: BasePart, position: Vector3): boolean
 end
 
 local function decorateUpdraft(part: Instance)
-	if not part:IsA("BasePart") or part:FindFirstChild("UpdraftWisps") then
+	if not part:IsA("BasePart") then
+		return
+	end
+	part:AddTag("StandingFx") -- Rays thins it out on a phone; set again on a part that streams back in
+	if part:FindFirstChild("UpdraftWisps") then
 		return
 	end
 	local power = part:GetAttribute("Power")
