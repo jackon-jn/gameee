@@ -41,15 +41,6 @@ PBRMaterialRegistry.VARIANTS = {
 		studsPerTile = 12,
 		organic = true,
 	},
-	-- the same setts at a finer scale for the curved kerb bands round the plaza; irregular stones hide segment joins
-	Pbr_KerbSetts = {
-		base = "Cobblestone",
-		color = 108021753614553,
-		normal = 113928550148445,
-		roughness = 110846374704861,
-		studsPerTile = 6,
-		organic = true,
-	},
 	-- volcanic_rock_tiles (Poly Haven): dark ashlar for pads, obelisks and pedestals
 	Pbr_DarkAshlar = {
 		base = "Granite",
@@ -149,7 +140,8 @@ PBRMaterialRegistry.VARIANTS = {
 PBRMaterialRegistry.LOOKS = {
 	Flagstone = { material = "Slate", variant = "Pbr_Flagstone", color = rgb(150, 142, 128) },
 	Cobble = { material = "Cobblestone", variant = "Pbr_MossCobble", color = rgb(150, 146, 134) },
-	Kerb = { material = "Cobblestone", variant = "Pbr_KerbSetts", color = rgb(104, 100, 92) },
+	-- the plaza's two bands and the spawn pads: warm dressed stone (dark setts under a dark tint read as black holes)
+	Kerb = { material = "Limestone", variant = "Cap_CastleAshlar", color = rgb(206, 198, 182) },
 	DarkAshlar = { material = "Granite", variant = "Pbr_DarkAshlar", color = rgb(118, 114, 108) },
 	InlayGold = { material = "Metal", variant = "Pbr_InlayGold", color = rgb(200, 184, 150) }, -- the map is gold already
 	InlayTeal = { material = "Slate", color = rgb(86, 116, 112) }, -- soft carved patina, never lit
