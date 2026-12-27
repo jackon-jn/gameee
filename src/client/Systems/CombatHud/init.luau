@@ -20,6 +20,7 @@ local Dialogue = require(script.Parent.Dialogue)
 local Hotbar = require(script.Parent.Hotbar)
 local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
+local Steady = require(script.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Theme)
 local Menu = require(script.Menu)
 local Vitals = require(script.Vitals)
@@ -237,7 +238,10 @@ local function layout()
 	local step = across + bar.gap * (if touch then 1 else line.scale)
 	local lineUp = if touch then bar.touchBottom else bar.bottom
 	-- places in the bottom line: Q E R F P P with a mouse; Tools and the potions on a phone
-	local places = if touch then { "Tools", "Potion1", "Potion2" } else ROW
+	local places = if touch then { "Tools", "Potion1", "Potion2" } else table.clone(ROW)
+	for _ = #Hotbar.potions() + 1, 2 do -- a potion place with nothing in it would be a grey circle that says nothing
+		table.remove(places)
+	end
 	for id, view in views do
 		local item = view.def.kind == "item" -- a rider still drinks: only the skills' keys go to the mount
 		view.count.Visible = view.count.Text ~= "" and (item or not riding)
@@ -382,6 +386,25 @@ local function finishCooldown(view: SlotView)
 	view.name.TextTransparency = view.icon.ImageTransparency -- the same fade setSlot gave both
 end
 
+local function showCooling()
+	local now = os.clock()
+	for id, ends in cooling do
+		local view = views[id]
+		local left = ends - now
+		if left <= 0 then
+			cooling[id] = nil
+			if view then
+				finishCooldown(view)
+				view.flash.BackgroundTransparency = 0.35
+				TweenService:Create(view.flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+			end
+		elseif view then
+			view.name.TextTransparency = 1 -- the number stands where the name is
+			view.countdown.Text = tostring(math.ceil(left))
+		end
+	end
+end
+
 local function coolingTick()
 	if coolingLoop then
 		return
@@ -389,22 +412,7 @@ local function coolingTick()
 	coolingLoop = true
 	task.spawn(function()
 		while next(cooling) do
-			local now = os.clock()
-			for id, ends in cooling do
-				local view = views[id]
-				local left = ends - now
-				if left <= 0 then
-					cooling[id] = nil
-					if view then
-						finishCooldown(view)
-						view.flash.BackgroundTransparency = 0.35
-						TweenService:Create(view.flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
-					end
-				elseif view then
-					view.name.TextTransparency = 1 -- the number stands where the name is
-					view.countdown.Text = tostring(math.ceil(left))
-				end
-			end
+			Steady.step("CombatHud", showCooling)
 			task.wait(0.1)
 		end
 		coolingLoop = false

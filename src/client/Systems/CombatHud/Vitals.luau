@@ -7,9 +7,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
+local Abilities = require(ReplicatedStorage.Shared.Abilities)
 local CombatUIConfig = require(ReplicatedStorage.Shared.CombatUIConfig)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local Mana = require(ReplicatedStorage.Shared.Mana)
+local Steady = require(script.Parent.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local SIZE = CombatUIConfig.VITALS
@@ -33,6 +35,7 @@ local rankText: TextLabel
 local staminaFill: Frame
 local manaFill: Frame
 local chips: Frame
+local across: UIListLayout
 local humanoidLinks: { RBXScriptConnection } = {}
 
 -- A thin line: its fill and its frame.
@@ -134,9 +137,9 @@ local function showTimed(): boolean
 		running = running or on
 		chip(name, if on then `{name} {math.ceil((untilAt :: number) - now)} s` else nil, color, order)
 	end
-	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 3)
-	timed("Swift", "SpeedUntil", Theme.STAMINA, 4)
-	timed("Lucky", "LuckUntil", Theme.GOLD, 5)
+	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 4)
+	timed("Swift", "SpeedUntil", Theme.STAMINA, 6)
+	timed("Lucky", "LuckUntil", Theme.GOLD, 7)
 	return running
 end
 
@@ -146,8 +149,15 @@ local function countDown()
 		return -- the loop that runs reads the new time itself
 	end
 	counting = true
-	while showTimed() do
-		task.wait(0.25)
+	local on = true
+	while on do
+		on = false -- after an error too: the next change of a time starts it again
+		Steady.step("Vitals", function()
+			on = showTimed()
+		end)
+		if on then
+			task.wait(0.25)
+		end
 	end
 	counting = false
 end
@@ -162,19 +172,31 @@ local function bindCharacter(character: Model)
 		return
 	end
 	showHealth(humanoid, true)
-	-- what is on you now, from the attributes Status and Limbs publish
+	-- what is on you now, from the character attributes Status and Limbs publish
 	local function showStatus()
 		local stunned = character:GetAttribute("Stunned") ~= nil
 		chip("Stunned", if stunned then "Stunned" else nil, Theme.HEALTH, 1)
+		local silenced = character:GetAttribute("Silenced") ~= nil
+		chip("Silenced", if silenced then "Silenced" else nil, Theme.MANA, 2)
+		local layers = character:GetAttribute("Layers") -- "Fire=3,Ice=1": what magic left on you, by the type's own word
+		for _, kind in Abilities.TYPES do
+			local many = if type(layers) == "string" then string.match(layers, `{kind}=(%d+)`) else nil
+			if many or chips:FindFirstChild(kind) then
+				local text = if many then `{Abilities.BY_TYPE[kind].status} {many}` else nil
+				chip(kind, text, Theme.EMBER, 5)
+			end
+		end
 		for i, limb: Limbs.Limb in Limbs.ORDER do
 			local state: Limbs.Status = Limbs.read(character, limb)
 			local part = string.match(limb, "Arm$") or "Leg"
 			local text = if state == "Normal" then nil else `{state} {string.lower(part)}`
-			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 5 + i)
+			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 7 + i)
 		end
 	end
 	showStatus()
-	table.insert(humanoidLinks, character:GetAttributeChangedSignal("Stunned"):Connect(showStatus))
+	for _, attribute in { "Stunned", "Silenced", "Layers" } do
+		table.insert(humanoidLinks, character:GetAttributeChangedSignal(attribute):Connect(showStatus))
+	end
 	for _, limb: Limbs.Limb in Limbs.ORDER do
 		local changed = character:GetAttributeChangedSignal(Limbs.attribute(limb :: any))
 		table.insert(humanoidLinks, changed:Connect(showStatus))
@@ -204,7 +226,7 @@ end
 local function showExhausted()
 	local out = player:GetAttribute("Exhausted") == true
 	staminaFill.BackgroundColor3 = if out then Theme.EMBER else Theme.STAMINA
-	chip("Exhausted", if out then "Exhausted" else nil, Theme.EMBER, 2)
+	chip("Exhausted", if out then "Exhausted" else nil, Theme.EMBER, 3)
 end
 
 -- One tween carries the line to full at the regeneration speed, so nothing runs while the mana is full.
@@ -264,7 +286,7 @@ function Vitals.build(screen: ScreenGui)
 	chips.Size = UDim2.new(1, 0, 0, SIZE.chips)
 	chips.LayoutOrder = 5
 	chips.Parent = root
-	local across = Instance.new("UIListLayout")
+	across = Instance.new("UIListLayout")
 	across.FillDirection = Enum.FillDirection.Horizontal
 	across.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	across.SortOrder = Enum.SortOrder.LayoutOrder
@@ -293,6 +315,9 @@ end
 -- Bottom-centre, on top of the hotbar.
 function Vitals.layout(touch: boolean)
 	root.Size = UDim2.fromOffset(if touch then SIZE.touchWidth else SIZE.width, SIZE.tall)
+	-- on a phone the free room is on the left, toward the thumb stick: a long row grows that way, off the touch buttons
+	-- shortcut: past about 350 px (five at once) it reaches the stick at rest; count the rest as "+2" if that ever happens
+	across.HorizontalAlignment = if touch then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Center
 	if touch then
 		local size = (root.Parent :: ScreenGui).AbsoluteSize
 		local x = CombatUIConfig.vitalsCentre(size.X, math.min(size.X, size.Y) > 500)
