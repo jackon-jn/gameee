@@ -148,7 +148,7 @@ local function release()
 end
 
 -- `big` makes a taller, gold-edged toast for rare events. `lasts` is for news of the world: seconds it may wait before it
--- is too old to show (10 with a time left in it, else 30). `over`: the title of a waiting toast that this one makes
+-- is too old to show (10 with a time left in it, the omen 120, else 30). `over`: the title of a waiting toast that this one makes
 -- untrue; that one goes and this one waits first.
 function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, over: string?)
 	local new = { title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }
