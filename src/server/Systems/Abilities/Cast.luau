@@ -229,6 +229,7 @@ end
 
 Cast.onRecast = nil :: ((c: any, time: number, fn: (c: any) -> ()) -> ())?
 Cast.onSooner = nil :: ((player: Player, kind: string, seconds: number) -> ())? -- every cooldown of a type gets shorter
+Cast.onFan = nil :: ((player: Player, kind: string, seconds: number) -> ())? -- the weapon burns at full strength
 Cast.onCooldown = nil :: ((c: any, seconds: number) -> ())?
 Cast.onMana = nil :: ((player: Player, amount: number) -> ())?
 Cast.onCount = nil :: ((c: any, text: string?) -> ())?

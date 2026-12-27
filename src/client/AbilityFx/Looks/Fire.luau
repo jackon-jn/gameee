@@ -10,6 +10,7 @@ local Client = script.Parent.Parent.Parent
 local Kit = require(Client.FireballFx.Kit)
 local Combat = require(Client.Systems.Combat)
 local Burn = require(script.Parent.Parent.Burn)
+local Loop = require(ReplicatedStorage.Shared.Abilities.Loop)
 local Paint = require(script.Parent.Parent.Paint)
 
 type Fx = Paint.Fx
@@ -773,108 +774,6 @@ local function streak(scale: number, sound: string, pitch: number): Look
 	end
 end
 
-Fire["Spark Jump"] = { spark = streak(1, "snap", 1.4) }
-
-Fire["White Cut"] = {
-	cast = function(fx)
-		-- the warning: sparks are drawn into one white point on the weapon
-		local time = Abilities.BY_NAME[fx.name].move.hit or 0.3
-		local started = os.clock()
-		model(fx, { { at = CFrame.new(), size = Vector3.one, color = WHITE, round = true } }, function()
-			local head = Combat.head(fx.caster) or fx:hand()
-			return CFrame.new(head), 1.7 - 1.3 * math.clamp((os.clock() - started) / time, 0, 1)
-		end, time)
-		fx:light({ on = fx.caster.PrimaryPart, range = 18 })
-		fx:sound("guard_up", { volume = 0.5, pitch = 1.7 })
-	end,
-	whiteCut = function(fx)
-		-- one thin upright cut that runs away from him, white in the middle, fire thrown to both sides
-		local from = point(fx.data.from, fx.at)
-		local goal = point(fx.data.to, from + fx.dir * 16)
-		local way = goal - from
-		local face = CFrame.lookAlong(from, way)
-		model(fx, {
-			{ at = CFrame.new(), size = Vector3.new(0.18, 5.5, way.Magnitude), color = WHITE },
-			{ at = CFrame.new(0, -0.4, 0), size = Vector3.new(0.5, 3.6, way.Magnitude * 0.94), color = ORANGE },
-		}, function()
-			return face * CFrame.new(0, 0, -way.Magnitude / 2), 1
-		end, 0.09)
-		for i = 1, 8 do
-			local at = from:Lerp(goal, i / 8)
-			for side = -1, 1, 2 do
-				local dir = face.RightVector * side + UP * 0.5
-				fx:puff("jet", { at = at, amount = 3, dir = dir, spread = 14, speed = { 10, 26 }, scale = 0.9 })
-			end
-		end
-		fx:light({ range = 26 })
-		fx:shake(0.35, from)
-		fx:sound("ember_swing", { volume = 0.8, pitch = 0.7 })
-	end,
-	deepCut = function(fx)
-		-- the cut stays open in the body: one bright line, and fire runs out of it
-		local target = fx.target
-		local started = os.clock()
-		model(fx, {
-			{ at = CFrame.Angles(0, 0, 0.5), size = Vector3.new(0.22, 3.4, 0.22), color = WHITE },
-			{ at = CFrame.Angles(0, 0, 0.5), size = Vector3.new(0.45, 2.8, 0.16), color = ORANGE },
-		}, function()
-			local at = Paint.where(target)
-			if not at or os.clock() - started > 4 then
-				return CFrame.new(0, -500, 0), 0.01
-			end
-			local flat = (fx.caster:GetPivot().Position - at) * Vector3.new(1, 0, 1)
-			local out = if flat.Magnitude > 0.1 then flat.Unit else fx.dir
-			return CFrame.lookAlong(at + out * 1.2, out), 1 + 0.12 * math.sin(os.clock() * 20)
-		end, 4)
-		fx:every(0.12, 32, function()
-			local at = Paint.where(target)
-			if at then
-				fx:puff("ember", { at = at, amount = 2, dir = UP, spread = 60 })
-			end
-		end)
-		lit(fx)
-		fx:sound("fire_big", { volume = 0.5, pitch = 1.3 })
-	end,
-}
-
-local threads: { [Model]: any } = setmetatable({}, { __mode = "k" }) :: any -- the smoke thread each one is tied to now
-Fire["Relight"] = {
-	out = function(fx)
-		-- a blown-out flame: smoke where he stood, no fire
-		local from = point(fx.data.from, fx.at)
-		fx:puff("smoke", { at = from, amount = 16, area = 2, dir = UP, spread = 40, scale = 2.4, color = SMOKE })
-		fx:puff("ember", { at = from, amount = 16, dir = UP, spread = 60 })
-		fx:puff("smoke", { at = fx.at, amount = 8, area = 1.5, dir = UP, spread = 30, scale = 1.6, color = SMOKE })
-		fx:sound("summon", { volume = 0.5, pitch = 1.5 })
-	end,
-	thread = function(fx)
-		-- the thread of smoke between him and the one who burns, with a glow that runs along it
-		local last = fx.at
-		local caster = fx.caster
-		threads[caster] = fx
-		fx:every(0.06, math.floor(fx.time / 0.06), function(i)
-			if threads[caster] ~= fx then
-				return
-			end
-			local root = caster.PrimaryPart
-			last = Paint.where(fx.target) or last
-			if root then
-				local from = root.Position
-				for step = 1, 6 do
-					local k = (step + math.random()) / 7
-					local at = from:Lerp(last, k) + UP * math.sin(k * 9 + i * 0.2) * 0.6
-					fx:puff("smoke", { at = at, amount = 1, dir = UP, spread = 20, scale = 0.7, color = SMOKE })
-				end
-				fx:puff("ember", { at = from:Lerp(last, (i % 10) / 10), amount = 3, dir = UP, spread = 60 })
-			end
-		end)
-	end,
-	threadEnd = function(fx)
-		threads[fx.caster] = nil
-	end,
-	relight = streak(0.8, "trap_go", 1.3), -- small: the camera flies through this trail
-}
-
 Fire["Snuffed Out"] = {
 	lunge = streak(0.8, "snap", 0.9),
 	snuff = function(fx)
@@ -976,152 +875,248 @@ Fire["Hot Coal"] = {
 	end,
 }
 
-Fire["Hotfoot"] = {
-	skip = function(fx)
-		-- low flames that skip like flat stones over water
-		local start, far = Paint.ground(fx.at), fx.data.far or 50
-		local across = fx.dir:Cross(UP).Unit
-		for lane = -1, 1 do
-			local part, out = burning(Vector3.one * 0.4, 0.8, 90, "jet")
-			fx:each(fx.time, function(k): boolean?
-				local at = Paint.ground(start + fx.dir * far * k + across * lane * fx.radius * 0.7 + UP * 4)
-				part.CFrame = CFrame.new(at + UP * (0.4 + 2 * math.abs(math.sin(k * 14 + lane))))
-				return nil
-			end, out)
+-- Tank, support, controller, summoner and counter: one each ----------------------------------------------------------------
+
+-- Burning points that run round a circle; `radius` is asked every frame, `gap` hides those near a direction.
+local function ring(
+	fx: Fx,
+	amount: number,
+	size: number,
+	centre: () -> Vector3,
+	radius: () -> number,
+	gap: (() -> Vector3)?
+)
+	local points, stops = {}, {}
+	for i = 1, amount do
+		local post = gap ~= nil and (i == 1 or i == amount) -- two tall fires stand beside the opening
+		points[i], stops[i] = burning(Vector3.new(2.5, 0.6, 2.5), if post then size * 2 else size, 24)
+	end
+	fx:each(nil, function(_, _, age): boolean?
+		local at, r, open = centre(), radius(), gap and gap()
+		for i, part in points do
+			local a = i / amount * math.pi * 2 + (if open then 0 else age * 0.8)
+			local out = Vector3.new(math.cos(a), 0, math.sin(a))
+			if open then -- all points share the closed part of the circle
+				local side = (i - 0.5) / amount * 2 - 1
+				local turn = math.pi + side * (math.pi - math.rad(28))
+				out = CFrame.Angles(0, turn, 0):VectorToWorldSpace(open)
+			end
+			part.CFrame = CFrame.new(Paint.ground(at + out * r) + UP * 0.6)
 		end
-		local rows = math.floor(far / 6)
-		fx:every(fx.time / rows, rows, function(i)
-			for lane = -1, 1 do
-				local at = Paint.ground(start + fx.dir * i * 6 + across * lane * fx.radius * 0.7 + UP * 4)
-				flame(fx, at, 2.5, 0.4)
+		return nil
+	end, function()
+		for _, stop in stops do
+			stop()
+		end
+	end)
+end
+
+Fire["Feed the Fire"] = {
+	hearth = function(fx)
+		local shown = 2
+		fx:each(nil, function(_, dt): boolean?
+			shown += ((fx.data.size or fx.radius) - shown) * math.min(1, dt * 8)
+			return nil
+		end)
+		ring(fx, 26, 1.7, function()
+			return fx.part.Position
+		end, function()
+			return shown
+		end)
+		fx:light({ on = fx.part, range = 26 })
+		fx:sound("fire_big", { volume = 0.45, pitch = 0.8 })
+		fx:hum(nil, 0.5)
+	end,
+	lick = function(fx)
+		-- the flames of the blow run back to whoever struck
+		tongue(fx, point(fx.data.from, fx.at), to(fx), fx.time, 3, 1.1)
+		fx:sound("ember_swing", { volume = 0.4, pitch = 0.9 })
+	end,
+}
+
+Fire["Backdraft"] = {
+	starve = function(fx)
+		-- a fire without air: only smoke, with a dull glow inside
+		fx:stream("smoke", { on = fx.part, rate = 26, area = 1.4, scale = 0.6, dir = UP, spread = 25, color = SMOKE })
+		fx:stream("ember", { on = fx.part, rate = 24, area = 1.6, dir = UP, spread = 40 })
+		fx:sound("trap_set", { volume = 0.6, pitch = 0.7 })
+	end,
+	rush = function(fx)
+		local from = Combat.head(fx.caster) or fx.at
+		fx:puff("ember", { at = from, amount = 30, dir = fx.dir, spread = 30, speed = { 30, 70 } })
+		fx:light({ on = fx.caster.PrimaryPart, range = 26 })
+		fx:shake(0.25, fx.at)
+		fx:sound("fire_big", { volume = 0.7, pitch = 1.1 })
+	end,
+	tongue = function(fx)
+		-- one long tongue: a hot head, and three strands that wind round its way and stay behind it
+		local parts, stops = {}, {}
+		for i = 1, 4 do
+			parts[i], stops[i] = burning(Vector3.one, if i == 1 then 1.3 else 0.8, 90, "jet")
+		end
+		fx:each(nil, function(_, _, age): boolean?
+			local frame = CFrame.lookAlong(fx.part.Position, fx.dir)
+			parts[1].CFrame = frame
+			for i = 2, 4 do
+				local a = age * 14 + i * 2.1
+				parts[i].CFrame = frame * CFrame.new(math.cos(a) * 2, math.sin(a) * 2, 3)
+			end
+			return nil
+		end, function()
+			for _, stop in stops do
+				stop()
 			end
 		end)
-		fx:sound("ember_swing", { volume = 0.6, pitch = 1.2 })
+		fx:light({ on = fx.part, range = 22 })
 	end,
-	feet = function(fx)
-		-- the feet burn, and every step leaves a small flame on the ground
-		local last = Vector3.zero
-		fx:every(0.1, math.floor(fx.time / 0.1), function(): boolean?
-			local at = Paint.where(fx.target)
-			if not at then
-				return false
-			end
-			local floor = Paint.ground(at)
-			fx:puff("fire", { at = floor + UP * 0.6, amount = 2, area = 1.2, dir = UP, spread = 20, scale = 0.7 })
-			if (floor - last).Magnitude > 2.5 then
-				last = floor
-				flame(fx, floor, 3, 0.8)
+}
+
+Fire["One Way Out"] = {
+	toss = function(fx)
+		throw(fx, Paint.ground(fx.at) + UP, fx.time, 6)
+		fx:sound("snap", { volume = 0.5, pitch = 1 })
+	end,
+	pen = function(fx)
+		-- the same turn as on the server (Types/Fire): the gap follows the caster
+		local at, r, way = fx.at, fx.radius, fx.dir
+		fx:each(nil, function(_, dt): boolean?
+			local root = fx.caster.PrimaryPart
+			local mine = if root then (root.Position - at) * Vector3.new(1, 0, 1) else Vector3.zero
+			if mine.Magnitude > 6 then
+				way = Loop.turn(way, mine.Unit, 0.7 * dt)
 			end
 			return nil
 		end)
-	end,
-	feetOut = function(fx)
-		local at = Paint.ground(to(fx)())
-		fx:puff("smoke", { at = at + UP, amount = 5, dir = UP, spread = 30, scale = 1, color = SMOKE })
-	end,
-	step = function(fx)
-		fx:puff("ember", { at = Paint.ground(to(fx)()) + UP, amount = 6, dir = UP, spread = 50 })
-	end,
-	climb = function(fx)
-		-- it climbs from the feet over the whole body
-		fx:every(0.05, 7, function(i)
-			local floor = Paint.ground(to(fx)())
-			local at = floor + UP * i * 0.9
-			fx:puff("fire", { at = at, amount = 5, area = 1.8, dir = UP, spread = 25, scale = 1.2 + i * 0.12 })
+		ring(fx, 22, 2.6, function()
+			return at
+		end, function()
+			return r
+		end, function()
+			return way
 		end)
-		fx:light({ range = 24 })
-		fx:shake(0.2, fx.at)
-		fx:sound("trap_go", { volume = 0.5, pitch = 1.2 })
+		fx:light({ range = 40 })
+		fx:sound("trap_go", { volume = 0.6, pitch = 0.8 })
+		fx:hum(nil, 0.5)
+	end,
+	shut = function(fx)
+		-- the ring runs in over the ground
+		for step = 1, 4 do
+			fx:after((step - 1) * fx.time / 4, function()
+				for i = 1, 10 do
+					flame(
+						fx,
+						Paint.ground(fx.at + round(i + step * 0.5, 10, fx.radius * (1 - step / 4.5))),
+						6 + step * 2,
+						0.5
+					)
+				end
+			end)
+		end
+		fx:light({ range = 40 })
+		fx:shake(0.3, fx.at)
+		fx:sound("fire_big", { volume = 0.7, pitch = 0.9 })
+	end,
+	gate = function(fx)
+		lit(fx)
+		fx:puff("ember", { at = Paint.where(fx.target) or fx.at, amount = 26, spread = 180, speed = { 16, 44 } })
+		fx:sound("snap", { volume = 0.6, pitch = 0.8 })
 	end,
 }
 
-Fire["Stolen Fire"] = {
-	thief = streak(0.6, "ember_swing", 1.3),
-	snatch = function(fx)
-		-- their fire is torn off and flies after his weapon, one tongue for each flame
-		local from = point(fx.data.from, fx.at)
-		for i = 1, 1 + (fx.data.layers or 0) do
-			fx:after(i * 0.04, function()
-				tongue(fx, from + UP * (i * 0.6 - 1), function()
-					return Combat.head(fx.caster) or fx.at
-				end, 0.28, 2, 0.45)
-			end)
-		end
-		fx:puff("smoke", { at = from, amount = 5, dir = UP, spread = 30, scale = 1.4, color = SMOKE })
-		-- and burns at its point until the next hit
-		if not fx.caster:GetAttribute("StolenLook") then
-			fx.caster:SetAttribute("StolenLook", true)
-			fx:after(0.3, function()
-				local part, out = burning(Vector3.one * 0.3, 0.5, 90, "jet")
-				fx:each(6, function(): boolean?
-					local head = Combat.head(fx.caster)
-					if head then
-						part.CFrame = CFrame.new(head)
-					end
-					return if fx.caster:GetAttribute("StolenFire") then nil else false
-				end, function()
-					fx.caster:SetAttribute("StolenLook", nil)
-					out()
-				end)
-			end)
-		end
-		fx:sound("summon", { volume = 0.35, pitch = 1.6 })
+Fire["Pass the Torch"] = {
+	torch = function(fx)
+		tongue(fx, point(fx.data.from, fx.at), to(fx), fx.time, 3, 1)
+		fx:sound("ember_swing", { volume = 0.45, pitch = 1.2 })
 	end,
-	handOver = function(fx)
-		-- all of it goes into one body
-		local from = Combat.head(fx.caster) or point(fx.data.from, fx.at)
-		local layers = fx.data.layers or 1
-		for i = 1, math.min(10, 2 + layers) do
-			local side = round(i, 6, 1.5)
-			fx:after(i * 0.015, function()
-				tongue(fx, from + side, to(fx), 0.12, 1, 0.7)
-			end)
-		end
-		fx:after(0.12, function()
-			local at = Paint.ground(to(fx)())
-			flame(fx, at, 8 + layers, 0.7)
-			fx:puff("ember", { at = at + UP * 2, amount = 10 + layers * 5, dir = UP, spread = 80, speed = { 14, 36 } })
-			fx:shake(0.12 + layers * 0.03, at)
-		end)
-		fx:light({ range = 26 })
-		fx:sound("fire_big", { volume = 0.35 + layers * 0.04, pitch = 1.2 })
+	handed = function(fx)
+		-- the flame winds up round the friend, from the feet to the weapon
+		local part, out = burning(Vector3.one * 0.4, 0.5, 45, "jet")
+		local at = fx.at
+		fx:each(0.5, function(k): boolean?
+			at = Paint.where(fx.target) or at
+			part.CFrame = CFrame.new(at + round(k * 2, 1, 2.4) + UP * (k * 6 - 2.5))
+			return nil
+		end, out)
+		fx:light({ on = part, range = 16 })
+		fx:sound("trap_set", { volume = 0.4, pitch = 1.5 })
 	end,
 }
 
-Fire["Smoke in Their Eyes"] = {
-	haze = function(fx)
-		-- thick, low, wet smoke that rolls out from the weapon and stays below his own camera
-		local floor, r = Paint.ground(fx.at), fx.radius
-		for i = 1, 16 do
-			local out = round(i, 16, 1)
-			fx:puff("smoke", {
-				at = floor + UP * 1.5 + out * 2,
-				amount = 3,
-				dir = out,
-				spread = 10,
-				speed = { r * 0.8, r * 1.8 },
-				scale = 3.6,
-				color = SMOKE,
-			})
-		end
-		fx:stream(
-			"smoke",
-			{ on = fx.part, rate = 60, area = r * 0.85, scale = 3.4, dir = UP, spread = 14, color = SMOKE }
-		)
-		fx:stream("ember", { on = fx.part, rate = 14, area = r * 0.8, dir = UP, spread = 40 })
-		fx:shake(0.25, fx.at)
-		fx:sound("trap_set", { volume = 0.8, pitch = 0.6 })
+-- A small body of coal with legs, eyes and a flame for hair.
+local CHILD: { Piece } = {
+	{ at = CFrame.new(0, 0, 0), size = Vector3.new(1.05, 1.2, 0.9), color = COAL, dull = true, round = true },
+	{ at = CFrame.new(0, 0.05, -0.25), size = Vector3.new(0.7, 0.8, 0.8), color = EMBER, round = true },
+	{ at = CFrame.new(0, 0.95, -0.1), size = Vector3.new(1.15, 1, 1), color = COAL, dull = true, round = true },
+	{ at = CFrame.new(-0.26, 1, -0.55), size = Vector3.new(0.26, 0.34, 0.14), color = ORANGE },
+	{ at = CFrame.new(0.26, 1, -0.55), size = Vector3.new(0.26, 0.34, 0.14), color = ORANGE },
+	{
+		at = CFrame.new(-0.68, 0.1, -0.15) * CFrame.Angles(0.6, 0, -0.5),
+		size = Vector3.new(0.28, 0.8, 0.28),
+		color = EMBER,
+	},
+	{
+		at = CFrame.new(0.68, 0.1, -0.15) * CFrame.Angles(0.6, 0, 0.5),
+		size = Vector3.new(0.28, 0.8, 0.28),
+		color = EMBER,
+	},
+	{ at = CFrame.new(-0.3, -0.85, 0), size = Vector3.new(0.34, 0.7, 0.4), color = COAL, dull = true },
+	{ at = CFrame.new(0.3, -0.85, 0), size = Vector3.new(0.34, 0.7, 0.4), color = COAL, dull = true },
+}
+
+local BIG = 1.5 -- how large a child is, so it can be read behind a raider's legs
+
+-- One of them flies in an arc, head over heels.
+local function jump(fx: Fx, from: Vector3)
+	local goal, started = to(fx), os.clock()
+	model(fx, CHILD, function()
+		local k = math.clamp((os.clock() - started) / fx.time, 0, 1)
+		return CFrame.new(from:Lerp(goal(), k) + UP * math.sin(k * math.pi) * 6) * CFrame.Angles(-k * 6.3, 0, 0), BIG
+	end, fx.time)
+	tongue(fx, from, goal, fx.time, 6, 0.7)
+	fx:sound("snap", { volume = 0.35, pitch = 1.5 + math.random() * 0.3 })
+end
+
+Fire["Cinderlings"] = {
+	hop = function(fx)
+		jump(fx, Combat.head(fx.caster) or (fx.caster:GetPivot().Position + UP * 2))
 	end,
-	choke = function(fx)
-		local at = to(fx)() + UP * 1.6
-		fx:puff("smoke", { at = at, amount = 3, dir = UP, spread = 60, scale = 1, color = COAL })
+	cinderling = function(fx)
+		local seed = math.random() * 6
+		local frame = fx.part.CFrame
+		local hair, out = burning(Vector3.one * 0.4, 0.85, 26)
+		model(fx, CHILD, function()
+			if fx.part.Parent then
+				frame = frame:Lerp(fx.part.CFrame, 0.25) -- the server moves it ten times a second
+			end
+			local step = os.clock() * 13 + seed
+			hair.CFrame = frame * CFrame.new(0, 2.9, 0)
+			return frame * CFrame.new(0, 0.6 + math.abs(math.sin(step)) * 0.7, 0) * CFrame.Angles(
+				0,
+				0,
+				math.sin(step) * 0.22
+			),
+				BIG
+		end)
+		fx:each(nil, function(): boolean?
+			return nil
+		end, out)
+		fx:onEnd(function(how)
+			if how ~= "leapt" then
+				fx:puff("smoke", { at = frame.Position, amount = 6, dir = UP, spread = 40, scale = 0.7, color = SMOKE })
+			end
+		end)
 	end,
-	astray = function(fx)
-		-- the blow that went to the wrong one: a short flash of sparks from him to his neighbour
-		local from = point(fx.data.from, fx.at)
-		local goal = to(fx)()
-		fx:puff("ember", { at = goal, amount = 18, dir = goal - from, spread = 40, speed = { 16, 34 } })
-		fx:sound("ember_swing", { volume = 0.4, pitch = 1.5 })
+	bite = function(fx)
+		fx:puff("ember", { at = Paint.where(fx.target) or fx.at, amount = 8, spread = 180, speed = { 8, 20 } })
+		fx:sound("snap", { volume = 0.2, pitch = 1.8 })
+	end,
+	pounce = function(fx)
+		jump(fx, point(fx.data.from, fx.at))
+		fx:after(fx.time, function()
+			local at = Paint.where(fx.target) or fx.at
+			flame(fx, Paint.ground(at), 9, 0.6)
+			fx:puff("ember", { at = at, amount = 16, spread = 180, speed = { 14, 36 } })
+		end)
 	end,
 }
 

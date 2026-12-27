@@ -52,19 +52,22 @@ Net.declare("Abilities.Loadout")
 
 -- The weapon takes the element of the last ability its owner cast, for IMBUE seconds (attribute `Element`; Types/<Type>
 -- says what its blows then do). Casting the same element again before that makes it stronger (`ElementPower`, 1 to 3).
-local function imbue(player: Player, state: Caster, name: string)
-	local kind = List.BY_NAME[name].type
-	local power = if player:GetAttribute("Element") == kind then math.min(3, state.power + 1) else 1
-	local ends = os.clock() + IMBUE
+local function fan(player: Player, state: Caster, kind: string, power: number, seconds: number)
+	local ends = os.clock() + seconds
 	state.power, state.imbued = power, ends
 	player:SetAttribute("Element", kind)
 	player:SetAttribute("ElementPower", power)
-	task.delay(IMBUE, function()
+	task.delay(seconds, function()
 		if state.imbued == ends then
 			player:SetAttribute("Element", nil)
 			player:SetAttribute("ElementPower", nil)
 		end
 	end)
+end
+
+local function imbue(player: Player, state: Caster, name: string)
+	local kind = List.BY_NAME[name].type
+	fan(player, state, kind, if player:GetAttribute("Element") == kind then math.min(3, state.power + 1) else 1, IMBUE)
 end
 
 local function stateOf(player: Player): Caster
@@ -522,6 +525,9 @@ function Abilities.start()
 		if c.player then
 			cool(c.player, c.name, seconds)
 		end
+	end
+	Cast.onFan = function(player, kind, seconds) -- a weapon that holds an element keeps it
+		fan(player, stateOf(player), (player:GetAttribute("Element") :: string?) or kind, 3, seconds)
 	end
 	Cast.onSooner = function(player, kind, seconds)
 		local state = stateOf(player)

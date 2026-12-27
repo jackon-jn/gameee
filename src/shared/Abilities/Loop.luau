@@ -12,6 +12,12 @@ local function near(a: Vector3, b: Vector3, p: Vector3): number
 end
 Loop.near = near
 
+-- A flat direction turned towards another by at most `most` radians.
+function Loop.turn(from: Vector3, to: Vector3, most: number): Vector3
+	local angle = math.atan2(from:Cross(to).Y, from:Dot(to))
+	return CFrame.Angles(0, math.clamp(angle, -most, most), 0):VectorToWorldSpace(from)
+end
+
 -- The last point of the path touches an older stretch: returns the loop, without the tail before it. `skip`: the
 -- newest stretches, which always touch.
 function Loop.closed(points: { Vector3 }, reach: number, skip: number): { Vector3 }?

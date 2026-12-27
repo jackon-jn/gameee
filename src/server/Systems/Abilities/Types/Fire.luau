@@ -470,13 +470,7 @@ Fire["Devour"] = function(c)
 	end
 end
 
--- The assassin, any close weapon --------------------------------------------------------------------------------------------------
--- He jumps like fire does. A weapon blow on someone who burns makes the next jump ready.
-
-local JUMPS = 3 -- in a row
-local sparks: { [Model]: { n: number, at: number, ready: boolean } } = setmetatable({}, { __mode = "k" }) :: any
-local preys: { [Model]: Model? } = setmetatable({}, { __mode = "k" }) :: any -- the enemy each assassin is after
-local cuts: { [Model]: { by: Model, ends: number } } = setmetatable({}, { __mode = "k" }) :: any -- bodies with a glowing cut
+-- Assassin and trickster: one ability each ----------------------------------------------------------------------------------------
 
 -- Turns up behind a body and looks at it. A very large body or a wall keeps you in front.
 local function behind(c: Cast, prey: Model, way: Vector3)
@@ -489,113 +483,6 @@ local function behind(c: Cast, prey: Model, way: Vector3)
 		c.caster:PivotTo(CFrame.lookAlong(goal, -way))
 		c.root.AssemblyLinearVelocity = Vector3.zero
 	end
-end
-
--- A flat jump through everyone on the way. With an enemy under the mouse it ends right in front of it:
--- behind it the camera would look away from the fight.
-Fire["Spark Jump"] = function(c)
-	local RANGE = 26
-	local known = sparks[c.caster]
-	sparks[c.caster] = { n = if known and known.ready then known.n + 1 else 1, at = os.clock(), ready = false }
-	local target = c:target(RANGE)
-	local to = if target then c:at(target) else c:spot(RANGE)
-	local way = (to - c.root.Position) * FLAT
-	local dir = if way.Magnitude > 0.5 then way.Unit else c:flat()
-	local far = if target then math.clamp(way.Magnitude - 3.5, 1, RANGE) else math.clamp(way.Magnitude, 12, RANGE)
-	slip(c, dir * far, 0.5)
-	preys[c.caster] = target
-	local hits = c:dash({
-		dir = dir,
-		distance = far,
-		time = math.max(0.05, far / 150),
-		radius = 4.5,
-		look = "spark",
-		onHit = function(prey: Model)
-			burn(c, prey, 90, 2, c.root.Position)
-		end,
-	})
-	if target and not table.find(hits, target) and (c:at(target) - c.root.Position).Magnitude < 9 then
-		burn(c, target, 90, 2, c.root.Position)
-	end
-end
-
--- One narrow cut, white hot. The first one in line takes it, and for 4 s no fire goes out in that cut.
-Fire["White Cut"] = function(c)
-	local LONG = 16
-	local target = c:target(LONG + 4)
-	if target then
-		c:face(c:at(target))
-	end
-	local gap = if target then ((c:at(target) - c.root.Position) * FLAT).Magnitude else LONG
-	if gap > 6 then
-		c:dash({ dir = c.root.CFrame.LookVector, distance = math.min(6, gap - 4), time = 0.07, look = "" })
-	end
-	local from, dir = c.root.Position, c.root.CFrame.LookVector
-	local prey, near = nil :: Model?, math.huge
-	for _, enemy in c:line({ to = from + dir * LONG, width = 2, look = "whiteCut" }) do
-		local away = (c:at(enemy) - from).Magnitude
-		if enemy == target then
-			away = 0
-		end
-		if away < near then
-			prey, near = enemy, away
-		end
-	end
-	if not prey then
-		return
-	end
-	local hurt = prey
-	preys[c.caster] = hurt
-	burn(c, hurt, 320, 1, from, "deepCut")
-	cuts[hurt] = { by = c.caster, ends = os.clock() + 4 }
-	c:every(1, 4, function()
-		if Status.layers(hurt, "Fire") > 0 then
-			Status.add(hurt, "Fire", c.caster, 0) -- only starts its time again
-		end
-		return nil
-	end)
-end
-
--- His flame goes out: he stands far away from the mouse, and a thread of smoke still ties him to the one who burns.
--- Pressed again he runs down the thread as a flame.
-Fire["Relight"] = function(c)
-	local AWAY, TIME = 34, 3
-	local old = c.root.Position
-	local tied, near = nil :: Model?, 40
-	for _, enemy in c:enemies(old, near) do
-		local away = if enemy == preys[c.caster] then 0 else (c:at(enemy) - old).Magnitude
-		if c:layers(enemy, "Fire") > 0 and away < near then
-			tied, near = enemy, away
-		end
-	end
-	local way = (c.aim - old) * FLAT
-	way = if way.Magnitude > 0.5 then -way.Unit else -c:flat()
-	c:blink(old + way * AWAY, "out")
-	c:face(old)
-	c:hide(0.7)
-	c:tell("thread", { at = old, target = tied, time = TIME })
-	c:recast(TIME, function(again)
-		local prey = if tied and World.living(tied) then tied else nil
-		local to = if prey then again:at(prey) else old
-		local move = (to - again.root.Position) * FLAT
-		local far = move.Magnitude
-		if far < 2 then
-			return
-		end
-		local dir = move.Unit
-		again:tell("threadEnd")
-		slip(again, dir * far, 0.6)
-		again:dash({
-			dir = dir,
-			distance = math.min(far - (if prey then 3.5 else 0), 90),
-			time = math.clamp(far / 190, 0.12, 0.4),
-			radius = 5,
-			look = "relight",
-			onHit = function(target: Model)
-				burn(again, target, 220, 1, again.root.Position)
-			end,
-		})
-	end)
 end
 
 -- A lunge through the one who burns: the blow takes the whole flame out of it at once.
@@ -630,20 +517,12 @@ Fire["Snuffed Out"] = function(c)
 		c:take(prey, layers, "Fire")
 		if not World.living(prey) then
 			c:cooldown(0)
-			Cast.new(c.caster, "Spark Jump", c.aim):cooldown(0)
 		end
 	end)
 end
 
--- The trickster, any weapon ---------------------------------------------------------------------------------------------------------
--- What he lights comes back to his weapon, and he hands it to someone else.
-
 type Coal = { holder: Model?, pass: (to: Model?) -> (), drop: () -> () }
 local coals: { [Model]: Coal } = setmetatable({}, { __mode = "k" }) :: any
-local feet: { [Model]: { by: Model, hop: () -> () } } = setmetatable({}, { __mode = "k" }) :: any
-local stolen: { [Model]: { n: number, ends: number } } = setmetatable({}, { __mode = "k" }) :: any
-local struck: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any -- his last weapon hit
-local hazes: { [Model]: Thing } = setmetatable({}, { __mode = "k" }) :: any
 
 local function nearest(c: Cast, at: Vector3, radius: number, but: Model?, also: Model?): Model?
 	local best, gap = nil :: Model?, math.huge
@@ -774,205 +653,343 @@ Fire["Hot Coal"] = function(c)
 	})
 end
 
--- Low flames skip over the ground and take hold of their feet. Every step fans them, standing still puts them out.
-Fire["Hotfoot"] = function(c)
-	local LONG, HALF, SPEED = 50, 5, 130
-	local from, dir = c.root.Position, c:flat()
-	c:tell("skip", { at = c:floor(from), dir = dir, radius = HALF, far = LONG, time = LONG / SPEED })
-	local function light(target: Model)
-		burn(c, target, 90, 1, from)
-		local last, walked, still, owed = c:at(target), 0, 0, 0
-		local climbed, over = false, false
-		local mine = {
-			by = c.caster,
-			hop = function()
-				walked += 5
-				owed += 5
-				still = 0
-				c:push(target, UP * 22, 0.1)
-			end,
-		}
-		feet[target] = mine
-		c:tell("feet", { target = target, time = 4 })
-		c:every(0.1, 40, function(i)
-			if over or feet[target] ~= mine or not World.living(target) then
-				return false
-			end
-			local now = c:at(target)
-			local step = math.min(3, ((now - last) * FLAT).Magnitude) -- a jump through space is no walk
-			last = now
-			walked += step
-			owed += step
-			still = if step < 0.15 then still + 0.1 else 0
-			if i % 4 == 0 and owed > 0.5 then
-				burn(c, target, 4 * owed, 0, now, "step")
-				owed = 0
-			end
-			if walked >= 20 and not climbed then
-				climbed = true
-				c:tell("climb", { target = target })
-				burn(c, target, 220, 2, now, "")
-			end
-			if still >= 0.8 or i == 40 then
-				over = true
-				feet[target] = nil
-				c:tell("feetOut", { target = target })
-			end
-			return nil
-		end)
-	end
-	for _, target in c:enemies(from + dir * LONG / 2, LONG / 2 + HALF) do
-		local off = c:at(target) - from
-		local ahead = off:Dot(dir)
-		if ahead > -2 and ahead < LONG and math.abs(off:Dot(dir:Cross(UP))) <= HALF and World.sees(from, target) then
-			c:after(math.max(0, ahead / SPEED), function()
-				light(target)
-			end)
-		end
-	end
-end
-
--- He runs right through them with the weapon held out and takes every flame along. His next hit puts it all on one enemy.
-Fire["Stolen Fire"] = function(c)
-	local me = c.caster
-	local way = (c.aim - c.root.Position) * FLAT
-	local dir = if way.Magnitude > 0.5 then way.Unit else c:flat()
-	local far = math.clamp(way.Magnitude + 4, 14, 28)
-	local flames = 0
-	slip(c, dir * far, 0.6)
-	c:dash({
-		dir = dir,
-		distance = far,
-		time = far / 110,
-		radius = 5.5,
-		look = "thief",
-		onHit = function(target: Model)
-			local n = c:take(target, nil, "Fire")
-			flames += math.max(1, n)
-			c:tell("snatch", { from = c:at(target), target = me, layers = n })
-			burn(c, target, 120, 0, c.root.Position, "")
-			local coal = coals[me]
-			if coal and coal.holder == target then
-				coal.drop()
-				flames += 1
-				Cast.new(me, "Hot Coal", c.aim):cooldown(0)
-			end
-			local player = Players:GetPlayerFromCharacter(target)
-			if player then
-				player:SetAttribute("Element", nil)
-				player:SetAttribute("ElementPower", nil)
-			end
-			local mine = { n = math.min(10, flames), ends = os.clock() + 5 }
-			stolen[me] = mine
-			me:SetAttribute("StolenFire", mine.n)
-			c:after(5, function()
-				if stolen[me] == mine then
-					stolen[me] = nil
-					me:SetAttribute("StolenFire", nil)
-				end
-			end)
-		end,
-	})
-end
-
--- Wet smoke that does not catch fire (so not the tag "smoke"). Nobody can aim at him in it while he does not strike.
-Fire["Smoke in Their Eyes"] = function(c)
-	local RADIUS, TIME = 18, 3
-	local me = c.caster
-	local beat = 0
-	local zone: Thing
-	zone = c:zone({
-		at = c:floor(c.root.Position),
-		radius = RADIUS,
-		time = TIME,
-		every = 0.3,
-		tag = "haze",
-		look = "haze",
-		onBeat = function(thing: Thing)
-			beat += 1
-			local caught: { Model } = if beat % 3 == 1 and beat < 9 then c:enemies(thing.at, RADIUS) else {}
-			for _, target in caught do
-				burn(c, target, 60, 0, thing.at, "choke")
-				if not Players:GetPlayerFromCharacter(target) then
-					local other = nearest(c, c:at(target), 9, target)
-					if other then
-						c:tell("astray", { from = c:at(target), target = other })
-						burn(c, other, 50, 0, c:at(target), "")
-					end
-				end
-			end
-			-- After the damage: that was the smoke, not he. His own weapon gives him away for a second.
-			if ((c.root.Position - thing.at) * FLAT).Magnitude <= RADIUS and os.clock() - (struck[me] or 0) > 1 then
-				c:hide(0.45)
-			end
-		end,
-		onEnd = function()
-			if hazes[me] == zone then
-				hazes[me] = nil
-			end
-		end,
-	})
-	hazes[me] = zone
-end
-
--- A blow struck in the smoke at someone who can not be seen lands on the friend next to him.
-Harm.filter(function(attacker, target, damage, kind)
-	local zone = hazes[target]
-	local root = attacker and World.root(attacker)
-	if kind ~= "weapon" or not (zone and zone.alive and root and target:GetAttribute("Hidden")) then
-		return damage
-	end
-	if ((root.Position - zone.at) * FLAT).Magnitude > 18 then
-		return damage
-	end
-	local c = Cast.new(target, "Smoke in Their Eyes", root.Position)
-	local other = nearest(c, c.root.Position, 10, attacker)
-	if other then
-		task.defer(function()
-			c:tell("astray", { from = root.Position, target = other })
-			c:hit(other, damage, { layers = 0, look = "" })
-		end)
-	end
-	return 0
-end)
-
--- What his weapon does to those marked by one of these abilities.
+-- The weapon knocks the coal on.
 Harm.onDealt(function(attacker, target, _, kind)
-	local body = World.root(target)
-	if kind ~= "weapon" or not attacker or not body or not World.root(attacker) then
-		return
-	end
-	struck[attacker] = os.clock()
-	local spark, cut = sparks[attacker], cuts[target]
-	if
-		spark
-		and not spark.ready
-		and spark.n < JUMPS
-		and os.clock() - spark.at < 6
-		and Status.layers(target, "Fire") > 0
-	then
-		spark.ready = true
-		Cast.new(attacker, "Spark Jump", body.Position):cooldown(0)
-	end
-	if cut and cut.by == attacker and cut.ends > os.clock() then
-		Status.add(target, "Fire", attacker, 2)
-	end
-	local foot = feet[target]
-	if foot and foot.by == attacker then
-		foot.hop()
-	end
-	local coal, load = coals[attacker], stolen[attacker]
-	if coal and coal.holder == target then
+	local coal = attacker and coals[attacker]
+	if kind == "weapon" and coal and coal.holder == target then
 		coal.pass()
 	end
-	if load and load.ends > os.clock() then
-		stolen[attacker] = nil
-		attacker:SetAttribute("StolenFire", nil)
-		local c = Cast.new(attacker, "Stolen Fire", body.Position)
-		c:tell("handOver", { from = c.root.Position, target = target, layers = load.n })
-		burn(c, target, math.min(500, 100 + 40 * load.n), math.min(5, load.n), c.root.Position, "")
-	end
 end)
+
+-- Tank, support, controller, summoner and counter: one each ----------------------------------------------------------------
+
+-- A ring of fire walks with him. Every blow he takes is a log on it and every blow of his weapon half a log: it
+-- grows, warms him and licks back at whoever struck. At the end the fire stays on the ground.
+Fire["Feed the Fire"] = function(c)
+	local TIME, START, MOST = 8, 10, 26
+	local me = c.caster
+	for _, target in c:enemies(c.root.Position, 24) do
+		burn(c, target, 140, 2, c.root.Position)
+		if not isBig(target) and not Players:GetPlayerFromCharacter(target) then
+			c:pull(target, c.root.Position, 70, 0.3)
+		end
+	end
+	local logs = 0
+	local ring: Thing
+	ring = c:zone({
+		host = me,
+		radius = START,
+		time = TIME,
+		every = 0.5,
+		tag = "hearth",
+		look = "hearth",
+		onTick = function(target)
+			burn(c, target, 15, 0, c.root.Position, "") -- no layer: the blows bring those
+		end,
+		onEnd = function(zone)
+			c:count()
+			if World.living(me) then
+				ground(c, c.root.Position, zone.radius, 4)
+			end
+		end,
+	})
+	local function log(amount: number)
+		if not ring.alive then
+			return
+		end
+		logs += amount
+		ring.radius = math.min(MOST, START + logs * 2)
+		c:tell("steer", { thing = ring.id, size = ring.radius })
+		c:count(`{math.floor(logs)} logs`)
+		local humanoid = World.living(me)
+		if humanoid then
+			c:heal(me, humanoid.MaxHealth * 0.03 * amount, "")
+		end
+	end
+	local last: { [Model]: number } = {}
+	c:buff({
+		time = TIME,
+		look = "",
+		onHurt = function(attacker)
+			if not attacker or not World.living(attacker) or (c:at(attacker) - c.root.Position).Magnitude > 60 then
+				return
+			end
+			-- a burn is no blow, and two rings must not answer each other without end
+			if os.clock() - (last[attacker] or 0) < 0.4 then
+				return
+			end
+			last[attacker] = os.clock()
+			log(if isBig(attacker) then 3 else 1)
+			c:tell("lick", { from = c.root.Position, target = attacker, time = 0.25 })
+			c:after(0.25, function()
+				burn(c, attacker, 60, 1, c.root.Position)
+			end)
+		end,
+		onHit = function(_, _, kind)
+			if kind == "weapon" then
+				log(0.5)
+			end
+		end,
+	})
+end
+
+-- For a second he only smokes and nothing can hurt him: a fire without air. The first blow lets the air in, and one
+-- long tongue shoots back at whoever struck.
+Fire["Backdraft"] = function(c)
+	local TIME, LONG, SPEED = 1, 90, 110
+	local fired = false
+	local guard: Cast.Guard
+	local function shoot(dir: Vector3, long: number, main: Model?, damage: number)
+		fired = true
+		c:shot({
+			from = c.root.Position + UP,
+			dir = dir,
+			speed = SPEED,
+			range = long,
+			radius = 3,
+			through = 9,
+			look = "tongue",
+			onHit = function(target, shot)
+				burn(c, target, if target == main then 420 else damage, 4, shot.at)
+			end,
+		})
+		c:tell("rush", { at = c.root.Position, dir = dir })
+	end
+	guard = c:guard({
+		time = TIME,
+		keep = 0,
+		look = "starve",
+		onBlock = function(attacker)
+			if fired or not attacker or attacker:HasTag("Summon") then
+				return
+			end
+			local way = c:at(attacker) - c.root.Position
+			if way.Magnitude < 0.1 then
+				return
+			end
+			shoot(way.Unit, LONG, attacker, 200)
+			c:cooldown(5)
+			guard.stop()
+		end,
+		onEnd = function()
+			if not fired and World.living(c.caster) then
+				shoot(c:flat(), 30, nil, 180)
+			end
+		end,
+	})
+end
+
+-- A closed ring of fire with one gap, and the gap turns to face him. Monsters run for it, through his weapon; going
+-- through the fire burns, and at the end the ring closes on whoever stayed.
+Fire["One Way Out"] = function(c)
+	local R, TIME, GAP, STEP = 24, 3.4, math.rad(28), 0.1
+	local at = toss(c, "toss", 70, 150)
+	local function toward(point: Vector3): Vector3?
+		local flat = (point - at) * FLAT
+		return if flat.Magnitude > 0.1 then flat.Unit else nil
+	end
+	local start = (c.root.Position - at) * FLAT
+	local way = if start.Magnitude > 6 then start.Unit else c:flat() -- in the middle of it: the gap is where he looks
+	local inside: { [Model]: boolean } = {}
+	local burned: { [Model]: boolean } = {}
+	local struck: { [Model]: boolean } = {}
+	c:tell("pen", { at = at, radius = R, time = TIME, dir = way })
+	for _, target in c:enemies(at, R) do
+		inside[target] = true
+		burn(c, target, 100, 2, at)
+	end
+	local function inGap(target: Model): boolean
+		local dir = toward(c:at(target))
+		return dir ~= nil and dir:Dot(way) > math.cos(GAP)
+	end
+	c:buff({
+		time = TIME + 0.5,
+		look = "",
+		onHit = function(target, _, kind)
+			local far = ((c:at(target) - at) * FLAT).Magnitude
+			if kind == "weapon" and not struck[target] and far > R * 0.5 and far < R + 16 and inGap(target) then
+				struck[target] = true
+				burn(c, target, 200, 2, c.root.Position, "gate")
+			end
+		end,
+	})
+	c:every(STEP, math.floor(TIME / STEP), function(i)
+		local mine = (c.root.Position - at) * FLAT
+		if mine.Magnitude > 6 then
+			way = Loop.turn(way, mine.Unit, 0.7 * STEP)
+		end
+		for _, target in c:enemies(at, R + 12) do
+			local far = ((c:at(target) - at) * FLAT).Magnitude
+			local now = far <= R
+			if inside[target] ~= nil and inside[target] ~= now and not inGap(target) and not burned[target] then
+				burned[target] = true
+				burn(c, target, 160, 3, at)
+			end
+			inside[target] = now
+			if now and i % 5 == 0 then
+				burn(c, target, 25, 1, at, "")
+			end
+			if now and not isBig(target) and not Players:GetPlayerFromCharacter(target) then
+				local run = (at + way * (R + 6) - c:at(target)) * FLAT
+				if run.Magnitude > 1 then
+					c:push(target, run.Unit * 28, STEP + 0.03)
+				end
+			end
+		end
+		return nil
+	end)
+	c:after(TIME, function()
+		c:tell("shut", { at = at, radius = R, time = 0.35 })
+		for _, target in c:enemies(at, R) do
+			burn(c, target, 300, 4, at)
+		end
+	end)
+end
+
+-- One flame goes from hand to hand and home again. It burns the enemies on its way, warms every friend and makes their
+-- weapons burn at full strength.
+Fire["Pass the Torch"] = function(c)
+	local STEP, SPEED = 40, 110
+	local stops: { Model } = {}
+	local taken: { [Model]: boolean } = { [c.caster] = true }
+	local first = c:friend(60)
+	local next_: Model? = if first ~= c.caster then first else nil
+	while next_ and #stops < 4 do
+		local here = next_ :: Model
+		taken[here] = true
+		table.insert(stops, here)
+		next_ = nil
+		for _, friend in c:allies(c:at(here), STEP) do
+			if not taken[friend] and not friend:HasTag("Summon") then
+				next_ = friend
+				break
+			end
+		end
+	end
+	local hits: { [Model]: number } = {}
+	local from = c.root.Position
+	local function leg(goal: Vector3, target: Model?)
+		local time = math.clamp((goal - from).Magnitude / SPEED, 0.12, 0.6)
+		c:tell("torch", { from = from, at = goal, target = target, time = time })
+		c:wait(time)
+		for _, enemy in c:enemies((from + goal) / 2, (goal - from).Magnitude / 2 + 6) do
+			if (hits[enemy] or 0) < 2 and Loop.near(from, goal, c:at(enemy)) <= 6 then
+				hits[enemy] = (hits[enemy] or 0) + 1
+				burn(c, enemy, 140, 2, from)
+			end
+		end
+		from = goal
+	end
+	local function warm(friend: Model)
+		local humanoid = World.living(friend)
+		if humanoid then
+			c:heal(friend, humanoid.MaxHealth * 0.35)
+			c:tell("handed", { target = friend })
+			local player = Players:GetPlayerFromCharacter(friend)
+			if player and Cast.onFan then
+				Cast.onFan(player, "Fire", 6)
+			end
+		end
+	end
+	if #stops == 0 then -- nobody near: far out and back. Not to the mouse: that is often on the first enemy
+		leg(from + c:flat() * 45, nil)
+	end
+	for _, friend in stops do
+		leg(c:at(friend), friend)
+		warm(friend)
+	end
+	leg(c.root.Position, c.caster)
+	warm(c.caster)
+end
+
+-- Little ones made of fire. They jump at the enemy, bite and run after it; each blow of his weapon on a burning
+-- enemy throws one more. The second press sends them all into one enemy.
+Fire["Cinderlings"] = function(c)
+	local TIME, MOST = 10, 8
+	local small: { Thing } = {}
+	local ends = os.clock() + TIME
+	local coming = 0
+	local function show()
+		c:count(if #small > 0 then `{#small}` else nil)
+	end
+	local function born(target: Model?, spot: Vector3)
+		if #small + coming >= MOST then
+			return
+		end
+		coming += 1
+		c:tell("hop", { at = spot, target = target, time = 0.35 })
+		c:after(0.35, function()
+			coming -= 1
+			local left = ends - os.clock()
+			if left < 0.3 then
+				return
+			end
+			local at = if target then c:at(target) else spot
+			if target then
+				burn(c, target, 60, 1, at)
+			end
+			local one = c:minion({
+				at = c:floor(at + Vector3.new(math.random() * 8 - 4, 1, math.random() * 8 - 4)),
+				time = left,
+				health = 1,
+				proof = "Fire",
+				speed = 20,
+				size = 1.8,
+				every = 1,
+				goal = "enemy",
+				tag = "cinderling",
+				look = "cinderling",
+				act = function(minion, enemy)
+					if enemy and (c:at(enemy) - minion.at).Magnitude < 7 then
+						c:tell("bite", { target = enemy })
+						burn(c, enemy, 25, 1, minion.at, "")
+					end
+				end,
+				onEnd = function(minion)
+					local n = table.find(small, minion)
+					if n then
+						table.remove(small, n)
+						show()
+					end
+				end,
+			})
+			table.insert(small, one)
+			show()
+		end)
+	end
+	local spot = c:spot(60)
+	local near = c:enemies(spot, 20)
+	for i = 1, 3 do
+		born(near[(i - 1) % math.max(1, #near) + 1], spot)
+	end
+	local buff = c:buff({
+		time = TIME,
+		look = "",
+		onHit = function(target, _, kind)
+			if kind == "weapon" and c:layers(target) > 0 then
+				born(target, c:at(target))
+			end
+		end,
+	})
+	c:recast(TIME, function(again: Cast)
+		buff.stop()
+		ends = 0
+		local target = again:target(70) or again:enemies(again:spot(60), 20)[1] -- a pointer on the ground still finds one
+		for i, one in table.clone(small) do
+			local from = one.at
+			c:stop(one, "leapt")
+			c:after((i - 1) * 0.07, function()
+				local goal = if target then c:at(target) else again:spot(50)
+				c:tell("pounce", { from = from, at = goal, target = target, time = 0.3 })
+				if target then
+					c:after(0.3, function()
+						burn(c, target, 70, 1, from)
+					end)
+				end
+			end)
+		end
+	end)
+end
 
 -- The weapon burns too --------------------------------------------------------------------------------------------------
 -- For some seconds after a Fire ability (attribute "Element", set by the cast): each swing of a near weapon throws a sweep of fire

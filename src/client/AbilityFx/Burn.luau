@@ -64,7 +64,7 @@ local function light(body: Model, n: number)
 	end
 	-- the own body burns low: tall flames would hide the fight in first person
 	local own = body == Players.LocalPlayer.Character
-	local tall = if own then 0.6 else 0.9 + 0.2 * n
+	local tall = if own then 0.6 else 0.9 + 0.1 * n
 	local color = if n >= Abilities.LAYERS then BLUE else Paint.colors("Fire").main
 	local emitter = Kit.emitter(Paint.PUFF.fire, color, tall)
 	emitter.Name = "Burn"
