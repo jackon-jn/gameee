@@ -14,7 +14,7 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local SIZE = Vector2.new(52, 60)
 local CAPTION = 150 -- px, the caption's width
-local BROKEN = Color3.fromRGB(214, 66, 54)
+local BROKEN = Theme.HEALTH
 local COLORS: { [Limbs.Status]: Color3 } = {
 	Normal = Theme.MUTED,
 	Sprained = Theme.GOLD,

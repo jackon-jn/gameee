@@ -18,6 +18,7 @@ local UserInputService = game:GetService("UserInputService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local HudFade = require(script.Parent.HudFade)
+local Theme = require(script.Parent.Theme)
 
 local DISTANCE = 1.6 -- studs from the eye to the sheet
 local FILL_X, FILL_Y = 0.84, 0.74 -- most of the free screen (below Roblox's top bar) the sheet may cover
@@ -50,7 +51,7 @@ local TELL_WAIT = 0.2 -- s a sheet must stay out (or away) before the server hea
 local HUD_BELOW = 16 -- our screens under this display order (HUD, the zone banner) hide while a sheet is out
 local STICK_ZONE = Vector2.new(150, 130) -- px of the bottom left corner that still walks while a sheet is out
 local SKIN = Color3.fromRGB(234, 184, 146) -- hands when the character has no arm colour
-local BACKING = Color3.fromRGB(64, 42, 26) -- the opaque board behind the sheet's UI (it hides the sun's rays)
+local BACKING = Theme.WOOD_DARK -- the opaque board behind the sheet's UI (it hides the sun's rays)
 local FLIP = CFrame.Angles(0, math.pi, 0) -- the part's front face (where the SurfaceGui is) turned to the eye
 
 export type Paper = {

@@ -28,7 +28,7 @@ local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which st
 local UNDER_CARD = UDim2.fromScale(0.5, 0.37) -- while a chapter or place card shows
 local CARD_Y, CARD_TALL = 0.24, 0.14 -- of the screen: its middle, and its height
 local STRIP_GAP = 6 -- px between the Chronicler's strip or the dialogue box and the toasts under it
-local FADE = TweenInfo.new(0.35)
+local FADE = Theme.MOTION.fade
 local ICON = 26 -- px: the picture of goods gained
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
 -- On a phone: the centre x and width a card may take at this screen width (Minimap.lineSpan, set by ZoneDiscovery).

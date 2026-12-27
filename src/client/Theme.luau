@@ -260,6 +260,7 @@ end
 Theme.MOTION = {
 	quick = TweenInfo.new(0.12, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- hover, a bar's fill
 	settle = TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), -- a piece moving into place
+	fade = TweenInfo.new(0.35), -- a piece coming up or going away
 	drain = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- the pale part of a lost bar
 }
 

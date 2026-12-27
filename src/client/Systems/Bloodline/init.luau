@@ -58,7 +58,7 @@ local function reveal(id: string, isNew: boolean)
 	local lore = Theme.label(card, line.lore, { size = 15, color = Theme.TEXT, alignX = Enum.TextXAlignment.Center })
 	lore.Position = UDim2.fromScale(0.08, 0.62)
 	lore.Size = UDim2.fromScale(0.84, 0.3)
-	TweenService:Create(card, TweenInfo.new(0.5), { BackgroundTransparency = Theme.GLASS_ALPHA }):Play()
+	TweenService:Create(card, Theme.MOTION.fade, { BackgroundTransparency = Theme.GLASS_ALPHA }):Play()
 	Sounds.play("Reveal", nil, 0.6)
 	task.delay(SHOW_SECONDS, function()
 		if ticket == mine and screen.Parent then

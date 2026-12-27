@@ -396,7 +396,7 @@ local function showCooling()
 			if view then
 				finishCooldown(view)
 				view.flash.BackgroundTransparency = 0.35
-				TweenService:Create(view.flash, TweenInfo.new(0.5), { BackgroundTransparency = 1 }):Play()
+				TweenService:Create(view.flash, Theme.MOTION.fade, { BackgroundTransparency = 1 }):Play()
 			end
 		elseif view then
 			view.name.TextTransparency = 1 -- the number stands where the name is
@@ -462,7 +462,7 @@ function CombatHud.poor(slotId: string)
 	end
 	view.rim.Color = Theme.WAX
 	view.rim.Transparency = 0
-	TweenService:Create(view.rim, TweenInfo.new(0.4), { Color = Theme.EDGE, Transparency = Theme.EDGE_ALPHA }):Play()
+	TweenService:Create(view.rim, Theme.MOTION.fade, { Color = Theme.EDGE, Transparency = Theme.EDGE_ALPHA }):Play()
 	if not GuiService.ReducedMotionEnabled then
 		view.frame.Rotation = -7
 		TweenService:Create(view.frame, TweenInfo.new(0.35, Enum.EasingStyle.Elastic), { Rotation = 0 }):Play()
