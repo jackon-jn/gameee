@@ -453,6 +453,7 @@ Fire["One Candle"] = function(c)
 			c:dash({ dir = move, distance = move.Magnitude - 7, time = 0.25, look = "slip" })
 		end
 	end
+	local start = c:at(prey)
 	local lump = { prey }
 	local function stick(enemy: Model)
 		if #lump < 4 and not table.find(lump, enemy) then
@@ -481,7 +482,7 @@ Fire["One Candle"] = function(c)
 	}
 	Kit.loop(c, 3, 0.1, function(gone)
 		if gone < 0.5 then
-			for _, enemy in c:enemies(c:at(prey), 5) do
+			for _, enemy in c:enemies(start, 10) do -- who stood around it goes along
 				if not Kit.isBig(enemy) then
 					stick(enemy)
 				end
