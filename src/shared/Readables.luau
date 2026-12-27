@@ -283,7 +283,7 @@ Readables.PAGES.RuneTable = {
 	lines = {
 		"Three lines, each cut by a different hand.",
 		"The first is worn almost smooth. The second has been gone over twice.",
-		"The third is sharp, and stops halfway.",
+		"The third is sharp, and there is still dust in the grooves.",
 	},
 }
 Readables.PAGES.TempleTablet = {
@@ -382,8 +382,8 @@ Readables.PAGES.LandingSign = {
 	title = "Signpost",
 	lines = {
 		"Cinderhold: east and uphill. Bring water.",
-		"Home: behind you, across the sea.",
-		"Scratched underneath, newer: the last skiff does not wait.",
+		"Home: the skiff south, then a long walk.",
+		"Under both, in red paint: the last skiff does not wait.",
 	},
 }
 Readables.PAGES.CartNote = {
@@ -392,7 +392,7 @@ Readables.PAGES.CartNote = {
 	lines = {
 		"Axle broke here. Gone to the landing for another.",
 		"Leave the slag.",
-		"Added in different ink: who would take slag?",
+		"And on the back: who would take slag?",
 	},
 }
 -- The pages of the special places. tools/world/MapBuilder/SpecialSites.luau gives each the part of the same name.

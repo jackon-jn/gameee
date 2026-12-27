@@ -14,7 +14,7 @@ local Banners = require(script.Parent.Banners)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
-local LID_OPEN = math.rad(-110)
+local LID_OPEN = math.rad(110)
 
 local player = Players.LocalPlayer
 local shown: { [string]: boolean } = {} -- ids already toasted (or opened in an earlier session)
@@ -40,8 +40,9 @@ local function showOpen(model: Instance)
 	if lid and lid:IsA("BasePart") and not lid:GetAttribute("Swung") then
 		local hinge = lid:GetAttribute("Hinge")
 		if typeof(hinge) == "Vector3" then
-			local pivot = lid.CFrame * CFrame.new(hinge)
-			lid.CFrame = pivot * CFrame.Angles(LID_OPEN, 0, 0) * CFrame.new(-hinge)
+			-- about the lid's lower edge on the hinge's side, so that it stands up open instead of dropping behind the chest
+			local edge = CFrame.new(0, -lid.Size.Y / 2, hinge.Z)
+			lid.CFrame = lid.CFrame * edge * CFrame.Angles(LID_OPEN * math.sign(hinge.Z), 0, 0) * edge:Inverse()
 		end
 		lid:SetAttribute("Swung", true)
 	end

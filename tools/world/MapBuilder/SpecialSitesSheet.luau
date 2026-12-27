@@ -224,10 +224,10 @@ function Sheet.new(frame: CFrame, rows: { Row })
 	end
 	-- A chest, the same at every place, so everybody knows it: a box with a lid and two bands.
 	function S.chest(name: string, x: number, y: number, z: number, wood: string, band: string)
-		S.spot(name, "SeaChest", x, y, z, 4, 3, 3, wood)
-		S.box("ChestLid", "Wall", band, x, y + 1.9, z, 4.2, 0.4, 3.2, { loose = true })
+		S.spot(name, "SeaChest", x, y, z, 4, 2.1, 3, wood)
+		S.box("ChestLid", "Wall", band, x, y + 2.1, z, 4.2, 0.9, 3.2, { loose = true })
 		for _, side in { -1.2, 1.2 } do
-			S.box("ChestBand", "Wall", band, x + side, y, z, 0.6, 3.15, 3.2, { loose = true })
+			S.box("ChestBand", "Wall", band, x + side, y, z, 0.6, 2.16, 3.3, { loose = true })
 		end
 	end
 	-- A plant of three sharp leaves; nobody bumps into it.

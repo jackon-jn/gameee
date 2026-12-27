@@ -30,7 +30,7 @@ local function hide(part: BasePart)
 end
 
 -- What a photo taken at each spot is captioned with.
-local CAPTIONS = { LookoutBench = "The Hilltop Shrine", SkeletonView = "Cinderhold", RidgeView = "Ember Landing" }
+local CAPTIONS = { LookoutBench = "The Hilltop Shrine", SkeletonView = "Cinderhold", RidgeView = "The Road to Cinderhold" }
 
 -- What each planned use becomes. The numbers behind them are in src/shared: SiteChests, Readables, MiningConfig,
 -- Townsfolk and SwimConfig.
@@ -159,9 +159,9 @@ return function(Kit: any, mode: string?): string
 			elseif row.use then
 				live(Kit, part, row)
 			elseif box and row.name == "ChestLid" then
-				part.Name = "Lid" -- what the client swings open, about its front edge, so that it rises
+				part.Name = "Lid" -- what the client swings open, about its back edge
 				part.Parent = box
-				part:SetAttribute("Hinge", Vector3.new(0, -row.size.Y / 2, -row.size.Z / 2))
+				part:SetAttribute("Hinge", Vector3.new(0, -row.size.Y / 2, row.size.Z / 2))
 			elseif box and row.name == "ChestBand" then
 				part.Parent = box
 			end
