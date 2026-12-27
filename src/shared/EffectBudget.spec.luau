@@ -309,6 +309,13 @@ return function()
 		return perSecond, on
 	end
 
+	-- Under the World Tree the petals join the meadow's rows, on foot in dry weather only (Ambience): the calm row still
+	-- covers them, so the fires need to know nothing of them.
+	local calm, meadow = EffectBudget.TAKEN.calm, places(phone, nil, false).meadow
+	local falling = meadow.perSecond + EffectBudget.RATES.Petals.phone
+	assert(falling <= calm.perSecond, `{falling} particles a second under the World Tree, on a phone`)
+	assert(meadow.emitters + 1 <= calm.emitters, `{meadow.emitters} + 1 emitters under the World Tree, on a phone`)
+
 	-- What the player does decides how much is left for the fires.
 	local horse = MountConfig.MOUNTS.Horse
 	local fast = horse.gallop * MountConfig.STREAK_FROM

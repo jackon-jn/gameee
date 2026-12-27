@@ -43,6 +43,7 @@ EffectBudget.RATES = {
 	SeaGlints = { pc = 260, phone = 40 }, -- sun on the open sea, by day in dry weather
 	-- gold dust at the waystone beside you; none on a phone, which is at its 12 emitters when surfing past in a storm
 	StoneMotes = { pc = 4, phone = 0 },
+	Petals = { pc = 24, phone = 8 }, -- under the World Tree, on foot in dry weather
 } :: { [string]: Pair }
 EffectBudget.LIFE = {
 	Gale = 0.5,
@@ -54,6 +55,7 @@ EffectBudget.LIFE = {
 	Swimmer = 2.2,
 	SeaGlints = 0.6,
 	StoneMotes = 3,
+	Petals = 8,
 } :: { [string]: number }
 
 -- Soft light shafts at once (client LightShaft draws each with two beams).

@@ -6,8 +6,8 @@
 -- greybox part moves, hidden, into a child Folder "Impostor". The collidable ones stay collidable (they are the walkways
 -- and walls players touch), and Ambience/Skyline.luau draws the whole Impostor folder as the far copy at low quality.
 -- The lift in each greybox becomes a WellElevator (Systems/WellElevator), the old tower shaft and the old far landmarks
--- move to ServerStorage.MapArchive, the World Tree's gold crowns carry FarGlow, each top deck gets a PhotoSpot, and wind
--- streaks blow off each glide lip, with gold motes drifting under the tree's crowns.
+-- move to ServerStorage.MapArchive, the World Tree's crowns carry FarGlow, each top deck gets a PhotoSpot, and wind
+-- streaks blow off each glide lip, with pink motes drifting under the tree's crowns.
 -- Run through Studio MCP execute_luau in Edit:
 --   return require(game.ServerStorage.WorldTools.landmark_dress:Clone())
 -- After the section "Meshes" run the MapBuilder's "TowerRead" again: it paints the Book Tower's kit and its far copy.
@@ -360,7 +360,7 @@ function sections.Lifts(): string
 	return table.concat(report, "\n")
 end
 
--- The tree's gold crowns glow through the mist from afar (Ambience FarGlow), one gold per crown.
+-- The tree's crowns glow through the mist from afar (Ambience FarGlow), each in its own blossom tone.
 function sections.Crowns(): string
 	local tones = (require :: any)((game:GetService("ReplicatedStorage") :: any).Shared.GlowConfig:Clone()).CROWN_TONES
 	local order = { tones.WtCrownA, tones.WtCrownB, tones.WtCrownC, tones.WtCrownD, tones.WtCrownE }
@@ -371,7 +371,7 @@ function sections.Crowns(): string
 		if letter and gold then
 			local tone = order[(string.byte(letter) - 65) % #order + 1]
 			if letter == "F" then
-				tone = Color3.fromRGB(255, 176, 84) -- the top crown is the lightest: the tone SurfaceArt gave it
+				tone = tones.WtCrownB:Lerp(tones.WtCrownD, 0.5) -- high up: between the two pinks
 			end
 			gold:SetAttribute("GlowColor", tone)
 			CS:AddTag(gold, "FarGlow")
@@ -411,7 +411,7 @@ function sections.Photos(): string
 	return table.concat(report, "\n")
 end
 
--- Pale wind streaks pour off each glide lip, outward and down; gold motes drift under the World Tree's crowns.
+-- Pale wind streaks pour off each glide lip, outward and down; pink motes drift under the World Tree's crowns.
 function sections.Air(): string
 	for _, lm in LANDMARKS do
 		local out = Vector3.new(lm.lip.X - lm.centre.X, 0, lm.lip.Z - lm.centre.Y).Unit
@@ -464,7 +464,7 @@ function sections.Air(): string
 				NumberSequenceKeypoint.new(0.2, 1.2),
 				NumberSequenceKeypoint.new(1, 0),
 			})
-			e.Color = ColorSequence.new(Color3.fromRGB(255, 214, 120))
+			e.Color = ColorSequence.new(Color3.fromRGB(255, 176, 218)) -- GlowConfig.CROWN_TONES.WtCrownD
 			e.LightEmission = 0.6
 			e.Parent = a
 			n += 1
@@ -697,7 +697,7 @@ function sections.ShaftGuard(): string
 	return `shaft guard: {rails} rails and {steps} steps round the Spire Lift at {lm.label}, {caps} jump caps`
 end
 
--- Gate 2: the World Tree's far copy kept its crown dark and lost it in the haze. The gold crowns glow until a player is
+-- Gate 2: the World Tree's far copy kept its crown dark and lost it in the haze. The crowns glow until a player is
 -- within 400 studs (Ambience FarGlowAt): seen from below, their leaf material reads dark brown and the default 1,500
 -- split the canopy at the waystone. The copy's crown lobes are Neon (Skyline draws Neon at its own colour) and the copy
 -- is drawn three times as bright. The Astral Rift crystals by the spawn vista are drawn as peaks, not as flat cards.

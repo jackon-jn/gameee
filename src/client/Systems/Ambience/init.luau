@@ -265,6 +265,24 @@ local function buildRealmFx(fx: Kingdoms.Fx): (Part, ParticleEmitter)
 	return part, emitter
 end
 
+-- Petals falling round the camera under the World Tree: Breeze's leaf (a round dot squashed to a sliver) in pink.
+local function buildPetals(): (Part, ParticleEmitter)
+	local part, emitter = buildRealmFx({
+		texture = "rbxasset://textures/whiteCircle.png",
+		color = GlowConfig.CROWN_TONES.WtCrownD,
+		rate = 0,
+		speed = 2,
+		size = 0.5,
+		drift = -0.7,
+	})
+	emitter.Name = "Petals"
+	emitter.Squash = NumberSequence.new(-0.9)
+	emitter.Rotation = NumberRange.new(0, 360)
+	emitter.RotSpeed = NumberRange.new(-120, 120)
+	emitter.LightInfluence = 0.6 -- not black at night: the crown above them glows
+	return part, emitter
+end
+
 -- Noctis Blood Moon: a crimson disc on a billboard far out along the moon's direction (no image asset). The real moon
 -- shrinks away under it while that realm's weight is up. Hills nearer than the billboard still hide it.
 local BLOOD_MOON_DISTANCE = 2000
@@ -401,6 +419,9 @@ function Ambience.start()
 		realmFx[id] = fxEmitter
 		table.insert(realmParts, fxPart)
 	end
+	local petalPart, petals = buildPetals()
+	petalPart.Parent = camera
+	table.insert(realmParts, petalPart)
 	local sky = Lighting:FindFirstChildOfClass("Sky")
 	local baseMoon = if sky then sky.MoonAngularSize else 9
 	local bloodScale = 0
@@ -801,10 +822,16 @@ function Ambience.start()
 			* (1 - math.min(1, rain + weights.Storm))
 		motes.Rate = moteRate
 		motes.Enabled = moteRate > 0.5
+		-- on foot only: a ride's own spray and dust need their room on a phone (EffectBudget.TAKEN)
+		local onFoot = localPlayer:GetAttribute("Surfing") == nil and localPlayer:GetAttribute("Riding") ~= true
+		local underTree = math.max(moodWeights.WorldTree or 0, moodWeights.SeedkeeperLedge or 0)
+		petals.Rate = if onFoot then EffectBudget.rate("Petals", particleScale) * underTree * clearSky * open else 0
+		petals.Enabled = petals.Rate > 0.5
 
 		local indoors = localPlayer:GetAttribute("InTome") == true -- the tome menu's study has a roof
 		if indoors then -- lit by its own lamps, whatever the hour and weather outside
 			motes.Enabled = false
+			petals.Enabled = false
 			Lighting.Ambient = STUDY_AMBIENT
 			Lighting.OutdoorAmbient = STUDY_AMBIENT
 			Lighting.Brightness = 0.6

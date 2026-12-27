@@ -125,9 +125,9 @@ Moods.BY_ZONE = {
 	WorldTree = {
 		weight = 0.55,
 		look = {
-			tint = c(255, 232, 170),
-			atmoColor = c(240, 210, 130),
-			decay = c(240, 170, 70),
+			tint = c(255, 238, 246), -- pale rose air with a lavender edge, under a tree in blossom
+			atmoColor = c(232, 206, 226),
+			decay = c(196, 166, 224),
 			saturation = 0.05,
 			-- thinner than the day mist (Gate 2, 2026-12-19): thicker haze here hid the tree's crown from its own waystone
 			haze = 1.2,

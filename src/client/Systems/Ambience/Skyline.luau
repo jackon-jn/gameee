@@ -15,10 +15,10 @@
 -- upper shaft and cloud collar; the number is their ZIndex) keep their own. A model whose Impostor holds only such
 -- parts (the rest of that shaft) has no outline, just those. A tree (its Impostor holds LobeClump
 -- parts) gets the same treatment for its wood: trunk and roots are one outline tapering in four steps with a wedge at each side of
--- the foot, each limb a thin bar from it, and each leaf lobe three overlapping ellipses in two golds (light above,
--- darker below). The engine hazes all of it, so a tree's copy is brighter and less tinted than a tower's. With the sun
--- low a tree's real Neon leaf meshes are toned towards the haze too, or they glow brighter than the sky; high in the
--- sky they are only darkened, or their bloom washes the gold out to white.
+-- the foot, each limb a thin bar from it, and each leaf lobe three overlapping ellipses in the tone of its height (light
+-- above, darker below). The engine hazes all of it, so a tree's copy is brighter and less tinted than a tower's. With
+-- the sun low a tree's real Neon leaf meshes are toned towards the haze too, or they glow brighter than the sky; high in
+-- the sky they are only darkened, or their bloom washes the blossom out to white.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -55,14 +55,17 @@ local TAPER_FOOT_SHADE = 0.6 -- the lower slope's colour, as a share of the uppe
 local TREE_WIDTHS = { 0.44, 0.65, 0.9, 1.3, 2 }
 local TREE_ROOT = 3.4 -- how far out a root wedge reaches, times the trunk's half-width
 local TREE_HAZE = 0.2 -- share of the haze colour in a tree's wood
-local TREE_BRIGHTNESS = 2.5 -- the most its copy is brightened; more washes the gold out to beige
--- the copy's leaves: the hue and value of the real crowns, near full strength because that brightness pales them
-local function farLeaf(tone: Color3): Color3
+local TREE_BRIGHTNESS = 2.5 -- the most its copy is brightened; more washes the leaves out
+local LEAF_SATURATION = 0.5 -- the copy's leaves: over the real crowns' 0.3 to 0.45, as that brightness pales them
+local LEAF_SHADE = 0.15 -- how much darker the lower two of a lobe's ellipses are
+-- The copy's leaves at a share (0 to 1) of the crowns' height: sky blue, lavender in the middle, pink at the top.
+local function farLeaf(share: number): Color3
+	local tones = GlowConfig.CROWN_TONES
+	local low, middle, top = tones.WtCrownA, tones.WtCrownE, tones.WtCrownD
+	local tone = if share < 0.5 then low:Lerp(middle, share * 2) else middle:Lerp(top, share * 2 - 1)
 	local hue, _, value = tone:ToHSV()
-	return Color3.fromHSV(hue, 0.96, value)
+	return Color3.fromHSV(hue, LEAF_SATURATION, value)
 end
-local CROWN_LIGHT = farLeaf(GlowConfig.CROWN_TONES.WtCrownD)
-local CROWN_DARK = farLeaf(GlowConfig.CROWN_TONES.WtCrownA)
 -- a lobe's three ellipses, as shares of its box (left, top, width, height): two darker below, then the light one,
 -- which domes above the box so the lobe reads as a clump from far off, not as a flat disc
 local CROWN_BLOBS = { { 0, 0.2, 0.62, 0.8 }, { 0.38, 0.2, 0.62, 0.8 }, { 0.18, -0.35, 0.64, 1 } }
@@ -91,6 +94,7 @@ type Piece = {
 	-- a ball or sphere mesh: framed by its ellipse's box, drawn with fully rounded corners (a stadium); or a tapered
 	-- copy's upright drum, whose box of corners would be up to 1.4x too wide, seen from a diagonal
 	round: boolean,
+	leaf: Color3?, -- a leaf lobe's tone, by its height in the tree
 }
 
 -- A trapezoid: a middle rectangle with a flank on each side.
@@ -120,7 +124,7 @@ type Impostor = {
 	taper: Taper?,
 	tree: boolean, -- its taper is a trunk, shaped from the parts that have no frame of their own
 	model: Model,
-	leaves: { [MeshPart]: Color3 }, -- a tree's real Neon meshes and their own colours
+	leaves: { [BasePart]: Color3 }, -- a tree's real Neon leaves and strands, and their own colours
 	nextScan: number, -- os.clock of the next search for more of them
 	toned: { low: number, dim: number, haze: Color3 }?, -- what the leaves and crowns were last painted with
 	peaked: boolean, -- its pieces are peaks, layered by distance from the camera
@@ -469,7 +473,7 @@ local function add(model: Instance)
 	anchor.Size = Vector3.one
 	local gui = Instance.new("BillboardGui")
 	gui.LightInfluence = 0 -- lit by hand in update, from the outdoor ambient
-	-- a model's SkylineBrightness lifts its copy through the haze (the World Tree's gold crown)
+	-- a model's SkylineBrightness lifts its copy through the haze (the World Tree's crown)
 	local brightness = model:GetAttribute("SkylineBrightness")
 	gui.Brightness = if type(brightness) == "number" then brightness else 1
 	gui.MaxDistance = math.huge
@@ -555,6 +559,19 @@ local function add(model: Instance)
 				band = band,
 				round = round or drum and not band,
 			})
+		end
+	end
+	if tree then
+		local low, high = math.huge, -math.huge
+		for _, piece in pieces do
+			if #piece.frames == #CROWN_BLOBS then
+				low, high = math.min(low, piece.part.Position.Y), math.max(high, piece.part.Position.Y)
+			end
+		end
+		for _, piece in pieces do
+			if #piece.frames == #CROWN_BLOBS then
+				piece.leaf = farLeaf((piece.part.Position.Y - low) / math.max(high - low, 1))
+			end
 		end
 	end
 	local taper: Taper?
@@ -664,7 +681,7 @@ local function toneTree(impostor: Impostor, haze: Color3, low: number, leafDim: 
 		local source = impostor.model:FindFirstChild("Impostor")
 		for _, part in impostor.model:GetDescendants() do
 			if
-				part:IsA("MeshPart")
+				(part:IsA("MeshPart") or part:IsA("Part") and part.Name == "BlossomStrand")
 				and part.Material == Enum.Material.Neon
 				and not impostor.leaves[part]
 				and not (source and part:IsDescendantOf(source))
@@ -692,10 +709,11 @@ local function toneTree(impostor: Impostor, haze: Color3, low: number, leafDim: 
 	end
 	impostor.toned = { low = low, dim = leafDim, haze = haze }
 	for _, piece in impostor.pieces do
-		if #piece.frames == 3 then
+		local leaf = piece.leaf
+		if leaf then
 			for index, frame in piece.frames do
-				local gold = if index == #piece.frames then CROWN_LIGHT else CROWN_DARK
-				paint(frame, gold:Lerp(haze, LEAF_HAZE * low):Lerp(Color3.new(), LEAF_DIM * low))
+				local tone = if index == #piece.frames then leaf else leaf:Lerp(Color3.new(), LEAF_SHADE)
+				paint(frame, tone:Lerp(haze, LEAF_HAZE * low):Lerp(Color3.new(), LEAF_DIM * low))
 			end
 		end
 	end
