@@ -50,7 +50,7 @@ Theme.TAN = Color3.fromRGB(190, 158, 72)
 Theme.TAN_LIGHT = Color3.fromRGB(236, 220, 176)
 Theme.INK_GOLD = Color3.fromRGB(114, 78, 22) -- gold that still reads on paper
 Theme.WAX = Color3.fromRGB(152, 36, 30)
-Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- a stat going up, on paper; WAX is one going down
+Theme.INK_GAIN = Color3.fromRGB(52, 104, 44) -- on paper: a stat going up, a finished bar; WAX is a stat going down
 Theme.CLOTH = Color3.fromRGB(40, 60, 50) -- deep green cloth: the tome's panels and its main buttons
 Theme.TILE = Color3.fromRGB(242, 226, 190) -- a parchment tile on parchment
 Theme.LINE = Color3.fromRGB(190, 142, 62) -- old gold: the thin lines around a tile and around a window
@@ -364,7 +364,7 @@ function Theme.slot(parent: Instance, name: string): TextButton
 	return button
 end
 
--- Gives a frame the HUD's glass face and thin gold edge.
+-- Gives a frame the HUD's glass face and quiet edge.
 function Theme.brown(frame: GuiObject)
 	frame.BackgroundColor3 = Theme.BROWN
 	frame.BackgroundTransparency = Theme.BROWN_ALPHA

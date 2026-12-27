@@ -26,7 +26,7 @@ local PHONE_WIDTH, PHONE_TALL = 300, 50 -- px; it ends above the cards, which st
 local UNDER_CARD = UDim2.fromScale(0.5, 0.37) -- while a chapter or place card shows
 local CARD_Y, CARD_TALL = 0.24, 0.14 -- of the screen: its middle, and its height
 local STRIP_GAP = 6 -- px between the Chronicler's strip and the toasts under it
-local FADE = 0.35
+local FADE = TweenInfo.new(0.35)
 local ICON = 26 -- px: the picture of goods gained
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
 -- On a phone: the centre x and width a card may take at this screen width (Minimap.lineSpan, set by ZoneDiscovery).
@@ -63,7 +63,7 @@ end
 
 local function placeToasts()
 	if stack then
-		TweenService:Create(stack, TweenInfo.new(FADE), { Position = toastPlace() }):Play()
+		TweenService:Create(stack, FADE, { Position = toastPlace() }):Play()
 		local limit = stack:FindFirstChildOfClass("UISizeConstraint") :: UISizeConstraint
 		limit.MaxSize = Vector2.new(if onPhone() then PHONE_WIDTH else 460, math.huge)
 	end
@@ -112,10 +112,9 @@ local function dismiss(slot: Frame)
 	end
 	local edge = card:FindFirstChildOfClass("UIStroke")
 	if edge then
-		TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = 1 }):Play()
+		TweenService:Create(edge, FADE, { Transparency = 1 }):Play()
 	end
-	local out =
-		TweenService:Create(card, TweenInfo.new(FADE), { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
+	local out = TweenService:Create(card, FADE, { GroupTransparency = 1, Position = UDim2.fromOffset(0, -12) })
 	out.Completed:Once(function()
 		slot:Destroy()
 	end)
@@ -247,8 +246,8 @@ function show(entry: ToastRule.Entry)
 	table.insert(active, slot)
 	local this = { entry = entry, head = head, till = os.clock() + TOAST_SECONDS }
 	up[slot] = this
-	TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = if big then 0 else Theme.EDGE_ALPHA }):Play()
-	TweenService:Create(card, TweenInfo.new(FADE, Enum.EasingStyle.Quad), {
+	TweenService:Create(edge, FADE, { Transparency = if big then 0 else Theme.EDGE_ALPHA }):Play()
+	TweenService:Create(card, FADE, {
 		GroupTransparency = 0,
 		Position = UDim2.fromOffset(0, 0),
 	}):Play()

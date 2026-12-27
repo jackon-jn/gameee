@@ -40,7 +40,7 @@ local CARD_WIDTH = 260
 local NAME_HEIGHT = 18
 -- What stands where: a picture in the role's colour. A side-request giver keeps "!", the usual quest mark.
 local ROLE_MARK: { [string]: { icon: string?, image: string?, hud: string?, color: Color3 } } = {
-	Blacksmith = { icon = "Blade", color = Color3.fromRGB(224, 106, 60) },
+	Blacksmith = { icon = "Blade", color = Theme.EMBER },
 	Potions = { icon = "HealingDraught", color = Color3.fromRGB(120, 200, 140) },
 	Inn = { icon = "HoneyBread", color = Color3.fromRGB(220, 190, 130) },
 	BloodlineAltar = { image = Icons.CHAPTER.Blood, color = Color3.fromRGB(190, 120, 220) },

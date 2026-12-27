@@ -108,10 +108,10 @@ function CollectionsTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 			end
 			tile.LayoutOrder = i
 			tile.BorderSizePixel = 0
-			tile.BackgroundColor3 = if item.got then Ui.PAPER_DARK else Ui.INK
+			tile.BackgroundColor3 = if item.got then Ui.PAPER_DARK else Theme.INK_TEXT
 			tile.BackgroundTransparency = if item.got then 0.1 else 0.78
 			Theme.corner(tile, 3)
-			Theme.stroke(tile, if item.got then Theme.GOLD else Ui.INK, 1, if item.got then 0.2 else 0.7)
+			Theme.stroke(tile, if item.got then Theme.GOLD else Theme.INK_TEXT, 1, if item.got then 0.2 else 0.7)
 			local text = if item.got then item.name elseif note then "Where to look?" else "?"
 			local label = Ui.text(tile, text, if text == "?" then 26 else 14, {
 				alignX = Enum.TextXAlignment.Center,

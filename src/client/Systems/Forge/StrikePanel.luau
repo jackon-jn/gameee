@@ -100,7 +100,7 @@ local function strike()
 	lastStrike = now
 	Net.fireServer("Forge.Strike")
 	current.strikeButton.BackgroundColor3 = Theme.EMBER
-	TweenService:Create(current.strikeButton, TweenInfo.new(0.2), { BackgroundColor3 = Theme.GLASS_LIFT }):Play()
+	TweenService:Create(current.strikeButton, Theme.MOTION.quick, { BackgroundColor3 = Theme.GLASS_LIFT }):Play()
 end
 
 local function stop()
@@ -190,7 +190,7 @@ local function setRarity(current: Panel, rarity: ForgeRules.Rarity, value: numbe
 	current.rarityLabel.TextColor3 = rarity.color
 	current.fill.BackgroundColor3 = rarity.color
 	local size = UDim2.fromScale(math.clamp(value / (current.goal or ForgeRules.MAX_VALUE), 0, 1), 1)
-	TweenService:Create(current.fill, TweenInfo.new(0.12), { Size = size }):Play()
+	TweenService:Create(current.fill, Theme.MOTION.quick, { Size = size }):Play()
 end
 
 function StrikePanel.open(anvil: BasePart, info: Info)

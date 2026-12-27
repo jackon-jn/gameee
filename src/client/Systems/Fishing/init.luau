@@ -1,12 +1,11 @@
 --!strict
 -- Fishing, the client half (docs/MVP-SPEC.md "Fishing"): the remotes, the creel, the rod's input and the player's own
 -- bobber. The client sends where it casts and when its reel button changed; the server owns every fish and coin.
--- Other systems read the creel through Fishing.creel, Fishing.worth and Fishing.changed.
+-- Other systems read the creel through Fishing.creel and Fishing.changed.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
-local FishData = require(ReplicatedStorage.Shared.FishData)
 local FishingConfig = require(ReplicatedStorage.Shared.FishingConfig)
 local FishingSim = require(ReplicatedStorage.Shared.FishingSim)
 local Net = require(ReplicatedStorage.Shared.Net)
@@ -51,17 +50,6 @@ Fishing.changed = changedEvent.Event -- fires after the creel changes
 
 function Fishing.creel(): { FishingConfig.Caught }
 	return creel
-end
-
-function Fishing.worth(): number
-	local total = 0
-	for _, caught in creel do
-		local fish = FishData.BY_ID[caught.id]
-		if fish then
-			total += FishData.price(fish, caught.g)
-		end
-	end
-	return total
 end
 
 local function reset()

@@ -1141,7 +1141,7 @@ local function crossPin(colour: Color3, drawn: boolean): TextButton
 			stroke.Visible = false
 			task.delay((i - 1) * 0.2, function()
 				stroke.Visible = true
-				TweenService:Create(stroke, TweenInfo.new(0.16), { Size = UDim2.fromScale(1, 1) }):Play()
+				TweenService:Create(stroke, Theme.MOTION.quick, { Size = UDim2.fromScale(1, 1) }):Play()
 			end)
 		end
 	end

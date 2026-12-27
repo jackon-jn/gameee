@@ -102,12 +102,6 @@ local function circleName(name: string): string
 	return initials
 end
 
-local function circle(frame: GuiObject)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0.5, 0)
-	corner.Parent = frame
-end
-
 -- An invisible button over an ability slot that reports the finger on it until that finger lifts, wherever it is then.
 local function touchButton(parent: Instance, index: number): TextButton
 	local button = Instance.new("TextButton")
@@ -137,7 +131,7 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	local frame = Instance.new("CanvasGroup") -- clips the cooldown sweep to its rounded shape
 	frame.Name = def.id
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
-	circle(frame)
+	Theme.corner(frame).CornerRadius = UDim.new(0.5, 0)
 	Theme.brown(frame)
 	local rim = frame:FindFirstChildOfClass("UIStroke") :: UIStroke -- the edge `poor` turns red
 	local press = Instance.new("UIScale")

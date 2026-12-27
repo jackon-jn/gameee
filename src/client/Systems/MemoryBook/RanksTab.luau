@@ -105,7 +105,7 @@ function RanksTab.build(parent: Frame, ctx: Ui.Ctx): Ui.Tab
 	footer.Size = UDim2.new(1, -30, 0, ROW_HEIGHT) -- lines up with the list's padded rows
 	footer.Parent = root
 	local rule = Instance.new("Frame")
-	rule.BackgroundColor3 = Ui.INK
+	rule.BackgroundColor3 = Theme.INK_TEXT
 	rule.BackgroundTransparency = 0.6
 	rule.BorderSizePixel = 0
 	rule.Size = UDim2.new(1, 0, 0, 1)

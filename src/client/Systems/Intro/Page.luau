@@ -195,7 +195,7 @@ function Page.entry(parent: Instance, text: string, height: number, size: number
 				mark.frame.BackgroundTransparency = goal.BackgroundTransparency
 				mark.frame.Position = goal.Position
 			else
-				TweenService:Create(mark.frame, TweenInfo.new(0.16, Enum.EasingStyle.Quad), goal):Play()
+				TweenService:Create(mark.frame, Theme.MOTION.quick, goal):Play()
 			end
 		end
 	end
