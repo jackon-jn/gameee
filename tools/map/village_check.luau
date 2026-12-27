@@ -711,7 +711,6 @@ local function checkVillage(name: string, folder: any)
 		end
 	end
 	check("at most two lights reach one place", bad)
-	bad = {}
 	checkGround(name, village, parts)
 
 	bad = {}
