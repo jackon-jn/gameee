@@ -38,6 +38,7 @@ Fire["White Hot"] = function(c)
 		return
 	end
 	local stroke: { [Model]: () -> boolean } = {}
+	local scorched: { [Model]: boolean } = {} -- once per cast: in a crowd every weapon would burn everybody
 	local offs = {
 		Kit.on(Kit.blows, function(attacker, target, kind)
 			if kind ~= "weapon" then
@@ -66,7 +67,10 @@ Fire["White Hot"] = function(c)
 			local at = c:floor(c:at(target))
 			c:tell("drop", { at = at, radius = 5, target = target })
 			for _, near in c:enemies(at, 5) do
-				blow(c, near, 3)
+				if not scorched[near] then
+					scorched[near] = true
+					blow(c, near, 3)
+				end
 			end
 		end),
 		Kit.on(Kit.swings, function(character)
@@ -328,7 +332,7 @@ end
 -- A small fire that dares them to put it out. Whoever fails gets the big one.
 Fire["Put Me Out"] = function(c)
 	for _, enemy in c:enemies(c.root.Position, 7) do
-		blow(c, enemy, 3)
+		blow(c, enemy, 2)
 	end
 	local fed, out = 0, false
 	local stroke, sting = Kit.stroke(), Kit.stroke()
@@ -381,7 +385,7 @@ Fire["Put Me Out"] = function(c)
 		local at = c.root.Position
 		c:tell("roar", { at = c:floor(at), radius = 30 })
 		for _, enemy in c:enemies(at, 30) do
-			blow(c, enemy, 6, true, at, "", 30)
+			blow(c, enemy, 3, true, at, "", 30)
 		end
 	else
 		c:tell("puff", { at = c.root.Position })

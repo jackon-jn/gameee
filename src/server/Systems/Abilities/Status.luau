@@ -304,6 +304,11 @@ function Status.reveal(target: Model)
 	target:SetAttribute("Hidden", nil)
 end
 
+-- What one "blow" of an ability takes from this body.
+function Status.blow(target: Model): number
+	return Abilities.BLOW * (if Harm.isPlayer(target) then 1 else Abilities.MONSTER)
+end
+
 local function tick(target: Model, body: Body)
 	local now = os.clock()
 	local changed = false
@@ -316,7 +321,7 @@ local function tick(target: Model, body: Body)
 				Harm.deal(layer.by, target, 6 * layer.n, "ability")
 			end
 		elseif kind == "Fire" then
-			Harm.deal(layer.by, target, Abilities.BLOW / 2 * Status.TICK, "tick") -- half a blow each second
+			Harm.deal(layer.by, target, Status.blow(target) / 2 * Status.TICK, "tick") -- half a blow each second
 		end
 	end
 	if Status.has(target, "poisoned") then

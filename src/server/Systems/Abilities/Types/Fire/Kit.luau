@@ -36,7 +36,13 @@ function Kit.blow(
 	push: number?
 ): number
 	local layers = if burn == false then 0 else 1
-	return c:hit(target, blows * Kit.BLOW, { layers = layers, look = look or "lit", push = push }, from, true)
+	return c:hit(
+		target,
+		blows * Status.blow(target),
+		{ layers = layers, look = look or "lit", push = push },
+		from,
+		true
+	)
 end
 
 function Kit.isBig(target: Model): boolean

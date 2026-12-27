@@ -181,12 +181,16 @@ local function wound(
 )
 	local step, burst = blow.step, blow.full and last
 	local push = if step == data.hits and last then data.push else data.nudge
+	local hurt: { [Model]: boolean } = {}
+	for _, target in targets do
+		hurt[target] = true
+	end
 	for _, target in targets do
 		local damage = blow.deal or (data.damage[step] + (if burst then WeaponPowers.burstDamage(weapon) else 0))
 		damage *= Powers.scale(character, weapon, target) * Limbs.weaponMultiplier(character) -- a broken right arm hits softer
 		local done = strike(character, target, damage, weapon, step, reached(target, frame, size), away, push)
 		if done > 0 then
-			Powers.struck(character, target, weapon, damage, done, blow.full and not last)
+			Powers.struck(character, target, weapon, damage, done, blow.full and not last, hurt)
 			if data.pull and step < data.hits then
 				drag(character, target, data.pull)
 			end

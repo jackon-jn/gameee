@@ -37,7 +37,7 @@ Fire["Everything Burns"] = function(c)
 			end
 			met[enemy] = true
 			if World.sees(at, enemy) then
-				blow(c, enemy, math.min(8, 2 + math.floor(r / 5)))
+				blow(c, enemy, math.min(8, 4 + math.floor(r / 7.5)))
 			end
 		end
 		return gone >= 1.05
@@ -51,13 +51,12 @@ Fire["Flicked Sun"] = function(c)
 	local fires, from = 0, {}
 	for _, enemy in c:enemies(c.root.Position, 50) do
 		local mine = Status.layers(enemy, "Fire") > 0 and Status.by(enemy, "Fire") == c.caster
-		if mine and (c:at(enemy) - c.root.Position):Dot(c:flat()) > -4 then
+		if fires < 4 and mine and (c:at(enemy) - c.root.Position):Dot(c:flat()) > -4 then
 			fires += 1
 			table.insert(from, c:at(enemy))
 			Status.take(enemy, "Fire")
 		end
 	end
-	fires = math.min(fires, 4)
 	c:tell("drink", { from = from, heat = fires, time = 0.5 })
 	c:wait(0.5)
 	if not c:alive() then
@@ -247,7 +246,7 @@ Fire["Get Low"] = function(c)
 				Status.blind(target, 0.7)
 				c:slow(target, if target:GetAttribute("Crouching") == nil then 0.5 else 0.7, 0.7)
 			end
-			blow(c, target, 0.5, false, nil, "")
+			blow(c, target, 0.25, false, nil, "")
 		end,
 	})
 	c:wait(6)
@@ -369,7 +368,7 @@ Fire["Only Ash"] = function(c)
 				local here = c:floor(c:at(enemy))
 				c:tell("ashfall", { at = here, radius = 12 })
 				for _, near in c:enemies(here, 12) do
-					blow(c, near, 5)
+					blow(c, near, 3)
 					Status.blind(near, 1)
 				end
 				return true
@@ -507,7 +506,7 @@ Fire["One Candle"] = function(c)
 	for _, enemy in lump do
 		enemy:SetAttribute("Waxed", nil)
 		if not free[enemy] and World.living(enemy) then
-			blow(c, enemy, 5)
+			blow(c, enemy, 3)
 		end
 	end
 	c:tell("burst", { base = "burst", at = c:floor(c:at(prey)), radius = 7 })

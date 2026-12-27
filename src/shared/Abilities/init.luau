@@ -62,7 +62,8 @@ Abilities.STYLES = {
 	"Summoner",
 }
 Abilities.SLOTS = 4
-Abilities.BLOW = 12 -- one normal weapon blow: ability damage counts in these
+Abilities.BLOW = 12 -- ability damage counts in these "blows"
+Abilities.MONSTER = 3 -- times that against monsters: weapons hit for 25 to 180 there, a player has 100 health
 Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90

@@ -34,6 +34,7 @@ local function isPlayer(model: Model): boolean
 	end
 	return people[model] == true
 end
+Harm.isPlayer = isPlayer
 
 -- Both are player characters and one stands in a safe zone.
 local function sheltered(attacker: Model, target: Model): boolean
