@@ -1,8 +1,8 @@
 --!strict
 -- Takes the last photo and generated stone, plaster, timber and roof pictures off the capital: every visible part of
 -- Map.SpawnHub that still wears one gets the painted look that replaced it. Builders that run again read the new rows
--- of aev_materials by themselves; this is for what stands already. Kerbs keep their setts, because matte_stone finds
--- the plaza's gold inlay by them. Safe to run again. Run it after the capital's builders, before slim_buildings.
+-- of aev_materials by themselves; this is for what stands already. The plaza's two bands and the spawn pads leave their
+-- dark setts for the registry's Kerb row. Safe to run again. Run it after the capital's builders, before slim_buildings.
 -- "roads" does it for the Waystones and the kit's signposts of the open world, which stood black beside bright roads:
 -- the tint stays, the dark photo goes, and the stones at a signpost's foot take the lighter tint of WorldSites.
 local CapitalParts = require(script.Parent.CapitalParts)
@@ -30,6 +30,7 @@ local STONES: { [string]: Finish } = {
 	Pbr_Flagstone = { look = "PlazaPaving", tone = C(172, 166, 152) },
 	Pbr_MossCobble = { look = "PlazaPaving", tone = C(150, 146, 130) },
 	Pbr_DarkAshlar = { look = "CastleAshlar", tone = C(118, 114, 108) },
+	Pbr_KerbSetts = { look = "Kerb", tone = C(206, 198, 182) },
 }
 
 local ROCK_TINT = C(196, 188, 176)

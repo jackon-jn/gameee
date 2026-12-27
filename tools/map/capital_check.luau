@@ -464,6 +464,7 @@ for i, name in { "HouseD_6", "HouseD_20", "HouseD_32" } do
 	mesh(house, "DarkStone", "Aev_WeatheredStone", Vector3.new(24, 4, 22), foot * CFrame.new(0, 2, 0))
 	mesh(house, "Stone", "Aev_CarvedStone", Vector3.new(22, 14, 20), foot * CFrame.new(0, 11, 0))
 	mesh(house, "RoofBlue", "Aev_BlueRoofTiles", Vector3.new(26, 14, 24), foot * CFrame.new(0, 25, 0))
+	mesh(house, "RuneRing", "Pbr_KerbSetts", Vector3.new(4, 1, 12), foot * CFrame.new(0, 0.5, 30))
 	mesh(house, "Leaf", "Aev_Leaf", Vector3.new(2, 20, 8), foot * CFrame.new(0, 12, 11))
 	mesh(glow, "Glow", "", Vector3.new(4, 4, 1), foot * CFrame.new(0, 10, 10))
 end
@@ -492,6 +493,9 @@ for i, name in { "HouseD_6", "HouseD_20", "HouseD_32" } do
 	local house, foot = houses[name], Vector3.new(-455, 31, 90 * i)
 	local roof, wall = house.RoofBlue, house.DarkStone
 	roofs[`{roof.MaterialVariant} {roof.Color}`] = true
+	if house.RuneRing.MaterialVariant ~= "Cap_CastleAshlar" then
+		table.insert(wrong, `{name} kept its dark setts`)
+	end
 	if math.abs(wall.CFrame.Y - wall.Size.Y / 2 - foot.Y) > 0.01 then
 		table.insert(wrong, `{name} left the ground`)
 	end
