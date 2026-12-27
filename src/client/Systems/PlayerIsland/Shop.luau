@@ -218,7 +218,9 @@ function Shop.open(ownerId: number, rows: { any })
 		content.Parent = panel
 		gui, body, status = screen, content, answer
 	end
-	render(ownerId, rows)
+	MenuKeys.refill(body :: Frame, function()
+		render(ownerId, rows)
+	end)
 end
 
 function Shop.start()

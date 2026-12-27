@@ -231,8 +231,8 @@ end
 function Panels.start(getCreel: () -> { FishingConfig.Caught }, changed: RBXScriptSignal)
 	creel = getCreel
 	changed:Connect(function()
-		if render then
-			render()
+		if screen and render then
+			MenuKeys.refill(screen, render)
 		end
 	end)
 	ProximityPromptService.PromptTriggered:Connect(function(prompt: ProximityPrompt, who: Player)
