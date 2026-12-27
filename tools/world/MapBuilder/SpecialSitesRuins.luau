@@ -665,6 +665,8 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.box("TallTower", "Mass", "body", 81, 49, 66, 12, 16, 12, { lean = -2 })
 	S.wedge("TowerSpire", "Mass", "base", 81, 64, 68.7, 10, 22, 5.4)
 	S.wedge("TowerSpire", "Mass", "base", 81, 64, 63.3, 10, 22, 5.4, { turn = 180 })
+	S.box("TowerSpire", "Wall", "cap", 81, 71, 70.2, 10.8, 1.8, 3.2)
+	S.box("TowerSpire", "Wall", "cap", 81, 74.4, 61.6, 10.8, 1.8, 2.8)
 	for _, y in { 11, 32 } do
 		S.box("TallTower", "Wall", "iron", 81, y, 58.4, 3.4, 10, 0.5, { loose = true })
 		S.box("TallTower", "Wall", "iron", 88.6, y, 66, 0.5, 10, 3.4, { loose = true })
@@ -931,7 +933,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	local front = frameAt(ground, centre, out)
 	local S = Sheet.new(front, rows)
 
-	S.box("CartWay", "Route", "path", 0, -0.4, -36, 10, 0.8, 126)
+	S.box("CartWay", "Route", "path", 0, -0.4, -36, 10, 1.14, 126)
 	S.box("MineYard", "Walk", "body", 0, -0.6, 8, 64, 0.8, 36)
 	for i, p in { { -24, -13, 18, 11 }, { 23, -12, 16, 12 }, { -37, 6, 14, 20 }, { 38, -6, 14, 12 }, { -8, 18, 12, 9 } } do
 		S.box(
@@ -942,7 +944,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 			-0.6,
 			p[2],
 			p[3],
-			0.83 + i * 0.02,
+			1.07,
 			p[4],
 			{
 				turn = i * 34,
@@ -960,7 +962,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.box("BluffShoulder", "Mass", "body", -38, -2, 56, 22, 30, 36, { turn = 12 })
 	S.wedge("BluffFace", "Wall", "body", 34, -1, 32, 23, 30, 10, { turn = -4 })
 	S.wedge("BluffFace", "Wall", "cap", 29, -1, 31.6, 12, 15, 9, { turn = 5 })
-	S.wedge("BluffFace", "Wall", "base", -40.4, -1, 34, 14, 25, 11, { turn = 10 })
+	S.wedge("BluffFace", "Wall", "base", -39.4, -1, 34, 15, 25, 11, { turn = 10 })
 	for i, p in
 		{ { 26, 43.6, 43, 17, 9 }, { -36, 43.6, 44, 13, 8 }, { -44, 27.6, 45, 14, 13 }, { -24, 60.6, 58, 14, 10 } }
 	do
@@ -988,6 +990,22 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 			tilt = p[7],
 			up = tall,
 		})
+		-- The long ones carry a younger one on their side, a quarter turned: no bare shaft over 20.
+		if tall > 20 then
+			local X = Sheet.new(
+				front
+					* CFrame.new(p[1], p[2], p[3])
+					* CFrame.Angles(0, math.rad(i * -26), 0)
+					* CFrame.Angles(math.rad(p[7]), 0, math.rad(p[6])),
+				rows
+			)
+			local side = if i % 2 == 0 then 1 else -1
+			local slim, high = wide * 0.62, tall * Sheet.pick(i, 9, 0.42, 0.66)
+			X.box("CrystalSpur", "Mass", "accent", side * wide * 0.5, 0, -wide * 0.3, slim, high, slim, { turn = 45 })
+			X.tip("CrystalSpur", "Mass", "glint", side * wide * 0.5, high, -wide * 0.3, slim, slim * 1.5, slim, {
+				turn = 45,
+			})
+		end
 	end
 	-- Small ones break out of the rock lower down.
 	for i, p in { { 39, 14, 34, 7, -34 }, { 35, 18, 35, 5, -12 }, { -42, 12, 34, 6, 32 }, { -46, 9, 33, 4.5, 50 } } do
@@ -1029,13 +1047,13 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 		end
 		S.beam("PortalKnee", "Wall", "timberDark", V3(15 * side, 23, 28.6), V3(5 * side, 34, 28.6), 4, 4)
 	end
-	for i, x in { -15, 0, 15 } do
+	for i, x in { -15.6, 0.8, 13 } do
 		S.box("LintelInlay", "Wall", if i == 2 then "glint" else "accent", x, 34.6 + x * 0.035, 24.4, 3.4, 3.4, 0.8, {
 			lean = 45,
 			loose = true,
 		})
 	end
-	S.box("SealedDoor", "Wall", "timberDark", 0, 0, 33.9, 28, 33, 4)
+	S.box("SealedDoor", "Wall", "timberDark", 0, 0, 33.75, 28, 33, 3.7)
 	for i, p in { { -11.4, 31 }, { -5.6, 33 }, { 0.2, 30 }, { 6, 32 }, { 11.6, 29 } } do
 		S.box(
 			"DoorPlank",
@@ -1053,8 +1071,8 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	for _, y in { 4, 25 } do
 		S.box("DoorIron", "Wall", "iron", 0, y, 31.2, 28, 2.4, 1, { loose = true })
 	end
-	S.beam("DoorBar", "Wall", "timber", V3(-14, 5, 30.2), V3(14, 27, 30.2), 2, 4)
-	S.beam("DoorBar", "Wall", "timber", V3(14, 6, 29.8), V3(-14, 25, 29.8), 3, 3.4)
+	S.beam("DoorBar", "Wall", "timber", V3(-14, 5, 30.3), V3(14, 27, 30.3), 3.4, 4)
+	S.beam("DoorBar", "Wall", "timber", V3(14, 6, 30.1), V3(-14, 25, 30.1), 3.8, 3.4)
 	-- The chain hangs through: links by turns flat and on edge.
 	for i = -4, 4 do
 		local flat = i % 2 == 0
@@ -1109,8 +1127,8 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 		H.box("TowerStay", "Frame", "timberDark", 0, at.Y - 2, at.Z, 10, 4, 4)
 	end
 	S.box("ShaftCollar", "Wall", "timber", foot.X, -0.6, foot.Z, 12, 2.6, 12)
-	S.box("ShaftMouth", "Wall", "iron", foot.X, 1, foot.Z, 9, 1.2, 9, { loose = true })
-	S.box("ShaftCage", "Wall", "rust", foot.X, 2.4, foot.Z, 6, 7, 6, { turn = 8 })
+	S.box("ShaftMouth", "Wall", "iron", foot.X, 1, foot.Z, 9, 1.3, 9, { loose = true })
+	S.box("ShaftCage", "Wall", "rust", foot.X, 2, foot.Z, 6, 7, 6, { turn = 8 })
 	S.box("ShaftCage", "Wall", "iron", foot.X, 9, foot.Z, 7, 1.6, 7, { turn = 8 })
 
 	-- The old adit: the one part of the mine still open. The front half has lost its roof, so the light falls in; the
@@ -1122,7 +1140,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.wall("AditWall", "base", V3(x0, 0, z1), V3(x1, 0, z1), 15, 5, { at = 8.5, w = 8, h = 10 })
 	for i, p in
 		{
-			{ 45.6, 12.5, 9, 13, 8, 4 },
+			{ 44, 11.7, 9, 13, 8, 4 },
 			{ 71.6, 14, 10, 17, 11, -5 },
 			{ 73, 25, 9, 11, 13, -7 },
 			{ 72, 37, 9, 14, 14, 4 },
@@ -1152,7 +1170,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.box("AditRoof", "Mass", "body", 58, 13.6, 35.5, 32, 7, 17, { turn = -4 })
 	S.box("AditRoof", "Mass", "cap", 61, 20, 37, 20, 6, 13, { turn = 9 })
 	S.box("Turf", "Wall", "turf", 50, 20, 36, 11, 1.7, 13, { turn = 12 })
-	S.box("RoofFallen", "Wall", "body", 52.6, -0.6, 21.4, 5.4, 4.6, 7, { turn = 14, lean = -9 })
+	S.box("RoofFallen", "Wall", "body", 52.6, -0.6, 22.8, 5.4, 4.6, 7, { turn = 14, lean = -9 })
 	S.spot("AditOre", "Amethyst ore", 63.2, 0, 37, 5, 6, 5)
 	S.box("AditOreRock", "Wall", "base", 63.4, -0.4, 35.2, 5, 3, 5, { turn = 12 })
 	S.spot("AditTablet", "Readable", 43, 2.4, 6, 4.4, 3.6, 1, "cap")
@@ -1175,8 +1193,8 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 			"Wall",
 			"timberDark",
 			0,
-			0.1,
-			20 - i * 9,
+			0.44,
+			20 - i * 9 + Sheet.pick(i, 8, -1.4, 1.4),
 			9,
 			0.6,
 			1.8,
@@ -1184,7 +1202,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 		)
 	end
 	for _, side in { -2.6, 2.6 } do
-		S.box("Rail", "Wall", "steel", side, 0.4, -11, 0.7, 0.7, 72, { loose = true })
+		S.box("Rail", "Wall", "steel", side, 0.7, -11, 0.7, 0.7, 72, { loose = true })
 	end
 	local C = Sheet.new(front * CFrame.new(-12, 0.2, -10) * CFrame.Angles(0, math.rad(-24), 0), rows)
 	C.box("OreCart", "Wall", "rust", 0, 1.6, 0, 6, 4.4, 9)
@@ -1255,7 +1273,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 		S.box("HutPost", "Wall", "timberDark", -31.6, -1, z, 1.8, 14, 1.8)
 	end
 	S.box("HutRoof", "Wall", "base", -45.4, 11.1, -44, 32, 1.6, 21, { lean = 8 })
-	for i, z in { -52.6, -44, -35.4 } do
+	for i, z in { -52.6, -45.4, -35.4 } do
 		S.box("RoofBatten", "Wall", if i == 2 then "timberDark" else "timber", -45.4, 11.1, z, 32.4, 0.8, 1.6, {
 			lean = 8,
 			up = 1.6,
@@ -1266,7 +1284,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.box("StovePipe", "Wall", "iron", -53, 18, -40, 3, 1, 3, { turn = 45, loose = true })
 	S.box("Stove", "Wall", "iron", -54.8, 0, -40, 4.8, 4.4, 6.4)
 	S.box("HutTable", "Wall", "timber", -53, 0, -49, 8.4, 3.2, 4.4)
-	S.box("HutMap", "Wall", "cap", -53, 3.2, -49, 4.4, 0.2, 2.8, { turn = 12, loose = true })
+	S.box("HutMap", "Wall", "cap", -53, 3.1, -49, 4.4, 0.4, 2.8, { turn = 12, loose = true })
 	S.spot("Foreman", "NPC_Anchor", -26, 0, -46, 3, 2, 3, "timber") -- the box the foreman will stand at
 	S.box("HutFire", "Use", "base", -22, -0.2, -34, 4.4, 1.6, 4.4, { use = "CookingFire", flame = 3 })
 	-- Pit props, cut and never used.

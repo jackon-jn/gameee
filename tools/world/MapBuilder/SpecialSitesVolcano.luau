@@ -37,6 +37,12 @@ CALDERA.page = rgb(226, 212, 184)
 CALDERA.cloth = rgb(146, 44, 40)
 CALDERA.grass = rgb(150, 92, 56)
 
+-- The landing is the same rock, worn by the sea, with weathered timber. Ember is for its two fires alone.
+local LANDING: { [string]: Color3 } = table.clone(CALDERA)
+LANDING.wet = rgb(36, 33, 38)
+LANDING.deck = rgb(134, 106, 86)
+LANDING.deckLight = rgb(164, 136, 110)
+
 -- The keep's own pieces the walk goes round (measured on its kit): the moat's kerb ends at r 221, six obelisks stand at
 -- r 254 to 270 on bearings 0, 90, 135, 180, 225 and 270, and the rim closes the ring but for the ramp's side.
 local WALK_R = 238
@@ -69,6 +75,19 @@ local function polar(bearing: number, distance: number): Vector2
 	return V2(math.cos(math.rad(bearing)), math.sin(math.rad(bearing))) * distance
 end
 
+-- The broken end of a basalt column, `tall` up its own sheet: a slanting face, lighter than the shaft.
+local function brokenEnd(
+	C: typeof(Sheet.new(CFrame.identity, {})),
+	role: Sheet.Role,
+	n: number,
+	tall: number,
+	wide: number
+)
+	C.wedge("ColumnTop", role, "rockTop", 0, tall, 0, wide, Sheet.pick(n, 13, 4.2, 7.5), wide, {
+		turn = 90 * math.floor(Sheet.pick(n, 14, 0, 4)),
+	})
+end
+
 local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	local rows: { Sheet.Row } = {}
 	local S = Sheet.new(CFrame.new(centre.X, 0, centre.Y), rows)
@@ -89,7 +108,6 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		S.box("BowlFoot", "Wall", "rock", x, y - 2, z, foot, tall + 2, foot, { turn = 12 })
 		S.box("FireBowl", "Wall", "iron", x, y + tall, z, bowl, 1.4, bowl, { turn = 12, flame = flame, lamp = lamp })
 	end
-	-- The broken end of a column: a slanting face, lighter than the shaft.
 	local function brokenTop(
 		role: Sheet.Role,
 		n: number,
@@ -99,9 +117,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		wide: number,
 		e: Sheet.Extra
 	)
-		at3(at, y, e).wedge("ColumnTop", role, "rockTop", 0, tall, 0, wide, Sheet.pick(n, 13, 4.2, 7.5), wide, {
-			turn = 90 * math.floor(Sheet.pick(n, 14, 0, 4)),
-		})
+		brokenEnd(at3(at, y, e), role, n, tall, wide)
 	end
 
 	-- The place `along` studs down the ash slope of cluster i: its middle, its way down, its foot, height and length.
@@ -208,6 +224,10 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 			lie
 		)
 		brokenTop("Wall", 200 + i, at, y - 3, p[3] + 3, p[4], lie)
+		if p[3] < 40 then -- the two outer ones stand free: a ledge breaks the shaft
+			local ledge = at3(at, y - 3, lie)
+			ledge.box("FallLedge", "Wall", "rockTop", 0, p[3] * 0.5, 0, p[4] + 1.4, 2 + i % 2, p[4] + 1.4, { turn = 5 })
+		end
 	end
 	S.drum("LavaPool", "Danger", "lava", source.X, y - 1, source.Y, 3.4, 40, { loose = true, use = "Lava" })
 	S.box("LavaChannel", "Danger", "lava", mid.X, y - 1, mid.Y, 14, 3, 124, { turn = out, loose = true, use = "Lava" })
@@ -498,6 +518,13 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		local wide = Sheet.pick(i, 10, 6, 9)
 		K.box("CrownFoot", "Mass", "spikeFoot", p[1], -1, p[2], wide + 2, 6, wide + 1)
 		K.box("CrownSpike", "Mass", "spike", p[1], 0, p[2], wide, p[3], wide - 2, { tilt = p[4], lean = -p[5] })
+		if p[3] > 20 then
+			K.box("CrownBand", "Mass", "spikeFoot", p[1], 0, p[2], wide + 1.4, 4, wide - 0.6, {
+				tilt = p[4],
+				lean = -p[5],
+				up = p[3] * Sheet.pick(i, 11, 0.36, 0.62),
+			})
+		end
 	end
 	return { name = "Cinderhold", centre = centre, radius = 510, tones = CALDERA, rows = rows }
 end
@@ -539,80 +566,227 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	local rows: { Sheet.Row } = {}
 	-- +Z goes inland (east), -Z out to sea; heights are world heights.
 	local at = V3(centre.X, 0, centre.Y)
-	local S = Sheet.new(CFrame.lookAt(at, at - V3(1, 0, 0)), rows)
+	local frame = CFrame.lookAt(at, at - V3(1, 0, 0))
+	local S = Sheet.new(frame, rows)
 	local top = -2
-
-	S.box("Quay", "Walk", "body", 0, -15, 0, 48, top + 15, 48)
-	S.wedge("SwimRamp", "Walk", "cap", -16, -10, -34, 16, 10 + top, 20)
-	S.box("QuayEdge", "Wall", "base", 15, top, -22, 16, 1.6, 4)
-	S.box("QuayWay", "Route", "path", 0, top - 0.4, 3, 12, 0.8, 41.8)
-	S.box("Jetty", "Walk", "cap", 0, top - 2.7, -53, 16, 1.2, 58)
-	S.wedge("JettySlip", "Walk", "body", -15, -10, -55.4, 16, 8.5 + top, 14, { turn = 90 })
-	-- No post in the way up from the water (16 clear on both slopes) or at the skiff's berth.
-	for i, p in { { -8.4, -46 }, { -8.4, -64.8 }, { -8.4, -79 }, { 8.4, -30 }, { 8.4, -44 }, { 8.4, -58 } } do
-		local tall = Sheet.pick(i, 11, 2, 5)
-		S.box("JettyPost", "Wall", "base", p[1], -30, p[2], 2.6, 30 + top + tall, 2.6)
-	end
-	S.spot("Mooring", "Skiff mooring", 4.5, top - 1.5, -71, 2, 3, 2) -- the skiff itself: SwimConfig.MOORINGS
-	S.spot("LandingChest", "SeaChest", 3, top - 1.5, -78, 4, 3, 3)
-	S.spot("HarbourLog", "Readable", -9, top, 1, 4, 5, 1.6)
-	S.spot("LandingSign", "Signpost", 10, top, 20, 5, 7, 1.6)
-	S.spot("Ferryman", "NPC_Anchor", -9, top, -8, 3, 6, 3)
-
-	-- The beacon stands in the water against the jetty's north side, so it has the sky behind it from the sea; its foot
-	-- comes up beside the deck. The low fire is on the quay.
-	for i, p in { { 15, -44, 80, 12, 16, -30, top - 1 }, { 17, 6, 34, 8, 11, top - 6, top + 5 } } do
-		local x, z, tall, wide, foot, low, high = p[1], p[2], p[3], p[4], p[5], p[6], p[7]
-		local turn, lean, up = i * 14 - 14, 4 - i * 2.6, top + tall - high + 1
-		S.box("TowerFoot", "Mass", "base", x, low, z, foot, high - low, foot, { turn = turn })
-		S.box("FireTower", "Mass", "body", x, high - 1, z, wide, up, wide, { turn = turn, lean = lean })
-		S.box("FireBowl", "Wall", "base", x, high - 1, z, wide + 3, 3, wide + 3, { turn = turn, lean = lean, up = up })
-		S.box("Flame", "Danger", "accent", x, high - 1, z, wide - 3, wide - 3, wide - 3, {
-			turn = turn + 31,
-			lean = lean,
-			up = up + 2.5,
-			loose = true,
-			lamp = if i == 1 then 40 else nil,
-			flame = 6,
-		})
-	end
-	S.box("CargoStack", "Wall", "cap", 17, top, -10, 7, 5, 6, { turn = 11 })
-	S.box("CargoStack", "Wall", "body", 16, top + 5, -11, 5, 4, 5, { turn = -16 })
-	S.box("SlagCart", "Wall", "base", -18, top, -2, 6, 5, 9, { turn = 10 })
-
-	-- The arch: columns of the same rock as the keep's, so the way is promised at the water.
-	for i, p in { { -12, 34, 27, -4 }, { -17, 37, 15, -7 }, { 12, 33, 21, 3 }, { 18, 35, 33, 6 }, { 21, 41, 12, 9 } } do
-		local x, z = centre.X + p[2], centre.Y - p[1]
-		S.box(
-			"ArchColumn",
-			"Mass",
-			if i % 2 == 0 then "body" else "base",
-			p[1],
-			ground(x, z) - 4,
-			p[2],
-			8,
-			p[3] + 4,
-			8,
-			{
-				turn = i * 21,
-				lean = -p[4],
-			}
+	-- A sheet of its own on the quay's plan, for pieces that turn and lean together.
+	local function on(x: number, y: number, z: number, turn: number, lean: number)
+		return Sheet.new(
+			frame * CFrame.new(x, y, z) * CFrame.Angles(0, math.rad(turn), 0) * CFrame.Angles(0, 0, math.rad(lean)),
+			rows
 		)
 	end
-	S.box("ArchLintel", "Mass", "cap", 0, top + 19, 34, 32, 6, 7, { lean = 3 })
+
+	-- The quay: warm rock, black where the sea keeps it wet, a pale kerb with pieces missing.
+	S.box("Quay", "Walk", "rockWarm", 0, -15, 0, 48, top + 15, 48)
+	S.box("WetBand", "Wall", "wet", 0, -11, 0, 49.2, 4.6, 49.2)
+	S.box("QuayEdge", "Wall", "rockTop", 15, top, -22, 16, 1.6, 4)
+	for i, p in
+		{
+			{ -22.5, -15.6, 2.4, 11.6, 1.2 },
+			{ -22.6, 8.6, 2.2, 17, 1.6 },
+			{ -14.6, 22.5, 13, 2.3, 1.1 },
+			{ 20, 22.4, 7.2, 2.5, 1.7 },
+			{ 22.5, -7.6, 2.3, 14.4, 1.4 },
+			{ 22.4, 16, 2.5, 11, 1.1 },
+		}
+	do
+		S.box("QuayKerb", "Wall", "rockTop", p[1], top - 0.4, p[2], p[3], p[5] + 0.4, p[4], {
+			turn = Sheet.pick(i, 7, -1.5, 1.5),
+		})
+	end
+	for i, p in { { -14, -13, 9, 6 }, { 11, -14, 6, 7 }, { -13, 13.6, 8, 10 }, { 12, 15.4, 8, 5 } } do
+		S.box("QuayStone", "Walk", if i % 2 == 0 then "rock" else "ashSide", p[1], top - 0.4, p[2], p[3], 0.68, p[4], {
+			turn = i * 9 - 20,
+			loose = true,
+		})
+	end
+	S.box("QuayWay", "Route", "path", 0, top - 0.4, 3, 12, 0.8, 41.8)
+	S.wedge("SwimRamp", "Walk", "ash", -16, -10, -34, 16, 10 + top, 20)
+
+	-- The jetty: a deck with new and old planks between two edge beams.
+	S.box("Jetty", "Walk", "deck", 0, top - 2.7, -53, 16, 1.2, 58)
+	for i, z in { -27.4, -35.2, -40.6, -51.8, -60.2, -74.6 } do
+		S.box(
+			"DeckPlank",
+			"Walk",
+			"deckLight",
+			0,
+			top - 1.9,
+			z,
+			15.4,
+			0.7,
+			Sheet.pick(i, 8, 1.8, 3.6),
+			{ loose = true }
+		)
+	end
+	for _, side in { -1, 1 } do
+		S.box("DeckEdge", "Wall", "timber", 8 * side, top - 3.2, -53, 1.2, 2.1, 58.6, { loose = true })
+	end
+	S.wedge("JettySlip", "Walk", "ash", -15, -10, -55.4, 16, 8.5 + top, 14, { turn = 90 })
+	-- No post in the way up from the water (16 clear on both slopes) or at the skiff's berth. Black up to the wet line.
+	for i, p in { { -8.4, -64.8 }, { -8.4, -79 }, { 8.4, -30 }, { 8.4, -44 }, { 8.4, -58 } } do
+		local tall = Sheet.pick(i, 11, 2, 5)
+		S.box("JettyPost", "Wall", "wet", p[1], -30, p[2], 2.8, 23.6, 2.8)
+		S.box("JettyPost", "Wall", "timber", p[1], -7, p[2], 2.2, 7 + top + tall, 2.2, { turn = i * 7 })
+	end
+	S.spot("Mooring", "Skiff mooring", 4.5, top - 1.5, -71, 2, 3, 2, "iron") -- the skiff itself: SwimConfig.MOORINGS
+	S.box("MooringRope", "Wall", "deckLight", 4.5, top - 0.4, -71, 2.6, 0.7, 2.6, { turn = 20, loose = true })
+	S.chest("LandingChest", 3, top - 1.5, -78, "timber", "iron")
+
+	S.spot("HarbourLog", "Readable", -9, top, 1, 4, 5, 1.6, "timber")
+	S.box("LogPage", "Wall", "page", -9, top + 1.4, 1, 3, 3, 2.1, { loose = true })
+	S.spot("LandingSign", "Signpost", 10, top, 20, 5, 7, 1.6, "timber")
+	S.box("SignBoard", "Wall", "deckLight", 10, top + 3.2, 20, 5.8, 3, 2.1, { loose = true })
+	S.spot("Ferryman", "NPC_Anchor", -9, top, -8, 3, 2, 3, "timber") -- the box the ferryman will stand at
+
+	-- The beacon stands in the water against the jetty's north side, so it has the sky behind it from the sea; its foot
+	-- comes up beside the deck. The low fire is on the quay. Both go up in three steps, each narrower, with a ledge on
+	-- every step and a pale band under the bowl: by day the shaft is dark against the sky, by night the band takes the light.
+	for i, p in { { 15, -44, 80, 12, 16, -30, top - 1 }, { 17, 6, 34, 8, 11, top - 6, top + 5 } } do
+		local x, z, tall, wide, foot, low, high = p[1], p[2], p[3], p[4], p[5], p[6], p[7]
+		local turn, up = i * 14 - 14, top + tall - high + 1
+		S.box("TowerFoot", "Mass", "rock", x, low, z, foot, high - low, foot, { turn = turn })
+		if i == 1 then
+			S.box("WetBand", "Wall", "wet", x, -11, z, foot + 1, 4.6, foot + 1, { turn = turn })
+		end
+		local T = on(x, high - 1, z, turn, 4 - i * 2.6)
+		local y = 0
+		for k, share in { 0.44, 0.31, 0.25 } do
+			local w = wide * (1.2 - k * 0.18)
+			T.box(
+				"FireTower",
+				"Mass",
+				if k == 2 then "rockWarm" else "rock",
+				0,
+				y,
+				0,
+				w,
+				up * share,
+				w,
+				{ turn = k * 4 - 8 }
+			)
+			y += up * share
+			if k < 3 then
+				local ledge = if i == 1 then 4 else 2.2
+				T.box(
+					"TowerLedge",
+					if i == 1 then "Mass" else "Wall",
+					"rockTop",
+					0,
+					y - ledge * 0.7,
+					0,
+					w + 1.8,
+					ledge,
+					w + 1.8,
+					{
+						turn = k * 6 - 8,
+					}
+				)
+			end
+		end
+		T.box("TowerHoop", "Wall", "iron", 0, up * (0.5 + i * 0.07), 0, wide * 0.9, 1.4, wide * 0.9, { turn = i * 5 - 4 })
+		local band = math.max(4, up * 0.12)
+		T.box("BowlBand", "Mass", "wallCap", 0, up - band, 0, wide * 0.8, band, wide * 0.8, { turn = 4 })
+		T.box("FireBowl", "Mass", "iron", 0, up - 0.4, 0, wide + 2.6, 4, wide + 2.6, { turn = 4 })
+		T.box("Flame", "Danger", "lamp", 0, up + 3, 0, wide * 0.55, wide * 0.5, wide * 0.55, {
+			turn = 31,
+			loose = true,
+			glow = true,
+			lamp = if i == 1 then 60 else 46,
+			flame = 6,
+		})
+		T.tip("Flame", "Danger", "lamp", 0, up + 3 + wide * 0.5, 0, wide * 0.5, wide * 0.6, wide * 0.5, {
+			turn = 58,
+			loose = true,
+			glow = true,
+		})
+	end
+
+	-- Cargo in three sizes, and a slag cart that waits for the next boat.
+	for i, p in { { 18.8, 0, -9.6, 7, 5, 6, 11 }, { 17.6, 5, -10.4, 5, 4, 4.6, -16 }, { 13.8, 0, -7, 3.2, 3, 3.2, 38 } } do
+		local tone = if i == 2 then "deckLight" else "deck"
+		S.box("CargoStack", "Wall", tone, p[1], top + p[2], p[3], p[4], p[5], p[6], { turn = p[7] })
+		S.box("CargoBand", "Wall", "timber", p[1], top + p[2] + p[5] * 0.4, p[3], p[4] + 0.6, 0.8, p[6] + 0.6, {
+			turn = p[7],
+			loose = true,
+		})
+	end
+	local C = on(-19.4, top, -2, 10, 0)
+	C.box("SlagCart", "Wall", "timber", 0, 0.9, 0, 6, 4, 9)
+	C.box("CartRim", "Wall", "iron", 0, 4.5, 0, 6.7, 0.8, 9.7, { loose = true })
+	for _, z in { -2.8, 2.6 } do
+		for _, tilt in { 0, 45 } do
+			C.box("CartWheel", "Wall", "iron", 0, 1.3, z, 7.4, 2.4, 2.4, { tilt = tilt, up = -1.2, loose = true })
+		end
+	end
+	for i, p in { { -1, -2.4, 3.2 }, { 1.2, 0.8, 2.6 }, { -0.6, 3, 2.4 } } do
+		local tone = if i == 2 then "rockTop" else "rock"
+		C.tip("CartLoad", "Wall", tone, p[1], 5, p[2], p[3], p[3] * 0.8, p[3], { turn = i * 70, loose = true })
+	end
+
+	-- The arch: broken columns of the same rock as the keep's, so the way is promised at the water.
+	for i, p in { { -12, 34, 27, -4 }, { -17, 37, 15, -7 }, { 12, 33, 21, 3 }, { 18, 35, 33, 6 }, { 20, 39.6, 12, 7 } } do
+		local low = ground(centre.X + p[2], centre.Y - p[1]) - 4
+		local A = on(p[1], low, p[2], i * 21, -p[4])
+		A.box("ArchColumn", "Mass", if i % 2 == 0 then "rockWarm" else "rock", 0, 0, 0, 8, p[3] + 4, 8)
+		brokenEnd(A, "Mass", 50 + i, p[3] + 4, 8)
+		if p[3] > 20 then -- its foot grows outward, never into the way
+			S.box(
+				"ArchFoot",
+				"Wall",
+				"rockTop",
+				p[1] + 1.4 * math.sign(p[1]),
+				low,
+				p[2],
+				9.4,
+				6.4 + i % 2,
+				9.4,
+				{ turn = i * 21 + 8 }
+			)
+		end
+	end
+	local L = on(0, top + 19, 34, 0, 3)
+	L.box("ArchLintel", "Mass", "rockWarm", 0, 0, 0, 32, 6, 7)
+	L.box("LintelCap", "Wall", "rockTop", -5.4, 5.6, 0, 18.6, 2, 8)
+	L.box("LintelCap", "Wall", "rockTop", 9.6, 5.6, 0.3, 8.4, 1.4, 7.6, { turn = 3 })
 
 	-- Two stops on the way up: what is left of a slag cart, and the ridge where the keep comes into sight.
 	local W = Sheet.new(CFrame.identity, rows)
-	W.box("WreckedCart", "Wall", "base", -3350, ground(-3350, -1222) - 0.5, -1222, 6, 5, 9, { turn = 63, lean = 74 })
-	W.spot("CartNote", "Readable", -3338, ground(-3338, -1219) - 1, -1219, 3, 5, 1.6)
-	W.spot("RidgeView", "PhotoSpot", -3158, ground(-3158, -1322) - 2.4, -1322, 6, 3.4, 6)
+	local wreck = V3(-3350, ground(-3350, -1222) - 0.5, -1222)
+	local K = Sheet.new(CFrame.new(wreck) * CFrame.Angles(0, math.rad(63), 0) * CFrame.Angles(0, 0, math.rad(74)), rows)
+	K.box("WreckedCart", "Wall", "timber", 0, 0, 0, 6, 5, 9)
+	K.box("CartRim", "Wall", "iron", 0, 4.5, 0, 6.6, 0.8, 9.6, { loose = true })
+	for _, tilt in { 0, 45 } do
+		K.box("CartWheel", "Wall", "iron", 3.6, 0.6, 2.4, 0.9, 3.4, 3.4, { tilt = tilt, up = -1.7, loose = true })
+	end
+	for i, p in { { -3356, -1226, 4 }, { -3358.6, -1222.4, 2.6 }, { -3354.6, -1229.4, 2.2 } } do
+		W.tip(
+			"SlagLump",
+			"Wall",
+			if i == 2 then "rockTop" else "rock",
+			p[1],
+			ground(p[1], p[2]) - 0.6,
+			p[2],
+			p[3],
+			p[3],
+			p[3],
+			{
+				turn = i * 80,
+				loose = true,
+			}
+		)
+	end
+	W.spot("CartNote", "Readable", -3338, ground(-3338, -1219) - 1, -1219, 3, 5, 1.6, "timber")
+	W.box("LogPage", "Wall", "page", -3338, ground(-3338, -1219) + 1.2, -1219, 2.3, 2.3, 2.1, { loose = true })
+	W.spot("RidgeView", "PhotoSpot", -3158, ground(-3158, -1322) - 2.4, -1322, 6, 3.4, 6, "rockTop")
 
 	local keep = { { at = V2(-2971, -1349), r = 14 } } -- a burnt tree at a turn of the way
 	for _, stone in stones do
 		table.insert(keep, { at = stone.at, r = 20 })
 	end
 	Sheet.trail(rows, ground, WAY, keep)
-	return { name = "EmberLanding", centre = centre, radius = 90, tones = BASALT, rows = rows }
+	return { name = "EmberLanding", centre = centre, radius = 90, tones = LANDING, rows = rows }
 end
 
 return function(ground: Sheet.Ground, L: any): { Sheet.Site }
