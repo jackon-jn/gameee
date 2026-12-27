@@ -174,7 +174,8 @@ return function(Kit: any): string
 			last = cf * off * CFrame.Angles(0, turn, 0)
 			box(name, Vector3.new(w, tall + 0.2, d), last, color)
 			if i % 2 == 1 then
-				box("CarvedLine", Vector3.new(w * 0.6, 0.5, d + 0.3), last * CFrame.new(0, -tall / 2, 0), CARVED)
+				box("CarvedLine", Vector3.new(w * 0.6, 0.5, d + 0.3), last * CFrame.new(0, -tall / 2, 0), CARVED).CastShadow =
+					false
 			end
 			base += tall
 		end
@@ -212,7 +213,7 @@ return function(Kit: any): string
 			local roll = CFrame.Angles(0, rng:NextNumber(-0.08, 0.08), rng:NextNumber(-0.2, 0.2))
 			box(name, part, at * roll, BANDS[i % #BANDS + 1])
 		end
-		box("CarvedLine", Vector3.new(size.X + 0.2, 0.6, size.Z * 0.7), cf, CARVED)
+		box("CarvedLine", Vector3.new(size.X + 0.2, 0.6, size.Z * 0.7), cf, CARVED).CastShadow = false
 	end
 	local function cairnAt(x: number, z: number, s: number)
 		local top = ground(x, z) - 0.5
@@ -585,7 +586,7 @@ return function(Kit: any): string
 			local tall = clump[2] + 3 - math.abs(i) * 0.9
 			local reed = stand("Reed", x, z, Vector3.new(0.4, tall, 0.7), i * 1.3, i * 0.16)
 			reed.Color = if i % 2 == 0 then Color3.fromRGB(118, 150, 60) else Color3.fromRGB(164, 172, 84)
-			reed.CanCollide = false
+			reed.CanCollide, reed.CastShadow = false, false
 		end
 	end
 
@@ -794,7 +795,7 @@ return function(Kit: any): string
 		local wood, iron = Color3.fromRGB(130, 95, 60), Color3.fromRGB(74, 62, 58)
 		local body = box("Body", Vector3.new(4, 2.4, 2.6), base * CFrame.new(0, 1.2, 0), wood)
 		-- a barrel lid: a round lying half in the body, hinged on its back edge
-		local lid = box("Lid", Vector3.new(4, 2.6, 2.6), base * CFrame.new(0, 2.4, 0), Color3.fromRGB(150, 110, 70))
+		local lid = box("Lid", Vector3.new(4.2, 2.6, 2.6), base * CFrame.new(0, 2.4, 0), Color3.fromRGB(150, 110, 70))
 		lid.Shape = Enum.PartType.Cylinder
 		lid:SetAttribute("Hinge", Vector3.new(0, 0, 1.3))
 		for _, trim in
@@ -805,7 +806,8 @@ return function(Kit: any): string
 				{ Vector3.new(0.9, 1.1, 0.3), Vector3.new(0, 1.8, -1.4) },
 			}
 		do
-			box("Trim", trim[1], base * CFrame.new(trim[2]), iron).CanCollide = false
+			local band = box("Trim", trim[1], base * CFrame.new(trim[2]), iron)
+			band.CanCollide, band.CastShadow = false, false
 		end
 		model.PrimaryPart = body
 		local prompt = Instance.new("ProximityPrompt")

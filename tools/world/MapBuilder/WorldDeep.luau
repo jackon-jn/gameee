@@ -38,6 +38,7 @@ return function(Kit: any): string
 	local function worn(p: BasePart, k: number): BasePart
 		p.Material, p.MaterialVariant = Enum.Material.SmoothPlastic, ""
 		p.Color = Color3.new(SEA_STONE.R * k, SEA_STONE.G * k, SEA_STONE.B * k)
+		p.CastShadow = math.min(p.Size.X, p.Size.Y, p.Size.Z) > 1.5
 		return p
 	end
 	local function lamp(model: Model, at: Vector3, size: number, color: Color3, range: number): BasePart
@@ -75,7 +76,7 @@ return function(Kit: any): string
 	-- The Inkdeep Light: a lighthouse on the corner stack, and a sea wind up its south face (as WorldCoast's).
 	function build.Beacon(model, c)
 		local y = lowest(c.X, c.Y, 12)
-		lighthouse(Kit, model, CFrame.new(c.X, y, c.Y), 62)
+		lighthouse(Kit, model, CFrame.new(c.X, y, c.Y), 62, Kit.model(root, "InkdeepLightNear"))
 		model.ModelStreamingMode = Enum.ModelStreamingMode.Persistent -- the mark for the whole eastern sea
 
 		local near, far, low, high = c.Y + 28, c.Y + 72, S.SEA_Y - 10, y + 24
@@ -218,7 +219,7 @@ return function(Kit: any): string
 		fallen.Shape = Enum.PartType.Cylinder
 		for _, dx in { -14, 14 } do
 			local at = Vector3.new(c.X + dx, ground(c.X + dx, c.Y + 8), c.Y + 8)
-			Kit.column(model, "LampPost", at - Vector3.new(0, 1, 0), 7, 1, "HIron", false)
+			Kit.column(model, "LampPost", at - Vector3.new(0, 1, 0), 7, 1, "HIron", false).CastShadow = false
 			lamp(model, at + Vector3.new(0, 7, 0), 2.2, WARM, 55)
 		end
 	end
@@ -237,14 +238,14 @@ return function(Kit: any): string
 			for line = 0, 5 do -- the writing, thin dark inlays
 				local width = if line == 5 then 10 else 19
 				local cf = leaf * CFrame.new((width - 19) / 2, 1.25, -11 + line * 4.4)
-				Kit.part(model, "Line", Vector3.new(width, 0.2, 0.9), cf, "HObs", false)
+				Kit.part(model, "Line", Vector3.new(width, 0.2, 0.9), cf, "HObs", false).CastShadow = false
 			end
 		end
 		for i = 0, 3 do
 			local a = math.pi / 4 + i * math.pi / 2
-			local x, z = c.X + 42 * math.cos(a), c.Y + 42 * math.sin(a)
+			local x, z = c.X + 43 * math.cos(a), c.Y + 43 * math.sin(a) -- 60 studs from lamp to lamp
 			local foot = Vector3.new(x, ground(x, z) - 1, z)
-			Kit.column(model, "LampPost", foot, 11, 1.4, "HIron", false)
+			Kit.column(model, "LampPost", foot, 11, 1.4, "HIron", false).CastShadow = false
 			local glow = lamp(model, foot + Vector3.new(0, 12, 0), 3.4, if i % 2 == 0 then WARM else INK, 60)
 			Kit.tag(glow, "Pulse", { PulseLow = 0, PulseHigh = 0.35, PulsePeriod = 5 })
 		end

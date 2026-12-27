@@ -1,20 +1,21 @@
 --!strict
 -- One lighthouse for every coast (WorldCoast, WorldDeep): a stepped rock foot, a tower that narrows in painted bands,
 -- a railed gallery, a lamp room and a pointed slate cap. Flat colours in three values, no photo texture and no gold.
--- `at` is the lowest ground under it (the door is on its +Z side), `tall` the height of the tower's shaft.
+-- `at` is the lowest ground under it (the door is on its +Z side), `tall` the height of the tower's shaft. `near`: a
+-- second model for the pieces nobody sees from afar (rails, posts, slits, door), where `model` itself is always loaded.
 local rgb = Color3.fromRGB
 local PLASTER, BAND, STONE, SLATE, IRON =
 	rgb(214, 204, 186), rgb(150, 78, 64), rgb(92, 94, 104), rgb(72, 80, 104), rgb(52, 50, 56)
 local LIGHT_RANGE = 28
 
-return function(Kit: any, model: Model, at: CFrame, tall: number)
+return function(Kit: any, model: Model, at: CFrame, tall: number, near: Model?)
 	local CapitalParts = (require :: any)(script.Parent.CapitalParts)
 	local glow: Color3 = Kit.shared("GlowConfig").NIGHT_LAMP
 	local function put(p: BasePart, name: string, size: Vector3, cf: CFrame, color: Color3, hit: boolean)
 		p.Name, p.Size, p.CFrame, p.Color, p.Anchored = name, size, cf, color, true
 		p.Material, p.CanCollide, p.CanTouch, p.CanQuery = Enum.Material.SmoothPlastic, hit, false, hit
-		p.CastShadow = size.Magnitude > 10
-		p.Parent = model
+		p.CastShadow = size.Magnitude > 10 and math.min(size.X, size.Y, size.Z) > 1.5
+		p.Parent = if near and size.Magnitude < 10 then near else model
 		return p
 	end
 	local function block(name: string, size: Vector3, cf: CFrame, color: Color3, hit: boolean?)
