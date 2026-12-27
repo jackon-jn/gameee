@@ -59,6 +59,13 @@ return function()
 			end
 			assert(inside, `patch {i} is not inside a cave`)
 		end
+		if patch.site then
+			local pad
+			for _, p in WorldLayout.PADS do
+				pad = if p.id == patch.site then p else pad
+			end
+			assert(pad and (patch.at - pad.c).Magnitude + patch.radius <= pad.r, `patch {i} lies outside {patch.site}`)
+		end
 		for j = 1, i - 1 do
 			local other = HerbData.PATCHES[j]
 			assert((other.at - patch.at).Magnitude > other.radius + patch.radius, `patches {i} and {j} overlap`)

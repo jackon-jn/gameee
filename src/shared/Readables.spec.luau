@@ -15,6 +15,10 @@ return function()
 		assert(page.lore == nil or type(page.lore) == "boolean", `{id} lore is a boolean`)
 		assert(not page.lore or #("lore:" .. id) <= MemoryBook.ID_MAX, `{id} lore id fits MemoryBook.ID_MAX`)
 	end
+	for _, id in Readables.SITE_PAGES do
+		assert(Readables.PAGES[id], `the special places use the page {id}`)
+	end
+	assert(#Readables.SITE_PAGES == 13, "thirteen pages stand in the special places")
 	-- the map kiosk names a region once a zone of it is found, never before
 	local REGIONS = require(script.Parent.Frontier).REGIONS
 	local function names(found: { [string]: boolean }): { [string]: boolean }

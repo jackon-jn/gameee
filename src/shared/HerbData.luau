@@ -90,7 +90,8 @@ HerbData.ORDER = {
 
 -- `herb` is the harmless one of the pair; `at` is (x, z). Each plant takes a random gentle, dry spot within `radius`,
 -- found below `from`, so these are only rough places.
-export type Patch = { herb: string, at: Vector2, radius: number, count: number, from: number }
+-- `site` names the WorldLayout pad of a special place the patch lies in.
+export type Patch = { herb: string, at: Vector2, radius: number, count: number, from: number, site: string? }
 local SKY = 600
 HerbData.PATCHES = {
 	{ herb = "WildHerb", at = V2(640, 560), radius = 70, count = 5, from = SKY }, -- the first meadow below the spawn terrace
@@ -101,6 +102,7 @@ HerbData.PATCHES = {
 	{ herb = "WildHerb", at = V2(1620, 470), radius = 90, count = 5, from = SKY },
 	{ herb = "WildHerb", at = V2(-790, -540), radius = 80, count = 5, from = SKY },
 	{ herb = "WildHerb", at = V2(960, -460), radius = 80, count = 5, from = SKY },
+	{ herb = "WildHerb", at = V2(-1093, -306), radius = 14, count = 5, from = SKY, site = "Catacombs" },
 	-- Noctis, off the end of the Pilgrim Road
 	{ herb = "Moonpetal", at = V2(-2250, 560), radius = 90, count = 5, from = SKY },
 	{ herb = "Moonpetal", at = V2(-2350, 60), radius = 90, count = 5, from = SKY },

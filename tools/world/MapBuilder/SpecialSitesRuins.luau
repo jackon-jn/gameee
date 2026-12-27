@@ -339,7 +339,7 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	for i = 0, 2 do
 		S.box("TabletLine", "Wall", "accent", 13.3, floor + 1.4 + i * 1.2, 103, 0.4, 0.5, 3.6 - i % 2, { loose = true })
 	end
-	S.chest("TempleChest", 9, floor, 116, "accent", "inlay")
+	S.chest("TempleChest", 9, floor, 113, "accent", "inlay") -- 3 off the back wall: the lid opens towards it
 
 	-- The way out: a root 12 wide with one bend, level with the floor where it starts. It falls evenly to the highest
 	-- ground across its end and runs on under the turf there: no step, and nobody walks into earth.
@@ -623,7 +623,7 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.beam("DoorChain", "Wall", "iron", V3(-12, 21, 30.4), V3(12, 4, 30.4), 1.2, 1.2, { loose = true })
 	S.beam("DoorChain", "Wall", "iron", V3(12, 21, 30.4), V3(-12, 4, 30.4), 1.2, 1.2, { loose = true })
 	S.drum("SealRim", "Wall", "bone", 0, 12, 31.8, 1.7, 14.8, { tilt = -90 })
-	S.drum("DoorSeal", "Use", "accent", 0, 12, 31.4, 2, 12, { tilt = -90, use = "Readable" })
+	S.drum("DoorSeal", "Use", "accent", 0, 12, 31.4, 2, 12, { tilt = -90, use = "Readable", reach = 9 })
 	for i = 0, 2 do -- the mark of the seal: three thin cuts through one middle
 		S.box("SealCut", "Wall", "bone", 0, 12, 29.3, 9.4, 0.7, 0.4, { lean = i * 60 + 30, up = -0.35, loose = true })
 	end
@@ -1144,7 +1144,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 			{ 73, 25, 9, 11, 5.4, 13, -7 },
 			{ 72, 37, 9, 12.4, 4.6, 14, 4 },
 		}
-	do -- a dark foot, and a broken top that falls away from the way in: too high to jump on, like the walls
+	do -- a dark foot, and a broken top that falls away from the way in
 		local tone, turn = if i % 2 == 0 then "cap" else "body", i * 37
 		local side = if p[1] < x0 then 1 else -1
 		S.box("AditRock", "Wall", tone, p[1], -1.5, p[2], p[3], p[4], p[6], { turn = turn, lean = p[7] })
@@ -1347,8 +1347,8 @@ return function(ground: Sheet.Ground, L: any): { Sheet.Site }
 	return {
 		shrine(ground, poi.hilltopShrine),
 		temple(ground, poi.templeRuins),
-		-- 74 studs off the sign: the pad's middle lies 120 from the golem's walk, this keeps every wall 48 or more away.
-		catacombs(ground, V2(-1073, -240), V2(-793, -395)),
+		-- the pad's middle lies 120 studs from the golem's walk, which keeps every wall 48 or more away
+		catacombs(ground, poi.catacombs, V2(-793, -395)),
 		mine(ground, poi.crystalMineGate, V2(1039, -204)),
 	}
 end

@@ -34,9 +34,23 @@ return function()
 		for j = 1, i - 1 do
 			local other = MiningConfig.SPOTS[j]
 			local apart = Vector3.new(other.at.X, other.from, other.at.Y) - from
-			assert(apart.Magnitude > 30, `spots {i} and {j} are too close`)
+			-- the rocks of one yard may stand closer: they are where its art shows them
+			local least = if spot.site and spot.site == other.site then 15 else 30
+			assert(apart.Magnitude > least, `spots {i} and {j} are too close`)
 		end
 	end
+	local inSites = 0
+	for i, spot in MiningConfig.SPOTS do
+		if spot.site then
+			inSites += 1
+			local pad
+			for _, p in WorldLayout.PADS do
+				pad = if p.id == spot.site then p else pad
+			end
+			assert(pad and (spot.at - pad.c).Magnitude <= pad.r, `spot {i} lies outside {spot.site}`)
+		end
+	end
+	assert(inSites == 5, "five rocks stand in the special places")
 	for model, id in MiningConfig.TREES do
 		local kind = MiningConfig.KINDS[id]
 		assert(kind and kind.tool == "Axe", `{model}: {id} is not a tree`)
