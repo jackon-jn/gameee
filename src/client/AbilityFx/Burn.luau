@@ -1,10 +1,10 @@
 --!strict
--- Flames on every body that carries Fire layers (attribute Layers, set by the server): more and taller with each layer, blue
--- at the most. They go out when the layers run out or an ability takes them, so a player sees what there is to use.
+-- What Fire does to a body, drawn from the attributes the server sets: flames while it burns, and every state that a later
+-- blow uses (an ember, a hot weapon, wax, a climbing flame ...), so a player sees what there is to use.
 local Debris = game:GetService("Debris")
+local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 
-local Abilities = require(game:GetService("ReplicatedStorage").Shared.Abilities)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local Paint = require(script.Parent.Paint)
 local Fade = require(script.Parent.Fade)
@@ -13,9 +13,12 @@ local Burn = {}
 
 local EVERY = 0.1
 local BLUE = Color3.fromHex("3f8cff")
+local GOLD = Color3.fromHex("ffb347")
+local SMOKE = Color3.fromHex("3a3532")
+local FIRE = Paint.colors("Fire").main
 
-type Flame = { n: number, emitter: ParticleEmitter }
-local flames: { [Model]: Flame } = {}
+type State = { value: any, things: { Instance } }
+local shown: { [Model]: { [string]: State } } = {}
 
 -- Fire on a box that the caller moves; it goes on burning where the box has been. The answer puts it out.
 function Burn.on(size: Vector3, tall: number, rate: number, preset: string?): (BasePart, () -> ())
@@ -48,53 +51,144 @@ function Burn.shot(char: Model, small: boolean): (BasePart?, () -> ())
 	return nil, function() end
 end
 
-local function douse(body: Model)
-	local flame = flames[body]
-	if flame then
-		flames[body] = nil
-		flame.emitter.Enabled = false
-		Debris:AddItem(flame.emitter, flame.emitter.Lifetime.Max)
+local function torso(body: Model): BasePart?
+	local part = body:FindFirstChild("Torso") or body:FindFirstChild("HumanoidRootPart") or body.PrimaryPart
+	return if part and part:IsA("BasePart") then part else nil
+end
+
+local function limb(body: Model, name: string): BasePart?
+	local part = body:FindFirstChild(name)
+	return if part and part:IsA("BasePart") then part else torso(body)
+end
+
+-- Particles born inside a part of the body until the state ends.
+local function cloud(part: BasePart, preset: string, color: Color3, scale: number, rate: number): Instance
+	local emitter = Kit.emitter(Paint.PUFF[preset], color, scale)
+	emitter.Name = "Burn"
+	emitter.Rate = rate
+	emitter.Shape, emitter.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
+	emitter.Enabled = true
+	emitter.Parent = part
+	return emitter
+end
+
+local function lamp(part: BasePart, range: number, color: Color3): Instance
+	local light = Instance.new("PointLight")
+	light.Range, light.Color, light.Brightness, light.Shadows = math.min(range, 60), color, 1.6, false
+	light.Parent = part
+	return light
+end
+
+local function shine(body: Model, color: Color3, fill: number): Instance
+	local highlight = Instance.new("Highlight")
+	highlight.FillColor, highlight.FillTransparency = color, 1 - fill
+	highlight.OutlineColor, highlight.OutlineTransparency = color, 0.3
+	highlight.DepthMode = Enum.HighlightDepthMode.Occluded
+	highlight.Parent = body
+	return highlight
+end
+
+-- What each state looks like, by the attribute the server sets. Every state that another blow uses can be seen.
+local STATES: { [string]: (body: Model, part: BasePart, value: any) -> { Instance } } = {
+	-- the own body burns low: tall flames would hide the fight in first person
+	Fire = function(body, part)
+		local own = body == Players.LocalPlayer.Character
+		return { cloud(part, "fire", FIRE, if own then 0.6 else 1.2, if own then 6 else 22) }
+	end,
+	Aflame = function(_, part)
+		return { cloud(part, "fire", FIRE, 1.1, 14), lamp(part, 25, FIRE) }
+	end,
+	Ember = function(body)
+		local head = limb(body, "Head")
+		return if head then { cloud(head, "ember", GOLD, 1.6, 26), lamp(head, 7, GOLD) } else {}
+	end,
+	Hot = function(body, _, heat)
+		local arm = limb(body, "Right Arm")
+		local color = if heat == 2 then Color3.new(1, 1, 1) else Color3.fromHex("ff3a1c")
+		return if arm then { cloud(arm, "ember", color, 1.8, 30), lamp(arm, 6 + heat * 3, color) } else {}
+	end,
+	Glow = function(body)
+		return { shine(body, Color3.fromHex("ff5a1c"), 0.45) }
+	end,
+	Climb = function(body, _, step)
+		local at = limb(body, ({ "Left Leg", "Torso", "Head" })[step] or "Torso")
+		return if at then { cloud(at, "fire", BLUE, 0.6 + step * 0.2, 26), lamp(at, 6 + step * 3, BLUE) } else {}
+	end,
+	Torch = function(_, part, wide)
+		return { lamp(part, wide, GOLD) }
+	end,
+	Waxed = function(body)
+		local head = limb(body, "Head")
+		local all = { shine(body, Color3.fromHex("fff1cf"), 0.55) }
+		if head then
+			table.insert(all, cloud(head, "fire", FIRE, 0.7, 14))
+		end
+		return all
+	end,
+	Blinded = function(body)
+		local head = limb(body, "Head")
+		local all = if head then { cloud(head, "smoke", SMOKE, 0.6, 16) } else {}
+		if body == Players.LocalPlayer.Character then
+			local dark = Instance.new("ColorCorrectionEffect")
+			dark.Brightness, dark.Contrast, dark.Saturation = -0.45, -0.3, -0.6
+			dark.Parent = Lighting
+			table.insert(all, dark)
+		end
+		return all
+	end,
+	Shaving = function(body)
+		local arm = limb(body, "Right Arm")
+		return if arm then { cloud(arm, "ember", GOLD, 1.2, 18) } else {}
+	end,
+}
+
+local function clear(state: State)
+	for _, thing in state.things do
+		if thing:IsA("ParticleEmitter") then
+			thing.Enabled = false
+			Debris:AddItem(thing, thing.Lifetime.Max)
+		else
+			thing:Destroy()
+		end
 	end
 end
 
-local function light(body: Model, n: number)
-	local root = body:FindFirstChild("Torso") or body:FindFirstChild("HumanoidRootPart") or body.PrimaryPart
-	if not (root and root:IsA("BasePart")) then
-		return
+local function read(body: Model, name: string): any
+	if name ~= "Fire" then
+		return body:GetAttribute(name)
 	end
-	-- the own body burns low: tall flames would hide the fight in first person
-	local own = body == Players.LocalPlayer.Character
-	local tall = if own then 0.6 else 0.9 + 0.1 * n
-	local color = if n >= Abilities.LAYERS then BLUE else Paint.colors("Fire").main
-	local emitter = Kit.emitter(Paint.PUFF.fire, color, tall)
-	emitter.Name = "Burn"
-	emitter.Rate = if own then 6 else 6 + 5 * n
-	emitter.Shape = Enum.ParticleEmitterShape.Box
-	emitter.ShapeStyle = Enum.ParticleEmitterShapeStyle.Volume
-	emitter.Enabled = true
-	emitter.Parent = root
-	flames[body] = { n = n, emitter = emitter }
+	local layers = body:GetAttribute("Layers")
+	return if type(layers) == "string" and string.find(layers, "Fire=") then true else nil
 end
 
 function Burn.start()
 	task.spawn(function()
 		while true do
 			task.wait(EVERY)
-			for body in flames do
+			for body, states in shown do
 				if not body.Parent then
-					flames[body] = nil
+					for _, state in states do
+						clear(state)
+					end
+					shown[body] = nil
 				end
 			end
 			Fade.each(function(body)
-				local layers = body:GetAttribute("Layers")
-				local n = if type(layers) == "string" then tonumber(string.match(layers, "Fire=(%d+)")) or 0 else 0
-				local flame = flames[body]
-				if n ~= (if flame then flame.n else 0) then
-					douse(body)
-					if n > 0 then
-						light(body, n)
+				local states: { [string]: State } = shown[body] or {}
+				for name, draw in STATES do
+					local value, state = read(body, name), states[name]
+					if value ~= (if state then state.value else nil) then
+						if state then
+							clear(state)
+							states[name] = nil
+						end
+						local part = torso(body)
+						if value and part then
+							states[name] = { value = value, things = draw(body, part, value) }
+						end
 					end
 				end
+				shown[body] = states
 			end)
 		end
 	end)
