@@ -795,7 +795,7 @@ return function(Kit: any): string
 		trim("BaleTie", Vector3.new(4.4, 3.2, 0.5), cf, CUT)
 	end
 
-	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
+	-- Kit.furnish names its pieces by a grey: 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(village, ground, function(size: Vector3, cf: CFrame, grey: number, collide: boolean)
 		if grey == 128 and collide then
 			-- a striped canvas on two posts over the counter, sacks and loaves on it; the keeper stands behind at +Z
@@ -832,14 +832,8 @@ return function(Kit: any): string
 			trim("BoardCap", Vector3.new(7.2, 0.7, 1.6), cf * CFrame.new(0, 2, 0), THATCH)
 			return box("Board", size, cf, WOOD, false)
 		end
-		return box(
-			if grey == 150 then "Paving" else "BoardPost",
-			size,
-			cf,
-			if grey == 150 then STONE else TIMBER,
-			collide
-		)
-	end, rgb(128, 112, 90)) -- farm cobbles
+		return box("BoardPost", size, cf, TIMBER, collide)
+	end)
 
 	return `{Kit.tally(folder)}, windmill sails to y {math.round(hub.Position.Y + 31)}`
 end

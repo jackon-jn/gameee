@@ -50,4 +50,4 @@ The stops only place tags that a system already reads: `CookingFire`, `FishMerch
 ## Villages (2026-12-26, docs/spec/PHASE1.md)
 `src/shared/Villages.luau` is the one table for the four villages, keyed by their `WorldLayout.POI` names: race, accent colour, roof, daily hours and the spots (centre, radius, meeting place, homes, work, stalls, guard posts; world X and Z on walkable ground, read by the village builders and the people in them).
 
-`MapBuilder("Pinehollow")`, `("Millbrook")`, `("Riverbend")` and `("Ashford")` build the grey models of the villages into `Workspace.Map.<Village>.Grey` (parts only, for the review gate; the finished villages replace them).
+`MapBuilder("Pinehollow")`, `("Millbrook")`, `("Riverbend")` and `("Ashford")` build the grey models of the villages into `Workspace.Map.<Village>.Grey` (parts only, for the review gate; the finished villages replace them). `MapBuilder("VillageGround", "build")` paints each village's square and a lane to every door into the terrain and raises low grass mounds in the ring round the houses. Run it after every village, terrain and `WorldGrass "rows"` step.

@@ -569,7 +569,7 @@ return function(Kit: any): string
 		lantern(foot, Vector3.new(0, 7.6, 0), 1.5, if k == 1 then 40 else nil)
 	end
 
-	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
+	-- Kit.furnish names its pieces by a grey: 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(V, ground, function(size: Vector3, cf: CFrame, grey: number, collide: boolean)
 		if grey == 128 and collide then
 			-- a slab on two posts over the smith's counter, wares on top; the keeper stands behind at +Z
@@ -595,9 +595,8 @@ return function(Kit: any): string
 			trim(cf, "BoardBand", Vector3.new(6.1, 0.5, 0.7), Vector3.new(0, -1.3, 0), COPPER)
 			return box(cf, "Board", size, Vector3.zero, TIMBER, nil, false)
 		end
-		local finish = if grey == 150 then DARK else TIMBER
-		return box(cf, if grey == 150 then "Paving" else "BoardPost", size, Vector3.zero, finish, nil, collide)
-	end, rgb(122, 114, 105)) -- dwarf stone
+		return box(cf, "BoardPost", size, Vector3.zero, TIMBER, nil, collide)
+	end)
 
 	return `{Kit.tally(folder)}, forge chimney to y {math.round(floor.Y + 111)}`
 end

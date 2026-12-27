@@ -112,21 +112,19 @@ function Kit.dirtPatch(x: number, z: number, patch: number): boolean
 	return patch + 0.15 * math.noise(x / 17, z / 17, 1.7) > 0.45
 end
 
--- What a village shows in the first 30 s: a paved square round its waystone, a counter in front of each stall keeper,
--- a bench beside each work spot and a notice board by the meeting place. `box` paints and parents like the builder's
--- own; `ground` gives the standing height at a world X, Z; `tone` is the village's paving colour.
+-- What a village shows in the first 30 s: a paved square round its waystone (painted terrain; VillageGround widens it
+-- and adds the lanes), a counter in front of each stall keeper, a bench beside each work spot and a notice board by the
+-- meeting place. `box` paints and parents like the builder's own; `ground` gives the standing height at a world X, Z.
 function Kit.furnish(
 	village: any,
 	ground: (number, number) -> number,
-	box: (Vector3, CFrame, number, boolean) -> BasePart,
-	tone: Color3
+	box: (Vector3, CFrame, number, boolean) -> BasePart
 )
 	local function at(p: Vector2): Vector3
 		return Vector3.new(p.X, ground(p.X, p.Y), p.Y)
 	end
 	local centre: Vector2, meeting: Vector2 = village.centre, village.meeting
-	-- Grass blades grow only from Grass terrain and poke through thin paving, so the ground under the square takes the
-	-- road's cobbles: material only, heights stay. A rerun repaints the same columns.
+	-- the ground of the square takes the road's cobbles: material only, heights stay. A rerun repaints the same columns.
 	local y = ground(centre.X, centre.Y)
 	for x = math.floor((centre.X - 24) / 4) * 4, centre.X + 24, 4 do
 		for z = math.floor((centre.Y - 24) / 4) * 4, centre.Y + 24, 4 do
@@ -137,19 +135,6 @@ function Kit.furnish(
 				end
 			end
 		end
-	end
-	local turned = CFrame.new(at(centre)) * CFrame.Angles(0, 0, math.pi / 2)
-	local square = box(Vector3.new(0.3, 28, 28), turned, 150, false) :: Part
-	square.Color = tone
-	square.Shape = Enum.PartType.Cylinder
-	square.CastShadow = false
-	-- loose flags round the paving, so its edge is no drawn circle
-	for i = 0, 21 do
-		local a = math.rad(i * 360 / 22 + (i * 7) % 9)
-		local p = centre + Vector2.new(math.cos(a), math.sin(a)) * (14 + (i * 7) % 6)
-		local size = Vector3.new(4 + (i * 5) % 4, 0.3, 3 + (i * 3) % 4)
-		local flag = box(size, CFrame.new(at(p)) * CFrame.Angles(0, -a + (i % 3 - 1) * 0.5, 0), 150, false)
-		flag.Color, flag.CastShadow = tone, false
 	end
 	for _, spot in village.stalls :: { Vector2 } do
 		local foot = at(spot + (meeting - spot).Unit * 4.6) -- clear of everyone who comes to stand round the spot

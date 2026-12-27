@@ -1003,7 +1003,7 @@ return function(Kit: any): string
 		end
 	end
 
-	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
+	-- Kit.furnish names its pieces by a grey: 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(V, function(x: number, z: number)
 		return ground(x - centre.X, z - centre.Y).Y
 	end, function(size: Vector3, cf: CFrame, grey: number, collide: boolean?)
@@ -1020,14 +1020,13 @@ return function(Kit: any): string
 				)
 			end
 		end
-		local name = if grey == 150
-			then "Paving"
-			elseif grey == 90 then "BoardPost"
+		local name = if grey == 90
+			then "BoardPost"
 			elseif grey == 205 then "Board"
 			elseif collide then "StallCounter"
 			else "Bench"
-		return box(size, cf, if grey == 150 then STONE elseif grey == 90 then POLE else DRIFT, collide, name)
-	end, rgb(176, 164, 140)) -- river gravel
+		return box(size, cf, if grey == 90 then POLE else DRIFT, collide, name)
+	end)
 
 	-- read the water back: under each deck's middle, and beside it where it shows
 	local under, beside = 0, 0

@@ -205,6 +205,9 @@ local AFLOAT = { Reed = true, Hull = true, Board = true, Sail = true, Pole = tru
 local WAY_OFF = 10 -- studs a deck's rail may leave open: a bridge is 8 wide, and about one more on each side
 local TOUCH = 0.1 -- studs between two parts that still count as touching
 
+local MOUND_CLEAR = 14 -- studs from a mound's foot to a road, a lane, a place to stand, the pond and the Waystone
+local MOUND_STEEP = 30 -- degrees
+
 local failures = 0
 local function check(what: string, bad: { string })
 	print(if #bad == 0 then "  PASS" else "  FAIL", what, table.concat(bad, "; "))
@@ -344,6 +347,120 @@ local function loose(parts: { any }): { string }
 		order[i] = `{#names[name]} {name} {table.concat(names[name], " ", 1, math.min(3, #names[name]))}`
 	end
 	return order
+end
+
+-- Studs from a point to a way through points.
+local function distance(p: any, points: { any }): number
+	local best = math.huge
+	for i = 1, #points do
+		local a, b = points[i], points[i + 1] or points[i]
+		local ab = b - a
+		local t = if ab.Magnitude < 0.01 then 0 else math.clamp((p - a):Dot(ab) / ab:Dot(ab), 0, 1)
+		best = math.min(best, (a + ab * t - p).Magnitude)
+	end
+	return best
+end
+
+-- The painted lanes and the mounds of VillageGround, which hold no parts.
+local function checkGround(name: string, village: any, parts: { any })
+	local plan = load(`{BUILDERS}/VillageGround.luau`)(Kit, "plan")
+	local ground, centre = plan.ground[name], village.centre
+	local ways: { any } = {} -- the roads through the village and every lane, with half their width
+	for _, road in load("src/shared/WorldLayout.luau").ROADS do
+		if distance(centre, road.points) < 30 then
+			table.insert(ways, { points = road.points, half = road.width / 2 })
+		end
+	end
+	local bad, doors = {}, table.clone(village.homes)
+	for i, row in ground.lanes do
+		local points = {}
+		for k = 1, #row - 1, 2 do
+			table.insert(points, centre + Vector2.new(row[k], row[k + 1]))
+		end
+		local start, finish = points[1], points[#points]
+		for k, home in doors do
+			if (home - start).Magnitude < 1 then
+				table.remove(doors, k)
+				break
+			end
+		end
+		-- a lane ends on the square or on a way that is already joined to it
+		local joined = plan.paving(ground, finish.X - centre.X, finish.Y - centre.Y) == ground.square
+			and (finish - centre).Magnitude < 37
+		for _, way in ways do
+			joined = joined or distance(finish, way.points) <= way.half
+		end
+		if not joined then
+			table.insert(bad, `lane {i} ends in the grass`)
+		end
+		-- the first step belongs to the doorstep
+		local walk = table.clone(points)
+		walk[1] = start + (points[2] - start).Unit * math.min(5, (points[2] - start).Magnitude)
+		for _, part in parts do
+			if part.CanCollide and standsIn(part, walk, 2) then
+				table.insert(bad, `{part.Name} on lane {i}`)
+			end
+		end
+		table.insert(ways, { points = points, half = plan.half })
+	end
+	for _, home in doors do
+		table.insert(bad, `no lane to the door at ({home.X - centre.X}, {home.Y - centre.Y})`)
+	end
+	check(`a paved lane to each of {#village.homes} doors`, bad)
+
+	bad = {}
+	local spots = { centre, village.meeting }
+	for _, list in { village.homes, village.work, village.stalls, village.guards } do
+		table.move(list, 1, #list, #spots + 1, spots)
+	end
+	local steepest = 0
+	for i, row in ground.mounds do
+		local at, r, h = centre + Vector2.new(row[1], row[2]), row[3], row[4]
+		local from = (at - centre).Magnitude
+		local clear = math.huge
+		for _, way in ways do
+			clear = math.min(clear, distance(at, way.points) - way.half - r)
+		end
+		for _, spot in spots do
+			clear = math.min(clear, (spot - at).Magnitude - r)
+		end
+		if name == POND.village then
+			clear = math.min(clear, (centre + POND.at - at).Magnitude - POND.radius - r)
+		end
+		if clear < MOUND_CLEAR then
+			table.insert(bad, `mound {i} is {round2(clear)} studs from a way or a spot`)
+		end
+		if from - r < 140 or from + r > 200 then
+			table.insert(bad, `mound {i} leaves the ring 140 to 200`)
+		end
+		for k = i + 1, #ground.mounds do
+			local other = ground.mounds[k]
+			if (centre + Vector2.new(other[1], other[2]) - at).Magnitude < r + other[3] then
+				table.insert(bad, `mounds {i} and {k} overlap`)
+			end
+		end
+		for _, part in parts do
+			if standsIn(part, { at }, r) then
+				table.insert(bad, `{part.Name} in mound {i}`)
+			end
+		end
+		local function height(x: number, z: number): number
+			local d = math.sqrt(x * x + z * z)
+			return groundAt(at + Vector2.new(x, z)) + (if d < r then h * (math.cos(math.pi * d / r) + 1) / 2 else 0)
+		end
+		for x = -r, r, 2 do
+			for z = -r, r, 2 do
+				local y = height(x, z)
+				local steep =
+					math.deg(math.atan(math.sqrt((height(x + 2, z) - y) ^ 2 + (height(x, z + 2) - y) ^ 2) / 2))
+				steepest = math.max(steepest, steep)
+				if steep > MOUND_STEEP and bad[#bad] ~= `mound {i} is too steep` then
+					table.insert(bad, `mound {i} is too steep`)
+				end
+			end
+		end
+	end
+	check(`{#ground.mounds} mounds clear of everything, steepest slope {math.round(steepest)} degrees`, bad)
 end
 
 local function checkVillage(name: string, folder: any)
@@ -594,6 +711,9 @@ local function checkVillage(name: string, folder: any)
 		end
 	end
 	check("at most two lights reach one place", bad)
+	bad = {}
+	checkGround(name, village, parts)
+
 	bad = {}
 	local kept = {}
 	for tag, before in BEFORE[name].tags do

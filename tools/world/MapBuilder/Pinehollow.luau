@@ -668,7 +668,7 @@ return function(Kit: any): string
 		lantern(tip, 0.8 + k % 2 * 0.5, if k == 2 or k == 3 or k == 5 then 48 else nil)
 	end
 
-	-- Kit.furnish names its pieces by a grey: 150 paving, 128 stall counters (solid) and benches, 90 posts, 205 the board
+	-- Kit.furnish names its pieces by a grey: 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(V, ground, function(size: Vector3, cf: CFrame, grey: number, collide: boolean)
 		if grey == 128 and collide then
 			-- a moss roof on two boughs over the counter, bowls on it; the keeper stands behind at +Z
@@ -697,9 +697,8 @@ return function(Kit: any): string
 		elseif grey == 205 then
 			leafTip(cf * CFrame.new(0, 1.5, 0), "BoardLeaf", 7.4, 2, 1.4, ROOF)
 		end
-		local name = if grey == 150 then "Paving" elseif grey == 90 then "BoardPost" else "Board"
-		return box(name, size, cf, if grey == 90 then BARK elseif grey == 150 then STONE else WOOD, collide)
-	end, rgb(112, 122, 94)) -- moss stone
+		return box(if grey == 90 then "BoardPost" else "Board", size, cf, if grey == 90 then BARK else WOOD, collide)
+	end)
 
 	return `{Kit.tally(folder)}, mother tree to y {math.round(base + 242)}`
 end
