@@ -28,6 +28,8 @@ local VisualDirection = require(ReplicatedStorage.Shared.VisualDirection)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldEraConfig = require(ReplicatedStorage.Shared.WorldEraConfig)
 local ZoneRules = require(ReplicatedStorage.Shared.ZoneDiscovery)
+local Aurora = require(script.Aurora)
+local ChainedMoon = require(script.ChainedMoon)
 local EclipseRays = require(script.EclipseRays)
 local Skyline = require(script.Skyline)
 local Weather = require(script.Weather)
@@ -287,6 +289,7 @@ end
 -- Noctis Blood Moon: a crimson disc on a billboard far out along the moon's direction (no image asset). The real moon
 -- shrinks away under it while that realm's weight is up. Hills nearer than the billboard still hide it.
 local BLOOD_MOON_DISTANCE = 2000
+local NIGHT_SKY_COVER = 0.9 -- Clouds.Cover that hides the moon's chains and the northern light whole
 local ECLIPSE_SUN_DISTANCE = 900 -- nearer than the moon: at 2,000 the red haze swallows the ring
 -- about 35 degrees high in the south-west (south is +Z, west is -X)
 local ECLIPSE_NIGHT_DIRECTION =
@@ -432,6 +435,10 @@ function Ambience.start()
 	end
 	local bloodPart, showBlood = buildBloodMoon(baseMoon * math.max(bloodScale, 1))
 	bloodPart.Parent = camera
+	local chainPart, showChains, followChains = ChainedMoon.build()
+	chainPart.Parent = camera
+	local auroraPart, showAurora, followAurora = Aurora.build()
+	auroraPart.Parent = camera
 	local eraRate = 0 -- workspace CyberisationRate (server-set, nil = 0)
 	local function readEra()
 		local value = workspace:GetAttribute("CyberisationRate")
@@ -502,9 +509,13 @@ function Ambience.start()
 				fxPart.Parent = camera
 			end
 			bloodPart.Parent = camera
+			chainPart.Parent = camera
+			auroraPart.Parent = camera
 			eclipsePart.Parent = camera
 		end
 		bloodPart.CFrame = CFrame.new(camera.CFrame.Position + Lighting:GetMoonDirection() * BLOOD_MOON_DISTANCE)
+		followChains(camera.CFrame.Position, Lighting:GetMoonDirection())
+		followAurora(camera.CFrame.Position)
 		if eclipseWeight > 0.001 then
 			local sunDir = Lighting:GetSunDirection()
 			-- once the sun is down the black one still hangs in the south-west; it slides there, never jumps
@@ -713,7 +724,7 @@ function Ambience.start()
 			end
 		end
 		if sky then
-			sky.MoonAngularSize = baseMoon * (1 - blood)
+			sky.MoonAngularSize = ChainedMoon.DEGREES * (1 - blood)
 		end
 		local moonUp = math.clamp(Lighting:GetMoonDirection().Y * 10 + 0.5, 0, 1) -- sets behind the horizon
 		showBlood(blood * moonUp * CloudAtmosphereConfig.groundShare(camPos.Y) * (0.4 + 0.6 * Moods.nightAt(clockTime)))
@@ -728,6 +739,14 @@ function Ambience.start()
 		look.cover += (weatherCover - look.cover) * math.min(1, weights.Fog + weights.Starfall)
 		look.cloudDensity += (weatherClouds - look.cloudDensity) * weights.Fog
 		look.rays += math.min(0, weatherRays - look.rays) * wet -- a realm's sun rays never shine through rain
+		-- the chains and the northern light leave with the day, thick clouds and the Blood Moon, and with height: above
+		-- the cloud layer another Sky is shown, with a moon of its own size
+		local nightSky = Moods.nightAt(clockTime)
+			* math.clamp((NIGHT_SKY_COVER - look.cover) / 0.2, 0, 1)
+			* (1 - blood)
+			* CloudAtmosphereConfig.groundShare(camPos.Y)
+		showChains(nightSky * moonUp)
+		showAurora(nightSky * clearSky)
 		look.saturation += Moods.BASE_SATURATION
 		look.contrast += VisualDirection.GRADE_CONTRAST
 		look.haze += Moods.BASE_HAZE

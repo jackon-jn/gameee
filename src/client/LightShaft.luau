@@ -23,7 +23,7 @@ local KNEE = 0.15 -- how far along a shaft it is brightest
 local CLEAR = 0.99 -- a large beam is not drawn at all when its transparency ends at 1
 local WARM_SECONDS = 10
 
-local drawn: { Beam } = {} -- every beam made here that still exists, for LightShaft.count
+local drawn: { Beam } = {} -- every beam made here or watched that still exists, for LightShaft.count
 
 function LightShaft.host(name: string, parent: Instance?): Part
 	local part = Instance.new("Part")
@@ -121,6 +121,11 @@ function LightShaft.fade(shaft: Shaft, strength: number, seconds: number)
 			RunService.Heartbeat:Wait()
 		end
 	end)
+end
+
+-- Counts a beam that was made elsewhere too.
+function LightShaft.watch(b: Beam)
+	table.insert(drawn, b)
 end
 
 -- How many of these beams show now: the world's god rays (client Rays) get what they leave of the budget.
