@@ -8,7 +8,7 @@ local Sheet = require(script.Parent.SpecialSitesSheet)
 
 local rgb, V3, V2 = Color3.fromRGB, Vector3.new, Vector2.new
 
-local BASALT = {
+local BASALT: { [string]: Color3 } = {
 	base = rgb(46, 43, 44),
 	body = rgb(74, 48, 42),
 	cap = rgb(120, 110, 108),
@@ -17,6 +17,25 @@ local BASALT = {
 	lava = rgb(150, 66, 14),
 	lamp = rgb(255, 140, 70),
 }
+-- The volcano's own tones: rock in three values, pale ash, and a pale stone for the outpost so it stands off the rock
+-- behind it by day and by night. The crown on the keep keeps the tones it had.
+local CALDERA: { [string]: Color3 } = table.clone(BASALT)
+CALDERA.spike, CALDERA.spikeFoot = BASALT.base, BASALT.body
+CALDERA.base = rgb(118, 104, 98) -- the posts of the walk
+CALDERA.rock = rgb(64, 58, 62)
+CALDERA.rockWarm = rgb(98, 72, 62)
+CALDERA.rockTop = rgb(142, 128, 120)
+CALDERA.ash = rgb(168, 156, 147)
+CALDERA.ashSide = rgb(148, 135, 128)
+CALDERA.hot = rgb(214, 112, 36)
+CALDERA.wall = rgb(202, 181, 156)
+CALDERA.wallShade = rgb(194, 171, 148)
+CALDERA.wallCap = rgb(228, 210, 184)
+CALDERA.timber = rgb(92, 66, 52)
+CALDERA.iron = rgb(52, 50, 56)
+CALDERA.page = rgb(226, 212, 184)
+CALDERA.cloth = rgb(146, 44, 40)
+CALDERA.grass = rgb(150, 92, 56)
 
 -- The keep's own pieces the walk goes round (measured on its kit): the moat's kerb ends at r 221, six obelisks stand at
 -- r 254 to 270 on bearings 0, 90, 135, 180, 225 and 270, and the rim closes the ring but for the ramp's side.
@@ -25,9 +44,10 @@ local CHANNEL = 100 -- bearing of the lava channel
 local BRIDGE = 7 -- height of the bridge deck
 
 -- Bearing, distance, number of columns and height of the tallest. The gaps are for the ramp (45), the lava channel
--- (100) and the dragon skeleton with the brazier line (300 to 370).
+-- (100) and the dragon skeleton (300 to 370). The first stands inside the line of braziers from the waystone to the
+-- Embermaw gate (WorldRealms), the outpost outside it: 8 studs clear on both sides of that line.
 local CLUSTERS = {
-	{ 30, 408, 6, 62 },
+	{ 30, 396, 6, 62 },
 	{ 61, 392, 7, 84 },
 	{ 88, 350, 5, 38 },
 	{ 112, 338, 7, 71 },
@@ -56,6 +76,28 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		return ground(centre.X + at.X, centre.Y + at.Y)
 	end
 
+	-- A sheet of its own at a spot of the ring, for pieces that turn or lean together.
+	local function at3(at: Vector2, y: number, e: Sheet.Extra)
+		local frame = CFrame.new(centre.X + at.X, y, centre.Y + at.Y)
+			* CFrame.Angles(0, math.rad(e.turn or 0), 0)
+			* CFrame.Angles(math.rad(e.tilt or 0), 0, math.rad(e.lean or 0))
+		return Sheet.new(frame, rows)
+	end
+	-- The broken end of a column: a slanting face, lighter than the shaft.
+	local function brokenTop(
+		role: Sheet.Role,
+		n: number,
+		at: Vector2,
+		y: number,
+		tall: number,
+		wide: number,
+		e: Sheet.Extra
+	)
+		at3(at, y, e).wedge("ColumnTop", role, "rockTop", 0, tall, 0, wide, Sheet.pick(n, 13, 4.2, 7.5), wide, {
+			turn = 90 * math.floor(Sheet.pick(n, 14, 0, 4)),
+		})
+	end
+
 	-- The place `along` studs down the ash slope of cluster i: its middle, its way down, its foot, height and length.
 	local slopes: { [number]: { middle: Vector2, down: Vector2, foot: number, high: number, long: number } } = {}
 	local function onSlope(i: number, along: number): (number, number, number)
@@ -69,33 +111,49 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		local out = 90 - bearing -- the turn that points +Z away from the keep
 		-- One in the middle, the others packed round it 7.5 apart: they touch, so nobody gets stuck between two.
 		local ring = 3.75 / math.sin(math.pi / (c[3] - 1))
+		-- The ash slopes out of the middle of the cluster, toward the keep or along the ring.
+		local toKeep = i % 3 ~= 0
+		local step = if toKeep then -polar(bearing, 1) else polar(bearing + 90, 1)
+		local reach = 0 -- of the columns to the sides of that slope
 		for k = 0, c[3] - 1 do
 			local n = i * 10 + k
 			local at = if k == 0 then middle else middle + polar(k * 360 / (c[3] - 1) + i * 23, ring)
 			local tall = if k == 0 then tallest else tallest * Sheet.pick(n, 1, 0.28, 0.86)
 			local wide = Sheet.pick(n, 2, 7.5, 10.5)
-			local tone = if k % 3 == 1 then "body" else "base"
-			S.box("BasaltColumn", "Mass", tone, at.X, floor(at) - 4, at.Y, wide, tall + 4, wide, {
+			reach = math.max(reach, math.abs((at - middle):Cross(step)) + wide * 0.7)
+			local tone = if k % 3 == 1 then "rockWarm" else "rock"
+			local lie: Sheet.Extra = {
 				turn = out + Sheet.pick(n, 3, -28, 28),
 				tilt = 3 + Sheet.pick(i, 4, 0, 6) + Sheet.pick(n, 5, -1.5, 1.5),
-			})
+			}
+			S.box("BasaltColumn", "Mass", tone, at.X, floor(at) - 4, at.Y, wide, tall + 4, wide, lie)
+			if k <= 2 then
+				brokenTop(if k <= 1 then "Mass" else "Wall", n, at, floor(at) - 4, tall + 4, wide, lie)
+			end
 		end
 		if i == NO_SLOPE then
 			continue
 		end
-		-- Ash blown against the foot, out of the middle of the cluster: a slope to walk up, toward the keep or along the ring.
+		-- Ash blown against the foot: a slope to walk up. It is wider than the columns, with room to walk past them.
 		local high = Sheet.pick(i, 6, 11, 17)
 		local long = high * 2.4
-		local toKeep = i % 3 ~= 0
-		local step = if toKeep then -polar(bearing, 1) else polar(bearing + 90, 1)
 		local at = middle + step * long / 2
-		local wide = Sheet.pick(i, 7, 24, 34)
+		local wide = (reach + if toKeep then 3 else 6) * 2
 		-- Its thin end goes into the ground: ash has no edge.
 		local foot = Sheet.lie(ground, centre + at, step, wide, long).lowest - 0.3
 		slopes[i] = { middle = middle, down = step, foot = foot, high = high + 1, long = long }
-		S.wedge("AshSlope", "Walk", "cap", at.X, foot, at.Y, wide, high + 1, long, {
-			turn = if toKeep then out else out - 90 + 180,
-		})
+		local turn = if toKeep then out else out - 90 + 180
+		S.wedge("AshSlope", "Walk", "ash", at.X, foot, at.Y, wide, high + 1, long, { turn = turn })
+		-- Both sides and the back run out into the ground too: a heap, with the columns standing in its ridge.
+		local A = at3(at, foot, { turn = turn })
+		A.wedge("AshBack", "Walk", "ashSide", 0, 0, long / 2 + 6.5, wide, high + 1, 13, { turn = 180 })
+		local right, left = Sheet.pick(i, 15, 14, 19), Sheet.pick(i, 16, 14, 19)
+		local x = (wide + right) / 2
+		A.tip("AshSide", "Walk", "ashSide", x, 0, 0, right, high + 1, long, { turn = 180 })
+		A.tip("AshSide", "Walk", "ashSide", x, 0, long / 2 + 6.5, 13, high + 1, right, { turn = 90 })
+		x = -(wide + left) / 2
+		A.tip("AshSide", "Walk", "ashSide", x, 0, 0, long, high + 1, left, { turn = -90 })
+		A.tip("AshSide", "Walk", "ashSide", x, 0, long / 2 + 6.5, left, high + 1, 13)
 	end
 
 	-- One matte fall of lava between two broken columns, a pool under it and the channel to the moat, between kerbs 4
@@ -105,22 +163,49 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	local y = floor(source)
 	local mid = polar(CHANNEL, 284)
 	local rock, fall, lip = polar(CHANNEL, 393), polar(CHANNEL, 385.5), polar(CHANNEL, 390)
-	S.box("FallRock", "Wall", "base", rock.X, y - 2, rock.Y, 26, 46, 12, { turn = out })
-	S.box("FallLip", "Wall", "body", lip.X, y + 43, lip.Y, 18, 5, 14, { turn = out, tilt = -4 })
+	S.box("FallRock", "Wall", "rock", rock.X, y - 2, rock.Y, 26, 46, 12, { turn = out })
+	S.box("FallLip", "Wall", "rockTop", lip.X, y + 43, lip.Y, 18, 5, 14, { turn = out, tilt = -4 })
 	S.box("LavaFall", "Danger", "lava", fall.X, y - 1, fall.Y, 14, 46, 3, { turn = out, loose = true, use = "Lava" })
-	for i, tall in { 55, 40 } do
-		local at = polar(CHANNEL, 388) + polar(CHANNEL + 90, i * 27 - 40.5)
-		S.box("FallColumn", "Wall", if i == 1 then "base" else "body", at.X, y - 3, at.Y, 13, tall + 3, 13, {
-			turn = out + i * 16,
-			tilt = i * 2,
-		})
+	-- Brighter streams on it, unequal; the wall of columns beside and behind it is higher than the lip.
+	local F = at3(fall, y, { turn = out })
+	for _, p in { { -4.2, 0, 45, 2.6 }, { 0.6, 16, 29, 1.6 }, { 3.9, 0, 32, 3 } } do
+		F.box("LavaStream", "Danger", "hot", p[1], p[2], -1.4, p[4], p[3], 1, { loose = true, use = "Lava" })
+	end
+	for i, p in
+		{
+			{ -13.5, 388, 55, 13 },
+			{ 13.5, 388, 40, 13 },
+			{ -21.4, 391, 31, 11 },
+			{ 22.6, 393, 24, 11 },
+			{ -7.8, 400, 66, 13 },
+			{ 7.4, 401, 57, 13 },
+		}
+	do
+		local at = polar(CHANNEL, p[2]) + polar(CHANNEL + 90, p[1])
+		local lie: Sheet.Extra = { turn = out + i * 16, tilt = 1 + i % 3 }
+		S.box(
+			"FallColumn",
+			"Wall",
+			if i % 2 == 0 then "rockWarm" else "rock",
+			at.X,
+			y - 3,
+			at.Y,
+			p[4],
+			p[3] + 3,
+			p[4],
+			lie
+		)
+		brokenTop("Wall", 200 + i, at, y - 3, p[3] + 3, p[4], lie)
 	end
 	S.drum("LavaPool", "Danger", "lava", source.X, y - 1, source.Y, 3.4, 40, { loose = true, use = "Lava" })
 	S.box("LavaChannel", "Danger", "lava", mid.X, y - 1, mid.Y, 14, 3, 124, { turn = out, loose = true, use = "Lava" })
+	-- The middle of the stream is the hottest.
+	S.box("LavaCore", "Danger", "hot", mid.X, y - 1, mid.Y, 4.6, 3.1, 124, { turn = out, loose = true, use = "Lava" })
+	F.box("LavaCore", "Danger", "hot", 0, -1, -19, 11, 3.6, 32, { turn = 4, loose = true, use = "Lava" })
 	for side = -1, 1, 2 do
 		for k = 0, 4 do
 			local at = polar(CHANNEL, 235 + k * 25.5) + polar(CHANNEL + 90, 9 * side)
-			S.box("ChannelKerb", "Wall", if k % 2 == 0 then "base" else "body", at.X, y - 2, at.Y, 4.5, 6, 27, {
+			S.box("ChannelKerb", "Wall", if k % 2 == 0 then "rock" else "rockWarm", at.X, y - 2, at.Y, 4.5, 6, 27, {
 				turn = out + Sheet.pick(k * 2 + side, 8, -1.5, 1.5),
 			})
 		end
@@ -128,9 +213,20 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	for k = 0, 8 do
 		if k ~= 4 then -- there the lava comes down
 			local at = source + polar(CHANNEL - 128 + k * 32, 21)
-			S.box("PoolKerb", "Wall", "base", at.X, y - 2, at.Y, 13, Sheet.pick(k, 9, 6, 11), 6, {
-				turn = 90 - (CHANNEL - 128 + k * 32),
-			})
+			S.box(
+				"PoolKerb",
+				"Wall",
+				if k % 3 == 1 then "rockWarm" else "rock",
+				at.X,
+				y - 2,
+				at.Y,
+				13,
+				Sheet.pick(k, 9, 6, 11),
+				6,
+				{
+					turn = 90 - (CHANNEL - 128 + k * 32),
+				}
+			)
 		end
 	end
 	-- The bridge carries the walk over it: deck 16 wide, a kerb on each edge, a ramp at each end.
@@ -143,13 +239,18 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 			turn = if side == 1 then out + 90 else out - 90,
 		})
 		local kerb = cross + polar(CHANNEL, side * 7.25)
-		S.box("BridgeKerb", "Wall", "cap", kerb.X, y + BRIDGE, kerb.Y, 1.5, 1.5, 28, { turn = out + 90 })
+		S.box("BridgeKerb", "Wall", "rockTop", kerb.X, y + BRIDGE, kerb.Y, 1.5, 1.5, 28, { turn = out + 90 })
 		for edge = -1, 1, 2 do
 			local post = cross + polar(CHANNEL, edge * 9) + polar(CHANNEL + 90, side * 12)
-			S.box("BridgePost", "Wall", "base", post.X, y - 2, post.Y, 3, if side == edge then 17 else 14, 3, {
-				turn = out + side * 5,
+			local tall = if side == edge then 17 else 14
+			S.box("BridgePost", "Wall", "rock", post.X, y - 2, post.Y, 3, tall, 3, { turn = out + side * 5 })
+			at3(post, y - 2, { turn = out + side * 5 }).wedge("PostTop", "Wall", "rockTop", 0, tall, 0, 3, 2.4, 3, {
+				turn = 90 * edge,
 			})
 		end
+		-- What carries the deck: a block on each kerb of the channel.
+		local pier = cross + polar(CHANNEL + 90, side * 9)
+		S.box("BridgePier", "Wall", "rock", pier.X, y + 3.6, pier.Y, 17, BRIDGE - 5.5, 5, { turn = out + 90 })
 	end
 
 	-- The walk: a loop from the foot of the ramp round the ring, through the dragon skeleton and back.
@@ -164,52 +265,148 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	table.insert(walk, walk[1])
 	Sheet.trail(rows, ground, walk, { { at = centre + cross, r = 40 } })
 	local tablet = polar(200, 254)
-	S.spot("CalderaTablet", "Readable", tablet.X, floor(tablet) - 1, tablet.Y, 5, 8, 3)
+	S.spot("CalderaTablet", "Readable", tablet.X, floor(tablet) - 1, tablet.Y, 5, 8, 3, "wallShade")
+	S.box("TabletFoot", "Wall", "rock", tablet.X, floor(tablet) - 1, tablet.Y, 7.4, 2, 5)
+	S.box("TabletCap", "Wall", "wallCap", tablet.X, floor(tablet) + 7, tablet.Y, 6, 1.2, 4)
+	-- Its words are cut into both sides, thin and matte.
+	for i, wide in { 3.4, 2.6, 3.8 } do
+		S.box(
+			"TabletLine",
+			"Wall",
+			"cloth",
+			tablet.X,
+			floor(tablet) + 6.4 - i * 1.4,
+			tablet.Y,
+			wide,
+			0.4,
+			3.2,
+			{ loose = true }
+		)
+	end
+	-- The chest and the seat stand level, each on a stone let into the ash.
 	local chestX, chestY, chestZ = onSlope(6, 22)
-	S.spot("AshChest", "SeaChest", chestX, chestY - 1, chestZ, 4, 4, 3)
+	S.box("AshLedge", "Walk", "rockTop", chestX, chestY - 3, chestZ, 6, 3.2, 6)
+	S.chest("AshChest", chestX, chestY + 0.2, chestZ, "timber", "iron")
 	local viewX, viewY, viewZ = onSlope(11, 20)
-	S.spot("SkeletonView", "PhotoSpot", viewX, viewY - 1.4, viewZ, 6, 3, 6)
+	S.spot("SkeletonView", "PhotoSpot", viewX, viewY - 1.4, viewZ, 6, 3, 6, "rockTop")
 
 	-- A gate of columns where the walk begins, and two columns that fell into the ring.
 	for i, p in { { 172, 277, 26 }, { 181, 274, 17 }, { 175, 302, 23 }, { 184, 304, 14 } } do
 		local at = V2(p[1], p[2])
-		S.box("GateColumn", "Wall", if i % 2 == 0 then "body" else "base", at.X, floor(at) - 3, at.Y, 8, p[3] + 3, 8, {
-			turn = i * 21,
-			lean = (i - 2.5) * 1.5,
-		})
+		local lie: Sheet.Extra = { turn = i * 21, lean = (i - 2.5) * 1.5 }
+		S.box(
+			"GateColumn",
+			"Wall",
+			if i % 2 == 0 then "rockWarm" else "rock",
+			at.X,
+			floor(at) - 3,
+			at.Y,
+			8,
+			p[3] + 3,
+			8,
+			lie
+		)
+		if i % 2 == 0 then
+			brokenTop("Wall", 220 + i, at, floor(at) - 3, p[3] + 3, 8, lie)
+		end
 	end
-	S.box("GateLintel", "Wall", "cap", 174, floor(V2(174, 289)) + 21, 289.5, 7, 6, 33, { tilt = 3 })
-	for _, p in { { polar(228, 318), polar(236, 288) }, { polar(126, 322), polar(119, 294) } } do
+	local gate = floor(V2(174, 289)) + 21
+	S.box("GateLintel", "Wall", "rockTop", 174, gate, 289.5, 7, 6, 33, { tilt = 3 })
+	-- Three spikes cut into its outer side: the sign of the keep, the middle one the tallest.
+	local G = at3(V2(174, 289.5), gate, { tilt = 3 })
+	for i, tall in { 2.6, 4.2, 2 } do
+		G.box("GateSign", "Wall", "cloth", 3.5, 0.9, i * 3 - 6, 0.5, tall, 1.3, { loose = true })
+	end
+	for i, p in { { polar(228, 318), polar(236, 288) }, { polar(126, 322), polar(119, 294) } } do
 		local from, to = p[1], p[2]
 		S.beam(
 			"FallenColumn",
 			"Wall",
-			"body",
+			"rockWarm",
 			V3(from.X, floor(from) + 3.4, from.Y),
 			V3(to.X, floor(to) + 2.6, to.Y),
 			8.5,
 			8
 		)
+		-- The stump it broke off.
+		local stump = from + (from - to).Unit * 3
+		local lie: Sheet.Extra = { turn = 20 - i * 47, lean = 4 }
+		S.box("ColumnStump", "Wall", "rock", stump.X, floor(stump) - 3, stump.Y, 11, 11, 11, lie)
+		brokenTop("Wall", 230 + i, stump, floor(stump) - 3, 11, 11, lie)
+	end
+
+	-- What grew here once: burnt trunks, and dry grass at the foot of the ash.
+	for i, p in { { 74, 356 }, { 125, 336 }, { 201, 338 }, { 268, 344 } } do
+		local at = polar(p[1], p[2])
+		local T = at3(at, floor(at), { turn = i * 77 })
+		local tall = Sheet.pick(i, 16, 15, 22)
+		T.beam("BurntTree", "Wall", "iron", V3(0, -1.5, 0), V3(1.6, tall * 0.6, 0.8), 3.2, 3.2)
+		T.beam("BurntTree", "Wall", "iron", V3(1.5, tall * 0.55, 0.7), V3(-0.8, tall, 2.4), 2, 2, { loose = true })
+		T.beam(
+			"BurntTree",
+			"Wall",
+			"iron",
+			V3(1.2, tall * 0.5, 0.6),
+			V3(6.4, tall * 0.82, -2),
+			1.4,
+			1.4,
+			{ loose = true }
+		)
+	end
+	for i, k in { 1, 5, 8, 11 } do
+		local s = slopes[k]
+		local at = s.middle + s.down * (s.long + 3) + V2(-s.down.Y, s.down.X) * Sheet.pick(i, 17, -9, 9)
+		S.tuft("DryGrass", "grass", at.X, floor(at) - 0.4, at.Y, Sheet.pick(i, 18, 3.4, 5), i * 50)
 	end
 
 	-- The outpost inside the rim, on the way back: a watchtower split open. One corner still stands to its full height
 	-- with a piece of the parapet on it, the walls step down from there to both sides, and the rest of the parapet lies
 	-- in front. The open side faces the walk, the last page of the log is on the floor inside.
-	local post = V2(340, 34)
+	local post = V2(350, 34)
 	local postAt = V3(centre.X + post.X, floor(post), centre.Y + post.Y)
 	local O = Sheet.new(CFrame.lookAt(postAt, postAt - V3(1, 0, 0)), rows)
-	O.box("OutpostTower", "Wall", "base", -10, -3, 18, 9, 45, 9)
-	O.box("OutpostTower", "Wall", "cap", -9.5, 42, 17.5, 13, 5, 13)
-	O.box("OutpostTower", "Wall", "cap", -13.5, 47, 17.5, 5, 6, 13)
-	O.box("OutpostWall", "Wall", "body", -1, -3, 19.5, 10, 34, 5)
-	O.box("OutpostWall", "Wall", "body", 8.5, -3, 19.5, 9.4, 22, 5)
-	O.box("OutpostWall", "Wall", "body", -11.5, -3, 9, 5, 28, 10)
-	O.box("OutpostWall", "Wall", "base", -11.5, -3, 0, 5, 15, 8.4)
-	O.box("OutpostWall", "Wall", "base", 10.5, -3, 12, 5, 13, 11)
-	O.box("OutpostTower", "Wall", "cap", 16, -1.5, -6, 12, 7, 8, { turn = 24, lean = 17 })
-	O.beam("OutpostBeam", "Wall", "cap", V3(-9, 20, 12), V3(11, 10.6, 11), 1.8, 1.8)
-	O.box("OutpostCrate", "Wall", "cap", 5.6, -0.5, 14.6, 4, 4, 4, { turn = 8 })
-	O.spot("OutpostLog", "Readable", -3, 0, 16.2, 5, 5, 1.6)
+	O.box("OutpostTower", "Wall", "wall", -10, -3, 18, 9, 45, 9)
+	O.box("OutpostTower", "Wall", "wallCap", -9.5, 42, 17.5, 13, 5, 13)
+	O.box("OutpostTower", "Wall", "wallCap", -13.5, 47, 17.5, 5, 6, 13)
+	O.box("OutpostWall", "Wall", "wallShade", -1, -3, 19.5, 10, 34, 5)
+	O.box("OutpostWall", "Wall", "wallShade", 8.5, -3, 19.5, 9.4, 22, 5)
+	O.box("OutpostWall", "Wall", "wall", -11.5, -3, 9, 5, 28, 10)
+	O.box("OutpostWall", "Wall", "wall", -11.5, -3, 0, 5, 15, 8.4)
+	O.box("OutpostWall", "Wall", "wall", 10.5, -3, 12, 5, 13, 11)
+	O.box("OutpostTower", "Wall", "wallCap", 16, -1.5, -6, 12, 7, 8, { turn = 24, lean = 17 })
+	-- The walls broke off in slants, not in steps: x, y, z, width, height, length, turn.
+	for _, p in
+		{
+			{ -3.7, 31, 19.5, 4.6, 6, 4, -90 },
+			{ 6.6, 19, 19.5, 4.6, 7, 5.2, -90 },
+			{ -11.5, 25, 11, 4.6, 5.5, 5, 0 },
+			{ -11.5, 12, 1.6, 4.6, 7, 5, 0 },
+			{ 10.5, 10, 14.6, 4.6, 5, 5, 0 },
+		}
+	do
+		O.wedge("OutpostBreak", "Wall", "wallCap", p[1], p[2], p[3], p[4], p[5], p[6], { turn = p[7] })
+	end
+	-- Dark footing, light corner stones, an arrow slit to each side, and what is left of the keep's banner.
+	O.box("OutpostFoot", "Wall", "rock", -10.4, -3, 18, 10.6, 6, 10.6)
+	O.box("OutpostFoot", "Wall", "rock", -11.5, -3, 4.8, 6.2, 5, 19.2)
+	O.box("OutpostFoot", "Wall", "rock", 10.5, -3, 11.6, 6.2, 4.6, 11.4)
+	for k = 0, 2 do
+		O.box("OutpostQuoin", "Wall", "wallCap", -6.4, 26.5 + k * 5.4, 14.4, 2.6, 2.4, 2.6, { loose = true })
+		O.box("OutpostQuoin", "Wall", "wallCap", -13.6, 24 + k * 5.4, 14.4, 2.6, 2.4, 2.6, { loose = true })
+	end
+	O.box("OutpostSlit", "Wall", "iron", -10, 32, 18.6, 9.4, 5.6, 1.2, { loose = true })
+	O.box("OutpostBanner", "Wall", "cloth", -11.3, 27.5, 13.2, 2.2, 13, 0.5, { loose = true })
+	O.box("OutpostBanner", "Wall", "cloth", -9.1, 31.5, 13.2, 2.2, 9, 0.5, { loose = true })
+	-- Burnt timber of the floors, a crate, and the last page of the log on its board.
+	O.beam("OutpostBeam", "Wall", "timber", V3(-9, 20, 12), V3(11, 10.6, 11), 1.8, 1.8)
+	for i, p in { { -4.6, 9 }, { -2.2, 6 }, { 0.2, 7.6 } } do
+		O.box("OutpostFloor", "Wall", "timber", p[1], 17, 17.4 - p[2] / 2, 2.2, 0.8, p[2], { tilt = i - 3 })
+	end
+	O.box("OutpostCrate", "Wall", "timber", 5.6, -0.5, 14.6, 4, 4, 4, { turn = 8 })
+	O.box("CrateBand", "Wall", "iron", 5.6, 2.2, 14.6, 4.2, 0.6, 4.2, { turn = 8, loose = true })
+	O.spot("OutpostLog", "Readable", -3, 0, 16.2, 5, 5, 1.6, "timber")
+	O.box("LogPage", "Wall", "page", -4, 1.8, 15.3, 1.7, 2.3, 0.4, { loose = true })
+	O.box("LogPage", "Wall", "page", -1.7, 2.3, 15.3, 1.5, 1.9, 0.4, { lean = 9, loose = true })
 
 	-- The broken crown: seven spikes on the keep's second ledge, one of them a stump.
 	local ledge = floor(V2(0, 0)) + 79
@@ -227,10 +424,10 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		}
 	do
 		local wide = Sheet.pick(i, 10, 6, 9)
-		K.box("CrownFoot", "Mass", "body", p[1], -1, p[2], wide + 2, 6, wide + 1)
-		K.box("CrownSpike", "Mass", "base", p[1], 0, p[2], wide, p[3], wide - 2, { tilt = p[4], lean = -p[5] })
+		K.box("CrownFoot", "Mass", "spikeFoot", p[1], -1, p[2], wide + 2, 6, wide + 1)
+		K.box("CrownSpike", "Mass", "spike", p[1], 0, p[2], wide, p[3], wide - 2, { tilt = p[4], lean = -p[5] })
 	end
-	return { name = "Cinderhold", centre = centre, radius = 510, tones = BASALT, rows = rows }
+	return { name = "Cinderhold", centre = centre, radius = 510, tones = CALDERA, rows = rows }
 end
 
 -- Measured on the terrain: every leg stays under 25 degrees, 140 studs or more from the middle of the Cinder Scar (its
