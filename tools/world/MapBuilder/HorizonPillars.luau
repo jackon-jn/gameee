@@ -10,8 +10,8 @@ local V2, V3 = Vector2.new, Vector3.new
 
 local MAUVE = Color3.fromRGB(132, 150, 205) -- on Sandstone, as the vale's own pillars (GoldenVale)
 local SITES = { -- tall: studs over the ground at its middle; the slope below it shows more, so wide follows that
-	{ at = V2(-1865, 120), tall = 170, wide = 170, turn = 4.6 },
-	{ at = V2(-1850, 880), tall = 220, wide = 190, turn = 2.2 },
+	{ at = V2(-1880, 120), tall = 170, wide = 170, turn = 4.6 },
+	{ at = V2(-1880, 1000), tall = 220, wide = 190, turn = 5.2 },
 	{ at = V2(-1180, 1130), tall = 240, wide = 220, turn = 4.1 },
 }
 -- A rock of a butte: its kit piece, bottom and height as shares of the butte, width, depth and place as shares of the
@@ -57,7 +57,17 @@ return function(Kit: any, mode: string?): string
 	end
 	local function rock(p: BasePart)
 		p.Material, p.MaterialVariant, p.Color = Enum.Material.Sandstone, "", MAUVE
-		p.CanTouch, p.CanQuery = false, false
+		p.CanTouch = false
+	end
+
+	-- No rock of a butte may bury a ravine's rim, the head or foot of a fall, or a road.
+	local function clear(i: number, what: string, points: { Vector2 }, width: number)
+		local site = SITES[i]
+		for _, r in ROCKS do
+			local at = CFrame.Angles(0, site.turn, 0) * V3(site.wide * r[6], 0, site.wide * r[7])
+			local away = LandmarkLayout.distance(points, site.at.X + at.X, site.at.Y + at.Z) - width / 2
+			assert(away > site.wide * math.max(r[4], r[5]) / 2, `HorizonPillars: butte {i} would stand in {what}`)
+		end
 	end
 
 	local report = {}
@@ -70,8 +80,13 @@ return function(Kit: any, mode: string?): string
 		local wide = site.wide
 		local ground = Site.ground(x, z)
 		for _, ravine in WorldLayout.RAVINES do
-			local away = LandmarkLayout.distance(ravine.points, x, z) - ravine.width / 2
-			assert(away > wide * 0.65, `HorizonPillars: butte {i} would stand in {ravine.id}`)
+			clear(i, ravine.id, ravine.points, ravine.width)
+		end
+		for _, fall in WorldLayout.FALLS do
+			clear(i, fall.id, { fall.top, fall.bottom }, fall.width)
+		end
+		for k, road in WorldLayout.ROADS do
+			clear(i, `road {k}`, road.points, road.width)
 		end
 		local foot = Site.footing(x, z, wide * 0.6) - 4
 		local high = ground + site.tall - foot
