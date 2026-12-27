@@ -110,12 +110,19 @@ LightingPresetConfig.STORM_TOWN_NIGHT = {
 	tint = Color3.fromRGB(205, 213, 234),
 }
 
+-- 0 in the bright day (7.2 to 16.2), 1 from the end of the golden hour through the night to 6.2: how far a storm has given
+-- up its pale day grey for the rain's look. It is full before the night floor lifts anything and until that lift is gone:
+-- the lift on top of the pale grey made a storm at dusk lighter than the rain. The ramps take 7 real minutes in the evening
+-- and 20 seconds in the morning.
+function LightingPresetConfig.stormShare(clock: number): number
+	return math.clamp(math.max(clock - LightingPresetConfig.GOLDEN_FROM, 7.2 - clock), 0, 1)
+end
+
 -- How much of a town's own look the weather leaves. Fog, snow and starfall (`other`) and a storm by day look the same in
--- town as outside. While the night floor holds (`night` is nightFloorShare, so dusk and dawn count) a storm keeps the
--- town's look: the open land's lifted wet night is lighter than the lantern night, so a storm that dropped the town's
--- look came out lighter than its rain.
-function LightingPresetConfig.townCalm(night: number, storm: number, other: number): number
-	return math.max(0, 1 - storm * (1 - night) - other)
+-- town as outside. Outside the bright day a storm keeps the town's look: the open land's lifted wet night is lighter than
+-- the lantern night, so a storm that dropped the town's look came out lighter than its rain.
+function LightingPresetConfig.townCalm(clock: number, storm: number, other: number): number
+	return math.max(0, 1 - storm * (1 - LightingPresetConfig.stormShare(clock)) - other)
 end
 
 -- Eclipse (client look only; Ambience eases to it while workspace attribute `Eclipse` is up): a deep red sky, a black sun
@@ -176,7 +183,7 @@ LightingPresetConfig.DUSK_EXPOSURE = 0.6
 -- 18.0 through the night (90,100,118 with no exposure left the hill nearly black).
 LightingPresetConfig.WET_NIGHT_FLOOR = Color3.fromRGB(145, 155, 180)
 LightingPresetConfig.WET_NIGHT_EXPOSURE = 0.6
-LightingPresetConfig.STORM_NIGHT_EXPOSURE = 0.5 -- after dusk a thunderstorm is the darkest weather
+LightingPresetConfig.STORM_NIGHT_EXPOSURE = 0.5 -- from dusk to dawn a thunderstorm is the darkest weather
 
 -- 0 by day, 1 from 18.1 to 19.5, 0 again from 20.0: how much the night floor is raised to the dusk one.
 function LightingPresetConfig.duskFloorShare(clock: number): number
@@ -196,7 +203,7 @@ function LightingPresetConfig.nightFloor(clock: number, wet: number, town: numbe
 	local exposure = LightingPresetConfig.NIGHT_EXPOSURE
 		+ (LightingPresetConfig.DUSK_EXPOSURE - LightingPresetConfig.NIGHT_EXPOSURE) * dusk
 	local wetExposure = LightingPresetConfig.WET_NIGHT_EXPOSURE
-		+ (LightingPresetConfig.STORM_NIGHT_EXPOSURE - LightingPresetConfig.WET_NIGHT_EXPOSURE) * storm * (1 - dusk)
+		+ (LightingPresetConfig.STORM_NIGHT_EXPOSURE - LightingPresetConfig.WET_NIGHT_EXPOSURE) * storm
 	return colour, exposure + (wetExposure - exposure) * rain
 end
 
