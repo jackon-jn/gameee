@@ -238,10 +238,10 @@ local function layout()
 	local step = across + bar.gap * (if touch then 1 else line.scale)
 	local lineUp = if touch then bar.touchBottom else bar.bottom
 	-- places in the bottom line: Q E R F P P with a mouse; Tools and the potions on a phone
-	local places = if touch then { "Tools", "Potion1", "Potion2" } else table.clone(ROW)
-	for _ = #Hotbar.potions() + 1, 2 do -- a potion place with nothing in it would be a grey circle that says nothing
-		table.remove(places)
-	end
+	local places = if touch then { "Tools", "Potion1", "Potion2" } else ROW
+	-- a potion place with nothing in it shows no grey circle, and keeps its room: no other key ever moves
+	local held = #Hotbar.potions()
+	local empty = { Potion1 = held < 1, Potion2 = held < 2 }
 	for id, view in views do
 		local item = view.def.kind == "item" -- a rider still drinks: only the skills' keys go to the mount
 		view.count.Visible = view.count.Text ~= "" and (item or not riding)
@@ -257,7 +257,7 @@ local function layout()
 		local skill = table.find(ROW, id)
 		view.frame.Visible = (at ~= nil or (touch and skill ~= nil and skill <= 4))
 			and (item or not riding)
-			and not aside
+			and not (aside or empty[id])
 		if not view.frame.Visible then
 			if item or aside then
 				view.count.Visible = false

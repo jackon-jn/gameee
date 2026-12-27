@@ -36,6 +36,8 @@ local staminaFill: Frame
 local manaFill: Frame
 local chips: Frame
 local across: UIListLayout
+local moreChip: TextLabel -- "+2": the words that did not fit
+local chipRoom = math.huge -- px
 local humanoidLinks: { RBXScriptConnection } = {}
 
 -- A thin line: its fill and its frame.
@@ -103,28 +105,56 @@ local function showHealth(humanoid: Humanoid, instant: boolean?)
 	end)
 end
 
--- One word of the status row, made on first use; nil hides it.
-local function chip(name: string, text: string?, color: Color3, order: number)
-	local label = chips:FindFirstChild(name) :: TextLabel?
-	if not label then
-		local made = Theme.label(chips, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
-		made.Name = name
-		made.AutomaticSize = Enum.AutomaticSize.X
-		made.Size = UDim2.fromScale(0, 1)
-		made.TextWrapped = false
-		made.LayoutOrder = order
-		made.BackgroundColor3 = Theme.INK
-		made.BackgroundTransparency = Theme.INK_ALPHA
-		Theme.corner(made, 4)
-		local pad = Instance.new("UIPadding")
-		pad.PaddingLeft, pad.PaddingRight = UDim.new(0, 5), UDim.new(0, 5)
-		pad.Parent = made
-		label = made
+local function newChip(name: string, order: number): TextLabel
+	local made = Theme.label(chips, "", { size = 12, bold = true, alignX = Enum.TextXAlignment.Center })
+	made.Name = name
+	made.AutomaticSize = Enum.AutomaticSize.X
+	made.Size = UDim2.fromScale(0, 1)
+	made.TextWrapped = false
+	made.LayoutOrder = order
+	made.BackgroundColor3 = Theme.INK
+	made.BackgroundTransparency = Theme.INK_ALPHA
+	made.Visible = false
+	Theme.corner(made, 4)
+	local pad = Instance.new("UIPadding")
+	local side = UDim.new(0, CombatUIConfig.CHIP.pad)
+	pad.PaddingLeft, pad.PaddingRight = side, side
+	pad.Parent = made
+	return made
+end
+
+-- Shows the words that fit, first ones first, and counts the rest.
+local function fitChips()
+	local on: { TextLabel } = {}
+	for _, label in chips:GetChildren() do
+		if label:IsA("TextLabel") and label ~= moreChip and label.Text ~= "" then
+			table.insert(on, label)
+		end
 	end
-	local found = label :: TextLabel
-	found.Text = text or ""
-	found.TextColor3 = color
-	found.Visible = text ~= nil
+	table.sort(on, function(a, b)
+		return a.LayoutOrder < b.LayoutOrder
+	end)
+	local words = {}
+	for i, label in on do
+		words[i] = label.Text
+	end
+	local fit = CombatUIConfig.chipsThatFit(words, chipRoom)
+	for i, label in on do
+		label.Visible = i <= fit
+	end
+	moreChip.Text = `+{#on - fit}`
+	moreChip.Visible = fit < #on
+end
+
+-- One word of the status row, made on first use; nil hides it. Each has its own `order`: the first ones show first.
+local function chip(name: string, text: string?, color: Color3, order: number)
+	local label = chips:FindFirstChild(name) :: TextLabel? or newChip(name, order)
+	label.TextColor3 = color
+	if label.Text ~= (text or "") then
+		label.Text = text or ""
+		label.Visible = text ~= nil
+		fitChips()
+	end
 end
 
 -- The countdowns, from the player's end times (server time). True while one runs.
@@ -138,8 +168,8 @@ local function showTimed(): boolean
 		chip(name, if on then `{name} {math.ceil((untilAt :: number) - now)} s` else nil, color, order)
 	end
 	timed("Poisoned", "PoisonedUntil", Theme.HEALTH, 4)
-	timed("Swift", "SpeedUntil", Theme.STAMINA, 6)
-	timed("Lucky", "LuckUntil", Theme.GOLD, 7)
+	timed("Swift", "SpeedUntil", Theme.STAMINA, 40)
+	timed("Lucky", "LuckUntil", Theme.GOLD, 41)
 	return running
 end
 
@@ -179,18 +209,18 @@ local function bindCharacter(character: Model)
 		local silenced = character:GetAttribute("Silenced") ~= nil
 		chip("Silenced", if silenced then "Silenced" else nil, Theme.MANA, 2)
 		local layers = character:GetAttribute("Layers") -- "Fire=3,Ice=1": what magic left on you, by the type's own word
-		for _, kind in Abilities.TYPES do
+		for i, kind in Abilities.TYPES do
 			local many = if type(layers) == "string" then string.match(layers, `{kind}=(%d+)`) else nil
 			if many or chips:FindFirstChild(kind) then
 				local text = if many then `{Abilities.BY_TYPE[kind].status} {many}` else nil
-				chip(kind, text, Theme.EMBER, 5)
+				chip(kind, text, Theme.EMBER, 4 + i)
 			end
 		end
 		for i, limb: Limbs.Limb in Limbs.ORDER do
 			local state: Limbs.Status = Limbs.read(character, limb)
 			local part = string.match(limb, "Arm$") or "Leg"
 			local text = if state == "Normal" then nil else `{state} {string.lower(part)}`
-			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 7 + i)
+			chip(limb, text, if state == "Broken" then Theme.HEALTH else Theme.GOLD, 41 + i)
 		end
 	end
 	showStatus()
@@ -292,6 +322,7 @@ function Vitals.build(screen: ScreenGui)
 	across.SortOrder = Enum.SortOrder.LayoutOrder
 	across.Padding = UDim.new(0, SIZE.gap)
 	across.Parent = chips
+	moreChip = newChip("More", 99)
 
 	showRank()
 	player:GetAttributeChangedSignal("ReaderRank"):Connect(showRank)
@@ -316,15 +347,17 @@ end
 function Vitals.layout(touch: boolean)
 	root.Size = UDim2.fromOffset(if touch then SIZE.touchWidth else SIZE.width, SIZE.tall)
 	-- on a phone the free room is on the left, toward the thumb stick: a long row grows that way, off the touch buttons
-	-- shortcut: past about 350 px (five at once) it reaches the stick at rest; count the rest as "+2" if that ever happens
 	across.HorizontalAlignment = if touch then Enum.HorizontalAlignment.Right else Enum.HorizontalAlignment.Center
+	local size = (root.Parent :: ScreenGui).AbsoluteSize
 	if touch then
-		local size = (root.Parent :: ScreenGui).AbsoluteSize
-		local x = CombatUIConfig.vitalsCentre(size.X, math.min(size.X, size.Y) > 500)
-		root.Position = UDim2.new(0, x, 1, -SIZE.touchBottom)
+		local big = math.min(size.X, size.Y) > 500
+		chipRoom = CombatUIConfig.chipRoom(size.X, big)
+		root.Position = UDim2.new(0, CombatUIConfig.vitalsCentre(size.X, big), 1, -SIZE.touchBottom)
 	else
+		chipRoom = size.X
 		root.Position = UDim2.new(0.5, 0, 1, CombatUIConfig.HOTBAR.gap + SIZE.tall - CombatUIConfig.stackTop(false))
 	end
+	fitChips()
 end
 
 return Vitals
