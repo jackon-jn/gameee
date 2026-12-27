@@ -2165,7 +2165,7 @@ return function(Kit: any, only: string?): string
 			rock(v3(t[4], t[5], t[6]), at, tone(TURF, t[8]), true)
 		end
 		-- grass runs down to the door
-		slope("MoundBank", v3(37, 14, 9), f * CFrame.new(0, 23, 50.6), tone(TURF, 1.16), true)
+		slope("MoundBank", v3(37, 14, 9), f * CFrame.new(0, 23, 50.6), TURF, true)
 		-- a face of laid stone round the door, stepping down to both sides
 		for k = 0, 7 do
 			local x = (k - 3.5) * 4.9
@@ -2656,7 +2656,7 @@ return function(Kit: any, only: string?): string
 			local from = at(0)
 			for k = 1, steps do
 				local to = at(if k == steps then 1 else (k + roll(-0.3, 0.3)) / steps)
-				local fat = if tall then 1 + k % 2 * 0.6 else k % 2 * 0.3 -- unlike tones never lie in one plane
+				local fat = if tall then 1 + k % 2 * 0.6 else k % 2 * 0.4 -- unlike tones never lie in one plane
 				local size = v3(strand[2] * wide + fat, 1.2 + fat, (to - from).Magnitude + 1.4)
 				local shade = 1.1 - 0.16 * k / steps + (if tall then roll(-0.16, 0.12) else 0)
 				local color = tone(if c % 2 == 0 then PALE else DEEP, shade)
@@ -2666,14 +2666,15 @@ return function(Kit: any, only: string?): string
 		end
 		-- the foam: short runs that begin and end where they like
 		for i = 0, if tall then 7 else 9 do
-			local x, share = ((i * 3 % 10) / 9 - 0.5) * wide * 0.94, 0.076 * i + roll(0, 0.05)
+			local x = ((i * 3 % 10) / 9 - 0.5) * wide * 0.94
+			local share = (if tall then 0.115 else 0.076) * i + roll(0, 0.05)
 			local from: Vector3? = nil
 			for k = 0, 2 do
 				local s = along(share + k * (if tall then 0.055 else 0.11))
 				local sway, out = if tall then 1.5 else 0.6, if tall then 1.8 else 1 -- in front of the thickest pane
 				local to = lipAt * v3(x * (0.86 + 0.26 * share) + k * roll(-sway, sway), height(x, s) + out, -s - out)
 				if from then
-					local w = wide * roll(0.05, 0.09) * (if k == 2 then 0.55 else 1)
+					local w = wide * roll(0.05, 0.09) * (if k == 2 then 0.55 else 1) + 0.1 -- its side out of every pane
 					local run = CFrame.lookAt((from + to) / 2, to, up)
 					local color = tone(FOAM, 1.02 - 0.07 * k - (if tall then 0.2 * share else 0))
 					block("Water", v3(w, if tall then 1.3 - 0.4 * k else 1, (to - from).Magnitude + 0.8), run, color)
@@ -2828,8 +2829,8 @@ return function(Kit: any, only: string?): string
 		for _, b in { { 95, 13, 76 }, { 55, 10, 54 }, { -25, 14, 68 }, { -145, 13, 74 } } do
 			local at = g * CFrame.new(b[1], 199 + b[3] / 2, -2.5)
 			block("WallButtress", v3(b[2], b[3], 7), at, tone(WALL, 0.94), true)
-			local head = at * CFrame.new(0, b[3] / 2 + 6.5, -0.3) -- the wall's own tone: its pier comes out of this slope
-			slope("WallButtress", v3(b[2], 13, 6.4), head, rgb(172, 168, 162), true)
+			-- its top edge stays in front of the wall's own pier, which would cut a notch into it
+			slope("WallButtress", v3(b[2], 12, 2.6), at * CFrame.new(0, b[3] / 2 + 6, -2.2), LIGHT, true)
 			local under = at * CFrame.new(0, -b[3] / 2 - 6, -0.3) * CFrame.Angles(0, 0, math.pi)
 			slope("WallButtress", v3(b[2], 12, 6.4), under, tone(WALL, 0.78), true)
 			block("WallCourse", v3(b[2] + 2, 3, 7.6), g * CFrame.new(b[1], 245.6, -3.2), tone(LIGHT, 0.9))
@@ -3164,14 +3165,14 @@ return function(Kit: any, only: string?): string
 		end
 		rock(v3(20, 2.4, 13), ledge * CFrame.new(1, 23, -3), tone(MOSS, 0.95), true)
 		rock(v3(7, 1.6, 6), ledge * CFrame.new(-6, 21.4, -8), IVY)
-		for _, r in { { -9.6, -9.4, 8 }, { -7.4, -10.4, 5 }, { 6.8, -10, 6 }, { 9.4, -9.6, 9.6 }, { 11, -7, 6 } } do
+		for _, r in { { -9.6, -9.4, 8 }, { -7.4, -10.4, 5 }, { 6.8, -10, 6 }, { 9.4, -9.6, 4 }, { 11, -7, 6 } } do
 			cord(ledge, {
 				v3(r[1], 17, r[2]),
-				v3(r[1] + 0.6, 17 - r[3] * 0.5, r[2] - 0.5),
-				v3(r[1] - 0.2, 17 - r[3] * 0.85, r[2] - 0.2),
-				v3(r[1] + 0.5, 17 - r[3] * 1.15, r[2] + 0.2),
-				v3(r[1] + 0.1, 17 - r[3] * 1.4, r[2] + 0.5),
-			}, 0.7, 0.16, rgb(98, 80, 62))
+				v3(r[1] + 0.9, 17 - r[3] * 0.35, r[2] - 0.6),
+				v3(r[1] - 0.4, 17 - r[3] * 0.7, r[2] - 0.2),
+				v3(r[1] + 0.8, 17 - r[3] * 1.05, r[2] + 0.4),
+				v3(r[1] + 0.1, 17 - r[3] * 1.4, r[2] + 0.7),
+			}, 0.45, 0.16, rgb(98, 80, 62))
 		end
 		-- the idol, back left: a squat figure with a moss hood and an offering bowl
 		local idol, k = ledge * CFrame.new(-5.4, 0, -1.8) * CFrame.Angles(0, -0.7, 0), 1.9
@@ -3183,12 +3184,16 @@ return function(Kit: any, only: string?): string
 		end
 		worn(v3(4.2, 1.7, 3.8), CFrame.new(0, 0.3, 0) * CFrame.Angles(0, 0.5, 0), tone(STONE, 1.02), true)
 		worn(v3(3.4, 3.3, 2.7), CFrame.new(0, 2, 0.1) * CFrame.Angles(0.06, 2.6, 0), tone(STONE, 1.5), true)
-		part("IdolHead", v3(2.1, 1.9, 1.9), 0, 4.2, -0.1, tone(STONE, 1.66))
-		part("IdolBrow", v3(2.3, 0.42, 0.5), 0, 4.62, -1.06, tone(STONE, 1.46))
-		slope("IdolNose", v3(0.5, 1, 0.5) * k, idol * CFrame.new(0, 4.1 * k, -1.24 * k), tone(STONE, 1.76))
-		worn(v3(3.2, 1.7, 3), CFrame.new(0.1, 5.2, 0.15) * CFrame.Angles(0, 1, 0.08), tone(IVY, 1.1))
+		worn(v3(2.6, 2.3, 2.4), CFrame.new(-0.11, 4.2, -0.1) * CFrame.Angles(math.pi, 0.17, 0), tone(STONE, 1.5)) -- the head: its evenest side
+		worn(v3(2.8, 0.8, 1.1), CFrame.new(0, 4.75, -0.95), tone(STONE, 1.35)) -- its brow
+		slope("IdolNose", v3(0.5, 1.2, 0.5) * k, idol * CFrame.new(0, 4.05 * k, -1.24 * k), tone(STONE, 1.6))
+		worn(
+			v3(2.9, 1.7, 2.6),
+			CFrame.new(-0.31, 5.34, -0.3) * CFrame.Angles(0.32, 0, 0) * CFrame.Angles(0, 1, 0),
+			tone(IVY, 1.1)
+		) -- its middle, not its origin, over the head
 		for _, x in { -0.5, 0.5 } do
-			part("IdolEye", v3(0.56, 0.2, 0.1), x, 4.24, -1.06, rgb(40, 42, 46))
+			part("IdolEye", v3(0.42, 0.16, 0.1), x, 4.3, -1.2, rgb(40, 42, 46))
 			worn(v3(1.1, 2.4, 1.3), CFrame.new(x * 3, 2, -0.6) * CFrame.Angles(0.5, 0, x * 0.5), tone(STONE, 1.6))
 			worn(v3(1.5, 0.9, 2), CFrame.new(x * 2.3, 0.95, -1.4) * CFrame.Angles(0, x * -0.9, 0), tone(STONE, 1.24)) -- knees
 		end
@@ -3361,7 +3366,9 @@ return function(Kit: any, only: string?): string
 		)
 		glow("ShipLamp", v3(1.3, 1.8, 1.3), keel * CFrame.new(0, 20.6, 33.4), 26)
 		beam("ShipLampPost", keel, v3(0, 12, 31.6), v3(0, 22, 33), 0.7, tone(GREY, 0.7))
-		-- what grew where she lies now stands beside her instead; "undo" moves it back (last here: nothing can fail after it)
+		-- what grew where she lies now stands beside her instead; "undo" moves it back. Every plant is looked up before the
+		-- first one moves, and nothing is drawn after them: a draw that fails has moved none
+		local moves: { [BasePart]: Vector3 } = {}
 		for _, cluster in (workspace :: any).Map.OpenWorld.FoliageClusters:GetChildren() do
 			for _, plant in cluster:GetChildren() do
 				local first = plant:FindFirstChildWhichIsA("BasePart", true)
@@ -3373,11 +3380,14 @@ return function(Kit: any, only: string?): string
 					local move = v3(-45, ground(p.X - 45, p.Z) - ground(p.X, p.Z), 0)
 					for _, d in plant:GetDescendants() do
 						if d:IsA("BasePart") then
-							alter(d, { CFrame = d.CFrame + move })
+							moves[d] = move
 						end
 					end
 				end
 			end
+		end
+		for d, move in moves do
+			alter(d, { CFrame = d.CFrame + move })
 		end
 	end
 
@@ -3733,10 +3743,36 @@ return function(Kit: any, only: string?): string
 		end
 	end
 
+	-- hard bands of rock right through a sea stack, tilted and at uneven heights, so its wall never runs straight from the sea
+	-- to its top. The one in the water is slim, for boats pass there, and so is the top one: a wide one looks like a hat.
+	-- `lean` moves single bands off the middle (X, Z) and turns them (Y)
+	local function bands(s: any, i: number, shares: { number }, lean: { Vector3 }?)
+		local SEA: number = Kit.shared("WorldLayout").SEA_Y
+		for k, share in shares do
+			local low, top = share < 0.1, k == #shares
+			local wide = 2 * s.r * (if low then roll(1.2, 1.36) elseif top then roll(1.1, 1.24) else roll(1.28, 1.48))
+			local y = SEA + s.h * (share + roll(-0.05, 0.05))
+			local high = if top then roll(10, 16) else roll(18, 32)
+			local deep = wide * (if low then roll(0.88, 1) else roll(0.93, 1.05))
+			local a, out = i % 3 * 0.5 + k * math.pi, if low then 0 else 0.12 * s.r
+			local loose, tilt = if low then 4 else 2, if low then 0.12 else 0.22
+			local off = if lean then lean[k] else Vector3.zero
+			local x, z = s.c.X + math.cos(a) * out + off.X, s.c.Y + math.sin(a) * out + off.Z
+			rock(
+				v3(wide, high, deep),
+				CFrame.new(x + roll(-loose, loose), y, z + roll(-loose, loose))
+					* CFrame.Angles(0, roll(0, 6.28) + off.Y, 0)
+					* CFrame.Angles(k % 2 * math.pi + roll(-tilt, tilt), 0, roll(-tilt, tilt)),
+				tone(rgb(158, 140, 110), 0.86 + 0.09 * ((i + k) % 3)),
+				true
+			)
+		end
+	end
 	-- Quill Stacks: a stone quill stands in the highest stack as if someone had stopped writing there
 	local function quills()
 		local IVORY, VANE, LEDGE = rgb(206, 196, 176), rgb(74, 80, 112), rgb(158, 140, 110)
 		local SEA: number = Kit.shared("WorldLayout").SEA_Y
+		local STACKS, ARCH = Kit.shared("SeaLayout").STACKS, Kit.shared("SeaLayout").ARCH
 		local function quill(x: number, z: number, long: number, yaw: number, lean: number, torn: boolean)
 			local at = CFrame.new(x, foot(x, z, 3) - 2, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(0, 0, lean)
 			local k = long / 70
@@ -3779,7 +3815,7 @@ return function(Kit: any, only: string?): string
 				end
 				return CFrame.new(x + math.cos(a) * r, y, z + math.sin(a) * r) * CFrame.Angles(0, -a - math.pi / 2, 0)
 			end
-			for _, a in { 0.65, -1.7 } do
+			for _, a in { 1.2, -1.7 } do -- the sides where the bands below hardly stand out: they would hide it
 				local top = side(450, 4800, a, 128).Position
 				for i, y in { 112, 92, 66 } do
 					local low = side(450, 4800, a + 0.04 * i, y).Position
@@ -3788,25 +3824,38 @@ return function(Kit: any, only: string?): string
 				end
 			end
 		end)
-		-- hard bands of rock right through every stack of the field, so no wall runs straight from the sea to its top
+		local LOW = { [2] = { 0.03, 0.49, 0.77 }, [4] = { 0.03, 0.53, 0.74 }, [6] = { 0.03, 0.47, 0.74 } }
+		local LEAN = {
+			[5] = { v3(0, 0, 0), v3(0, 0, 0), v3(0, 0, 0), v3(-1.5, 0, -13) }, -- its top band is a ledge on one side, no hat
+			[6] = { v3(0, 0, 0), v3(-2.2, 0.4, 0.3), v3(3, 0.74, 3.9) },
+		}
 		for i = 1, 7 do
-			local s = Kit.shared("SeaLayout").STACKS[i]
-			local shares: { number } = if s.h > 100 then { 0.02, 0.32, 0.61, 0.9 } else { 0.03, 0.45, 0.86 }
-			for k, share in shares do
-				local wide, y = 2 * s.r * roll(1.2, 1.36), s.h * (share + roll(-0.05, 0.05))
-				rock(
-					v3(wide, roll(18, 32), wide * roll(0.88, 1)),
-					CFrame.new(s.c.X + roll(-4, 4), SEA + y, s.c.Y + roll(-4, 4))
-						* CFrame.Angles(0, roll(0, 6.28), 0)
-						* CFrame.Angles(k % 2 * math.pi + roll(-0.12, 0.12), 0, roll(-0.12, 0.12)),
-					tone(LEDGE, 0.86 + 0.09 * ((i + k) % 3)),
-					true
-				)
-			end
+			bands(STACKS[i], i, LOW[i] or { 0.02, 0.3, 0.44, 0.78 }, LEAN[i])
 		end
 		for i, r in { { 440, 4790, 9 }, { 462, 4794, 7 }, { 452, 4812, 8 }, { 694, 4974, 6 }, { 707, 4983, 5 } } do
 			boulder(r[1], r[2], v3(r[3] * 1.2, r[3] * 0.8, r[3]), tone(rgb(132, 134, 144), 0.76 + 0.06 * i), 0.1, true)
 		end
+		-- the three low stacks have room for few bands: a rock half sunk in the wall breaks the longest bare stretch of each
+		for _, r in { { 2, 4.36, 35.5 }, { 4, 2.27, 34.8 }, { 6, 4.89, 27.2 } } do
+			local s = STACKS[r[1]]
+			local x, z = s.c.X + (s.r - 1.5) * math.cos(r[2]), s.c.Y + (s.r - 1.5) * math.sin(r[2])
+			rock(
+				v3(16, 20, 17),
+				CFrame.new(x, SEA + r[3], z) * CFrame.Angles(0.2, r[2] * 3, 0.1),
+				tone(LEDGE, 0.98),
+				true
+			)
+		end
+		-- the lone stacks that mark the sea's corners
+		bands(STACKS[8], 8, { 0.27, 0.56, 0.74 })
+		bands(STACKS[10], 10, { 0.22, 0.5, 0.78 })
+		bands(STACKS[11], 11, { 0.21, 0.59, 0.78 })
+		bands(STACKS[12], 12, { 0.18, 0.6, 0.73 })
+		-- the ninth: the wind that lifts gliders climbs its south face, so its bands lean north
+		bands(STACKS[9], 0, { 0.21, 0.59, 0.81 }, { v3(0.4, 2.76, -8.4), v3(0.2, 3.22, -0.9), v3(2.5, 1.53, -9) })
+		-- the legs of the rock arch: in the water they lean away from the way between them, over the masts they need not
+		bands(ARCH.legs[1], 1, { 0.03, 0.46, 0.72 }, { v3(-3.8, 0, -2.4), v3(0.1, 0, -1.6), v3(-3.3, 0, 6) })
+		bands(ARCH.legs[2], 2, { 0.03, 0.54, 0.72 }, { v3(3.8, 0, 2.4), v3(-2, 0, -2.2), v3(-6, 0, 1.3) })
 	end
 
 	-- Inkwell Atoll: the pot itself, a broken ring of black basalt in the lagoon, still half full of ink
@@ -3825,10 +3874,16 @@ return function(Kit: any, only: string?): string
 				local color = tone(STONE, shade[i % 4 + 1])
 				local belly = out * CFrame.new(0, 6, -27.4) * CFrame.Angles(-0.3, 0, 0)
 				block("PotSide", v3(11.9, 17, 5), belly, color, true)
-				local shoulder = out * CFrame.new(0, 20.6, -27.6) * CFrame.Angles(0.32, 0, 0)
+				local shoulder = out * CFrame.new(0, 19.9, -27.6) * CFrame.Angles(0.32, 0, 0)
 				if i == 1 or i == n - 2 or i % 5 == 0 then
 					local fall = CFrame.Angles(0, if i == 1 or i == 5 then math.pi / 2 else -math.pi / 2, 0)
-					slope("PillarBreak", v3(5, 15, 11.4), shoulder * fall, tone(color, 1.12), true)
+					slope(
+						"PillarBreak",
+						v3(5, 6, 11.4),
+						shoulder * CFrame.new(0, -4.5, 0) * fall,
+						tone(color, 1.12),
+						true
+					)
 				else
 					block("PotSide", v3(11.7, 15.4, 5), shoulder, tone(color, 1.12), true)
 					block("PotLip", v3(11.4, 2.6, 7), out * CFrame.new(0, RIM, -26), tone(STONE, 1.5), true)
@@ -3866,6 +3921,7 @@ return function(Kit: any, only: string?): string
 			block("PotPost", v3(4.9, h - 0.8, 4.9), turned, tone(color, 1.2), true)
 			slope("PillarBreak", v3(4.6, 3, 4.6), post * CFrame.new(0, h + 1.4, 0), tone(STONE, 1.36), true)
 		end
+		bands(Kit.shared("SeaLayout").STACKS[13], 13, { 0.02, 0.3, 0.44, 0.78 }) -- the spire on the ring behind the pot
 	end
 
 	---------------------------------------------------------------- the World Tree
@@ -4067,6 +4123,9 @@ return function(Kit: any, only: string?): string
 			if name ~= "WorldTree" and #folder:GetChildren() == 0 then
 				table.insert(faults, "nothing is built")
 			end
+			if name == "Snowfield" and was and not ServerStorage:FindFirstChild(PATCH_KEPT) then
+				table.insert(faults, "its ground is not under snow")
+			end
 			for _, d in at:GetDescendants() do
 				if d:IsA("BasePart") and d.Transparency < 1 and GRAIN[d.Material] then
 					table.insert(faults, `{d.Name} has photo grain`)
@@ -4090,7 +4149,7 @@ return function(Kit: any, only: string?): string
 			folder:Destroy()
 			if not was then
 				giveBack(at)
-				if place.own then -- the snowfield's ground
+				if name == "Snowfield" then -- its ground; the other places never touch it
 					snowBack()
 				end
 				if (place.own or place.art) and #under:GetChildren() == 0 then
