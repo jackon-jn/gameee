@@ -86,6 +86,7 @@ return function(Kit: any, mode: string?): string
 	end
 
 	local links, lowest = 0, math.huge
+	local mesh = Site.mesh("Env_ChainLink")
 	local function chain(from: Vector3, to: Vector3)
 		local n = math.round((to - from).Magnitude / 9.4)
 		local function at(i: number): Vector3
@@ -97,6 +98,10 @@ return function(Kit: any, mode: string?): string
 			lowest = math.min(lowest, a.Y)
 			local long = (b - a).Magnitude / 0.72 -- each link reaches into the next
 			local frame = CFrame.lookAt((a + b) / 2, b) * CFrame.Angles(0, 0, i % 2 * math.pi / 2)
+			if mesh then
+				Site.place(seal, "Env_ChainLink", frame * CFrame.new(0, -LINK_THICK / 2, 0), V3(1, 1, long / mesh.Z))
+				continue
+			end
 			for _, s in { -1, 1 } do
 				local cf = frame * CFrame.new(s * (LINK_WIDE - LINK_THICK) / 2, 0, 0)
 				local size = V3(LINK_THICK, LINK_THICK, long * 0.56)

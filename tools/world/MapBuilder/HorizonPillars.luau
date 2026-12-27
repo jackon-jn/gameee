@@ -68,7 +68,13 @@ return function(Kit: any, mode: string?): string
 		local foot = Site.footing(x, z, wide * 0.6) - 4
 		local high = site.top - foot
 		local butte = Site.model(folder, `Butte{i}`, true)
-		for _, r in ROCKS do
+		local mesh = Site.mesh("Env_Butte")
+		if mesh then -- one rock mass, as wide and deep as the ROCKS together
+			local cf = CFrame.new(x, foot, z) * CFrame.Angles(0, site.turn, 0)
+			local s = V3(wide * 1.45 / mesh.X, high / mesh.Y, wide * 1.2 / mesh.Z)
+			Site.place(butte, "Env_Butte", cf, s, rock)
+		end
+		for _, r in if mesh then {} else ROCKS do
 			local size = sizeOf(r[1])
 			local turn = CFrame.Angles(0, site.turn, 0)
 			local at = turn * V3(wide * r[6], 0, wide * r[7])

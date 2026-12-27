@@ -58,21 +58,37 @@ return function(Kit: any, Site: any): any
 		leaf.CFrame = frame * CFrame.new(x, 0, -y) * CFrame.Angles(0, 0, math.pi / 2)
 		skin(leaf, LEAF)
 	end
-	local function lit(m: Model, frame: CFrame, a: Vector2, b: Vector2, w: number, up: number, kind: number)
-		local d = b - a
-		local cf = frame
-			* CFrame.new((a.X + b.X) / 2, up, -(a.Y + b.Y) / 2)
-			* CFrame.Angles(0, -math.atan2(d.X, d.Y), 0)
-		local line = block(m, "Line", V3(w, 0.16, d.Magnitude + w * 0.6), cf, LINE)
+	local function glow(line: BasePart, kind: number)
 		line.CastShadow = false
 		Kit.tag(line, "NightGlow", { GlowColor = if kind == 2 then LINE else VEIN_NIGHT })
 		if kind == 2 then
 			Kit.tag(line, "Pulse", { PulseLow = 0, PulseHigh = 0.5, PulsePeriod = 5 })
 		end
 	end
+	local function lit(m: Model, frame: CFrame, a: Vector2, b: Vector2, w: number, up: number, kind: number)
+		local d = b - a
+		local cf = frame
+			* CFrame.new((a.X + b.X) / 2, up, -(a.Y + b.Y) / 2)
+			* CFrame.Angles(0, -math.atan2(d.X, d.Y), 0)
+		glow(block(m, "Line", V3(w, 0.16, d.Magnitude + w * 0.6), cf, LINE), kind)
+	end
 
 	-- kind 1 and 2: a true heart, two discs and the point, folded a little along its midrib; 0: one disc and a notch
 	local function leaflet(m: Model, frame: CFrame, r: number, kind: number)
+		local mesh = Site.mesh("Env_CloverLeaf")
+		if mesh then -- its stem end is at the frame, its lobes have radius 3
+			local s = r / 3
+			local at = frame * CFrame.new(0, -0.32 * s, -mesh.Z / 2 * s)
+			local leaf = Site.place(m, "Env_CloverLeaf", at, V3(s, s, s))
+			leaf.Clover.Color = if kind == 0 then LEAF else LEAF:Lerp(LEAF_PALE, 0.6)
+			glow(leaf.Line, kind)
+			if kind == 2 then
+				glow(leaf.Rim, kind)
+			else
+				leaf.Rim:Destroy()
+			end
+			return
+		end
 		local V2 = Vector2.new
 		local sn, cs = math.sin(AXIS), math.cos(AXIS)
 		if kind == 0 then
@@ -138,9 +154,9 @@ return function(Kit: any, Site: any): any
 					* CFrame.Angles(LIFT, 0, 0)
 				leaflet(m, frame, clover.lobe, clover.kind)
 			end
-			for _, leaf in m:GetChildren() do
+			for _, leaf in m:GetDescendants() do
 				if leaf:IsA("BasePart") and leaf.Name ~= "Stem" then
-					local s = leaf.Size / 2
+					local s = leaf.Size / 2 * (if leaf:IsA("MeshPart") then 0.84 else 1) -- a heart has round corners
 					for c = 0, 7 do
 						local corner = V3(
 							if c % 2 == 0 then s.X else -s.X,
@@ -161,7 +177,7 @@ return function(Kit: any, Site: any): any
 		local triangles = flowers
 		for _, d in parent:GetDescendants() do
 			if d:IsA("BasePart") then
-				triangles += if d:IsA("WedgePart")
+				triangles += d:GetAttribute("Tris") or if d:IsA("WedgePart")
 					then 8
 					elseif (d :: Part).Shape == Enum.PartType.Cylinder then 96
 					else 12
@@ -192,11 +208,17 @@ return function(Kit: any, Site: any): any
 		for n = 1, #spine - 1 do
 			local a, b, w = spine[n].at, spine[n + 1].at, spine[n].w
 			local along = (b - a).Unit
-			bone(m, "Vertebra", a, b, w, BONE_SHADE, 1.04)
-			bone(m, "Vertebra", a - along * 2.2, a + along * 2.2, w * 1.32, BONE, 1)
-			local high = w * 1.5
-			local fin = CFrame.lookAt(a, b) * CFrame.new(0, w * 0.4 + high / 2, 0) * CFrame.Angles(0.3, 0, 0)
-			skin(Kit.wedge(m, "Fin", V3(1.8, high, w * 0.9), fin, "HPaper", false), BONE, Enum.Material.Limestone)
+			local mesh = Site.mesh("Env_Vertebra")
+			if mesh then -- ring, bone and fin in one; its axis is 2.91 above its foot
+				local at = CFrame.lookAt((a + b) / 2, b) * CFrame.new(0, -2.91 * w / 4, 0)
+				Site.place(m, "Env_Vertebra", at, V3(w / 4, w / 4, (b - a).Magnitude * 1.04 / mesh.Z))
+			else
+				bone(m, "Vertebra", a, b, w, BONE_SHADE, 1.04)
+				bone(m, "Vertebra", a - along * 2.2, a + along * 2.2, w * 1.32, BONE, 1)
+				local high = w * 1.5
+				local fin = CFrame.lookAt(a, b) * CFrame.new(0, w * 0.4 + high / 2, 0) * CFrame.Angles(0.3, 0, 0)
+				skin(Kit.wedge(m, "Fin", V3(1.8, high, w * 0.9), fin, "HPaper", false), BONE, Enum.Material.Limestone)
+			end
 			if n % 2 == 0 then
 				local lid = CFrame.lookAt(a, b) * CFrame.new(1.2, w * 0.52, 2)
 				Site.post(m, "Moss", w * 1.15, w * 0.45, lid, "HRock", false)
@@ -208,17 +230,30 @@ return function(Kit: any, Site: any): any
 			local tall, wide = TALL * k, SPAN * k
 			for _, s in { -1, 1 } do
 				local points = {}
+				local broken = (i == 2 and s == 1) or (i == 6 and s == -1)
+				local piece = if broken then "Env_RibBroken" else "Env_Rib"
+				local mesh = Site.mesh(piece)
+				local bow = if mesh then 0 else 2.5 -- the mesh lies in one plane
 				for j = 0, 9 do
 					local a = math.rad(8 + 152 * j / 9)
 					local out = if a > math.pi / 2 then math.max(math.sin(a), 0.8) else math.sin(a) -- never closes in
-					local x, z = from.X + 2.5 * math.sin(a), from.Z + s * wide * out
+					local x, z = from.X + bow * math.sin(a), from.Z + s * wide * out
 					local y = from.Y - tall / 2 * (1 - math.cos(a)) - 2
 					points[j + 1] = V3(x, if j == 9 then Site.ground(x, z) - 2 else y, z)
 				end
-				local broken = (i == 2 and s == 1) or (i == 6 and s == -1)
-				for j = 1, if broken then 5 else 9 do
+				local last = if broken then 5 else 9
+				if mesh then -- modelled for a half width of 12.5, its middle 7.22 from the spine, its top 0.96 over the arc
+					local foot = V3(from.X, points[last + 1].Y, from.Z + s * wide * 7.22 / 12.5)
+					local high = points[1].Y - foot.Y
+					local size = V3(wide / 12.5, high / (mesh.Y - 0.96), 1.6 * (0.7 + 0.3 * k))
+					Site.place(m, piece, CFrame.new(foot) * CFrame.Angles(0, -s * math.pi / 2, 0), size)
+				end
+				for j = 1, last do
 					local w = (4.8 - 0.26 * j) * (0.7 + 0.3 * k)
-					bone(m, "Rib", points[j], points[j + 1], w, if j % 4 == 0 then BONE:Lerp(BONE_SHADE, 0.5) else BONE)
+					if not mesh then
+						local color = if j % 4 == 0 then BONE:Lerp(BONE_SHADE, 0.5) else BONE
+						bone(m, "Rib", points[j], points[j + 1], w, color)
+					end
 					local low = points[j + 1]
 					assert(
 						off(low.X, low.Z) - w / 2 >= 9 or low.Y - Site.ground(low.X, low.Z) > 20,

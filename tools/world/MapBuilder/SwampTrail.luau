@@ -349,6 +349,21 @@ return function(Kit: any, mode: string?): string
 			local foot = CFrame.new(spot.X, Site.footing(spot.X, spot.Y, 1.5) - 1, spot.Y) * lean
 			local tree = Site.model(trees, if crown then "SwampPine" else "SwampTrunk")
 			local wide = tall * 0.034
+			local mesh = Site.mesh("Env_ThinTree")
+			if mesh then
+				local size = V3(wide, tall * 0.55, wide)
+				local hit = Kit.part(tree, "TrunkHit", size, foot * CFrame.new(0, tall * 0.275, 0), "Bark", true)
+				hit.Transparency = 1
+				local s = tall / mesh.Y
+				local thin: any = Site.place(tree, "Env_ThinTree", foot, V3(s, s, s))
+				if crown then
+					crowned += 1
+				else
+					bare += 1
+					thin.Needles:Destroy()
+				end
+				continue
+			end
 			Site.post(tree, "Trunk", wide, tall * 0.55, foot * CFrame.new(0, tall * 0.275, 0), "Bark", true)
 			Site.post(tree, "Trunk", wide * 0.66, tall * 0.45, foot * CFrame.new(0, tall * 0.77, 0), "Bark", false)
 			for _, trunk in tree:GetChildren() do

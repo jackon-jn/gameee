@@ -1,0 +1,163 @@
+{
+ "about": "Meshes of assets/blender/env_kit.py. None is uploaded; until then the builders use Parts.",
+ "import": [
+  "Studio, Gameeee test copy, Edit mode: Home > Import 3D (or File > Import 3D), choose the .fbx files below",
+  "in the import window: World Scale Units = Stud, Import As Model = on, Anchored = on; then Import. This uploads the meshes",
+  "run MapBuilder(\"EnvKit\"): materials, colours and collision, then the builders that use the pieces",
+  "MapBuilder(\"EnvKit\", \"revert\") goes back to Parts"
+ ],
+ "pieces": [
+  {
+   "name": "Env_ThinTree",
+   "file": "assets/exports/Env_ThinTree.fbx",
+   "check_class": "hero_prop",
+   "triangles": 612,
+   "meshes": {
+    "Env_ThinTree_Trunk": 182,
+    "Env_ThinTree_Needles": 430
+   },
+   "size_in_file": [
+    4.99,
+    24.89,
+    5.17
+   ],
+   "studs_in_world": "38 to 88 tall",
+   "replaces": "SwampTrail: thin trees (posts and a squeezed kit pine)"
+  },
+  {
+   "name": "Env_Rib",
+   "file": "assets/exports/Env_Rib.fbx",
+   "check_class": "hero_prop",
+   "triangles": 178,
+   "meshes": {
+    "Env_Rib_Bone": 178
+   },
+   "size_in_file": [
+    11.48,
+    24.11,
+    2.86
+   ],
+   "studs_in_world": "12 to 23 wide, 30 to 49 tall",
+   "replaces": "SwampArt.ribcage: 14 whole ribs"
+  },
+  {
+   "name": "Env_RibBroken",
+   "file": "assets/exports/Env_RibBroken.fbx",
+   "check_class": "hero_prop",
+   "triangles": 178,
+   "meshes": {
+    "Env_RibBroken_Bone": 178
+   },
+   "size_in_file": [
+    11.54,
+    13.36,
+    2.86
+   ],
+   "studs_in_world": "about 20 wide, 25 tall",
+   "replaces": "SwampArt.ribcage: 2 broken ribs"
+  },
+  {
+   "name": "Env_Vertebra",
+   "file": "assets/exports/Env_Vertebra.fbx",
+   "check_class": "prop",
+   "triangles": 130,
+   "meshes": {
+    "Env_Vertebra_Bone": 130
+   },
+   "size_in_file": [
+    8.78,
+    10.48,
+    8.8
+   ],
+   "studs_in_world": "17 long, 4 to 10 wide",
+   "replaces": "SwampArt.ribcage: 17 bones of the spine with their fins"
+  },
+  {
+   "name": "Env_BlossomStrand",
+   "file": "assets/exports/Env_BlossomStrand.fbx",
+   "check_class": "hero_prop",
+   "triangles": 116,
+   "meshes": {
+    "Env_BlossomStrand_Blossom": 116
+   },
+   "size_in_file": [
+    4.47,
+    24.2,
+    2.53
+   ],
+   "studs_in_world": "45 to 70 wide, 220 to 420 long",
+   "replaces": "WorldTreeBloom: 48 strands"
+  },
+  {
+   "name": "Env_CloverLeaf",
+   "file": "assets/exports/Env_CloverLeaf.fbx",
+   "check_class": "prop",
+   "triangles": 266,
+   "meshes": {
+    "Env_CloverLeaf_Clover": 112,
+    "Env_CloverLeaf_Rim": 84,
+    "Env_CloverLeaf_Line": 70
+   },
+   "size_in_file": [
+    10.79,
+    1.01,
+    10.2
+   ],
+   "studs_in_world": "6 to 16 across",
+   "replaces": "SwampArt.clovers: 40 leaflets"
+  },
+  {
+   "name": "Env_ChainLink",
+   "file": "assets/exports/Env_ChainLink.fbx",
+   "check_class": "prop",
+   "triangles": 96,
+   "meshes": {
+    "Env_ChainLink_Iron": 96
+   },
+   "size_in_file": [
+    7.24,
+    2.0,
+    12.74
+   ],
+   "studs_in_world": "7.5 x 13 x 2",
+   "replaces": "SealCrystal: the links of the four chains"
+  },
+  {
+   "name": "Env_Butte",
+   "file": "assets/exports/Env_Butte.fbx",
+   "check_class": "hero_prop",
+   "triangles": 1308,
+   "meshes": {
+    "Env_Butte_Mauve": 1308
+   },
+   "size_in_file": [
+    25.45,
+    21.48,
+    18.47
+   ],
+   "studs_in_world": "about 250 wide, 200 tall",
+   "replaces": "HorizonPillars: each rock mass (9 kit rocks)"
+  },
+  {
+   "name": "Env_MillbrookCottage",
+   "file": "assets/exports/Env_MillbrookCottage.fbx",
+   "check_class": "hero_prop",
+   "triangles": 1956,
+   "meshes": {
+    "Env_MillbrookCottage_Plaster": 20,
+    "Env_MillbrookCottage_Footing": 480,
+    "Env_MillbrookCottage_Timber": 812,
+    "Env_MillbrookCottage_Pane": 48,
+    "Env_MillbrookCottage_Thatch": 408,
+    "Env_MillbrookCottage_Straw": 188
+   },
+   "size_in_file": [
+    18.7,
+    22.5,
+    17.74
+   ],
+   "studs_in_world": "18 x 17 x 23, use as it is",
+   "replaces": "Millbrook: the MeshSlot MillbrookCottage (docs/spec/MESH_PLACEHOLDERS.md)"
+  }
+ ]
+}

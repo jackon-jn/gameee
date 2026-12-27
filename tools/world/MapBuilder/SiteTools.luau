@@ -46,12 +46,24 @@ return function(Kit: any): any
 
 	function Site.kit(name: string): Model
 		local src: Instance? = nil
-		for _, kit in { "GameeeKit", "AevKit", "HubHeroKit", "FoliageKit" } do
+		for _, kit in { "GameeeKit", "AevKit", "HubHeroKit", "FoliageKit", "EnvKit" } do
 			local folder = storage:FindFirstChild(kit)
 			src = src or (folder and folder:FindFirstChild(name))
 		end
 		assert(src and src:IsA("Model"), `no kit asset {name}`)
 		return src
+	end
+
+	-- The size of a mesh of assets/blender/env_kit.py that EnvKit has taken in. nil: it still waits for its upload, and
+	-- the builder makes the shape from Parts.
+	function Site.mesh(name: string): Vector3?
+		local folder = storage:FindFirstChild("EnvKit")
+		local piece = folder and folder:FindFirstChild(name)
+		if not piece then
+			return nil
+		end
+		local _, size = (piece :: Model):GetBoundingBox()
+		return size
 	end
 
 	-- A kit model standing on `cf` (its bottom centre), each part scaled by `s`; `tint` recolours by part.

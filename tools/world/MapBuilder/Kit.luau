@@ -187,7 +187,7 @@ function Kit.tally(folder: Instance): string
 		if d:IsA("BasePart") then
 			parts += 1
 			local shape = if d:IsA("Part") then d.Shape else nil
-			triangles += if d:IsA("WedgePart")
+			triangles += d:GetAttribute("Tris") or if d:IsA("WedgePart")
 				then 8
 				elseif shape == Enum.PartType.Cylinder then 96
 				elseif shape == Enum.PartType.Ball then 400

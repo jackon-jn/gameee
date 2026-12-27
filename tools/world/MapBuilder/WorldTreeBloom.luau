@@ -61,6 +61,15 @@ return function(Kit: any, mode: string?): string
 		d.Color = color
 	end
 
+	local Site = (require :: any)(script.Parent.SiteTools)(Kit)
+	local strand = Site.mesh("Env_BlossomStrand") -- one mesh a strand, in place of its four blocks
+	local function dress(part: BasePart, color: Color3)
+		part.Color = color
+		part.CastShadow = false
+		part:SetAttribute("GlowColor", color)
+		part:SetAttribute("FarGlowAt", 400) -- as the crowns (landmark_dress, FarRead)
+		part:AddTag("FarGlow")
+	end
 	local folder = Instance.new("Folder")
 	folder.Name = STRANDS
 	folder.Parent = tree
@@ -104,22 +113,30 @@ return function(Kit: any, mode: string?): string
 				local out = cf:VectorToWorldSpace(rim) * V3(1, 0, 1)
 				local joint = CFrame.lookAt(hang, hang + out) * CFrame.Angles(rng:NextNumber(0, 0.08), 0, 0)
 				local width = rng:NextNumber(45, 70)
+				local first, total = joint, OVERLAP
 				for k = 1, 4 do
 					local long = math.max(60, rng:NextNumber(80, 110) * reach)
 					local wide = if k == 4 then TIP else width * WIDTHS[k]
-					local cframe = joint * CFrame.new(0, -long / 2, 0)
-					local block = Kit.part(folder, "BlossomStrand", V3(wide, long, wide * 0.35), cframe, "HRoof", false)
-					block.Material, block.MaterialVariant = Enum.Material.LeafyGrass, ""
-					block.Color = tone:Lerp(Color3.new(), 0.24 - 0.05 * k) -- lighter towards the tip, out of the crown's shade
-					block.CastShadow = false
-					block:SetAttribute("GlowColor", block.Color)
-					block:SetAttribute("FarGlowAt", 400) -- as the crowns (landmark_dress, FarRead)
-					block:AddTag("FarGlow")
+					total += long - OVERLAP
+					if not strand then
+						local cframe = joint * CFrame.new(0, -long / 2, 0)
+						local size = V3(wide, long, wide * 0.35)
+						local block = Kit.part(folder, "BlossomStrand", size, cframe, "HRoof", false)
+						block.Material, block.MaterialVariant = Enum.Material.LeafyGrass, ""
+						dress(block, tone:Lerp(Color3.new(), 0.24 - 0.05 * k)) -- lighter towards the tip, out of the crown's shade
+					end
 					joint *= CFrame.new(0, OVERLAP - long, 0) * CFrame.Angles(
 						rng:NextNumber(-0.07, 0.04),
 						rng:NextNumber(-0.3, 0.3),
 						rng:NextNumber(-0.06, 0.06)
 					)
+				end
+				if strand then
+					local s = V3(width / strand.X, total / strand.Y, width * 0.4 / strand.Z)
+					local cframe = first * CFrame.new(0, -total, 0)
+					Site.place(folder, "Env_BlossomStrand", cframe, s, function(part)
+						dress(part, tone:Lerp(Color3.new(), 0.1))
+					end)
 				end
 			end
 		end
