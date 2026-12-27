@@ -29,6 +29,9 @@ local function hide(part: BasePart)
 	part.Transparency, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = 1, false, false, false, false
 end
 
+-- What a photo taken at each spot is captioned with.
+local CAPTIONS = { LookoutBench = "The Hilltop Shrine", SkeletonView = "Cinderhold", RidgeView = "Ember Landing" }
+
 -- What each planned use becomes. The numbers behind them are in src/shared: SiteChests, Readables, MiningConfig,
 -- Townsfolk and SwimConfig.
 local function live(Kit: any, part: BasePart, row: any)
@@ -53,7 +56,10 @@ local function live(Kit: any, part: BasePart, row: any)
 		end
 		hide(zone)
 		Kit.tag(zone, "Lava")
-	elseif use == "PhotoSpot" or use == "CookingFire" then
+	elseif use == "PhotoSpot" then
+		assert(CAPTIONS[row.name], `SpecialSites: no caption for {row.name}`)
+		Kit.tag(part, use, { Label = CAPTIONS[row.name] })
+	elseif use == "CookingFire" then
 		Kit.tag(part, use)
 	elseif use == "StarLanding" then
 		Kit.tag(part, use, { Label = "the hilltop shrine" })
