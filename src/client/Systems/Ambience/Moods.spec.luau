@@ -69,6 +69,11 @@ return function()
 					value <= rain[key] + 1e-6 or (clock > DAY_FROM and clock < DAY_TO),
 					string.format("%s is lighter than the rain's %.3f", at, rain[key])
 				)
+				-- by day the storm is paler on purpose, but only so much (haze runs 0..10, colours 0..1)
+				assert(
+					value <= rain[key] + (if key == "haze" then 0.7 else 0.16),
+					string.format("%s is far lighter than the rain's %.3f", at, rain[key])
+				)
 				-- the day's grey eases in and out: as a step the haze jumps 0.6 and the sky 0.13
 				assert(
 					snow > 0 or math.abs(value - before[key]) < 0.1,

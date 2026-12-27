@@ -1,6 +1,7 @@
 --!strict
 -- Photo mode at each PhotoSpot: hides the UI, shows a book-page border and a caption (docs/MVP-SPEC.md, Photo spot).
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -89,6 +90,7 @@ local function buildOverlay(caption: string, close: () -> ()): { ScreenGui }
 	local button = Theme.sealButton(content)
 	button.Position = UDim2.new(1, -12, 0, 12)
 	MenuKeys.window(button, close)
+	GuiService.SelectedObject = nil -- the stick must walk here: walking away ends the photo, and B closes it
 	return { border, content }
 end
 
