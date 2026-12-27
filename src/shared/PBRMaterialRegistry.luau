@@ -181,6 +181,18 @@ PBRMaterialRegistry.RUNE_PARTS = {
 } :: { [string]: string }
 PBRMaterialRegistry.RUNE_DEFAULT = "DarkAshlar"
 
+-- PbrMaps gives the terrain its photo maps with SetBaseMaterialOverride, and every part of these materials that names no
+-- variant wears them too: tiles of 14 to 28 studs, black streaks on a pale wall. What a builder leaves plain takes this
+-- stone of the same material instead (MapBuilder Kit.stone); `lift` lightens its colour by what the darker map takes away.
+-- Sandstone has no stone of its own yet.
+PBRMaterialRegistry.PLAIN_STONE = {
+	Limestone = { variant = "Cap_CastleAshlar", lift = 1.2 },
+	Rock = { variant = "Cap_MossyCliff", lift = 1.4 },
+	Slate = { variant = "Pbr_Flagstone", lift = 1.6 },
+	Basalt = { variant = "Aev_VolcanicBasalt", lift = 1.2 },
+	Cobblestone = { variant = "Pbr_MossCobble", lift = 1.2 },
+} :: { [string]: { variant: string, lift: number } }
+
 PBRMaterialRegistry.KERB_INLAY_WIDTH = 0.35 -- studs; the gold line down the middle of each kerb segment
 
 return PBRMaterialRegistry

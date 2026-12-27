@@ -208,6 +208,8 @@ local TOUCH = 0.1 -- studs between two parts that still count as touching
 local MOUND_CLEAR = 14 -- studs from a mound's foot to a road, a lane, a place to stand, the pond and the Waystone
 local MOUND_STEEP = 30 -- degrees
 
+local PLAIN_STONE = load("src/shared/PBRMaterialRegistry.luau").PLAIN_STONE
+
 local failures = 0
 local function check(what: string, bad: { string })
 	print(if #bad == 0 then "  PASS" else "  FAIL", what, table.concat(bad, "; "))
@@ -558,6 +560,21 @@ local function checkVillage(name: string, folder: any)
 	end
 	check(`nothing within {WAYSTONE_CLEAR} studs of the Waystone`, bad)
 	check("nothing on the roads", onRoad)
+
+	-- a part that names no variant wears the terrain's photo (PbrMaps' base material overrides); moss and leaves may
+	bad = {}
+	local leafy = 0
+	for _, part in parts do
+		local material = part.Material.Name
+		if part.MaterialVariant == "" and part.Transparency < 1 then
+			if PLAIN_STONE[material] or material == "Sandstone" then
+				table.insert(bad, `{part.Name} {material}`)
+			elseif material == "Grass" or material == "LeafyGrass" then
+				leafy += 1
+			end
+		end
+	end
+	check(`no stone wears the terrain's photo ({leafy} plain leaf and moss parts)`, bad)
 	bad = {}
 	for _, part in parts do
 		local size, cf = part.Size / 2, part.CFrame

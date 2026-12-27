@@ -38,7 +38,7 @@ return function(Kit: any): string
 	local TIMBER: Finish = { look = "Timber", plain = true, tones = { rgb(190, 158, 128), rgb(172, 142, 116) } }
 	local COPPER: Finish =
 		{ look = "Iron", plain = true, tones = { rgb(184, 112, 66), rgb(166, 100, 60), rgb(200, 122, 68) } }
-	local IRON: Finish = { look = "Iron", tones = { rgb(74, 72, 74) } }
+	local IRON: Finish = { look = "Iron", tones = { rgb(170, 166, 164) } } -- over a dark map
 	local CLOTH: Finish = { look = "Cloth", tones = { rgb(158, 84, 44) } }
 	local AWNING: Finish = { look = "Cloth", tones = { rgb(212, 124, 60), rgb(198, 108, 52) } }
 	local RUST: Finish = { look = "Timber", plain = true, tones = { rgb(156, 80, 50), rgb(144, 72, 46) } }
@@ -55,6 +55,7 @@ return function(Kit: any): string
 			part.MaterialVariant = ""
 		end
 		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
+		Kit.stone(part)
 		count += 1
 		return part
 	end
@@ -482,7 +483,11 @@ return function(Kit: any): string
 	for _, z in { -8.2, -11.8 } do
 		round(track, "CartWheels", Vector3.new(0, 1.7, z), 3.9, 1.6, IRON)
 	end
-	box(track, "CartBody", Vector3.new(4.6, 2.6, 6.6), Vector3.new(0, 3.4, -10), TIMBER)
+	box(track, "CartBody", Vector3.new(3.4, 1.8, 6), Vector3.new(0, 3, -10), TIMBER)
+	for _, s in { -1, 1 } do -- the tub's boards lean out over the wheels
+		local lean = CFrame.Angles(0, 0, s * -0.25)
+		box(track, "CartSide", Vector3.new(0.5, 2.6, 5.4), Vector3.new(s * 1.95, 3.7, -10), TIMBER, lean)
+	end
 	for _, z in { -7.4, -12.6 } do
 		trim(track, "CartBand", Vector3.new(4.9, 2.7, 0.6), Vector3.new(0, 3.4, z), COPPER)
 	end

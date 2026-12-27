@@ -5,6 +5,8 @@
 -- dark setts for the registry's Kerb row. Safe to run again. Run it after the capital's builders, before slim_buildings.
 -- "roads" does it for the Waystones and the kit's signposts of the open world, which stood black beside bright roads:
 -- the tint stays, the dark photo goes, and the stones at a signpost's foot take the lighter tint of WorldSites.
+-- "stones" gives the villages, the kit ruins and the citadel their own stone where a part shows the terrain's (Kit.stone);
+-- run it again after one of STONE_GROUPS is built from the kit, whose templates stay plain.
 local CapitalParts = require(script.Parent.CapitalParts)
 
 type Finish = CapitalParts.Finish
@@ -35,9 +37,46 @@ local STONES: { [string]: Finish } = {
 
 local ROCK_TINT = C(196, 188, 176)
 
+local STONE_GROUPS = {
+	"Ashford.Grey",
+	"Millbrook.Grey",
+	"Pinehollow.Grey",
+	"Riverbend.Grey",
+	"SpawnHub.SpawnGrove",
+	"OpenWorld.KitDress.Trees",
+	"OpenWorld.LandmarkGreybox.CitadelGreybox",
+	"OpenWorld.VistaHook.CathedralRuins",
+	"OpenWorld.WildSites.BarrowCamp",
+	"OpenWorld.WildSites.FrontierWatch",
+}
+
+local function stones(Kit: any): string
+	local notes = {}
+	for _, path in STONE_GROUPS do
+		local names, n = string.split(path, "."), 0
+		local at = Kit.area(table.remove(names, 1), "jackon-jn") :: any
+		for _, name in names do
+			at = at[name]
+		end
+		for _, part in at:GetDescendants() do
+			if part:IsA("BasePart") and Kit.stone(part) then
+				n += 1
+			end
+		end
+		if n > 0 then
+			table.insert(notes, `{path} {n}`)
+		end
+	end
+	return `repainted: {table.concat(notes, ", ")}`
+end
+
 return function(Kit: any, only: string?): string
+	if only == "stones" then
+		return stones(Kit)
+	end
 	local roads = only == "roads"
 	local parts: { Instance } = {}
+	local grove: Instance? = nil -- its photo stones come from "stones" and stay
 	if roads then
 		local world = Kit.area("OpenWorld", "jackon-jn") :: any
 		parts = world.Waystones:GetDescendants()
@@ -47,7 +86,8 @@ return function(Kit: any, only: string?): string
 			end
 		end
 	else
-		parts = Kit.area("SpawnHub", "jackon-jn"):GetDescendants()
+		local hub = Kit.area("SpawnHub", "jackon-jn")
+		parts, grove = hub:GetDescendants(), hub:FindFirstChild("SpawnGrove")
 	end
 	local counts: { [string]: number } = {}
 	for _, part in parts do
@@ -55,6 +95,9 @@ return function(Kit: any, only: string?): string
 			local old = part.MaterialVariant
 			local row = ROWS[old]
 			local finish = if row then { look = row, tone = Kit.LOOKS[row].color } else STONES[old]
+			if not row and grove and part:IsDescendantOf(grove) then
+				finish = nil :: any
+			end
 			if roads then
 				finish = if row and row ~= "WhiteStone" then { look = row, tone = part.Color } else nil
 				if part.Name == "Rock" and part.Color ~= ROCK_TINT then

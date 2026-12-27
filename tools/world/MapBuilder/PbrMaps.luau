@@ -141,7 +141,7 @@ return function(_: any): string
 		variant.MetalnessMap = id(maps.m)
 		set += 1
 	end
-	for name, base in TERRAIN do
+	for name, base in TERRAIN do -- parts of these materials wear it too, unless they name a variant (Kit.stone)
 		service:SetBaseMaterialOverride(base, name)
 	end
 	table.sort(missing)

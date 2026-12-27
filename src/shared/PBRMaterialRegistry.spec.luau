@@ -46,5 +46,10 @@ return function()
 		assert(not PBRMaterialRegistry.EMISSIVE[lookName], `{part} does not glow`)
 	end
 	assert(PBRMaterialRegistry.LOOKS[PBRMaterialRegistry.RUNE_DEFAULT], "RUNE_DEFAULT is a look")
+	for material, stone in PBRMaterialRegistry.PLAIN_STONE do
+		local v = PBRMaterialRegistry.VARIANTS[stone.variant]
+		assert(not v or v.base == material, `{stone.variant} does not show on {material}`)
+		assert(stone.lift >= 1, `{material} never gets darker`)
+	end
 	assert(PBRMaterialRegistry.KERB_INLAY_WIDTH > 0 and PBRMaterialRegistry.KERB_INLAY_WIDTH < 1, "inlay stays thin")
 end

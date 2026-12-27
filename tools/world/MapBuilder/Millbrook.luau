@@ -52,7 +52,7 @@ return function(Kit: any): string
 	local CLOTH: Finish = { look = "Cloth", tones = { rgb(214, 170, 70) } }
 	local CREAM: Finish = { look = "CreamCanvas", tones = { rgb(234, 222, 194), rgb(222, 209, 180) } }
 	local BREAD: Finish = { look = "Plaster", tones = { rgb(196, 138, 76), rgb(180, 121, 64), rgb(210, 154, 90) } }
-	local IRON: Finish = { look = "Iron", tones = { rgb(78, 74, 72) } }
+	local IRON: Finish = { look = "Iron", tones = { rgb(170, 164, 160) } } -- over a dark map
 	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
 	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
 
@@ -64,6 +64,7 @@ return function(Kit: any): string
 			part.MaterialVariant = ""
 		end
 		part.Color = finish.tones[1 + (count * 5) % #finish.tones]
+		Kit.stone(part)
 		count += 1
 		return part
 	end

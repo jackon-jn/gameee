@@ -205,6 +205,21 @@ function Kit.apply(part: BasePart, lookName: string)
 	part.Color = look.color
 end
 
+local PLAIN_STONE: any = Kit.shared("PBRMaterialRegistry").PLAIN_STONE
+
+-- A visible stone part that names no variant shows the terrain's photo: it takes the registry's stone of the same
+-- material and a colour as much lighter. Returns whether it did; a second call finds the variant and does nothing.
+function Kit.stone(part: BasePart): boolean
+	local stone = PLAIN_STONE[part.Material.Name]
+	if not stone or part.MaterialVariant ~= "" or part.Transparency >= 1 then
+		return false
+	end
+	local c, lift = part.Color, stone.lift
+	part.MaterialVariant = stone.variant
+	part.Color = Color3.new(math.min(1, c.R * lift), math.min(1, c.G * lift), math.min(1, c.B * lift))
+	return true
+end
+
 local function finish(
 	p: BasePart,
 	parent: Instance,

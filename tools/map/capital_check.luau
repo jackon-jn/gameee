@@ -546,6 +546,53 @@ check(
 		then {}
 		else { again }
 )
+-- plain stone gets a stone of its own, lighter; leaves, hidden boxes and what already names a variant stay
+for _, path in
+	{
+		"Ashford.Grey",
+		"Millbrook.Grey",
+		"Pinehollow.Grey",
+		"Riverbend.Grey",
+		"SpawnHub.SpawnGrove",
+		"OpenWorld.KitDress.Trees",
+		"OpenWorld.LandmarkGreybox.CitadelGreybox",
+		"OpenWorld.VistaHook.CathedralRuins",
+		"OpenWorld.WildSites.BarrowCamp",
+		"OpenWorld.WildSites.FrontierWatch",
+	}
+do
+	local names = string.split(path, ".")
+	local at = Kit.area(table.remove(names, 1) :: string, "jackon-jn")
+	for _, name in names do
+		at = Kit.folder(at, name)
+	end
+end
+local grey = workspace.Map.Ashford.Grey
+local function plain(name: string, material: any, variant: string)
+	local part = mesh(grey, name, variant, Vector3.one, CFrame.identity)
+	part.Material, part.Color = material, roblox.Color3.fromRGB(100, 90, 250)
+	return part
+end
+local wall, hidden = plain("Wall", Enum.Material.Limestone, ""), plain("Hidden", Enum.Material.Rock, "")
+local rune = plain("Rune", Enum.Material.Slate, "")
+rune.Parent = workspace.Map.SpawnHub.SpawnGrove
+local moss, done = plain("Moss", Enum.Material.LeafyGrass, ""), plain("Done", Enum.Material.Rock, "Aev_MossyRock")
+hidden.Transparency = 1
+first, again = looks(Kit, "stones"), looks(Kit, "stones")
+check(
+	`plain stone loses the terrain's photo ({first})`,
+	if first == "repainted: Ashford.Grey 1, SpawnHub.SpawnGrove 1"
+			and again == "repainted: "
+			and looks(Kit) == "repainted: " -- the city's own pass leaves the grove's stone
+			and rune.MaterialVariant == "Pbr_Flagstone"
+			and wall.MaterialVariant == "Cap_CastleAshlar"
+			and wall.Color == roblox.Color3.new(120 / 255, 108 / 255, 1)
+			and hidden.MaterialVariant == ""
+			and moss.MaterialVariant == ""
+			and done.MaterialVariant == "Aev_MossyRock"
+		then {}
+		else { first, again, tostring(wall.Color) }
+)
 -- a house without its light model is repainted all the same
 houses.HouseD_20_Glow:Destroy()
 houses.HouseD_20:SetAttribute("Twin", nil) -- so the builder takes it for a new one
