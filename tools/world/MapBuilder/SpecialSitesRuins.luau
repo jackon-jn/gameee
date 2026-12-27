@@ -855,8 +855,8 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	end
 	S.wedge("TombRoof", "Wall", "base", 50.6, 16.7, -15.6, 21, 4.4, 9)
 	S.box("RoofFallen", "Wall", "cap", 57, -0.4, 7.4, 15.2, 3, 8.4, { lean = 3 })
-	S.box("Coffin", "Wall", "base", 59.4, 2, -14, 5, 2.6, 10)
-	S.box("CoffinLid", "Wall", "floor", 59.2, 4.4, -13.6, 5.6, 1, 10.4, { turn = 4 })
+	S.box("Coffin", "Wall", "body", 59.4, 2, -14, 5, 2.6, 10)
+	S.box("CoffinLid", "Wall", "base", 59.2, 4.4, -13.6, 5.6, 1, 10.4, { turn = 4 })
 	S.chest("TombChest", 51, 2, -8, "wood", "iron")
 	S.spot("MissingName", "Readable", 47, 4, -18.4, 7, 6, 1.4, "cap")
 	for i, p in
