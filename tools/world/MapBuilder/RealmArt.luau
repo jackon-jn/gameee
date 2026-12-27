@@ -1277,7 +1277,7 @@ return function(Kit: any, only: string?): string
 		-- flagged way from the waystone to the lake and one to the ruins
 		local ground = Kit.model(out, "Ground")
 		local worn = { rgb(172, 176, 226), rgb(92, 94, 142), rgb(152, 138, 194), rgb(140, 148, 206) }
-		for k, c in { { 92, -38 }, { 33, -203 }, { 122, 10 }, { 262, -312 }, { -322, 58 } } do
+		for k, c in { { 94, -40 }, { 33, -203 }, { 122, 10 }, { 262, -312 }, { -322, 58 } } do
 			for n = 0, 6 do
 				local seed = k * 7 + n
 				local spot = CFrame.new(centre + V3(c[1], seed * 0.006, c[2]))
@@ -1288,7 +1288,7 @@ return function(Kit: any, only: string?): string
 				block(ground, "Worn", size, spot * turn, worn[1 + (n + k * 3) % 4])
 			end
 		end
-		for i, m in { { 104, -34 }, { 93, 24 }, { 48, -68 }, { 26, -240 }, { 62, -194 } } do
+		for i, m in { { 108, -31 }, { 93, 24 }, { 48, -68 }, { 26, -240 }, { 62, -194 } } do
 			local size = V3(between(i, 128, 13, 19), between(i, 129, 4, 8), between(i, 130, 9, 14))
 			local foot = CFrame.new(centre + V3(m[1], -1, m[2])) * CFrame.Angles(0, i * 2.1, 0)
 			fang(ground, "LowRock", foot, size, NAVY[1 + i % 2], true).CastShadow = false
@@ -1546,8 +1546,8 @@ return function(Kit: any, only: string?): string
 				s, high, seed, glass = -1, 92, 8, { glass[1], glass[1], glass[2] }
 			end
 			local great = CFrame.new(door.X + s * 72, centre.Y - 2, door.Z - 10) * CFrame.Angles(0.05, 0, s * 0.62)
-			local k = high / 120 -- the lamp hangs at the same height of either crystal
-			glow(cluster(out, great, high, seed, glass), door + V3(s * (72 - 49 * k), 68 * k - 11, 9), look.glass[2], 3)
+			local k = high / 120 -- the lamp hangs by the upper half of either crystal, 60 studs from the exit's own
+			glow(cluster(out, great, high, seed, glass), door + V3(s * (72 - 49 * k), 34 + 23 * k, 9), look.glass[2], 3)
 			for i, c in look.stands do
 				local shaft = cluster(out, CFrame.new(centre + V3(c[1], 0, c[2])), c[3], i + 15 + salt, look.glass)
 				light(shaft, look.glass[2], LIGHT_RANGE, 3)
