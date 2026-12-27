@@ -14,7 +14,7 @@ local BASALT: { [string]: Color3 } = {
 	cap = rgb(120, 110, 108),
 	accent = rgb(255, 140, 70),
 	path = rgb(150, 138, 132),
-	lava = rgb(150, 66, 14),
+	lava = rgb(92, 38, 26),
 	lamp = rgb(255, 140, 70),
 }
 -- The volcano's own tones: rock in three values, pale ash, and a pale stone for the outpost so it stands off the rock
@@ -22,12 +22,12 @@ local BASALT: { [string]: Color3 } = {
 local CALDERA: { [string]: Color3 } = table.clone(BASALT)
 CALDERA.spike, CALDERA.spikeFoot = BASALT.base, BASALT.body
 CALDERA.base = rgb(118, 104, 98) -- the posts of the walk
-CALDERA.rock = rgb(64, 58, 62)
-CALDERA.rockWarm = rgb(98, 72, 62)
-CALDERA.rockTop = rgb(142, 128, 120)
+CALDERA.rock = rgb(62, 56, 60)
+CALDERA.rockWarm = rgb(116, 86, 74)
+CALDERA.rockTop = rgb(164, 150, 138)
 CALDERA.ash = rgb(168, 156, 147)
 CALDERA.ashSide = rgb(148, 135, 128)
-CALDERA.hot = rgb(214, 112, 36)
+CALDERA.hot = rgb(170, 24, 26) -- the cracks in the crust: the one thing here that glows by itself
 CALDERA.wall = rgb(202, 181, 156)
 CALDERA.wallShade = rgb(194, 171, 148)
 CALDERA.wallCap = rgb(228, 210, 184)
@@ -83,6 +83,12 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 			* CFrame.Angles(math.rad(e.tilt or 0), 0, math.rad(e.lean or 0))
 		return Sheet.new(frame, rows)
 	end
+	-- A stone foot with a bowl of fire on it, `tall` over the ground.
+	local function brazier(x: number, y: number, z: number, tall: number, flame: number, lamp: number)
+		local foot, bowl = flame * 0.4 + 1.4, flame + 0.8
+		S.box("BowlFoot", "Wall", "rock", x, y - 2, z, foot, tall + 2, foot, { turn = 12 })
+		S.box("FireBowl", "Wall", "iron", x, y + tall, z, bowl, 1.4, bowl, { turn = 12, flame = flame, lamp = lamp })
+	end
 	-- The broken end of a column: a slanting face, lighter than the shaft.
 	local function brokenTop(
 		role: Sheet.Role,
@@ -127,9 +133,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 				tilt = 3 + Sheet.pick(i, 4, 0, 6) + Sheet.pick(n, 5, -1.5, 1.5),
 			}
 			S.box("BasaltColumn", "Mass", tone, at.X, floor(at) - 4, at.Y, wide, tall + 4, wide, lie)
-			if k <= 2 then
-				brokenTop(if k <= 1 then "Mass" else "Wall", n, at, floor(at) - 4, tall + 4, wide, lie)
-			end
+			brokenTop("Mass", n, at, floor(at) - 4, tall + 4, wide, lie)
 		end
 		if i == NO_SLOPE then
 			continue
@@ -166,10 +170,18 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.box("FallRock", "Wall", "rock", rock.X, y - 2, rock.Y, 26, 46, 12, { turn = out })
 	S.box("FallLip", "Wall", "rockTop", lip.X, y + 43, lip.Y, 18, 5, 14, { turn = out, tilt = -4 })
 	S.box("LavaFall", "Danger", "lava", fall.X, y - 1, fall.Y, 14, 46, 3, { turn = out, loose = true, use = "Lava" })
-	-- Brighter streams on it, unequal; the wall of columns beside and behind it is higher than the lip.
+	-- The crust is dark and split: thin cracks that glow, unequal, down the fall, over the pool and along the channel. The
+	-- light of the pool sits in one of its cracks and shines up the fall. The wall of columns beside and behind the fall is higher than the lip.
 	local F = at3(fall, y, { turn = out })
-	for _, p in { { -4.2, 0, 45, 2.6 }, { 0.6, 16, 29, 1.6 }, { 3.9, 0, 32, 3 } } do
-		F.box("LavaStream", "Danger", "hot", p[1], p[2], -1.4, p[4], p[3], 1, { loose = true, use = "Lava" })
+	for _, p in
+		{ { -4.8, 0, 27, 1.2, 3 }, { -5.8, 26, 19, 0.9, -4 }, { 0.8, 14, 31, 0.8, 1.5 }, { 4.4, 0, 33, 1.4, -2.5 } }
+	do
+		F.box("LavaStream", "Danger", "hot", p[1], p[2], -1.4, p[4], p[3], 1, {
+			lean = p[5],
+			loose = true,
+			use = "Lava",
+			glow = true,
+		})
 	end
 	for i, p in
 		{
@@ -177,8 +189,8 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 			{ 13.5, 388, 40, 13 },
 			{ -21.4, 391, 31, 11 },
 			{ 22.6, 393, 24, 11 },
-			{ -7.8, 400, 66, 13 },
-			{ 7.4, 401, 57, 13 },
+			{ -7, 398, 66, 13 },
+			{ 6.2, 399.6, 57, 13 },
 		}
 	do
 		local at = polar(CHANNEL, p[2]) + polar(CHANNEL + 90, p[1])
@@ -199,9 +211,41 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	end
 	S.drum("LavaPool", "Danger", "lava", source.X, y - 1, source.Y, 3.4, 40, { loose = true, use = "Lava" })
 	S.box("LavaChannel", "Danger", "lava", mid.X, y - 1, mid.Y, 14, 3, 124, { turn = out, loose = true, use = "Lava" })
-	-- The middle of the stream is the hottest.
-	S.box("LavaCore", "Danger", "hot", mid.X, y - 1, mid.Y, 4.6, 3.1, 123.6, { turn = out, loose = true, use = "Lava" })
-	F.box("LavaCore", "Danger", "hot", 0, -1, -19, 11, 3.6, 32, { turn = 4, loose = true, use = "Lava" })
+	-- A crack from (x, z) to (x, z), `wide` across, its face 0.3 over the crust.
+	local function crack(sheet: any, high: number, a: { number }, b: { number }, wide: number, lamp: number?)
+		local mark: Sheet.Extra = { loose = true, use = "Lava", glow = true, lamp = lamp }
+		sheet.beam(
+			"LavaCore",
+			"Danger",
+			"hot",
+			V3(a[1], high - 0.35, a[2]),
+			V3(b[1], high - 0.35, b[2]),
+			wide,
+			1.3,
+			mark
+		)
+	end
+	local C, P = at3(mid, y, { turn = out }), at3(source, y, { turn = out })
+	local bed =
+		{ { -2, -61 }, { 2.6, -45 }, { -1.4, -27 }, { 3.2, -5 }, { -2.4, 10 }, { 1.4, 32 }, { -3, 47 }, { 0.5, 62 } }
+	for i = 2, #bed do
+		crack(C, 2, bed[i - 1], bed[i], Sheet.pick(i, 19, 0.8, 1.5))
+	end
+	for i, p in { { bed[3], { -5.6, -19 } }, { bed[4], { 6, 8 } }, { bed[6], { 5.4, 40 } } } do
+		crack(C, 2, p[1], p[2], 0.6 + i * 0.1)
+	end
+	for i, p in
+		{
+			{ { 4, 20 }, { 1, 8 } },
+			{ { 1, 8 }, { -5, -3 } },
+			{ { -5, -3 }, { -1, -18 } },
+			{ { 1, 8 }, { 12, -6 } },
+			{ { -5, -3 }, { -15, 3 } },
+			{ { -4.5, 20 }, { -9, 9 } },
+		}
+	do
+		crack(P, 2.4, p[1], p[2], 1.5 - i * 0.12, if i == 2 then 60 else nil)
+	end
 	for side = -1, 1, 2 do
 		for k = 0, 4 do
 			local at = polar(CHANNEL, 235 + k * 25.5) + polar(CHANNEL + 90, 9 * side)
@@ -252,12 +296,15 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		local kerb = cross + polar(CHANNEL, side * 8.75)
 		S.box("BridgeKerb", "Wall", "rockTop", kerb.X, y + BRIDGE, kerb.Y, 1.5, 1.5, 28, { turn = out + 90 })
 		for edge = -1, 1, 2 do
-			local post = cross + polar(CHANNEL, edge * 10.5) + polar(CHANNEL + 90, side * 12)
+			local post = cross + polar(CHANNEL, edge * 10.5) + polar(CHANNEL + 90, side * 12.5)
 			local tall = if side == edge then 17 else 14
 			S.box("BridgePost", "Wall", "rock", post.X, y - 2, post.Y, 3, tall, 3, { turn = out + side * 5 })
-			at3(post, y - 2, { turn = out + side * 5 }).wedge("PostTop", "Wall", "rockTop", 0, tall, 0, 3, 2.4, 3, {
-				turn = 90 * edge,
-			})
+			local T = at3(post, y - 2, { turn = out + side * 5 })
+			if side == -1 and edge == 1 then -- the one that carries the fire: seen from both ends of the bridge
+				T.box("FireBowl", "Wall", "iron", 0, tall, 0, 4, 1.4, 4, { flame = 3, lamp = 44 })
+			else
+				T.wedge("PostTop", "Wall", "rockTop", 0, tall, 0, 3, 2.4, 3, { turn = 90 * edge })
+			end
 		end
 		-- What carries the deck: a block on each kerb of the channel.
 		local pier = cross + polar(CHANNEL + 90, side * 9)
@@ -298,6 +345,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	local chestX, chestY, chestZ = onSlope(6, 22)
 	S.box("AshLedge", "Walk", "rockTop", chestX, chestY - 3, chestZ, 6, 3.2, 6)
 	S.chest("AshChest", chestX, chestY + 0.2, chestZ, "timber", "iron")
+	brazier(chestX + 4.2, chestY, chestZ + 0.8, 3, 3, 30)
 	local viewX, viewY, viewZ = onSlope(11, 20)
 	S.spot("SkeletonView", "PhotoSpot", viewX, viewY - 1.4, viewZ, 6, 3, 6, "rockTop")
 
@@ -323,6 +371,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	end
 	local gate = floor(V2(174, 289)) + 21
 	S.box("GateLintel", "Wall", "rockTop", 174, gate, 289.5, 7, 6, 33, { tilt = 3 })
+	brazier(192, floor(V2(192, 277)), 277, 6, 5.4, 60)
 	-- Three spikes cut into its outer side: the sign of the keep, the middle one the tallest.
 	local G = at3(V2(174, 289.5), gate, { tilt = 3 })
 	for i, tall in { 2.6, 4.2, 2 } do
@@ -380,7 +429,7 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	O.box("OutpostTower", "Wall", "wallCap", -9.5, 42, 17.5, 13, 5, 13)
 	O.box("OutpostTower", "Wall", "wallCap", -13.5, 47, 17.5, 5, 6, 13)
 	O.box("OutpostWall", "Wall", "wallShade", -1, -3, 19.5, 10, 34, 5)
-	O.box("OutpostWall", "Wall", "wallShade", 8.5, -3, 19.5, 9.4, 22, 5)
+	O.box("OutpostWall", "Wall", "wallShade", 8.6, -3, 19.5, 9.6, 22, 5)
 	O.box("OutpostWall", "Wall", "wall", -11.5, -3, 9, 5, 28, 10)
 	O.box("OutpostWall", "Wall", "wall", -11.5, -3, 0, 5, 15, 8.4)
 	O.box("OutpostWall", "Wall", "wall", 10.5, -3, 12, 5, 13, 11)
@@ -405,11 +454,23 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		O.box("OutpostQuoin", "Wall", "wallCap", -6.4, 26.5 + k * 5.4, 14.4, 2.6, 2.4, 2.6, { loose = true })
 		O.box("OutpostQuoin", "Wall", "wallCap", -13.6, 24 + k * 5.4, 14.4, 2.6, 2.4, 2.6, { loose = true })
 	end
-	O.box("OutpostSlit", "Wall", "iron", -10, 32, 18.6, 9.4, 5.6, 1.2, { loose = true })
+	O.box("OutpostSlit", "Wall", "iron", -10, 32, 18.6, 9.6, 5.6, 1.2, { loose = true })
 	O.box("OutpostBanner", "Wall", "cloth", -11.3, 27.5, 13.2, 2.2, 13, 0.5, { loose = true })
 	O.box("OutpostBanner", "Wall", "cloth", -9.1, 31.5, 13.2, 2.2, 9, 0.5, { loose = true })
-	-- Burnt timber of the floors, a crate, and the last page of the log on its board.
+	-- Burnt timber of the floors with a lantern still burning under it, a crate, and the last page of the log on its board.
 	O.beam("OutpostBeam", "Wall", "timber", V3(-9, 20, 12), V3(11, 10.6, 11), 1.8, 1.8)
+	O.box(
+		"OutpostLamp",
+		"Wall",
+		"iron",
+		0,
+		13,
+		11.55,
+		1.6,
+		2.2,
+		1.6,
+		{ turn = 20, loose = true, flame = 1.6, lamp = 44 }
+	)
 	for i, p in { { -4.6, 9 }, { -2.2, 6 }, { 0.2, 7.6 } } do
 		O.box("OutpostFloor", "Wall", "timber", p[1], 17, 17.4 - p[2] / 2, 2.2, 0.8, p[2], { tilt = i - 3 })
 	end

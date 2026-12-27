@@ -20,6 +20,8 @@ local GREYBOX: { [string]: Color3 } = {
 	Frame = rgb(230, 130, 50),
 }
 local TRIANGLES: { [string]: number } = { Block = 12, Wedge = 8, CornerWedge = 6, Cylinder = 96 }
+-- Thin dressing: its shadow costs a draw and shows nothing.
+local NO_SHADOW = { TrailFlag = true, Fern = true, GraveGrass = true, GraveFlower = true, DryGrass = true }
 local OWNER = "jackon-jn"
 
 return function(Kit: any, mode: string?): string
@@ -73,13 +75,16 @@ return function(Kit: any, mode: string?): string
 			end
 			part.Color = if art then site.tones[row.tone] else GREYBOX[row.role]
 			part.CanTouch = false
-			if row.name == "TrailFlag" or math.min(row.size.X, row.size.Y, row.size.Z) <= 1.5 then
+			if NO_SHADOW[row.name] or math.min(row.size.X, row.size.Y, row.size.Z) <= 1.5 then
 				part.CastShadow = false
 			elseif row.name == "TrailPost" then
 				Kit.small(folder, part)
 			end
 			if row.use then
 				part:SetAttribute("PlannedUse", row.use)
+			end
+			if art and row.glow then
+				part.Material = Enum.Material.Neon
 			end
 			if art and row.flame then
 				(require :: any)(script.Parent.Hearth).flame(part, row.flame)

@@ -18,6 +18,7 @@ export type Row = {
 	use: string?, -- what an interaction spot becomes
 	lamp: number?, -- range of a small light in the piece
 	flame: number?, -- size of a flame on the piece
+	glow: boolean?, -- a thin inlay that glows by itself: the cracks in the lava, nothing else
 }
 export type Extra = {
 	turn: number?, -- degrees round the upright axis
@@ -28,6 +29,7 @@ export type Extra = {
 	use: string?,
 	lamp: number?,
 	flame: number?,
+	glow: boolean?,
 }
 export type Door = { at: number, w: number, h: number }
 export type Site = { name: string, centre: Vector2, radius: number, tones: { [string]: Color3 }, rows: { Row } }
@@ -89,6 +91,7 @@ function Sheet.new(frame: CFrame, rows: { Row })
 			use = e.use,
 			lamp = e.lamp,
 			flame = e.flame,
+			glow = e.glow,
 		})
 	end
 	-- The middle of a piece that stands on (x, y, z): it turns and leans about its foot.
