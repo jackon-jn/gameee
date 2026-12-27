@@ -6,7 +6,6 @@ local ToastRule = {}
 export type Entry = { title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, at: number }
 
 ToastRule.MAX = 3 -- on screen at once; a phone has room for one
-ToastRule.NEXT = 1 -- seconds between two held toasts
 
 -- `narrated`: the narrator's first line has gone up and come down. Every wait ends by itself: the title lets a player on
 -- without a save after a while, a save that never loads ends in a kick, and the server ends each first arrival.
@@ -17,20 +16,19 @@ function ToastRule.held(player: any, narrated: boolean): boolean
 		or (player:GetAttribute("FirstArrival") == true and not narrated)
 end
 
--- Whether the next waiting toast may show, with `up` on screen and `since` seconds after the last one.
-function ToastRule.nextMay(up: number, phone: boolean, since: number): boolean
-	return up == 0 or (not phone and up < ToastRule.MAX and since >= ToastRule.NEXT)
+-- Whether the next waiting toast may show, with `up` on screen: one by one, since a stack of them would cover the character
+-- right when the player takes over.
+function ToastRule.nextMay(up: number): boolean
+	return up == 0
 end
 
--- Whether a new toast shows at once, with `up` on screen and `waiting` others in the queue. On a PC only news queues
--- behind them: an answer to a key press that comes seconds later looks like a dead key.
+-- Whether a new toast shows at once, with `up` on screen and `waiting` others in the queue. On a PC only news waits its
+-- turn: an answer to a key press that comes seconds later looks like a dead key.
 function ToastRule.atOnce(held: boolean, phone: boolean, up: number, waiting: number, lasts: number?): boolean
 	if held then
 		return false
-	elseif phone then
-		return up == 0 and waiting == 0
 	end
-	return waiting == 0 or lasts == nil
+	return (up == 0 and waiting == 0) or (not phone and lasts == nil)
 end
 
 -- Queues a toast and returns the one that waits: the same words wait only once, with the newest age. `over` is the title

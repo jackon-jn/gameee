@@ -33,26 +33,22 @@ return function()
 	attributes.Cinematic = true
 	assert(ToastRule.held(player, true), "a camera shot holds them for everybody")
 
-	-- five waiting toasts: in order, and none pushes out one that still has its time
-	for _, phone in { false, true } do
-		local shownAt: { number } = {}
-		local now = 0
-		while #shownAt < 5 do
-			local up = 0
-			for _, at in shownAt do
-				up += if now - at < 4.5 then 1 else 0
-			end
-			local last = shownAt[#shownAt] or -math.huge
-			if ToastRule.nextMay(up, phone, now - last) then
-				assert(up < (if phone then 1 else ToastRule.MAX), "it would push one out")
-				assert(now - last >= ToastRule.NEXT, "two at once")
-				table.insert(shownAt, now)
-			end
-			now += 0.1
-			assert(now < 30, "a toast is stuck")
+	-- five waiting toasts: each one alone on the screen, and the first at once
+	local shownAt: { number } = {}
+	local clock = 0
+	while #shownAt < 5 do
+		local up = 0
+		for _, at in shownAt do
+			up += if clock - at < 4.5 then 1 else 0
 		end
-		assert(shownAt[1] == 0, "the first one waits for nothing")
+		if ToastRule.nextMay(up) then
+			assert(up == 0, "two at once")
+			table.insert(shownAt, clock)
+		end
+		clock += 0.1
+		assert(clock < 30, "a toast is stuck")
 	end
+	assert(shownAt[1] == 0, "the first one waits for nothing")
 
 	-- the queue, raised at second 0 and later
 	local queue: { ToastRule.Entry } = {}
@@ -102,7 +98,8 @@ return function()
 	assert(not ToastRule.atOnce(true, false, 0, 0), "a held toast waits, an answer too")
 	assert(ToastRule.atOnce(false, false, 3, 4), "on a PC an answer to a key press passes the queue")
 	assert(not ToastRule.atOnce(false, false, 1, 4, 30), "news does not pass it")
-	assert(ToastRule.atOnce(false, false, 3, 0, 30), "with no queue there is nothing to wait for")
+	assert(not ToastRule.atOnce(false, false, 1, 0, 30), "nor does it stand beside a toast that is up")
+	assert(ToastRule.atOnce(false, false, 0, 0, 30), "with nothing up and no queue there is nothing to wait for")
 	assert(ToastRule.atOnce(false, true, 0, 0), "a phone shows one")
 	assert(not ToastRule.atOnce(false, true, 1, 0) and not ToastRule.atOnce(false, true, 0, 1), "and one at a time")
 end

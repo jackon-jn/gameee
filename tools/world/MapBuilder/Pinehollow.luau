@@ -170,18 +170,21 @@ return function(Kit: any): string
 			LEAF
 		)
 	end
-	-- A hand rail: a thin round of wood on twigs that fork up from the floor. `a` and `b` are on the floor it guards. Only
-	-- the rail itself is solid.
+	-- What stops a player at a rail or rope: an unseen board from the floor up to the bar at `cf`. A thin solid bar alone
+	-- does not hold: a character now and then climbs it like a ladder and falls off the other side. It stops shots too:
+	-- `CanQuery` changes nothing on a part that collides.
+	local function guard(cf: CFrame, long: number)
+		local board =
+			Kit.part(into, "RailGuard", Vector3.new(0.35, 3.2, long), cf * CFrame.new(0, -1.4, 0), ROPE.look, true)
+		board.Transparency = 1
+		board.CastShadow = false
+	end
+	-- A hand rail: a thin round of wood on twigs that fork up from the floor. `a` and `b` are on the floor it guards.
 	local function rail(a: Vector3, b: Vector3)
-		local lift = Vector3.yAxis * 3
-		small(
-			box(
-				"Rail",
-				Vector3.new(0.35, 0.35, (b - a).Magnitude + 0.3),
-				CFrame.lookAt((a + b) / 2 + lift, b + lift),
-				BARK
-			)
-		)
+		local lift, long = Vector3.yAxis * 3, (b - a).Magnitude + 0.3
+		local cf = CFrame.lookAt((a + b) / 2 + lift, b + lift)
+		small(box("Rail", Vector3.new(0.35, 0.35, long), cf, BARK, false))
+		guard(cf, long)
 		for _, t in { 0.24, 0.76 } do
 			small(beam("RailTwig", a:Lerp(b, 0.5), a:Lerp(b, t) + lift, 0.28, ROPE))
 		end
@@ -543,11 +546,11 @@ return function(Kit: any): string
 			local cf = CFrame.lookAt((p + q) / 2, q)
 			box("BridgePlanks", Vector3.new(8, 0.6, (q - p).Magnitude + 0.2), cf - Vector3.yAxis * 0.3, WOOD)
 			for _, s in { -3.8, 3.8 } do
-				-- the upper rope is solid, so nobody walks off the side; two solid ones could be climbed like a ladder
 				for _, y in { 1.3, 3.1 } do
 					local size = Vector3.new(0.35, 0.35, (q - p).Magnitude + 0.2)
-					small(box("BridgeRope", size, cf + side * s + Vector3.yAxis * y, ROPE, y > 2))
+					small(box("BridgeRope", size, cf + side * s + Vector3.yAxis * y, ROPE, false))
 				end
+				guard(cf + side * s + Vector3.yAxis * 3.1, (q - p).Magnitude + 0.2)
 				if i % 2 == 0 and i < n then
 					small(
 						box(
