@@ -18,16 +18,16 @@ local STEEPEST = 28 -- degrees
 local TREES = { { 15, 120, 5, 6 }, { 120, 260, 5, 7 }, { 260, 800, 7, 12 }, { 945, 1410, 6, 13 } }
 -- a mushroom group's cap by day, its glow at night and its stalk; the groups take these in turn
 local CAPS: { { Color3 } } = {
-	{ Color3.fromRGB(42, 118, 116), Color3.fromRGB(38, 146, 142), Color3.fromRGB(158, 168, 150) }, -- teal
 	{ Color3.fromRGB(48, 98, 126), Color3.fromRGB(40, 118, 156), Color3.fromRGB(152, 160, 158) }, -- petrol
 	{ Color3.fromRGB(78, 94, 128), Color3.fromRGB(70, 96, 158), Color3.fromRGB(166, 160, 156) }, -- slate
+	{ Color3.fromRGB(42, 118, 116), Color3.fromRGB(38, 146, 142), Color3.fromRGB(158, 168, 150) }, -- teal: the clovers' light
 }
 local PUFFS = { Color3.fromRGB(74, 116, 172), Color3.fromRGB(70, 146, 158) } -- the glowing flowers among the clovers
 local TRUNK = Color3.fromRGB(132, 116, 102) -- darker than the kit's bark: these stand in the wet
-local MUSHROOMS: { { at: Vector2, scale: number, light: number? } } = { -- light: how far it lights the night
+local MUSHROOMS: { { at: Vector2, scale: number, light: number?, power: number? } } = { -- light: how far
 	{ at = V2(752, 1112), scale = 1.5, light = 26 },
 	{ at = V2(711, 1204), scale = 1.3 },
-	{ at = V2(914, 1444), scale = 1, light = 60 }, -- in front of the clovers, so their leaves show at night
+	{ at = V2(914, 1444), scale = 1, light = 60, power = 2.5 }, -- before the clovers, so their leaves show at night
 	{ at = V2(1003, 1786), scale = 1.4, light = 26 },
 	{ at = V2(1304, 1652), scale = 1.6, light = 26 }, -- a ring round the bend
 	{ at = V2(1290, 1665), scale = 1.2 },
@@ -225,7 +225,7 @@ return function(Kit: any, mode: string?): string
 			soft(p, if cap then day else stalk)
 			if cap then
 				if group.light then
-					Kit.light(p, night, group.light, 1.6)
+					Kit.light(p, night, group.light, group.power or 1.6)
 				end
 				Kit.tag(p, "NightGlow", { GlowColor = night })
 			end

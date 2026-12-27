@@ -369,7 +369,7 @@ local function reshape(impostor: Impostor, eye: Vector3, distance: number)
 		local footHalf = math.max((right - left) / 2 * TAPER_FOOT_WIDTH, waistHalf)
 		local base = bottom
 		if not raised then
-			-- INSET lifts the foot (the Book Tower's by some 25 studs) and there is no hill under it: the slope runs on to
+			-- INSET lifts the foot (the Book Tower's by some 15 studs) and there is no hill under it: the slope runs on to
 			-- sea level at the same flare, and the nearer ground hides what is too much
 			local sea = view:PointToObjectSpace(Vector3.new(impostor.centre.X, 0, impostor.centre.Z))
 			base = math.max(bottom, 0.5 - scale / INSET * sea.Y / -sea.Z)
