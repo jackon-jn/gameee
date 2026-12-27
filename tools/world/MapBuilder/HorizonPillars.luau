@@ -8,24 +8,34 @@
 -- Run it again after WorldTerrain, WorldFoliage or GoldenVale. The buttes are Persistent: they guide players from far.
 local V2, V3 = Vector2.new, Vector3.new
 
-local MAUVE = Color3.fromRGB(132, 150, 205) -- on Sandstone, as the vale's own pillars (GoldenVale)
+-- on Sandstone, as the vale's own pillars (GoldenVale); the two others are its beds
+local MAUVE, PALE, DARK = Color3.fromRGB(132, 150, 205), Color3.fromRGB(156, 184, 232), Color3.fromRGB(104, 118, 168)
 local SITES = { -- tall: studs over the ground at its middle; the slope below it shows more, so wide follows that
 	{ at = V2(-1880, 120), tall = 170, wide = 170, turn = 4.6 },
 	{ at = V2(-1880, 1000), tall = 220, wide = 190, turn = 5.2 },
 	{ at = V2(-1180, 1130), tall = 240, wide = 220, turn = 4.1 },
 }
 -- A rock of a butte: its kit piece, bottom and height as shares of the butte, width, depth and place as shares of the
--- butte's width, turn. The first two are the broken double top, the last four the talus at its foot.
+-- butte's width, turn, stone. They stand in one another and the higher ones are narrower: the lower ones' tops are the
+-- ledges. The last five are the talus at its foot.
 local ROCKS: { { any } } = {
-	{ "Boulder_D", 0, 1, 0.98, 0.84, 0.1, 0, 0.1 },
-	{ "Boulder_D", 0, 0.82, 0.8, 0.8, -0.24, 0.05, 1.7 },
-	{ "Boulder_C", -0.1, 1, 1, 0.9, 0, 0, 0.9 }, -- fills the cracks of the two
-	{ "Boulder_D", 0, 0.5, 0.72, 0.6, 0.3, 0.26, 3.4 },
-	{ "Boulder_C", -0.12, 0.5, 1.45, 1.2, 0, 0.05, 0.4 },
-	{ "Boulder_B", 0, 0.2, 0.42, 0.34, -0.62, 0.3, 0.7 },
-	{ "Boulder_B", 0, 0.14, 0.3, 0.3, 0.6, 0.42, 2.2 },
-	{ "Boulder_C", 0, 0.1, 0.2, 0.17, -0.3, 0.72, 4 },
-	{ "Boulder_C", 0, 0.08, 0.15, 0.17, 0.2, 0.75, 5 },
+	{ "Boulder_C", 0, 1, 0.58, 0.66, 0.2, 0.02, 4.7, DARK }, -- the crest, with the notch beside it
+	{ "Boulder_C", 0, 0.88, 0.86, 0.82, 0.12, 0.01, 3.2, MAUVE },
+	{ "Boulder_C", 0, 0.8, 0.5, 0.5, 0.3, -0.08, 2, MAUVE },
+	{ "Boulder_C", 0, 0.7, 0.98, 0.88, 0.1, 0, 1.75, PALE },
+	{ "Boulder_C", 0, 0.5, 1.06, 0.98, 0.08, 0, 0.1, MAUVE },
+	{ "Boulder_D", 0, 0.82, 0.8, 0.8, -0.24, 0.05, 1.7, MAUVE }, -- the lower top
+	{ "Boulder_C", 0, 0.66, 0.6, 0.62, -0.34, 0.04, 2.9, PALE },
+	{ "Boulder_C", 0, 0.52, 0.92, 0.9, -0.24, 0.05, 0.6, DARK },
+	{ "Boulder_C", 0, 0.62, 0.62, 0.52, 0.24, 0.2, 3.4, MAUVE }, -- the shoulder toward Pilgrim's Rest
+	{ "Boulder_C", 0, 0.46, 0.8, 0.62, 0.28, 0.27, 5.6, PALE },
+	{ "Boulder_C", 0, 0.3, 0.9, 0.62, 0.2, 0.32, 2.4, MAUVE },
+	{ "Boulder_C", -0.12, 0.4, 1.45, 1.2, 0, 0.05, 0.4, DARK },
+	{ "Boulder_C", 0, 0.2, 0.36, 0.32, 0.5, -0.28, 0.7, MAUVE },
+	{ "Boulder_C", 0, 0.14, 0.3, 0.3, 0.62, 0, 2.2, PALE },
+	{ "Boulder_C", 0, 0.12, 0.24, 0.2, 0.14, -0.55, 4, MAUVE },
+	{ "Boulder_C", 0, 0.18, 0.4, 0.34, -0.58, 0.18, 5, MAUVE },
+	{ "Boulder_C", 0, 0.12, 0.28, 0.22, 0.2, 0.6, 1.2, PALE },
 }
 local MILL = V2(-1050, 8)
 -- What stands on the mill's west side: kit piece, place from the mill, turn, longest side
@@ -55,9 +65,12 @@ return function(Kit: any, mode: string?): string
 		local _, size = Site.kit(name):GetBoundingBox()
 		return size
 	end
-	local function rock(p: BasePart)
-		p.Material, p.MaterialVariant, p.Color = Enum.Material.Sandstone, "", MAUVE
-		p.CanTouch = false
+	local function rock(stone: Color3): (BasePart) -> ()
+		return function(p)
+			p.Material, p.MaterialVariant = Enum.Material.Sandstone, ""
+			p.Color = if p.Name == "Moss" then PALE else stone -- the kit's moss caps are its worn tops here
+			p.CanTouch = false
+		end
 	end
 
 	-- No rock of a butte may bury a ravine's rim, the head or foot of a fall, or a road.
@@ -95,7 +108,7 @@ return function(Kit: any, mode: string?): string
 		if mesh then -- one rock mass, as wide and deep as the ROCKS together
 			local cf = CFrame.new(x, foot, z) * CFrame.Angles(0, site.turn, 0)
 			local s = V3(wide * 1.45 / mesh.X, high / mesh.Y, wide * 1.2 / mesh.Z)
-			Site.place(butte, "Env_Butte", cf, s, rock)
+			Site.place(butte, "Env_Butte", cf, s, rock(MAUVE))
 		end
 		for _, r in if mesh then {} else ROCKS do
 			local size = sizeOf(r[1])
@@ -109,7 +122,7 @@ return function(Kit: any, mode: string?): string
 			local up = if loose then site.tall * r[3] else ground + site.tall * (r[2] + r[3]) - base
 			local cf = CFrame.new(x + at.X, base, z + at.Z) * turn * CFrame.Angles(0, r[8], 0)
 			local s = V3(wide * r[4] / size.X, up / size.Y, wide * r[5] / size.Z)
-			Site.place(butte, r[1], cf, s, rock)
+			Site.place(butte, r[1], cf, s, rock(r[9]))
 		end
 		local slim, why = pcall(function() -- a cheap stand-in from far, once Roblox has made it
 			(butte :: any).LevelOfDetail = Enum.ModelLevelOfDetail.SLIM

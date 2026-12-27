@@ -310,7 +310,7 @@ PIECES = {
     "Env_BlossomStrand": (blossom_strand, "hero_prop", 5.0, 70, "45 to 70 wide, 220 to 420 long", "WorldTreeBloom: 48 strands"),
     "Env_CloverLeaf": (clover_leaf, "prop", 6.0, 60, "6 to 16 across", "SwampArt.clovers: 40 leaflets"),
     "Env_ChainLink": (chain_link, "prop", 8.0, 35, "7.5 x 13 x 2", "SealCrystal: the links of the four chains"),
-    "Env_Butte": (butte, "hero_prop", 5.0, 12, "about 250 wide, 200 tall", "HorizonPillars: each rock mass (9 kit rocks)"),
+    "Env_Butte": (butte, "hero_prop", 5.0, 12, "about 250 wide, 200 tall", "HorizonPillars: each rock mass (17 kit rocks)"),
     "Env_MillbrookCottage": (cottage, "hero_prop", 8.0, 30, "18 x 17 x 23, use as it is", "Millbrook: the MeshSlot MillbrookCottage (docs/spec/MESH_PLACEHOLDERS.md)"),
 }
 
