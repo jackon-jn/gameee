@@ -122,6 +122,8 @@ local HEADROOM = 14 -- a gate is measured up to this height
 local MESH = {
 	WarningPost_A_Rock = 80,
 	Foam = 80,
+	Moss = 80,
+	Finger = 80,
 	Boulder_C_Rock = 200,
 	Pine_A_Pine = 720,
 	Pine_A_Bark = 312,
@@ -2674,7 +2676,7 @@ return function(Kit: any, only: string?): string
 			local grain: number? = nil -- one tone a strand, so it reads as one ribbon that darkens downward
 			for k = 1, steps do
 				local to = at(if k == steps then 1 else (k + roll(-0.3, 0.3)) / steps)
-				local fat = (if tall then 1.2 else 0.1) + k % 2 * 0.1 -- one width; the odd tenth stops the overlaps flickering
+				local fat = (if tall then 1.2 else 0.3) + k % 2 * 0.1 -- one width; the odd tenth stops the overlaps flickering
 				local size = v3(strand[2] * wide + fat, 1.2 + fat, (to - from).Magnitude + 1.4)
 				local drawn = if tall then roll(-0.16, 0.12) else 0 -- drawn each pane: later pieces keep their rolls
 				grain = grain or drawn
@@ -3596,10 +3598,12 @@ return function(Kit: any, only: string?): string
 		for _, m in { { 0, 35, 7, 31, 6, 25 }, { -9, 31.6, -5, 14, 5, 9 }, { -15, 22, 7, 5, 9, 12 } } do
 			rock(v3(m[4], m[5], m[6]), h * CFrame.new(m[1], m[2], m[3]), tone(IVY, roll(0.78, 1)), true)
 		end
-		for _, m in { { -10.6, 2.7, 0.14 }, { -7.7, 1.1, -0.07 }, { 10.1, 2.1, -0.17 } } do -- moss over the brow
+		-- moss draped over the brow, its foot swung out so that no edge of the brow cuts it in two
+		for _, m in { { -10.6, 4.9, 0.14 }, { -7.7, 2.4, -0.07 }, { 10.1, 4, -0.17 } } do
 			local long = roll(4, 9)
-			local hang = h * CFrame.new(m[1], 24, -14.6) * CFrame.Angles(0, 0, m[3]) * CFrame.new(0, -long / 2, 0)
-			block("Moss", v3(m[2], long, 0.6), hang, tone(IVY, roll(0.6, 0.82)))
+			local hang = h * CFrame.new(m[1], 24, -14.6) * CFrame.Angles(0, 0, m[3]) * CFrame.Angles(0.2, 0, 0)
+			local at = hang * CFrame.new(0, -long * 0.36, 0.5)
+			rock(v3(m[2], long * 1.25, 2.6), at, tone(IVY, roll(0.78, 1))).Name = "Moss"
 		end
 		piece(
 			"WindsweptPine",
@@ -3611,9 +3615,9 @@ return function(Kit: any, only: string?): string
 		for n, f in
 			{
 				{ -20.4, 2.9, 0.1, -0.1, -0.8 },
-				{ -24.1, 3.9, 0.34, -0.03, -1.15 },
+				{ -24.1, 3.9, 0.34, -0.03, -1.05 },
 				{ -28.2, 3, 0.3, 0.06, -0.65 },
-				{ -32.2, 2.6, 0.62, 0.15, -1.3 },
+				{ -32.2, 2.6, 0.62, 0.15, -0.9 },
 			}
 		do
 			local i, x, w = n - 1, f[1], f[2]
@@ -3622,9 +3626,12 @@ return function(Kit: any, only: string?): string
 			local at = CFrame.new(p.X, foot(p.X, p.Z, 1.4), p.Z)
 				* CFrame.Angles(0, f[3], 0)
 				* CFrame.Angles(-0.12, 0, f[4])
-			block("Finger", v3(w, tall, w * 0.85), at * CFrame.new(0, tall / 2, 0), tone(STONE, 0.86), true)
-			local curl = at * CFrame.new(0, tall - 0.3, 0) * CFrame.Angles(f[5], 0, 0) * CFrame.new(0, 1.7, 0) -- bent at the knuckle
-			block("Finger", v3(w * 0.84, 3.6, w * 0.68), curl, tone(STONE, 0.98))
+			-- two long stones deep in each other, each turned its own way, or the knuckle reads as a ball on a post
+			local long = tall * 1.6 + 3
+			local root = at * CFrame.new(0, tall + 1.4 - long / 2, 0) * CFrame.Angles(0, i * 0.6, 0)
+			rock(v3(w * 1.3, long, w * 1.2), root, tone(STONE, 0.94), true).Name = "Finger"
+			local tip = at * CFrame.new(0, tall - 0.6, 0) * CFrame.Angles(f[5], 0, 0) * CFrame.new(0, 1.6, -0.2)
+			rock(v3(w * 1.05, 7, w * 1.05), tip * CFrame.Angles(0, 2.2 + i * 1.1, 0), tone(STONE, 0.98)).Name = "Finger"
 		end
 	end
 
