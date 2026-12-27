@@ -672,9 +672,15 @@ local MINE = {
 	body = rgb(132, 118, 108),
 	cap = rgb(176, 160, 142),
 	accent = rgb(142, 128, 186),
+	glint = rgb(186, 172, 220),
 	path = rgb(140, 124, 106),
-	timber = rgb(122, 92, 64),
-	iron = rgb(62, 62, 70),
+	turf = rgb(104, 124, 62),
+	timber = rgb(130, 98, 68),
+	timberDark = rgb(66, 50, 42),
+	iron = rgb(56, 56, 64),
+	steel = rgb(134, 132, 138),
+	rust = rgb(150, 92, 68),
+	star = rgb(164, 196, 214),
 	lamp = rgb(255, 190, 110),
 }
 
@@ -684,14 +690,33 @@ local MINE = {
 local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet.Site
 	local rows: { Sheet.Row } = {}
 	local out = V2(-0.65, 0.76).Unit
-	local S = Sheet.new(frameAt(ground, centre, out), rows)
+	local front = frameAt(ground, centre, out)
+	local S = Sheet.new(front, rows)
 
 	S.box("CartWay", "Route", "path", 0, -0.4, -36, 10, 0.8, 126)
 	S.box("MineYard", "Walk", "body", 0, -0.6, 8, 64, 0.8, 36)
+	for i, p in { { -24, -13, 18, 11 }, { 23, -12, 16, 12 }, { -37, 6, 14, 20 }, { 38, -6, 14, 12 }, { -8, 18, 12, 9 } } do
+		S.box("YardDirt", "Walk", if i % 2 == 0 then "path" else "body", p[1], -0.6, p[2], p[3], 0.7 + i * 0.03, p[4], {
+			turn = i * 34,
+			loose = true,
+		})
+	end
 
-	S.box("Bluff", "Mass", "body", -2, -2, 61, 88, 46, 52, { turn = 3 })
-	S.box("Bluff", "Mass", "cap", -8, 43, 64, 62, 18, 38, { turn = -7 })
-	S.box("BluffShoulder", "Mass", "base", -38, -2, 56, 22, 30, 36, { turn = 12 })
+	-- The rock lies in four beds, every one turned a little against the one below: ledges, not one box.
+	S.box("Bluff", "Mass", "base", -2, -2, 61, 88, 16, 50, { turn = 3 })
+	S.box("Bluff", "Mass", "body", -2, 14, 62, 86, 18, 51, { turn = 1 })
+	S.box("Bluff", "Mass", "base", -4, 32, 63, 80, 12, 48, { turn = 4 })
+	S.box("Bluff", "Mass", "cap", -8, 44, 64, 62, 10, 38, { turn = -7 })
+	S.box("Bluff", "Mass", "body", -12, 54, 66, 40, 7, 28, { turn = 6 })
+	S.box("BluffShoulder", "Mass", "body", -38, -2, 56, 22, 30, 36, { turn = 12 })
+	S.wedge("BluffFace", "Wall", "body", 34, -1, 32, 23, 30, 10, { turn = -4 })
+	S.wedge("BluffFace", "Wall", "cap", 29, -1, 31.6, 12, 15, 9, { turn = 5 })
+	S.wedge("BluffFace", "Wall", "base", -40.4, -1, 34, 14, 25, 11, { turn = 10 })
+	for i, p in
+		{ { 26, 43.6, 43, 17, 9 }, { -36, 43.6, 44, 13, 8 }, { -44, 27.6, 45, 14, 13 }, { -24, 60.6, 58, 14, 10 } }
+	do
+		S.box("Turf", "Wall", "turf", p[1], p[2], p[3], p[4], 1.8, p[5], { turn = i * 21 - 40, loose = true })
+	end
 	for i, p in
 		{
 			{ 14, 40, 52, 11, 48, -16, -8 },
@@ -708,11 +733,27 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 			lean = p[6],
 			tilt = p[7],
 		})
-		S.tip("CrystalTip", "Mass", "accent", p[1], p[2], p[3], wide, wide * 1.7, wide, {
+		S.tip("CrystalTip", "Mass", "glint", p[1], p[2], p[3], wide, wide * 1.7, wide, {
 			turn = i * -26,
 			lean = p[6],
 			tilt = p[7],
 			up = tall,
+		})
+	end
+	-- Small ones break out of the rock lower down.
+	for i, p in { { 39, 14, 34, 7, -34 }, { 35, 18, 35, 5, -12 }, { -42, 12, 34, 6, 32 }, { -46, 9, 33, 4.5, 50 } } do
+		S.box("Shard", "Wall", "accent", p[1], p[2], p[3], p[4] * 0.4, p[4], p[4] * 0.4, {
+			turn = i * 31,
+			lean = p[5],
+			tilt = -24,
+			loose = true,
+		})
+		S.tip("Shard", "Wall", "glint", p[1], p[2], p[3], p[4] * 0.4, p[4] * 0.6, p[4] * 0.4, {
+			turn = i * 31,
+			lean = p[5],
+			tilt = -24,
+			up = p[4],
+			loose = true,
 		})
 	end
 
@@ -720,69 +761,305 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.box("PortalPost", "Wall", "timber", -18, -1, 31, 8, 39, 10)
 	S.box("PortalPost", "Wall", "timber", 18, -1, 31, 8, 37, 10, { lean = 1.5 })
 	S.box("PortalLintel", "Wall", "timber", 0, 33, 30, 52, 8, 11, { lean = 2 })
-	S.box("PortalLintel", "Wall", "iron", 2, 41, 31, 36, 4, 9, { lean = -1 })
-	S.box("SealedDoor", "Wall", "iron", 0, 0, 34, 28, 33, 4)
-	S.beam("DoorBar", "Wall", "timber", V3(-14, 5, 30.5), V3(14, 27, 30.5), 2, 4)
-	S.beam("DoorBar", "Wall", "timber", V3(14, 6, 30), V3(-14, 25, 30), 3, 3.4)
-	S.beam("DoorChain", "Wall", "iron", V3(-14, 12, 29), V3(14, 9, 29), 1.4, 1.4, { loose = true })
-	S.spot("LockPlate", "Readable", 0, 5, 27.8, 7, 7, 1.4)
-
-	-- The winding tower: four legs that lean together, a wheel on top and the cable into the hill.
-	local foot = V3(-68, 0, 4)
-	for i, p in { { -1, -1 }, { 1, -1 }, { 1, 1 }, { -1, 1 } } do
-		local from = foot + V3(p[1] * 13, -2, p[2] * 13)
-		S.beam("TowerLeg", "Frame", "timber", from, foot + V3(p[1] * 4.5, 60, p[2] * 4.5), 3.4, 3.4)
-		local q = ({ { 1, -1 }, { 1, 1 }, { -1, 1 }, { -1, -1 } })[i]
-		local low, high = foot + V3(p[1] * 10.6, 14, p[2] * 10.6), foot + V3(q[1] * 7.6, 36, q[2] * 7.6)
-		S.beam("TowerBrace", "Frame", "timber", low, high, 1.8, 1.8, { loose = true })
+	S.box("PortalLintel", "Wall", "timberDark", 2, 41, 31, 36, 4, 9, { lean = -1 })
+	for _, side in { -1, 1 } do
+		S.box("PortalFoot", "Wall", "cap", 18.6 * side, -1, 30.4, 10.4, 6, 12.4)
+		for _, y in { 13, 24 } do
+			S.box(
+				"PortalBand",
+				"Wall",
+				"iron",
+				18 * side - y * 0.012 * (side + 1),
+				y,
+				31,
+				8.8,
+				2,
+				10.8,
+				{ loose = true }
+			)
+		end
+		S.beam("PortalKnee", "Wall", "timberDark", V3(15 * side, 23, 28.6), V3(5 * side, 34, 28.6), 4, 4)
 	end
-	S.box("TowerDeck", "Frame", "iron", -68, 59, 4, 14, 2.5, 14, { turn = -3 })
-	S.drum("TowerWheel", "Frame", "iron", -69.5, 70, 4, 3, 20, { lean = 90 })
-	S.beam("TowerCable", "Frame", "iron", V3(-66, 78, 8), V3(-40, 44, 46), 1, 1, { loose = true })
+	for i, x in { -15, 0, 15 } do
+		S.box("LintelInlay", "Wall", if i == 2 then "glint" else "accent", x, 34.6 + x * 0.035, 24.4, 3.4, 3.4, 0.8, {
+			lean = 45,
+			loose = true,
+		})
+	end
+	S.box("SealedDoor", "Wall", "timberDark", 0, 0, 34, 28, 33, 4)
+	for i, p in { { -11.4, 31 }, { -5.6, 33 }, { 0.2, 30 }, { 6, 32 }, { 11.6, 29 } } do
+		S.box(
+			"DoorPlank",
+			"Wall",
+			if i % 2 == 0 then "timber" else "base",
+			p[1],
+			0,
+			31.7,
+			4.6,
+			p[2],
+			1,
+			{ loose = true }
+		)
+	end
+	for _, y in { 4, 25 } do
+		S.box("DoorIron", "Wall", "iron", 0, y, 31.2, 28, 2.4, 1, { loose = true })
+	end
+	S.beam("DoorBar", "Wall", "timber", V3(-14, 5, 30.2), V3(14, 27, 30.2), 2, 4)
+	S.beam("DoorBar", "Wall", "timber", V3(14, 6, 29.8), V3(-14, 25, 29.8), 3, 3.4)
+	-- The chain hangs through: links by turns flat and on edge.
+	for i = -4, 4 do
+		local flat = i % 2 == 0
+		local sag = 9.4 + i * i * 0.36
+		S.box("DoorChain", "Wall", "steel", i * 3.3, sag, 28.3, 4.4, if flat then 2.8 else 1, if flat then 1 else 2.8, {
+			lean = i * 10,
+			loose = true,
+		})
+	end
+	S.spot("LockPlate", "Readable", 0, 4.2, 27.4, 6.4, 6.4, 1.6, "iron")
+	S.box("LockFace", "Wall", "glint", 0, 5.4, 26.5, 2.8, 2.8, 0.6, { lean = 45, loose = true })
 
-	-- The old adit: the one part of the mine still open. In at the front, past the ore, out at the back.
+	-- The winding tower: a trussed pylon of four legs, tied at two heights, with a spoked wheel on top. Dark timber:
+	-- behind it stands light rock. Two raking stays go from the axle into the hill.
+	local foot = V3(-68, 0, 4)
+	local TIES = { 2, 20, 40 }
+	local function corner(k: number, y: number): Vector3
+		local p = ({ V2(-1, -1), V2(1, -1), V2(1, 1), V2(-1, 1) })[(k - 1) % 4 + 1]
+		local wide = 13 - (y + 2) / 62 * 8.5
+		return foot + V3(p.X * wide, y, p.Y * wide)
+	end
+	for k = 1, 4 do
+		S.beam("TowerLeg", "Frame", "timberDark", corner(k, -2), corner(k, 60), 5, 5)
+		S.box("LegFoot", "Wall", "cap", corner(k, 0).X, -1, corner(k, 0).Z, 8, 4, 8)
+		for j = 2, 3 do
+			local low = if (j + k) % 2 == 0 then k else k + 1
+			S.beam("TowerBrace", "Frame", "timberDark", corner(k, TIES[j]), corner(k + 1, TIES[j]), 4, 4)
+			S.beam(
+				"TowerBrace",
+				"Frame",
+				"timberDark",
+				corner(low, TIES[j - 1]),
+				corner(2 * k + 1 - low, TIES[j]),
+				4,
+				4
+			)
+		end
+	end
+	S.box("TowerDeck", "Frame", "timberDark", foot.X, 58, foot.Z, 16, 4, 16, { turn = -3 })
+	local H = Sheet.new(front * CFrame.new(foot + V3(0, 62, 0)) * CFrame.Angles(0, math.rad(41), 0), rows)
+	H.drum("TowerWheel", "Frame", "iron", 2, 9, 0, 4, 20, { lean = 90 })
+	for k = 0, 2 do
+		H.box("TowerWheel", "Frame", "steel", 0, 9, 0, 5, 16, 4, { tilt = k * 60 + 15, up = -8 })
+	end
+	for _, side in { -4.8, 4.8 } do
+		H.beam("TowerCheek", "Frame", "timberDark", V3(side, -1, -6.5), V3(side, 11, 0), 4, 4)
+		H.beam("TowerStay", "Frame", "timberDark", V3(side, 11, -1), V3(side, -21, 47), 4, 4)
+		H.beam("Cable", "Wall", "iron", V3(0, 8, side * 1.9), V3(0, -53, side * 0.6), 0.8, 0.8, { loose = true })
+	end
+	for _, t in { 0.33, 0.62 } do
+		local at = V3(0, 11, -1):Lerp(V3(0, -21, 47), t)
+		H.box("TowerStay", "Frame", "timberDark", 0, at.Y - 2, at.Z, 10, 4, 4)
+	end
+	S.box("ShaftCollar", "Wall", "timber", foot.X, -0.6, foot.Z, 12, 2.6, 12)
+	S.box("ShaftMouth", "Wall", "iron", foot.X, 1, foot.Z, 9, 1.2, 9, { loose = true })
+	S.box("ShaftCage", "Wall", "rust", foot.X, 2.4, foot.Z, 6, 7, 6, { turn = 8 })
+	S.box("ShaftCage", "Wall", "iron", foot.X, 9, foot.Z, 7, 1.6, 7, { turn = 8 })
+
+	-- The old adit: the one part of the mine still open. The front half has lost its roof, so the light falls in; the
+	-- timber sets still stand. In under the crooked beam, past the ore, out at the back.
 	local x0, x1, z0, z1 = 48, 68, 14, 42
 	S.box("AditFloor", "Walk", "path", 58, -0.5, 28, 20, 0.8, 28)
-	S.wall("AditFront", "timber", V3(x0 - 5, 0, z0), V3(x1 + 5, 0, z0), 17, 3, { at = 15, w = 10, h = 11 })
-	S.wall("AditWall", "body", V3(x0, 0, z0), V3(x0, 0, z1), 15, 5)
-	S.wall("AditWall", "body", V3(x1, 0, z0), V3(x1, 0, z1), 15, 5)
-	S.wall("AditWall", "body", V3(x0, 0, z1), V3(x1, 0, z1), 15, 5, { at = 10, w = 7, h = 9 })
-	S.box("AditRoof", "Mass", "body", 58, 14, 30, 32, 9, 32, { turn = -4 })
-	S.box("AditRoof", "Mass", "cap", 61, 22, 32, 20, 7, 21, { turn = 9 })
-	S.spot("AditOre", "Amethyst ore", 63, 0, 30, 7, 5, 7)
-	S.spot("AditTablet", "Readable", 43, 0, 6, 3, 5, 2)
+	S.wall("AditWall", "body", V3(x0, -1, z0), V3(x0, -1, z1), 12, 5)
+	S.wall("AditWall", "body", V3(x1, -1, z0), V3(x1, -1, z1), 14, 5)
+	S.wall("AditWall", "base", V3(x0, 0, z1), V3(x1, 0, z1), 15, 5, { at = 8.5, w = 8, h = 10 })
+	for i, p in
+		{
+			{ 45.6, 12.5, 9, 13, 8, 4 },
+			{ 71.6, 14, 10, 17, 11, -5 },
+			{ 73, 25, 9, 11, 13, -7 },
+			{ 72, 37, 9, 14, 14, 4 },
+		}
+	do
+		S.box("AditRock", "Wall", if i % 2 == 0 then "cap" else "body", p[1], -1.5, p[2], p[3], p[4], p[5], {
+			turn = i * 37,
+			lean = p[6],
+		})
+	end
+	for i, z in { 13, 27.6 } do
+		S.beam("AditPost", "Wall", "timber", V3(51.4, -1, z), V3(53.2, 14, z), 3, 3)
+		S.beam("AditPost", "Wall", "timber", V3(64.8, -1, z), V3(63.4, 13.4, z), 3, 3)
+		S.box(
+			"AditBeam",
+			"Wall",
+			if i == 1 then "timberDark" else "timber",
+			58,
+			12.6,
+			z,
+			24,
+			3.4,
+			4,
+			{ lean = i * 9 - 13 }
+		)
+	end
+	S.box("AditRoof", "Mass", "body", 58, 13.6, 35.5, 32, 7, 17, { turn = -4 })
+	S.box("AditRoof", "Mass", "cap", 61, 20, 37, 20, 6, 13, { turn = 9 })
+	S.box("Turf", "Wall", "turf", 50, 20, 36, 11, 1.7, 13, { turn = 12, loose = true })
+	S.box("RoofFallen", "Wall", "body", 52.6, -0.6, 21.4, 5.4, 4.6, 7, { turn = 14, lean = -9 })
+	S.spot("AditOre", "Amethyst ore", 63.2, 0, 37, 5, 6, 5)
+	S.box("AditOreRock", "Wall", "base", 63.4, -0.4, 35.2, 5, 3, 5, { turn = 12 })
+	S.spot("AditTablet", "Readable", 43, 2.4, 6, 4.4, 3.6, 1, "cap")
+	S.box("TabletPost", "Wall", "timber", 43, -1, 7, 1.6, 8, 1.6)
+	S.wedge("TabletHood", "Wall", "timberDark", 43, 6.4, 6, 6.4, 1.6, 4, { loose = true })
 
 	-- The yard: iron to take today, the chest, and one starglass at the chained door for later.
-	for i, p in { { 25, 16 }, { 26, -4 }, { -24, 14 } } do
-		S.spot("YardOre", "Iron ore", p[1], -0.5, p[2], 6, 4 + i % 2, 6)
+	for i, p in { { 25, 16 }, { 22, -2 }, { -24, 14 } } do
+		S.spot("YardOre", "Iron ore", p[1], -0.5, p[2], 5, 4.4 + i % 2, 5, "rust")
+		S.box("OreRock", "Wall", "base", p[1] + 1.4, -0.8, p[2] + 1.6, 6.4, 3, 5.4, { turn = i * 33 })
 	end
-	S.spot("DoorOre", "Starglass ore", -30, -0.5, 31.5, 8, 7, 8)
-	S.spot("CartChest", "SeaChest", -19, 0, 6, 4, 3, 3)
-	S.box("OreCart", "Wall", "iron", -11, 1.4, -8, 6, 5, 9, { turn = -6 })
+	S.spot("DoorOre", "Starglass ore", -30, -0.5, 31.5, 5, 8, 5, "star")
+	S.box("OreRock", "Wall", "base", -29.2, -0.8, 32.8, 9.6, 3.6, 6.6, { turn = 8 })
+	S.chest("CartChest", -19, 0, 6, "accent", "iron")
 
-	-- The spoil heap to look out from, and the foreman's hut.
+	-- The cart that never went in again, off its rails with the last load.
+	for i = 0, 7 do
+		S.box(
+			"Sleeper",
+			"Wall",
+			"timberDark",
+			0,
+			0.1,
+			20 - i * 9,
+			9,
+			0.6,
+			1.8,
+			{ turn = Sheet.pick(i, 5, -5, 5), loose = true }
+		)
+	end
+	for _, side in { -2.6, 2.6 } do
+		S.box("Rail", "Wall", "steel", side, 0.4, -11, 0.7, 0.7, 72, { loose = true })
+	end
+	local C = Sheet.new(front * CFrame.new(-12, 0.2, -10) * CFrame.Angles(0, math.rad(-24), 0), rows)
+	C.box("OreCart", "Wall", "rust", 0, 1.6, 0, 6, 4.4, 9)
+	C.box("CartRim", "Wall", "iron", 0, 5.4, 0, 6.8, 0.9, 9.8, { loose = true })
+	C.box("CartFrame", "Wall", "iron", 0, 1, 0, 4, 1, 10, { loose = true })
+	for k = 0, 3 do
+		for _, t in { 0, 45 } do
+			C.box(
+				"CartWheel",
+				"Wall",
+				"iron",
+				if k % 2 == 0 then -3.2 else 3.2,
+				1.4,
+				if k < 2 then -2.8 else 2.8,
+				0.8,
+				2.6,
+				2.6,
+				{
+					tilt = t,
+					up = -1.3,
+					loose = true,
+				}
+			)
+		end
+	end
+	for i, p in { { -1.2, -2.4, 3 }, { 1.2, 0.4, 2.4 }, { -0.8, 2.8, 2.8 } } do
+		C.tip("CartLoad", "Wall", if i == 2 then "accent" else "base", p[1], 6, p[2], p[3], p[3] * 0.8, p[3], {
+			turn = i * 70,
+			loose = true,
+		})
+	end
+
+	-- The spoil heap to look out from: a long tip with loose sides.
 	S.wedge("SpoilHeap", "Walk", "cap", 48, -1, -56, 34, 13, 30)
 	S.box("SpoilTop", "Walk", "cap", 48, -1, -32, 34, 13, 18)
-	S.wedge("SpoilBack", "Walk", "body", 48, -1, -13, 30, 13, 20, { turn = 180 })
-	local h0, h1, k0, k1 = -58, -38, -52, -36
-	S.wall("HutWall", "timber", V3(h1, 0, k0), V3(h1, 0, k1), 10, 1.6, { at = 8, w = 7, h = 9 })
-	S.wall("HutWall", "timber", V3(h0, 0, k0), V3(h0, 0, k1), 10, 1.6)
-	S.wall("HutWall", "timber", V3(h0, 0, k0), V3(h1, 0, k0), 10, 1.6)
-	S.wall("HutWall", "timber", V3(h0, 0, k1), V3(h1, 0, k1), 10, 1.6)
-	S.wedge("HutRoof", "Wall", "base", -48, 10, -49.5, 25, 9, 11)
-	S.wedge("HutRoof", "Wall", "base", -48, 10, -38.5, 25, 9, 11, { turn = 180 })
-	S.spot("Foreman", "NPC_Anchor", -28, 0, -46, 3, 6, 3)
-	S.spot("HutFire", "CookingFire", -24, 0, -36, 4, 2, 4)
-	S.box("LampPost", "Wall", "timber", 10, 0, -84, 1.6, 10, 1.6)
-	S.box("Lamp", "Wall", "lamp", 10, 10, -84, 2.2, 2.6, 2.2, { loose = true, lamp = 28 })
-	S.box("Lamp", "Wall", "lamp", -24, 28, 24, 2.4, 3, 2.4, { loose = true, lamp = 30 })
-	S.box("Lamp", "Wall", "lamp", 58, 11.5, 24, 2, 2.4, 2, { loose = true, lamp = 22 })
+	S.wedge("SpoilBack", "Walk", "body", 48, -1, -13, 34, 13, 20, { turn = 180 })
+	for i, p in
+		{
+			{ 24.6, -33, 26, 11, 13, 90 },
+			{ 71.4, -36, 30, 11.6, 13, -90 },
+			{ 27.6, -49, 14, 6, 9, 76 },
+			{ 69, -20, 16, 7, 11, -108 },
+		}
+	do
+		S.wedge(
+			"SpoilSide",
+			"Walk",
+			if i > 2 then "path" else "body",
+			p[1],
+			-1,
+			p[2],
+			p[3],
+			p[4],
+			p[5],
+			{ turn = p[6] }
+		)
+	end
+	S.box("SpoilRock", "Wall", "base", 60, 11, -28, 6, 5, 5, { turn = 28, lean = 8 })
+	S.box("SpoilRock", "Wall", "body", 57, 11, -25.6, 4, 3.4, 4, { turn = 61 })
 
-	-- The way from the road: past a tipped cart and the first iron, across the golem's walk (only flat flags lie on it)
-	-- and to a last bend on the brow of the hill, where the whole portal and all crystals come into the open.
+	-- The foreman's hut: a plank shed, its whole front open under a roof that runs out over two posts.
+	local h0, h1, k0, k1 = -58, -38, -52, -36
+	S.wall("HutWall", "timber", V3(h1, 0, k0), V3(h1, 0, k1), 12, 1.6, { at = 8, w = 11, h = 10 })
+	S.wall("HutWall", "timberDark", V3(h0, 0, k0), V3(h0, 0, k1), 9.6, 1.6)
+	for i, z in { k0, k1 } do
+		S.wall("HutWall", if i == 1 then "timber" else "timberDark", V3(h0, 0, z), V3(h1, 0, z), 9.6, 1.6)
+		S.wedge("HutGable", "Wall", "timber", -48, 9.6, z, 1.6, 2.8, 20, { turn = 90 })
+		S.box("HutPost", "Wall", "timberDark", -31.6, -1, z, 1.8, 14, 1.8)
+	end
+	S.box("HutRoof", "Wall", "base", -45.4, 11.1, -44, 32, 1.6, 21, { lean = 8 })
+	for i, z in { -52.6, -44, -35.4 } do
+		S.box("RoofBatten", "Wall", if i == 2 then "timberDark" else "timber", -45.4, 11.1, z, 32.4, 0.8, 1.6, {
+			lean = 8,
+			up = 1.6,
+			loose = true,
+		})
+	end
+	S.box("StovePipe", "Wall", "iron", -53, 9, -40, 2, 9, 2, { turn = 45 })
+	S.box("StovePipe", "Wall", "iron", -53, 18, -40, 3, 1, 3, { turn = 45, loose = true })
+	S.box("Stove", "Wall", "iron", -54.8, 0, -40, 4.8, 4.4, 6.4)
+	S.box("HutTable", "Wall", "timber", -53, 0, -49, 8.4, 3.2, 4.4)
+	S.box("HutMap", "Wall", "cap", -53, 3.2, -49, 4.4, 0.2, 2.8, { turn = 12, loose = true })
+	S.spot("Foreman", "NPC_Anchor", -26, 0, -46, 3, 2, 3, "timber") -- the box the foreman will stand at
+	S.box("HutFire", "Use", "base", -22, -0.2, -34, 4.4, 1.6, 4.4, { use = "CookingFire", flame = 3 })
+	-- Pit props, cut and never used.
+	for i, p in { { -1.9, -0.4, 16 }, { 1.9, -0.4, 15.4 }, { 0, 3, 14 } } do
+		S.box("PitProp", "Wall", if i == 2 then "timberDark" else "timber", -48, p[2], -26.6 + p[1], p[3], 3.8, 3.8)
+	end
+
+	-- Light: storm lanterns under a timber hood.
+	local function lantern(x: number, y: number, z: number, reach: number)
+		S.box("Lamp", "Wall", "lamp", x, y, z, 2.2, 2.8, 2.2, { loose = true, lamp = reach })
+		S.wedge("LampHood", "Wall", "timberDark", x, y + 2.8, z - 1, 4, 1.4, 2, { loose = true })
+		S.wedge("LampHood", "Wall", "timberDark", x, y + 2.8, z + 1, 4, 1.4, 2, { loose = true, turn = 180 })
+	end
+	S.box("LampPost", "Wall", "timber", 12.4, -1, -84, 2.2, 16, 2.2, { lean = -3 })
+	S.beam("LampArm", "Wall", "timberDark", V3(13.4, 13.2, -84), V3(6, 13.8, -84), 1.6, 1.6, { loose = true })
+	S.beam("LampArm", "Wall", "timberDark", V3(12.6, 9, -84), V3(8.6, 13.4, -84), 1.2, 1.2, { loose = true })
+	lantern(7.4, 8.8, -84, 28)
+	S.box("LampArm", "Wall", "iron", -24, 30.4, 24.6, 1, 3.6, 1, { loose = true })
+	lantern(-24, 26.4, 24.6, 30)
+	lantern(58, 8.6, 27.6, 22)
+
+	for i, p in
+		{ { -52, 24 }, { -86, -14 }, { 36, 22 }, { 78, 12 }, { 20, -74 }, { -14, -66 }, { -62, -26 }, { 80, -48 } }
+	do
+		S.tuft("DryGrass", "turf", p[1], -0.4, p[2], 3 + i % 3, i * 41)
+	end
+
+	-- The way from the road: past a broken handcart and the first iron, across the golem's walk (only flat flags lie on
+	-- it) and to a last bend on the brow of the hill, where the whole portal and all crystals come into the open.
 	local W = Sheet.new(CFrame.identity, rows)
-	W.box("OreCart", "Wall", "iron", 1106, ground(1106, -322) - 0.5, -322, 6, 5, 9, { turn = 63, lean = 74 })
-	W.spot("WayOre", "Iron ore", 1095, ground(1095, -306) - 1.2, -306, 6, 5.7, 6)
+	local at = V3(1106, ground(1106, -322), -322)
+	local B = Sheet.new(CFrame.new(at) * CFrame.Angles(0, math.rad(63), 0) * CFrame.Angles(0, 0, math.rad(17)), rows)
+	B.box("HandCart", "Wall", "timber", 0, 1.2, 0, 7, 1.6, 11)
+	for _, side in { -1, 1 } do
+		B.box("CartSide", "Wall", "timberDark", 3.1 * side, 2.8, 0.6, 0.8, 2.4, 9.6, { loose = true })
+		B.box("CartShaft", "Wall", "timberDark", 2.4 * side, 1.4, -9, 0.9, 0.9, 9, { loose = true })
+	end
+	for k = 0, 2 do
+		B.box("CartWheel", "Wall", "iron", 4.4, 2.2, 1.4, 1, 5, 5, { tilt = k * 30, up = -2.5, loose = true })
+	end
+	W.spot("WayOre", "Iron ore", 1095, ground(1095, -306) - 1.2, -306, 5, 5.7, 5, "rust")
+	W.box("OreRock", "Wall", "base", 1096.4, ground(1096.4, -307) - 1.6, -307.4, 6.6, 4.4, 5.6, { turn = 27 })
 	Sheet.trail(rows, ground, { road, V2(1127, -338), V2(1160, -440), centre + out * 104 }, {
 		{ at = V2(1145, -395), r = 60, flat = true },
 	})
