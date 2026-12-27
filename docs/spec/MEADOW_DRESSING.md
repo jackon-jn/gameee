@@ -21,8 +21,8 @@ change the table, never the place.
 ## 2. Ground: rolling hills
 
 - Meadow ground is terrain `Grass`. Where a view must stay open (the arrival pad and the wedge to the lake,
-  `tools/world/MapBuilder/ArrivalTerrain.luau`) it is `LeafyGrass`, which grows no blades. Rock shows only where the slope is steeper than `hub_green_hills.luau`'s
-  `MAX_SLOPE`.
+  `tools/world/MapBuilder/ArrivalTerrain.luau`) it is `LeafyGrass`, which grows no blades. Rock shows only where the slope is steeper than `Kit.grassSlope`
+  (`tools/world/MapBuilder/Kit.luau`, about 2.2 rise over run): `WorldTerrain` and `WorldGrass` both use it.
 - Hills roll: crest to crest 150 to 400 studs, 15 to 60 studs high, slopes mostly 8 to 25 degrees. These are also the
   sword-surf runs (see section 6).
 - Every long slope ends in a flat run-out of 40 studs or more before water, a cliff edge or a building.

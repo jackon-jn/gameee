@@ -112,6 +112,13 @@ function Kit.dirtPatch(x: number, z: number, patch: number): boolean
 	return patch + 0.15 * math.noise(x / 17, z / 17, 1.7) > 0.45
 end
 
+-- How steep (rise over run) a meadow hill stays green, for WorldTerrain and WorldGrass alike; steeper ground is bare
+-- cliff. The hills round the capital are the first thing a new player sees, and at 45 degrees they read as grey heaps.
+-- The noise breaks a cliff's edge into ribs.
+function Kit.grassSlope(x: number, z: number): number
+	return 2.2 + math.noise(x / 40, z / 40, 5.9)
+end
+
 -- What a village shows in the first 30 s: a paved square round its waystone, a counter in front of each stall keeper,
 -- a bench beside each work spot and a notice board by the meeting place. `box` paints and parents like the builder's
 -- own; `ground` gives the standing height at a world X, Z; `tone` is the village's paving colour.

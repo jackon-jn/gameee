@@ -25,8 +25,9 @@ local CHANNELS = { "SolidMaterial", "SolidOccupancy", "LiquidOccupancy" }
 
 -- Realm palettes: flat ground, a second patch material, slopes, and cliffs.
 -- Roblox's animated grass grows only on Grass (docs: parts/terrain), so the meadows and Sylvana grow Grass on their
--- flats and on slopes up to GRASS_SLOPE (45 degrees), keeping LeafyGrass only in noise patches and Ground in dirt
--- patches and on steeper banks. WorldGrass repaints an existing terrain with the same rule.
+-- flats and on slopes (the meadows up to Kit.grassSlope, Sylvana up to GRASS_SLOPE), keeping LeafyGrass only in noise
+-- patches and Ground in dirt patches and on Sylvana's steeper banks. WorldGrass repaints an existing terrain with the
+-- same rule.
 local REALM: { [string]: { flat: Enum.Material, patch: Enum.Material, slope: Enum.Material, cliff: Enum.Material } } = {
 	meadows = { flat = M.Grass, patch = M.Ground, slope = M.Ground, cliff = M.Rock },
 	solarian = { flat = M.Limestone, patch = M.Sandstone, slope = M.Sandstone, cliff = M.Limestone },
@@ -37,7 +38,8 @@ local REALM: { [string]: { flat: Enum.Material, patch: Enum.Material, slope: Enu
 -- Sand reads as floor, Sandstone and Limestone as wall: the Plateau builder repaints both gold by that split.
 local PLATEAU = { flat = M.Sand, patch = M.Sand, slope = M.Sandstone, cliff = M.Limestone }
 local GRASSY = { [REALM.meadows] = true, [REALM.sylvana] = true }
-local GRASS_SLOPE = 1 -- rise over run (45 degrees): grassy realms grow Grass on slopes up to this
+local GRASS_SLOPE = 1 -- rise over run (45 degrees): Sylvana grows Grass on slopes up to this
+local SNOW_Y = 420 -- no grass above it
 local LEAFY_PATCH = { [REALM.meadows] = -0.35, [REALM.sylvana] = -0.25 } -- patch noise below this stays LeafyGrass
 
 return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, colA: number?, colB: number?): string
@@ -242,6 +244,8 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 					) / NODE
 					local sq = math.max(math.abs(x), math.abs(z))
 					local patch = math.noise(x / 70, z / 70, 3.3)
+					local green = if pal == REALM.meadows then Kit.grassSlope(x, z) else GRASS_SLOPE
+					local cliff = if pal == REALM.meadows and h <= SNOW_Y then green else 1.15
 					local top: Enum.Material
 					if surf == H.S_ROAD then
 						top = if math.noise(x / 14, z / 14, 7.1) > 0.35 then M.LeafyGrass else M.Cobblestone
@@ -257,12 +261,12 @@ return function(Kit: any, mode: string?, a: number?, b: number?, word: string?, 
 						top = if slope > 0.9 then pal.cliff else M.Ground
 					elseif sq > W.PLAY_HALF then
 						top = if h > 330 and slope < 1.3 then M.Snow elseif slope > 1.2 then M.Slate else M.Rock
-					elseif slope > 1.15 then
+					elseif slope > cliff then
 						top = pal.cliff
-					elseif h > 420 and slope < 0.9 then
+					elseif h > SNOW_Y and slope < 0.9 then
 						top = M.Snow
 					elseif slope > 0.7 then
-						top = if GRASSY[pal] and slope <= GRASS_SLOPE and h <= 420 then M.Grass else pal.slope
+						top = if GRASSY[pal] and slope <= green and h <= SNOW_Y then M.Grass else pal.slope
 					else
 						top = pal.flat
 						for _, p in plazas do
