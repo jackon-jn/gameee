@@ -23,13 +23,15 @@ GlowConfig.LANTERN_GILL = c(190, 140, 80) -- the gills under the Lantern Caps' g
 GlowConfig.FAIRY_PETAL = c(92, 150, 176) -- fairy-ring petals
 GlowConfig.RIFT_CRYSTAL = c(104, 90, 150) -- the eastern rift silhouette, a teaser in the mist
 
--- World Tree crowns (FarGlow): one gold per crown so the far silhouette keeps its volume instead of a flat cut-out.
+-- World Tree crowns (FarGlow): one amber per crown, light at the top (D) and in shade at the lowest (A), so the far
+-- silhouette keeps its volume. A yellower gold turns khaki at noon and mauve in the evening haze. The same tones as
+-- MapBuilder/SurfaceArt gives the crowns in the place; Ambience/Skyline draws its far copy from them.
 GlowConfig.CROWN_TONES = {
-	WtCrownA = c(240, 216, 104),
-	WtCrownB = c(196, 168, 64),
-	WtCrownC = c(228, 200, 90),
-	WtCrownD = c(180, 150, 56),
-	WtCrownE = c(214, 186, 78),
+	WtCrownA = c(194, 126, 42),
+	WtCrownB = c(230, 168, 58),
+	WtCrownC = c(208, 140, 44),
+	WtCrownD = c(240, 184, 72),
+	WtCrownE = c(218, 152, 48),
 } :: { [string]: Color3 }
 
 -- Light over undiscovered waystones: a thin pale-gold shaft, faint from afar.

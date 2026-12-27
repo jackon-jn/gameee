@@ -155,6 +155,10 @@ local function block(
 	return part
 end
 
+-- The tones of the Halcyon isles. Limestone, because the map darkens Slate and Rock to near black.
+local IVORY, IVORY_SHADE = Color3.fromRGB(212, 203, 184), Color3.fromRGB(170, 160, 150)
+local ROCK, ROCK_SHADE = Color3.fromRGB(158, 148, 144), Color3.fromRGB(118, 112, 128)
+
 local function buildBase(isle: any)
 	local origin: Vector3 = isle.origin
 	local base = Instance.new("Model")
@@ -165,35 +169,46 @@ local function buildBase(isle: any)
 		"Grass",
 		Vector3.new(w, 2, w),
 		origin - Vector3.new(0, 1, 0),
-		Color3.fromRGB(104, 160, 88),
+		Color3.fromRGB(150, 186, 92),
 		Enum.Material.Grass
 	)
+	-- a course of cut stone that stands out a stud under the grass, then rock that narrows in three turned blocks
 	block(
 		base,
-		"Rock",
-		Vector3.new(w - 8, 14, w - 8),
-		origin - Vector3.new(0, 9, 0),
-		Color3.fromRGB(120, 112, 104),
-		Enum.Material.Slate
+		"Course",
+		Vector3.new(w + 2, 3, w + 2),
+		origin - Vector3.new(0, 3.5, 0),
+		IVORY_SHADE,
+		Enum.Material.Limestone
 	)
-	block(
+	block(base, "Rock", Vector3.new(w - 8, 14, w - 8), origin - Vector3.new(0, 9, 0), ROCK, Enum.Material.Limestone)
+	local tip = block(
 		base,
 		"Tip",
 		Vector3.new(w - 40, 16, w - 40),
 		origin - Vector3.new(0, 24, 0),
-		Color3.fromRGB(96, 90, 86),
-		Enum.Material.Slate
+		ROCK_SHADE,
+		Enum.Material.Limestone
 	)
+	tip.Orientation = Vector3.new(0, 14, 0)
+	local foot = block(
+		base,
+		"Root",
+		Vector3.new(w - 72, 14, w - 72),
+		origin - Vector3.new(0, 39, 0),
+		ROCK_SHADE,
+		Enum.Material.Limestone
+	)
+	foot.Orientation = Vector3.new(0, 33, 0)
 	local half = w / 2 - 2
-	local rim = Color3.fromRGB(170, 160, 140)
-	block(base, "RimN", Vector3.new(w, 2, 4), origin + Vector3.new(0, 1, -half), rim, Enum.Material.Cobblestone)
-	block(base, "RimS", Vector3.new(w, 2, 4), origin + Vector3.new(0, 1, half), rim, Enum.Material.Cobblestone)
-	block(base, "RimW", Vector3.new(4, 2, w - 8), origin + Vector3.new(-half, 1, 0), rim, Enum.Material.Cobblestone)
-	block(base, "RimE", Vector3.new(4, 2, w - 8), origin + Vector3.new(half, 1, 0), rim, Enum.Material.Cobblestone)
+	block(base, "RimN", Vector3.new(w, 2, 4), origin + Vector3.new(0, 1, -half), IVORY, Enum.Material.Limestone)
+	block(base, "RimS", Vector3.new(w, 2, 4), origin + Vector3.new(0, 1, half), IVORY, Enum.Material.Limestone)
+	block(base, "RimW", Vector3.new(4, 2, w - 8), origin + Vector3.new(-half, 1, 0), IVORY, Enum.Material.Limestone)
+	block(base, "RimE", Vector3.new(4, 2, w - 8), origin + Vector3.new(half, 1, 0), IVORY, Enum.Material.Limestone)
 
 	-- Return portal on the north rim: two gold pillars, a lintel and a glowing plane carrying the prompt.
 	local at = origin + Vector3.new(C.PORTAL[1], 0, C.PORTAL[3])
-	local gold = Color3.fromRGB(201, 164, 92)
+	local gold = Color3.fromRGB(222, 180, 96)
 	block(base, "PillarL", Vector3.new(3, 16, 3), at + Vector3.new(-7, 8, 0), gold, Enum.Material.Metal)
 	block(base, "PillarR", Vector3.new(3, 16, 3), at + Vector3.new(7, 8, 0), gold, Enum.Material.Metal)
 	block(base, "Lintel", Vector3.new(17, 3, 3), at + Vector3.new(0, 17.5, 0), gold, Enum.Material.Metal)

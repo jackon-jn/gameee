@@ -18,7 +18,10 @@ local Sounds = require(script.Parent.Parent.Sounds)
 local Theme = require(script.Parent.Parent.Theme)
 
 local WARM = Color3.fromRGB(255, 236, 196)
-local SECTION = 2000 -- longest cylinder; a part stops at 2048
+local SHAFT = Color3.fromRGB(214, 160, 96) -- the updraft's column: pale tones read as a white pole from afar
+local SHAFT_TOP = 0.35 -- its width at the top, as a share of the foot's
+local SHAFT_CLEAR = 0.985 -- its transparency at the top
+local SECTION = 1000 -- studs per step of the column
 local GUST_SECONDS = 3
 local FADE_IN, FADE_OUT = 0.2, 0.9
 local LONGEST_FADE = 7 -- the server gives streaming 5 seconds
@@ -141,19 +144,23 @@ local function motes(parent: BasePart, rate: number, speed: number): ParticleEmi
 	return emitter
 end
 
--- A pale column of light, wide and faint with a thinner core, and dust rising from its foot.
+-- A soft amber column, wide and faint with a thinner core, that narrows and pales toward the top, and dust rising from
+-- its foot.
 local function drawLift(lift: Config.Lift, parent: Instance)
 	local tall = lift.hover - lift.base
-	for _, layer in { { width = 2, clear = 0.93 }, { width = 0.9, clear = 0.9 } } do
-		for i = 0, math.ceil(tall / SECTION) - 1 do
-			local long = math.min(SECTION, tall - i * SECTION)
+	local steps = math.max(4, math.ceil(tall / SECTION))
+	local long = tall / steps
+	for _, layer in { { width = 2, clear = 0.955 }, { width = 0.9, clear = 0.93 } } do
+		for i = 0, steps - 1 do
+			local up = i / (steps - 1)
+			local wide = lift.radius * layer.width * (1 + (SHAFT_TOP - 1) * up)
 			local tube = scenery("Column", parent)
 			tube.Shape = Enum.PartType.Cylinder
 			tube.Material = Enum.Material.Neon
-			tube.Color = WARM
-			tube.Transparency = layer.clear
-			tube.Size = Vector3.new(long, lift.radius * layer.width, lift.radius * layer.width)
-			tube.CFrame = CFrame.new(lift.at.X, lift.base + i * SECTION + long / 2, lift.at.Y)
+			tube.Color = SHAFT
+			tube.Transparency = layer.clear + (SHAFT_CLEAR - layer.clear) * up
+			tube.Size = Vector3.new(long, wide, wide)
+			tube.CFrame = CFrame.new(lift.at.X, lift.base + (i + 0.5) * long, lift.at.Y)
 				* CFrame.Angles(0, 0, math.pi / 2)
 		end
 	end
