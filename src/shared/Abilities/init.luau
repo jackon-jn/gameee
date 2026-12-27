@@ -14,6 +14,8 @@ export type Move = {
 	hold: number?, -- charging or channelling: the clip waits at this time until the key is let go
 	ready: number?, -- stays in hand this many seconds: click to throw or lob, same key to put away (see Casting). With `channel`: it works while the attack button is held
 	place: number?, -- in hand and while held, a ground circle of this radius follows the aim
+	area: number?, -- while a `charge` is held, a ground circle of this radius shows on the aim ...
+	grow: number?, -- ... and grows by this many studs until the charge is full
 	dive: number?, -- the caster shoots up, looks round in first person and falls where they look, at most this many studs from the start
 	root: number?, -- seconds the feet are slowed at the start (never above 0.4)
 	cooldown: number?,
@@ -64,7 +66,7 @@ Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90
 Abilities.LOCK = 0.4 -- longest time a cast may hold the feet back
-Abilities.START = { "Hand Dragon", "One Spark", "Flashover", "Running Fire" }
+Abilities.START = { "Flicked Sun", "Gathering Flame", "Flashover", "Rekindle" }
 
 -- Used by an ability whose own move is not written yet: one hand forward.
 Abilities.PLAIN = {

@@ -321,7 +321,7 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 	elseif look == "steer" then
 		local fx = live[data.thing]
 		if fx then
-			fx.data.goal = data.at
+			fx.data.goal, fx.data.size = data.at, data.size
 		end
 		return
 	elseif look == "shotEnd" then

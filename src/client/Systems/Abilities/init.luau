@@ -423,10 +423,24 @@ end
 
 -- The circle of an ability that is placed: on the aim while in hand; once it runs, as fast as the server moves the real one.
 local placed: Vector3? = nil
+local grownSince: number? = nil -- when the growing circle of a held `area` ability began
 local function stepPlace(dt: number)
 	local body, char = root(), player.Character
 	for slot, state in slots do
 		local ability = Abilities.BY_NAME[loadout[slot]]
+		local wide = ability and ability.move.area
+		local spot = if wide and state.held then aimFor(slot) else nil
+		if wide and spot and body and able() then
+			local since = grownSince or os.clock()
+			grownSince = since
+			local share = math.clamp((os.clock() - since) / (ability.move.charge or 1), 0.15, 1)
+			local way = spot - body.Position
+			local most = ability.move.range or Abilities.RANGE
+			local at = body.Position + (if way.Magnitude > most then way.Unit * most else way)
+			placed = at
+			Forge.circle(Kit.ground(at + Vector3.yAxis * 3), wide + (ability.move.grow or 0) * share)
+			return
+		end
 		local radius = ability and ability.move.place
 		local inHand = out ~= nil and out.slot == slot
 		local aim = if (state.held or inHand) and radius then aimFor(slot) else nil
@@ -445,6 +459,7 @@ local function stepPlace(dt: number)
 			return
 		end
 	end
+	grownSince = nil
 	if placed then
 		placed = nil
 		Forge.circle(nil)
