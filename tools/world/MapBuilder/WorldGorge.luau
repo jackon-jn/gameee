@@ -239,6 +239,18 @@ local function dress(
 
 	-- solid, like the deck they stand on; 12.25 from the middle, so clear of the road's 10
 	local deckHalf = run.Magnitude / 2
+	for _, way in { -1, 1 } do -- a post on each corner, so the road goes in through something and the kerbs have an end
+		for _, side in { -1, 1 } do
+			local foot = line * Vector3.new(side * 13.6, 0, way * (deckHalf - 1.4))
+			piece(
+				"EndPost",
+				Vector3.new(2.7, 9, 2.7),
+				CFrame.new(foot + Vector3.yAxis * 2.5) * frame.Rotation,
+				1.08,
+				true
+			)
+		end
+	end
 	for i, p in style.parapets do
 		local side, from, to, high = p[1], p[2] * deckHalf, p[3] * deckHalf, p[4]
 		local cf = line * CFrame.new(side * 13.1, 1.95 + high / 2, -(from + to) / 2) -- the kerb's top is 2.25 up
