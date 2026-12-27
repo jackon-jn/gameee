@@ -495,7 +495,10 @@ end
 
 Fire["Snuffed Out"] = function(c)
 	local target = c:target(30)
-	local move = if target then (c:at(target) - c.root.Position) * FLAT else c:flat() * 20
+	local move = if target then c:at(target) - c.root.Position else c:flat() * 20
+	if move.Y < 4 then -- only a thrown enemy is worth leaving the ground for (Backdraft lifts them 8)
+		move *= FLAT
+	end
 	local distance = math.clamp(move.Magnitude - 1, 6, 30)
 	local hits = c:dash({
 		dir = if move.Magnitude > 0.5 then move.Unit else nil,
