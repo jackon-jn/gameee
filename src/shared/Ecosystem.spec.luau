@@ -40,9 +40,10 @@ return function()
 	assert(Eco.SPECIES.Stag.minOrigin > 550, "stags stay out of the hub square")
 
 	assert(#Eco.PATROL_ROADS == Eco.SPECIES.Knight.groups, "one patrol road per patrol")
-	for _, i in Eco.PATROL_ROADS do
-		assert(WorldLayout.ROADS[i], `patrol road {i} exists`)
+	for i in WorldLayout.ROADS do
+		assert(table.find(Eco.PATROL_ROADS, i), `a patrol walks road {i}`)
 	end
+	assert(#Eco.PATROL_ROADS == #WorldLayout.ROADS, "every patrol road exists")
 	for _, id in Eco.SPECIES.Warhorse.villages :: { string } do
 		assert((WorldLayout.POI :: { [string]: Vector2 })[id], `village {id} exists`)
 	end

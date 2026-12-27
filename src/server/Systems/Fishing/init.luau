@@ -10,6 +10,7 @@ local StarterPack = game:GetService("StarterPack")
 local FishData = require(ReplicatedStorage.Shared.FishData)
 local FishingConfig = require(ReplicatedStorage.Shared.FishingConfig)
 local FishingSim = require(ReplicatedStorage.Shared.FishingSim)
+local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Net = require(ReplicatedStorage.Shared.Net)
 local BodyGear = require(script.Parent.BodyGear)
 local Inventory = require(script.Parent.Inventory)
@@ -43,12 +44,24 @@ local CAST_STEP = 4 -- studs between the spots a cast tries on its way back
 local HOLD = 2 -- seconds a landed fish is held up
 local KEEP_RANK = 5 -- "sell all" leaves Legendary and Mythic fish; they sell one at a time
 
-local FISHMONGER = {
-	name = "Tobin",
-	title = "the Fishmonger",
-	skin = Color3.fromRGB(196, 148, 112),
-	shirt = Color3.fromRGB(58, 92, 112),
-	trousers = Color3.fromRGB(70, 56, 44),
+-- Who keeps which stall: the one whose `at` is nearest to the FishMerchant post.
+local FISHMONGERS = {
+	{
+		name = "Tobin",
+		title = "the Fishmonger",
+		skin = Color3.fromRGB(196, 148, 112),
+		shirt = Color3.fromRGB(58, 92, 112),
+		trousers = Color3.fromRGB(70, 56, 44),
+		at = HubLayout.FISH_STALL,
+	},
+	{
+		name = "Jory",
+		title = "the Fish Peddler",
+		skin = Color3.fromRGB(150, 106, 78),
+		shirt = Color3.fromRGB(122, 74, 52),
+		trousers = Color3.fromRGB(58, 62, 66),
+		at = Vector2.new(-651, 932), -- the broken cart on the Forest Well road (tools/world/MapBuilder/RoadStops.luau, FishCart)
+	},
 }
 
 local rng = Random.new() -- fish and weights
@@ -376,6 +389,20 @@ local function addPrompt(thing: Instance, name: string, action: string, object: 
 	prompt.Parent = thing
 end
 
+local function fishmonger(thing: Instance)
+	local best, bestD = FISHMONGERS[1], math.huge
+	if thing:IsA("PVInstance") then
+		local p = thing:GetPivot().Position
+		for _, person in FISHMONGERS do
+			local d = (Vector2.new(p.X, p.Z) - person.at).Magnitude
+			if d < bestD then
+				best, bestD = person, d
+			end
+		end
+	end
+	return best
+end
+
 local function finite(v: any): boolean
 	return typeof(v) == "Vector3" and v.Magnitude < 1e5 -- false for NaN and infinity too
 end
@@ -438,23 +465,28 @@ function Fishing.start()
 		end,
 	}, cook)
 
-	local function each(tag: string, name: string, action: string, object: string)
+	local function each(tag: string, name: string, action: string, object: (thing: Instance) -> string)
 		local function bind(thing: Instance)
-			addPrompt(thing, name, action, object)
+			addPrompt(thing, name, action, object(thing))
 		end
 		CollectionService:GetInstanceAddedSignal(tag):Connect(bind)
 		for _, thing in CollectionService:GetTagged(tag) do
 			bind(thing)
 		end
 	end
-	each(FishingConfig.MERCHANT_TAG, "SellFish", "Sell fish", `{FISHMONGER.name} {FISHMONGER.title}`)
+	each(FishingConfig.MERCHANT_TAG, "SellFish", "Sell fish", function(thing)
+		local person = fishmonger(thing)
+		return `{person.name} {person.title}`
+	end)
 	for _, post in CollectionService:GetTagged(FishingConfig.MERCHANT_TAG) do
-		local figure = if post:IsA("BasePart") then Townsfolk.figure(post, FISHMONGER) else nil
+		local figure = if post:IsA("BasePart") then Townsfolk.figure(post, fishmonger(post)) else nil
 		if figure then
 			figure.Parent = workspace
 		end
 	end
-	each(FishingConfig.COOK_TAG, "CookFish", "Cook", "Cooking fire")
+	each(FishingConfig.COOK_TAG, "CookFish", "Cook", function()
+		return "Cooking fire"
+	end)
 
 	Players.PlayerRemoving:Connect(function(player)
 		stop(player, "Away")

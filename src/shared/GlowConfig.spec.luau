@@ -32,6 +32,11 @@ return function()
 		assert(col.R >= col.G and col.G > col.B, `{name} reads gold`)
 	end
 	assert(crowns == 5, "five crowns")
+	for name, col in G.CROWN_TONES do
+		assert(lum(col) <= lum(G.CROWN_TONES.WtCrownD), `{name} is no lighter than the top crown`)
+		assert(lum(col) >= lum(G.CROWN_TONES.WtCrownA), `{name} is no darker than the lowest`)
+		assert(col:ToHSV() < 42 / 360, `{name} is amber: a yellower gold turns khaki at noon`)
+	end
 	local beam = G.WAYSTONE_BEAM
 	assert(beam.width > 0 and beam.width <= 5, "beam width")
 	assert(beam.widthPerStud * 4000 <= 30, "and is still a thin shaft across the map")

@@ -1,7 +1,9 @@
 --!strict
 -- Audio mix data (pure): bus gains, per-sound cues (bus, volume, pitch jitter), the ambience duck and the distant one-shot pools.
 local CloudAtmosphereConfig = require(script.Parent.CloudAtmosphereConfig)
+local ShotRules = require(script.Parent.ShotRules)
 local WorldLayout = require(script.Parent.WorldLayout)
+local ZoneDiscovery = require(script.Parent.ZoneDiscovery)
 
 local AudioMix = {}
 
@@ -367,8 +369,9 @@ function AudioMix.direct(
 	return if now >= d.holdUntil then wanted else nil
 end
 
--- Beds and music by place (client Soundscape). Keys are WorldLayout zone ids, plus SkyIsle; a zone with no row of its
--- own takes its kingdom's, else Wilds' (Sea past the play square). `beds`: 2D loops (keys of IDS) with `high` a muffle in
+-- Beds and music by place (client Soundscape). Keys are WorldLayout zone ids, plus SkyIsle and the
+-- WorldLayout.PLACES that sound unlike the land round them (AudioMix.heardAt); a zone with no row of its own takes its
+-- kingdom's, else Wilds' (Sea past the play square). `beds`: 2D loops (keys of IDS) with `high` a muffle in
 -- dB and `echo` a cave's reverb. `music` nil takes the capital / wild rules, `silent` is none. `shots`: its own distant
 -- one-shots.
 export type Layer = {
@@ -395,6 +398,8 @@ local VOLCANO = { layer("WindLoop", 0.25, 0.6, -12), layer("EmberLoop", 0.3) }
 local CAVE = { echo("DripLoop", 0.12) } -- on top of the cave's own bed (Soundscape REALM_BEDS)
 local ISLAND: Region = { beds = { layer("CoastLoop", 0.1) }, shots = { "Gulls" } }
 local STRAND: Region = { beds = { layer("WindLoop", 0.18) }, shots = { "Gulls" } }
+-- slower than Soundscape's own SnowWindLoop over the snow ground, so the two are not one sound twice
+local SNOW: Region = { beds = { layer("SnowWindLoop", 0.2, 0.8) } }
 
 AudioMix.REGIONS = {
 	Wilds = { beds = { day("BirdsLoop", 0.2) } },
@@ -476,6 +481,26 @@ AudioMix.REGIONS = {
 		silent = true,
 		kind = "special",
 	},
+	-- the delve halls: the same rumble at four pitches, so each hall is known by ear
+	RootHollow = { beds = { echo("CaveLoop", 0.15, 0.85, -8), echo("DripLoop", 0.1) }, silent = true, kind = "special" },
+	NoctisCrypt = {
+		beds = { echo("CaveLoop", 0.15, 0.6, -10), echo("NoctisWindLoop", 0.12, 0.8, -8) },
+		silent = true,
+		kind = "special",
+	},
+	SunVault = { beds = { echo("CaveLoop", 0.12, 1.1, -6) }, silent = true, kind = "special" },
+	DragonForge = {
+		beds = { echo("CaveLoop", 0.2, 0.7, -8), echo("EmberLoop", 0.2) },
+		silent = true,
+		kind = "special",
+	},
+	-- the pool lies in the Castle's zone and the bank in the kingdom's: one sound for both (the fall itself is
+	-- Soundscape's WaterfallLoop)
+	GreatWaterfall = { beds = { layer("StreamLoop", 0.15) }, music = "MusicSolarian" },
+	SnowCamp = SNOW,
+	SnowHeights = SNOW,
+	WyvernRoost = SNOW, -- a nest on the same white ridge
+	HarbourReach = STRAND, -- a harbour the sea left: wind and gulls, no surf
 	WhisperdeepCave = { beds = CAVE, silent = true },
 	SableveinMine = { beds = CAVE, silent = true },
 
@@ -494,6 +519,12 @@ AudioMix.REGIONS = {
 
 -- The floating islands off the east coast have no zone of their own.
 local SKY_ISLE, SKY_ISLE_RADIUS = Vector3.new(3800, 980, -801), 300
+
+-- The zone a camera hears: the place its name card would name if that has a row of its own in REGIONS, else the zone.
+function AudioMix.heardAt(position: Vector3): WorldLayout.Zone?
+	local place = ShotRules.placeAt(WorldLayout.ZONES, WorldLayout.PLACES, position)
+	return if place and AudioMix.REGIONS[place.id] then place else ZoneDiscovery.zoneAt(WorldLayout.ZONES, position)
+end
 
 -- The REGIONS key for a camera position: the sky isle, the zone's own row, its kingdom's, the open
 -- sea, else Wilds.
@@ -542,7 +573,16 @@ AudioMix.DUCK = { level = 0.5, attack = 0.3, release = 1.5 }
 -- The wind bed plays outdoors everywhere, scaled down by `townScale` inside these zones (WorldLayout.ZONES ids).
 AudioMix.WIND = {
 	townScale = 0.4,
-	townZones = { Hub = true, Castle = true, Millbrook = true, Riverbend = true, Pinehollow = true, Ashford = true },
+	-- the waterfall's box starts inside the Castle zone: the same wind on both sides of the water gate
+	townZones = {
+		Hub = true,
+		Castle = true,
+		GreatWaterfall = true,
+		Millbrook = true,
+		Riverbend = true,
+		Pinehollow = true,
+		Ashford = true,
+	},
 } :: { townScale: number, townZones: { [string]: boolean } }
 
 -- Distant ambient one-shots: a random pool pick (day or night, by daylight) every minGap..maxGap seconds, in 3D at a random

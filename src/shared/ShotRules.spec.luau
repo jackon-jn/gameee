@@ -8,6 +8,7 @@ local HubLayout = require(script.Parent.HubLayout)
 local OpenWorld = require(script.Parent.OpenWorld)
 local ShotRules = require(script.Parent.ShotRules)
 local WorldLayout = require(script.Parent.WorldLayout)
+local ZoneDiscovery = require(script.Parent.ZoneDiscovery)
 
 return function()
 	-- the HUD comes back only when the last holder lets go
@@ -169,12 +170,32 @@ return function()
 	assert(at(-985, 74, 0) == "GoldenVale", "the arrival hill")
 	assert(at(-1267, 40, 333) == "Millbrook", "a village stays a village inside its vale")
 	assert(at(0, 5, 0) == "Hub" and at(tower.X, 20, tower.Y) == "BookTower", "the plaza and its tower")
-	assert(at(fall.X, 77, fall.Y) == "GreatWaterfall", "the fall inside the castle grounds")
+	assert(at(fall.X, 77, fall.Y) == "GreatWaterfall", "the fall at the citadel's water gate")
+	assert(at(2035, 20, -2562) == "GreatWaterfall" and at(1981, 30, -2570) == "GreatWaterfall", "its pool and the bank")
+	assert(at(fall.X + 23, 210, fall.Y + 55) == "Castle", "60 studs inside the gate is the citadel")
+	assert(at(3800, 980, -801) == "SkyArchipelago" and at(3800, 5, -801) ~= "SkyArchipelago", "up there, not under it")
+	assert(at(-900, 250, -3265) == "SnowCamp" and at(-3830, 60, -1450) == "EmberLanding", "the camp and the landing")
+	assert(at(-2894, 60, 2926) == "HarbourReach" and at(-404, 80, 2898) == "TwinEnclave", "the coast's landmarks")
 	assert(at(2800, 200, 0) == "SunscarPlateau" and at(-600, 400, -3300) == "SnowHeights", "wild places")
 	assert(at(-600, 200, -3300) == "Wilds", "below the snow line")
 	assert(at(0, 3000, 0) == nil, "the empty sky has no name")
 	for id, delve in OpenWorld.DELVES do
 		assert(at(delve.x, -897, delve.z) == id, `the hall {id} under its door`)
+	end
+
+	-- the first box that holds a point names it, so a later place's middle must not lie inside an earlier one
+	for i, place in WorldLayout.PLACES do
+		local middle = (place.min + place.max) / 2
+		local first = ZoneDiscovery.zoneAt(WorldLayout.PLACES, middle)
+		assert(first and first.id == place.id, `{first and first.id} hides {place.id}`)
+		for k = i + 1, #WorldLayout.PLACES do
+			local later = WorldLayout.PLACES[k]
+			local gap = Vector2.new(place.min.X - later.min.X, place.min.Z - later.min.Z)
+			assert(
+				gap ~= Vector2.zero or place.max.Y <= later.min.Y or later.max.Y <= place.min.Y,
+				"one box, two names"
+			)
+		end
 	end
 
 	-- every place a player can walk into has a name and one short sentence, and no sentence is left over

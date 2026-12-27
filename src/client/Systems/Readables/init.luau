@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local Data = require(ReplicatedStorage.Shared.Readables)
+local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local MenuKeys = require(script.Parent.Parent.MenuKeys)
 local Theme = require(script.Parent.Parent.Theme)
 
@@ -99,6 +100,10 @@ function Readables.start()
 		end
 		local id = part:GetAttribute("Page")
 		local page = if type(id) == "string" then Data.PAGES[id] else nil
+		if page and id == "WorldMap" then
+			page = table.clone(page)
+			page.lines = Data.worldMapLines(ZoneDiscovery.decode(player:GetAttribute("ZonesDiscovered")))
+		end
 		if page then
 			openPage(part, page)
 		end

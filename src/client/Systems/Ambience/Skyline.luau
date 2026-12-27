@@ -21,6 +21,9 @@
 -- sky they are only darkened, or their bloom washes the gold out to white.
 local CollectionService = game:GetService("CollectionService")
 local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 
 local Skyline = {}
 
@@ -53,8 +56,13 @@ local TREE_WIDTHS = { 0.44, 0.65, 0.9, 1.3, 2 }
 local TREE_ROOT = 3.4 -- how far out a root wedge reaches, times the trunk's half-width
 local TREE_HAZE = 0.2 -- share of the haze colour in a tree's wood
 local TREE_BRIGHTNESS = 2.5 -- the most its copy is brightened; more washes the gold out to beige
-local CROWN_LIGHT = Color3.fromRGB(245, 195, 10)
-local CROWN_DARK = Color3.fromRGB(185, 135, 0)
+-- the copy's leaves: the hue and value of the real crowns, near full strength because that brightness pales them
+local function farLeaf(tone: Color3): Color3
+	local hue, _, value = tone:ToHSV()
+	return Color3.fromHSV(hue, 0.96, value)
+end
+local CROWN_LIGHT = farLeaf(GlowConfig.CROWN_TONES.WtCrownD)
+local CROWN_DARK = farLeaf(GlowConfig.CROWN_TONES.WtCrownA)
 -- a lobe's three ellipses, as shares of its box (left, top, width, height): two darker below, then the light one,
 -- which domes above the box so the lobe reads as a clump from far off, not as a flat disc
 local CROWN_BLOBS = { { 0, 0.2, 0.62, 0.8 }, { 0.38, 0.2, 0.62, 0.8 }, { 0.18, -0.35, 0.64, 1 } }
