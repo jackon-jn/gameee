@@ -14,6 +14,7 @@ local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
 local Limbs = require(ReplicatedStorage.Shared.Limbs)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Steady = require(script.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Theme)
 
 local FAR, NEAR = 300, 50 -- studs: the heartbeat starts at FAR and is strongest at NEAR
@@ -134,7 +135,7 @@ end
 function MiniBossHeartbeat.start()
 	build()
 	local beating: RBXScriptConnection? = nil
-	while true do
+	local function look()
 		poll()
 		if closeness > 0 or strain > 0 then
 			beating = beating or RunService.RenderStepped:Connect(step)
@@ -143,6 +144,9 @@ function MiniBossHeartbeat.start()
 			beating = nil
 			step(0) -- level 0: clears the edges and stops the sound
 		end
+	end
+	while true do
+		Steady.step("MiniBossHeartbeat", look)
 		task.wait(POLL)
 	end
 end

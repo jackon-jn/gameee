@@ -2138,7 +2138,6 @@ local function drag(input: InputObject)
 end
 
 function WorldMap.start()
-	Minimap.openMap = WorldMap.toggle
 	build()
 	makeInput()
 	watchInput()
@@ -2226,6 +2225,7 @@ function WorldMap.start()
 	for _, inst in CollectionService:GetTagged("MapKiosk") do
 		attachKiosk(inst)
 	end
+	Minimap.openMap = WorldMap.toggle -- last: a tap needs all of the above
 end
 
 function WorldMap.toggle()

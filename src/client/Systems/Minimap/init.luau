@@ -19,6 +19,7 @@ local Icons = require(script.Parent.Parent.Icons)
 local MapArt = require(script.Parent.Parent.MapArt)
 local Settings = require(script.Parent.Parent.Settings)
 local TaggedSet = require(script.Parent.Parent.TaggedSet)
+local Steady = require(script.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Theme)
 local Banners = require(script.Parent.Banners)
 local MemoryBook = require(script.Parent.MemoryBook)
@@ -736,15 +737,19 @@ function Minimap.start()
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(resize)
 	local screen = holder.Parent :: ScreenGui
 	local nextGuide = 0
+	local function step()
+		if not screen.Enabled then -- off under the map, the book, the Bag and the title
+			return
+		end
+		if os.clock() >= nextGuide then
+			nextGuide = os.clock() + GUIDE_TICK
+			updateGuide()
+		end
+		redraw()
+	end
 	while true do
 		task.wait(TICK)
-		if screen.Enabled then -- off under the map, the book, the Bag and the title
-			if os.clock() >= nextGuide then
-				nextGuide = os.clock() + GUIDE_TICK
-				updateGuide()
-			end
-			redraw()
-		end
+		Steady.step("Minimap", step)
 	end
 end
 

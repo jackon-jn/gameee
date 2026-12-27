@@ -10,6 +10,7 @@ local UserInputService = game:GetService("UserInputService")
 local C = require(ReplicatedStorage.Shared.IslandCatalog)
 local Net = require(ReplicatedStorage.Shared.Net)
 local ReputationConfig = require(ReplicatedStorage.Shared.ReputationConfig)
+local Steady = require(script.Parent.Parent.Parent.Steady)
 local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local player = Players.LocalPlayer
@@ -368,11 +369,13 @@ function Build.start()
 	end)
 	task.spawn(function()
 		while true do
-			local home = onOwnIsland()
-			if active and not home then
-				setActive(false)
-			end
-			entry.Visible = home
+			Steady.step("Build", function()
+				local home = onOwnIsland()
+				if active and not home then
+					setActive(false)
+				end
+				entry.Visible = home
+			end)
 			task.wait(LOOK_EVERY)
 		end
 	end)
