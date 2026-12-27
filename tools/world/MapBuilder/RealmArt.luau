@@ -586,10 +586,10 @@ return function(Kit: any, only: string?): string
 			zone.Transparency, zone.CanQuery, zone.CanTouch, zone.CastShadow = 1, false, false, false
 			Kit.tag(zone, "Lava")
 			-- two unequal shards at the wall, upright sides to the stream: the tall one leans across it, so that the lava
-			-- goes behind the rock and comes out lower down
-			for i, r in { { -40, -3, 38, 142, 0.36 }, { 34, -4, 30, 94, -0.15 } } do
+			-- goes behind the rock and comes out lower down, sunk so that its raised edge still meets the floor
+			for i, r in { { -40, -3, 38, 150, 0.36, -9 }, { 34, -4, 30, 96, -0.15, -3 } } do
 				local turn = (if s * r[1] > 0 then math.pi / 2 else 0) - s * 0.2
-				local at = CFrame.new(foot + V3(s * r[1], -1, r[2])) * CFrame.Angles(0, 0, s * -r[5])
+				local at = CFrame.new(foot + V3(s * r[1], r[6], r[2])) * CFrame.Angles(0, 0, s * -r[5])
 				local tone = if i == 1 then rgb(112, 80, 118) else mid
 				local rim = fang(shell, "PoolRim", at * CFrame.Angles(0, turn, 0), V3(r[3], r[4], r[3]), tone, true)
 				rim.CastShadow = false
