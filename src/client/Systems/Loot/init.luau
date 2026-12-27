@@ -11,6 +11,7 @@ local C = require(ReplicatedStorage.Shared.WorldEventConfig)
 local GlowConfig = require(ReplicatedStorage.Shared.GlowConfig)
 local Net = require(ReplicatedStorage.Shared.Net)
 local Sounds = require(script.Parent.Parent.Sounds)
+local Theme = require(script.Parent.Parent.Theme)
 local Banners = require(script.Parent.Banners)
 
 local LOOK = GlowConfig.LOOT
@@ -70,10 +71,16 @@ function Loot.start()
 			s.gem:Destroy()
 			shown[id] = nil
 			Sounds.play("Reveal", nil, 0.6)
-			Banners.toast(`+ {s.label}`, nil, Color3.fromRGB(236, 206, 140))
+			-- "35 gold", "2 x Wolf Pelt" and "Wolf Pelt" count up in one toast; a list of several goods stays as it is
+			local many, name = string.match(s.label, "^(%d+) x?%s*(.+)$")
+			if string.find(s.label, ",", 1, true) then
+				Banners.toast(`+ {s.label}`, nil, Theme.GOLD)
+			else
+				Banners.gain(name or s.label, tonumber(many) or 1, nil, Theme.GOLD)
+			end
 		elseif not s.warned then
 			s.warned = true
-			Banners.toast("Your bag is full", "Make room and walk back to it", Color3.fromRGB(224, 150, 110))
+			Banners.toast("Your bag is full", "Make room and walk back to it", Theme.EMBER)
 		end
 	end)
 

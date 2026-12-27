@@ -14,6 +14,7 @@ local OmenConfig = require(ReplicatedStorage.Shared.OmenConfig)
 local ToastRule = require(ReplicatedStorage.Shared.ToastRule)
 local WorldClock = require(ReplicatedStorage.Shared.WorldClock)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
+local Icons = require(script.Parent.Parent.Icons)
 local Theme = require(script.Parent.Parent.Theme)
 
 local Banners = {}
@@ -27,6 +28,7 @@ local UNDER_CARD = UDim2.fromScale(0.5, 0.37) -- while a chapter or place card s
 local CARD_Y, CARD_TALL = 0.24, 0.14 -- of the screen: its middle, and its height
 local STRIP_GAP = 6 -- px between the Chronicler's strip and the toasts under it
 local FADE = 0.35
+local ICON = 26 -- px: the picture of goods gained
 local QUIET_SECONDS = 1 -- no toasts for the state the player joined into
 -- On a phone: the centre x and width a card may take at this screen width (Minimap.lineSpan, set by ZoneDiscovery).
 Banners.lane = nil :: ((screenWidth: number) -> (number?, number))?
@@ -37,6 +39,8 @@ Banners.CHIP_UNDER = 32 -- px the badge's lower half and the next-weather line t
 local gui: ScreenGui? = nil
 local stack: Frame? = nil
 local active: { Frame } = {}
+type Up = { entry: ToastRule.Entry, head: TextLabel, till: number }
+local up: { [Frame]: Up } = {} -- what each active toast says, and until when
 local queue: { ToastRule.Entry } = {} -- toasts that wait (ToastRule)
 type Card = { screen: ScreenGui, group: CanvasGroup, name: TextLabel, rule: Frame, sub: TextLabel }
 local placeCard: Card? = nil
@@ -78,7 +82,7 @@ local function ensureGui(): (ScreenGui, Frame)
 	list.Size = UDim2.fromScale(0.5, 0.5)
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
-	layout.Padding = UDim.new(0, 6)
+	layout.Padding = UDim.new(0, Theme.SPACE.s)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	layout.Parent = list
 	local limit = Instance.new("UISizeConstraint")
@@ -101,6 +105,7 @@ local function dismiss(slot: Frame)
 	if index then
 		table.remove(active, index)
 	end
+	up[slot] = nil
 	local card = slot:FindFirstChildOfClass("CanvasGroup")
 	if not card then
 		slot:Destroy()
@@ -121,7 +126,7 @@ end
 local toastCount = 0
 local releasing = false -- one loop empties the queue
 local narrated = false -- the narrator's first line has gone up and come down
-local show: (title: string, body: string?, color: Color3?, big: boolean?) -> ()
+local show: (entry: ToastRule.Entry) -> ()
 
 local function held(): boolean
 	return ToastRule.held(Players.LocalPlayer, narrated)
@@ -134,11 +139,11 @@ local function release()
 	while #queue > 0 do
 		if not held() then
 			local _, list = ensureGui()
-			local up = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
-			if ToastRule.nextMay(up) then
+			local count = if list:FindFirstChild("Toast") then math.max(#active, 1) else 0 -- one that fades out counts
+			if ToastRule.nextMay(count) then
 				local entry = ToastRule.take(queue, os.clock())
 				if entry then
-					task.spawn(show, entry.title, entry.body, entry.color, entry.big)
+					task.spawn(show, entry)
 				end
 			end
 		end
@@ -147,21 +152,44 @@ local function release()
 	releasing = false
 end
 
--- `big` makes a taller, gold-edged toast for rare events. `lasts` is for news of the world: seconds it may wait before it
--- is too old to show (10 with a time left in it, the omen 120, else 30). `over`: the title of a waiting toast that this one makes
--- untrue; that one goes and this one waits first.
-function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, over: string?)
-	local new = { title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }
+local function raise(new: ToastRule.Entry, over: string?)
 	local entry = ToastRule.add(queue, new, over)
-	if ToastRule.atOnce(held(), onPhone(), #active, #queue - 1, lasts) then
+	if ToastRule.atOnce(held(), onPhone(), #active, #queue - 1, new.lasts) then
 		table.remove(queue, table.find(queue, entry))
-		show(title, body, color, big)
+		show(entry)
 	elseif not releasing then
 		task.spawn(release)
 	end
 end
 
-function show(title: string, body: string?, color: Color3?, big: boolean?)
+-- `big` makes a taller, gold-edged toast for rare events. `lasts` is for news of the world: seconds it may wait before it
+-- is too old to show (10 with a time left in it, the omen 120, else 30). `over`: the title of a waiting toast that this one makes
+-- untrue; that one goes and this one waits first.
+function Banners.toast(title: string, body: string?, color: Color3?, big: boolean?, lasts: number?, over: string?)
+	raise({ title = title, body = body, color = color, big = big, lasts = lasts, at = os.clock() }, over)
+end
+
+-- Goods the player got: "+3 Iron Ore", with their Bag picture if `icon` names one. More of the same while the toast is up
+-- counts it up in place.
+function Banners.gain(name: string, count: number, body: string?, color: Color3?, icon: string?)
+	local new = { title = name, body = body, color = color, count = count, icon = icon, at = os.clock() }
+	for _, shown in up do
+		if ToastRule.gather(shown.entry, new) then
+			shown.head.Text = ToastRule.head(shown.entry)
+			local rest = shown.entry.color or Theme.TEXT
+			shown.head.TextColor3 = if rest == Theme.GOLD then Theme.TEXT else Theme.GOLD
+			TweenService:Create(shown.head, Theme.MOTION.settle, { TextColor3 = rest }):Play()
+			if #queue == 0 then -- it never keeps the ones that wait waiting
+				shown.till = os.clock() + TOAST_SECONDS
+			end
+			return
+		end
+	end
+	raise(new)
+end
+
+function show(entry: ToastRule.Entry)
+	local body, big, icon = entry.body, entry.big, entry.icon
 	local _, list = ensureGui()
 	local phone = onPhone()
 	while #active >= ToastRule.MAX do
@@ -188,10 +216,19 @@ function show(title: string, body: string?, color: Color3?, big: boolean?)
 	pad.PaddingLeft = UDim.new(0, Theme.PADDING)
 	pad.PaddingRight = UDim.new(0, Theme.PADDING)
 	pad.Parent = card
-	local head = Theme.label(card, title, {
+	if icon and Icons.BAG[icon] then
+		local room = UDim.new(0, Theme.PADDING + ICON + Theme.SPACE.s)
+		pad.PaddingLeft, pad.PaddingRight = room, room -- both, so the words stay in the middle
+		local picture = Icons.image(card, "", Icons.TINT[icon] or Theme.TAN_LIGHT)
+		Icons.setBag(picture, icon)
+		picture.AnchorPoint = Vector2.new(1, 0.5)
+		picture.Position = UDim2.new(0, -Theme.SPACE.s, 0.5, 0)
+		picture.Size = UDim2.fromOffset(ICON, ICON)
+	end
+	local head = Theme.label(card, ToastRule.head(entry), {
 		size = if big then 28 else 20,
 		title = true,
-		color = color or Theme.TEXT,
+		color = entry.color or Theme.TEXT,
 		alignX = Enum.TextXAlignment.Center,
 	})
 	head.Size = UDim2.fromScale(1, if body then 0.55 else 1)
@@ -209,13 +246,18 @@ function show(title: string, body: string?, color: Color3?, big: boolean?)
 	card.Parent = slot
 	slot.Parent = list
 	table.insert(active, slot)
+	local this = { entry = entry, head = head, till = os.clock() + TOAST_SECONDS }
+	up[slot] = this
 	TweenService:Create(edge, TweenInfo.new(FADE), { Transparency = if big then 0 else Theme.EDGE_ALPHA }):Play()
 	TweenService:Create(card, TweenInfo.new(FADE, Enum.EasingStyle.Quad), {
 		GroupTransparency = 0,
 		Position = UDim2.fromOffset(0, 0),
 	}):Play()
-	task.delay(TOAST_SECONDS, function()
-		if slot.Parent and table.find(active, slot) then
+	task.spawn(function()
+		while up[slot] and os.clock() < this.till do
+			task.wait(this.till - os.clock())
+		end
+		if up[slot] then
 			dismiss(slot)
 		end
 	end)

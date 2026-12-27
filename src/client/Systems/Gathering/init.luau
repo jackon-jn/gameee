@@ -28,7 +28,7 @@ function Gathering.start()
 		elseif note == "full" then
 			Banners.toast("Your bag is full", `No room for {item.name}`)
 		else
-			Banners.toast(`+{n} {item.name}`, if note == "new" then tips[itemId] else nil)
+			Banners.gain(item.name, n, if note == "new" then tips[itemId] else nil, nil, itemId)
 		end
 	end)
 end

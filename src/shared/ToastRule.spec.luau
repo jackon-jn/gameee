@@ -94,6 +94,21 @@ return function()
 	raise("Fights", 2, nil, "Safe")
 	assert(drain(2) == "Fights", "off, on and off again must not end with safe ground")
 
+	-- goods gained: one toast that counts, whether it is up or waits
+	local ore: ToastRule.Entry = { title = "Iron Ore", body = "a tip", count = 1, at = 0 }
+	assert(ToastRule.head(ore) == "+1 Iron Ore" and ToastRule.head({ title = "Rain", at = 0 }) == "Rain", "the words")
+	assert(ToastRule.gather(ore, { title = "Iron Ore", count = 2, at = 1 }), "the same goods")
+	assert(ToastRule.head(ore) == "+3 Iron Ore" and ore.body == "a tip", "adds up and keeps its tip")
+	assert(not ToastRule.gather(ore, { title = "Timber", count = 2, at = 1 }), "other goods")
+	assert(not ToastRule.gather(ore, { title = "Iron Ore", at = 1 }), "words are no goods")
+	assert(not ToastRule.gather(ore, { title = "Iron Ore", body = "new", count = 1, at = 1 }), "a tip is never lost")
+	assert(ore.count == 3, "a refused toast changes nothing")
+	for _ = 1, 2 do
+		ToastRule.add(queue, { title = "gold", count = 35, at = 0 })
+	end
+	assert(#queue == 1 and queue[1].count == 70, "two equal finds that wait are not one")
+	drain(1)
+
 	-- held, phone, up, waiting, lasts
 	assert(not ToastRule.atOnce(true, false, 0, 0), "a held toast waits, an answer too")
 	assert(ToastRule.atOnce(false, false, 3, 4), "on a PC an answer to a key press passes the queue")
