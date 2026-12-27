@@ -200,14 +200,25 @@ local function volcano(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.drum("LavaPool", "Danger", "lava", source.X, y - 1, source.Y, 3.4, 40, { loose = true, use = "Lava" })
 	S.box("LavaChannel", "Danger", "lava", mid.X, y - 1, mid.Y, 14, 3, 124, { turn = out, loose = true, use = "Lava" })
 	-- The middle of the stream is the hottest.
-	S.box("LavaCore", "Danger", "hot", mid.X, y - 1, mid.Y, 4.6, 3.1, 124, { turn = out, loose = true, use = "Lava" })
+	S.box("LavaCore", "Danger", "hot", mid.X, y - 1, mid.Y, 4.6, 3.1, 123.6, { turn = out, loose = true, use = "Lava" })
 	F.box("LavaCore", "Danger", "hot", 0, -1, -19, 11, 3.6, 32, { turn = 4, loose = true, use = "Lava" })
 	for side = -1, 1, 2 do
 		for k = 0, 4 do
 			local at = polar(CHANNEL, 235 + k * 25.5) + polar(CHANNEL + 90, 9 * side)
-			S.box("ChannelKerb", "Wall", if k % 2 == 0 then "rock" else "rockWarm", at.X, y - 2, at.Y, 4.5, 6, 27, {
-				turn = out + Sheet.pick(k * 2 + side, 8, -1.5, 1.5),
-			})
+			S.box(
+				"ChannelKerb",
+				"Wall",
+				if k % 2 == 0 then "rock" else "rockWarm",
+				at.X,
+				y - 2,
+				at.Y,
+				4.5,
+				6 + k % 2 * 0.25,
+				27,
+				{
+					turn = out + Sheet.pick(k * 2 + side, 8, -1.5, 1.5),
+				}
+			)
 		end
 	end
 	for k = 0, 8 do
@@ -473,7 +484,7 @@ local function landing(ground: Sheet.Ground, centre: Vector2, stones: { any }): 
 	S.box("Quay", "Walk", "body", 0, -15, 0, 48, top + 15, 48)
 	S.wedge("SwimRamp", "Walk", "cap", -16, -10, -34, 16, 10 + top, 20)
 	S.box("QuayEdge", "Wall", "base", 15, top, -22, 16, 1.6, 4)
-	S.box("QuayWay", "Route", "path", 0, top - 0.4, 3, 12, 0.8, 42)
+	S.box("QuayWay", "Route", "path", 0, top - 0.4, 3, 12, 0.8, 41.8)
 	S.box("Jetty", "Walk", "cap", 0, top - 2.7, -53, 16, 1.2, 58)
 	S.wedge("JettySlip", "Walk", "body", -15, -10, -55.4, 16, 8.5 + top, 14, { turn = 90 })
 	-- No post in the way up from the water (16 clear on both slopes) or at the skiff's berth.

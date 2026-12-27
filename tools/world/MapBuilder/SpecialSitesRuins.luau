@@ -50,7 +50,7 @@ local function shrine(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 			local along = (across * math.cos(a) - V3(0, math.sin(a), 0)) * 6.9
 			local thick = if i % 3 == 0 then 10 else 9
 			local tone = if i % 4 == 1 then "accent" elseif i % 2 == 0 then "body" else "cap"
-			S.beam("SunRing", "Mass", tone, at - along, at + along, 9, thick)
+			S.beam("SunRing", "Mass", tone, at - along, at + along, 9 + i % 2 * 0.2, thick) -- no two neighbours flush
 		end
 	end
 	for _, f in { { -12, 16, 30, 12 }, { 14, 12, 28, 10 } } do -- from the ground: they stand over the terrace's edge
@@ -134,8 +134,8 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.box("TierLip", "Walk", "cap", 0, 8.8, 103, 112, 1.2, 82)
 	S.box("MiddleTier", "Walk", "body", 0, 10, 103, 86, 8.8, 60)
 	S.box("TierLip", "Walk", "cap", 0, 18.8, 103, 88, 1.2, 62)
-	S.box("UpperTier", "Walk", "body", 0, 20, 103, 58, 10, 40)
-	S.box("UpperFloor", "Walk", "path", 0, 29.4, 103, 58.4, 0.6, 39.6)
+	S.box("UpperTier", "Walk", "body", 0, 20, 103, 58, 9.8, 40)
+	S.box("UpperFloor", "Walk", "base", 0, 29.4, 103, 58.4, 0.6, 39.6)
 	for i, p in
 		{
 			{ -45, 1.5, 63, 13, 5.5 },
@@ -155,7 +155,7 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	end
 	for _, side in { -1, 1 } do
 		S.box("StairCheek", "Wall", "base", 14 * side, -1, 46, 5, 8, 8)
-		S.box("StairCheek", "Wall", "base", 14 * side, -1, 57, 5, if side < 0 then 15 else 11, 14)
+		S.box("StairCheek", "Wall", "base", 14 * side, -1, 57, 5, if side < 0 then 15 else 10.8, 14)
 		S.box("CheekCap", "Wall", "cap", 14.3 * side, 7, 45.8, 6, 1.4, 9)
 	end
 	S.box("CheekCap", "Wall", "cap", -14.3, 14, 57, 6, 1.4, 14.6)
@@ -211,11 +211,11 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	S.box("Lintel", "Wall", "cap", 5.5, 48, 95, 29, 4, 6, { lean = 1.5 })
 	S.box("Lintel", "Wall", "cap", -17, 45, 108.5, 5, 2, 17)
 	for _, side in { -1, 1 } do
-		S.box("DoorFrame", "Wall", "base", 6 * side, floor, 93.3, 2, 13, 0.8, { loose = true })
+		S.box("DoorFrame", "Wall", "base", 5.9 * side, floor, 93.3, 2, 13, 0.8, { loose = true })
 		S.box("PorticoFoot", "Wall", "base", 11 * side, floor, 90.8, 6, 1.6, 6.4)
-		S.box("PorticoPier", "Wall", "body", 11 * side, floor, 92.2, 6, if side > 0 then 18 else 10, 3)
+		S.box("PorticoPier", "Wall", "body", 11 * side, floor, 92.2, 5.8, if side > 0 then 18 else 10, 3)
 	end
-	S.box("DoorFrame", "Wall", "base", 0, 43, 93.3, 14, 2, 0.8, { loose = true })
+	S.box("DoorFrame", "Wall", "base", 0, 42.9, 93.3, 14, 2, 0.8, { loose = true })
 	S.flute("PorticoColumn", "Wall", "cap", V3(11, 31.6, 90), V3(11, 40, 90), 4.4)
 	S.flute("PorticoColumn", "Wall", "cap", V3(11, 40, 90), V3(11, 48.4, 90), 4)
 	S.flute("PorticoColumn", "Wall", "cap", V3(-11, 31.6, 90), V3(-11, 38, 90), 4.4)
@@ -343,7 +343,7 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 	G.box("BrokenStatue", "Mass", "body", 0, 0, 1, 9, 5, 8)
 	G.box("BrokenStatue", "Mass", "body", 0, 4.6, 2, 6.4, 8, 5, { lean = -4 })
 	G.box("StatueKnee", "Wall", "cap", -2.6, 0, -3.4, 3.4, 5.6, 3)
-	G.box("StatueKnee", "Wall", "cap", 2.6, 0, -3.4, 3.4, 5, 3)
+	G.box("StatueKnee", "Wall", "cap", 2.6, 0, -3.4, 3.4, 5.2, 3)
 	G.box("StatueArm", "Wall", "cap", 4.6, 4.8, 1.4, 2.4, 6.4, 3.4, { lean = -6 })
 	G.wedge("StatueNeck", "Wall", "cap", 0.6, 12.4, 2, 4, 1.8, 3.6)
 	local H = Sheet.new(
@@ -351,7 +351,7 @@ local function temple(ground: Sheet.Ground, centre: Vector2): Sheet.Site
 		rows
 	)
 	H.box("StatueHead", "Mass", "cap", 0, 0, 0, 7, 8, 7)
-	H.box("StatueHair", "Wall", "body", 0, 6.4, 0.4, 8, 2.4, 7.8)
+	H.box("StatueHair", "Wall", "body", 0, 6.4, 0.3, 8, 2.4, 7.8)
 	H.box("StatueBrow", "Wall", "body", 0, 5.2, -3.6, 6, 1, 1, { loose = true })
 	H.box("StatueNose", "Wall", "body", 0, 2.8, -3.8, 1.4, 2.8, 1, { loose = true })
 	for _, side in { -1.8, 1.8 } do
@@ -524,8 +524,8 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.box("TallTower", "Mass", "cap", 81, 25, 66, 16.4, 4, 16.4)
 	S.box("TallTower", "Mass", "cap", 81, 46, 66, 16.4, 4, 16.4)
 	S.box("TallTower", "Mass", "body", 81, 49, 66, 12, 16, 12, { lean = -2 })
-	S.wedge("TowerSpire", "Mass", "base", 81, 64, 69, 10, 22, 6)
-	S.wedge("TowerSpire", "Mass", "base", 81, 64, 63, 10, 22, 6, { turn = 180 })
+	S.wedge("TowerSpire", "Mass", "base", 81, 64, 68.9, 10, 22, 5.8)
+	S.wedge("TowerSpire", "Mass", "base", 81, 64, 63.1, 10, 22, 5.8, { turn = 180 })
 	for _, y in { 11, 32 } do
 		S.box("TallTower", "Wall", "iron", 81, y, 58.4, 3.4, 10, 0.5, { loose = true })
 		S.box("TallTower", "Wall", "iron", 88.6, y, 66, 0.5, 10, 3.4, { loose = true })
@@ -621,7 +621,7 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	-- from every outer face: nobody opens it through a wall.
 	local x0, x1, z0, z1 = 39, 63, -20, 4
 	S.box("TombFloor", "Walk", "floor", 51, -1, -8, 24, 3, 24)
-	S.box("TombStep", "Walk", "cap", 33, -1, -8, 13, 3, 12)
+	S.box("TombStep", "Walk", "cap", 33, -1, -8, 13, 3.15, 12)
 	S.wall("TombWall", "body", V3(x0, 2, z0), V3(x0, 2, z1), 16, 2, { at = 12, w = 11, h = 13 })
 	arch("TombArch", "body", V3(x0, 15, -8), 11, 5, 2, 90)
 	for _, side in { -1, 1 } do
@@ -634,7 +634,7 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	S.wall("TombWall", "body", V3(x0, 2, z0), V3(x1, 2, z0), 13, 2)
 	S.wall("TombWall", "body", V3(x0, 2, z1), V3(52, 2, z1), 13, 2)
 	S.wall("TombWall", "body", V3(52, 2, z1), V3(x1, 2, z1), 8, 2)
-	S.box("TombRoof", "Wall", "cap", 52, 15, -14.6, 26, 2.5, 13)
+	S.box("TombRoof", "Wall", "cap", 52, 14.9, -14.6, 26.4, 2.6, 13)
 	S.wedge("TombRoof", "Wall", "base", 52, 17.4, -15, 22, 4, 10)
 	S.box("RoofFallen", "Wall", "cap", 56, -0.4, 8.2, 9, 3, 7, { lean = 5 })
 	S.box("Coffin", "Wall", "base", 59.4, 2, -14, 5, 2.6, 10)
@@ -696,10 +696,21 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.box("CartWay", "Route", "path", 0, -0.4, -36, 10, 0.8, 126)
 	S.box("MineYard", "Walk", "body", 0, -0.6, 8, 64, 0.8, 36)
 	for i, p in { { -24, -13, 18, 11 }, { 23, -12, 16, 12 }, { -37, 6, 14, 20 }, { 38, -6, 14, 12 }, { -8, 18, 12, 9 } } do
-		S.box("YardDirt", "Walk", if i % 2 == 0 then "path" else "body", p[1], -0.6, p[2], p[3], 0.7 + i * 0.03, p[4], {
-			turn = i * 34,
-			loose = true,
-		})
+		S.box(
+			"YardDirt",
+			"Walk",
+			if i % 2 == 0 then "path" else "body",
+			p[1],
+			-0.6,
+			p[2],
+			p[3],
+			0.83 + i * 0.02,
+			p[4],
+			{
+				turn = i * 34,
+				loose = true,
+			}
+		)
 	end
 
 	-- The rock lies in four beds, every one turned a little against the one below: ledges, not one box.
@@ -761,7 +772,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 	S.box("PortalPost", "Wall", "timber", -18, -1, 31, 8, 39, 10)
 	S.box("PortalPost", "Wall", "timber", 18, -1, 31, 8, 37, 10, { lean = 1.5 })
 	S.box("PortalLintel", "Wall", "timber", 0, 33, 30, 52, 8, 11, { lean = 2 })
-	S.box("PortalLintel", "Wall", "timberDark", 2, 41, 31, 36, 4, 9, { lean = -1 })
+	S.box("PortalLintel", "Wall", "timberDark", 2, 41, 30.8, 36, 4, 9, { lean = -1 })
 	for _, side in { -1, 1 } do
 		S.box("PortalFoot", "Wall", "cap", 18.6 * side, -1, 30.4, 10.4, 6, 12.4)
 		for _, y in { 13, 24 } do
@@ -786,7 +797,7 @@ local function mine(ground: Sheet.Ground, centre: Vector2, road: Vector2): Sheet
 			loose = true,
 		})
 	end
-	S.box("SealedDoor", "Wall", "timberDark", 0, 0, 34, 28, 33, 4)
+	S.box("SealedDoor", "Wall", "timberDark", 0, 0, 33.9, 28, 33, 4)
 	for i, p in { { -11.4, 31 }, { -5.6, 33 }, { 0.2, 30 }, { 6, 32 }, { 11.6, 29 } } do
 		S.box(
 			"DoorPlank",
