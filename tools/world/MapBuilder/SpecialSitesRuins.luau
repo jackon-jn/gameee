@@ -506,7 +506,9 @@ local function catacombs(ground: Sheet.Ground, centre: Vector2, road: Vector2): 
 	for _, side in { -1, 1 } do
 		S.box("WatcherFoot", "Wall", "base", 23.5 * side, 2, 24.8, 7.4, 3, 6.4)
 		S.box("Watcher", "Wall", "cap", 23.5 * side, 5, 25.2, 5.4, if side < 0 then 13 else 7, 4.4, { lean = 1 - side })
-		S.wedge("WatcherRobe", "Wall", "body", 23.5 * side, 5, 22.4, 5, if side < 0 then 8 else 5, 2.4)
+		S.wedge("WatcherRobe", "Wall", "body", 23.5 * side, 5, 22.4, 5, if side < 0 then 8 else 5, 2.4, {
+			loose = true, -- solid, it would leave a slot of 1.4 at the buttress
+		})
 	end
 	S.box("WatcherHood", "Wall", "cap", -23.5, 17.6, 24.8, 4.6, 4.8, 5)
 	S.wedge("WatcherHood", "Wall", "body", -23.5, 22.2, 24.8, 4.6, 2.6, 5)
