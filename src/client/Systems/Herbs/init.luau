@@ -159,20 +159,24 @@ local function buildPoison()
 	end
 
 	-- Only the children are hidden: the Bag turns whole screens off and on again itself.
-	RunService.Heartbeat:Connect(function()
+	local breathing: RBXScriptConnection? = nil -- only while poisoned
+	local function breathe()
 		local untilAt = player:GetAttribute("PoisonedUntil")
-		local left = if type(untilAt) == "number" then untilAt - workspace:GetServerTimeNow() else 0
-		local on = left > 0
+		local on = type(untilAt) == "number" and untilAt > workspace:GetServerTimeNow()
+		local pulse = if GuiService.ReducedMotionEnabled then 0 else math.sin(os.clock() * 2.5) * 0.15
 		for _, band in bands do
 			band.Visible = on
+			band.BackgroundTransparency = 0.35 + pulse
 		end
 		if on then
-			local pulse = if GuiService.ReducedMotionEnabled then 0 else math.sin(os.clock() * 2.5) * 0.15
-			for _, band in bands do
-				band.BackgroundTransparency = 0.35 + pulse
-			end
+			breathing = breathing or RunService.Heartbeat:Connect(breathe)
+		elseif breathing then
+			breathing:Disconnect()
+			breathing = nil
 		end
-	end)
+	end
+	player:GetAttributeChangedSignal("PoisonedUntil"):Connect(breathe)
+	breathe()
 end
 
 function Herbs.start()

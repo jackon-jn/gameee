@@ -6,7 +6,6 @@
 -- setting (Settings panel).
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 
 local MapPinData = require(ReplicatedStorage.Shared.MapPinData)
@@ -513,10 +512,9 @@ local function updatePins()
 end
 
 local function redraw()
-	local worldMap = player.PlayerGui:FindFirstChild("WorldMap")
 	local root = rootPart()
-	holder.Visible = root ~= nil and not (worldMap and worldMap:IsA("ScreenGui") and worldMap.Enabled)
-	if not root or not holder.Visible then
+	holder.Visible = root ~= nil
+	if not root then
 		return
 	end
 	local p = root.Position
@@ -736,20 +734,18 @@ function Minimap.start()
 		end
 	end)
 	workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(resize)
-	local elapsed = 0
-	local guideElapsed = 0
-	RunService.RenderStepped:Connect(function(dt)
-		guideElapsed += dt
-		if guideElapsed >= GUIDE_TICK then
-			guideElapsed = 0
-			updateGuide() -- twice a second, not per frame
-		end
-		elapsed += dt
-		if elapsed >= TICK then
-			elapsed = 0
+	local screen = holder.Parent :: ScreenGui
+	local nextGuide = 0
+	while true do
+		task.wait(TICK)
+		if screen.Enabled then -- off under the map, the book, the Bag and the title
+			if os.clock() >= nextGuide then
+				nextGuide = os.clock() + GUIDE_TICK
+				updateGuide()
+			end
 			redraw()
 		end
-	end)
+	end
 end
 
 return Minimap

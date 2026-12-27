@@ -2,8 +2,10 @@
 -- Mini-boss proximity warning: within 300 studs of a living MiniBoss a heartbeat starts (a pitched-down looping rumble
 -- pulsed lub-dub) and the screen edges flash red with each beat; faster and stronger up to 50 studs. No heartbeat
 -- sample exists in Sounds, so the lava rumble (EmberLoop) stands in. The player's own broken limbs beat the same heart, without the
--- red edges. Nothing plays when neither calls for it or the player is dead.
+-- red edges. Nothing plays or runs per frame when neither calls for it or the player is dead. With reduced motion the
+-- edges hold a steady red instead of flashing.
 local CollectionService = game:GetService("CollectionService")
+local GuiService = game:GetService("GuiService")
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -29,7 +31,6 @@ local sound: AudioPlayer? = nil
 local closeness = 0 -- 0 when no boss is near, up to 1 at NEAR
 local strain = 0 -- what the player's own injuries ask for, 0 to 1
 local phase = 0
-local sincePoll = 0
 
 local function build()
 	local screen = Theme.screen("BossHeartbeat", 3)
@@ -108,11 +109,6 @@ local function poll()
 end
 
 local function step(dt: number)
-	sincePoll += dt
-	if sincePoll >= POLL then
-		sincePoll = 0
-		poll()
-	end
 	local level = math.max(closeness, strain)
 	local pulse = 0
 	if level > 0 then
@@ -121,8 +117,9 @@ local function step(dt: number)
 		local dub = if phase >= 0.3 then 0.7 * math.exp(-(phase - 0.3) * 18) else 0
 		pulse = math.max(lub, dub)
 	end
+	local red = if GuiService.ReducedMotionEnabled then 0.4 else pulse
 	for _, edge in edges do
-		edge.BackgroundTransparency = 1 - pulse * closeness * 0.65
+		edge.BackgroundTransparency = 1 - red * closeness * 0.65
 	end
 	if sound then
 		sound.Volume = pulse * level * MAX_VOLUME * AudioMix.BUSES.Sfx * AudioMix.BUSES.Master
@@ -136,7 +133,18 @@ end
 
 function MiniBossHeartbeat.start()
 	build()
-	RunService.RenderStepped:Connect(step)
+	local beating: RBXScriptConnection? = nil
+	while true do
+		poll()
+		if closeness > 0 or strain > 0 then
+			beating = beating or RunService.RenderStepped:Connect(step)
+		elseif beating then
+			beating:Disconnect()
+			beating = nil
+			step(0) -- level 0: clears the edges and stops the sound
+		end
+		task.wait(POLL)
+	end
 end
 
 return MiniBossHeartbeat

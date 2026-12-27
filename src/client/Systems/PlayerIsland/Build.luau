@@ -14,6 +14,8 @@ local Theme = require(script.Parent.Parent.Parent.Theme)
 
 local player = Players.LocalPlayer
 
+local LOOK_EVERY = 0.25 -- seconds between looks at whether the player is on their island
+
 local Build = {}
 
 local gui: ScreenGui
@@ -31,6 +33,8 @@ local hover: Highlight? = nil
 local status: TextLabel
 local levelLabel: TextLabel
 local pieceButtons: { [string]: TextButton } = {}
+local update: () -> ()
+local frames: RBXScriptConnection? = nil -- only while building
 
 local function origin(): Vector3?
 	local at = player:GetAttribute("IslandOrigin")
@@ -66,6 +70,13 @@ local function setActive(on: boolean)
 		end)
 	end
 	active = on
+	if frames then
+		frames:Disconnect()
+		frames = nil
+	end
+	if on then
+		frames = RunService.RenderStepped:Connect(update)
+	end
 	player:SetAttribute("KeysTaken", if on then true else nil) -- R turns the piece: the abilities stay quiet
 	bar.Visible = on
 	entry.Text = if on then "Stop building" else "Build"
@@ -145,14 +156,7 @@ local function pieceUnderPointer(): Model?
 	return nil
 end
 
-local function update()
-	if active and not onOwnIsland() then
-		setActive(false)
-	end
-	entry.Visible = onOwnIsland()
-	if not active then
-		return
-	end
+update = function()
 	local o = origin()
 	if not o then
 		return
@@ -362,7 +366,16 @@ function Build.start()
 			tapAt = Vector2.new(input.Position.X, input.Position.Y) + GuiService:GetGuiInset()
 		end
 	end)
-	RunService.RenderStepped:Connect(update)
+	task.spawn(function()
+		while true do
+			local home = onOwnIsland()
+			if active and not home then
+				setActive(false)
+			end
+			entry.Visible = home
+			task.wait(LOOK_EVERY)
+		end
+	end)
 end
 
 return Build

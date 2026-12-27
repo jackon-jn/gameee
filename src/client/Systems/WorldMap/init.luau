@@ -208,6 +208,8 @@ local scale = 0.05
 local minScale = 0.05
 local zoomTarget: number? = nil
 local isOpen = false
+local eachFrame: (dt: number) -> () -- set by build
+local frames: RBXScriptConnection? = nil -- only while the map is open
 local dragInput: InputObject? = nil -- the press that is dragging the paper
 local dragAt: Vector2? = nil -- where it last was on the screen
 local dragged = Vector2.zero -- studs since the last frame
@@ -576,6 +578,13 @@ local function setOpen(want: boolean)
 		end)
 	end
 	isOpen = want
+	if frames then
+		frames:Disconnect()
+		frames = nil
+	end
+	if want then
+		frames = RunService.RenderStepped:Connect(eachFrame)
+	end
 	dragInput, dragged, glide = nil, Vector2.zero, Vector2.zero
 	paper.setOpen(want)
 	Sounds.play(if want then "MapOpen" else "MapClose")
@@ -2202,18 +2211,16 @@ function WorldMap.start()
 		end
 	end)
 	showFog(0)
-	RunService.RenderStepped:Connect(function(dt: number)
-		if isOpen then
-			stepZoom(dt)
-			slide(dt)
-			moveQuill()
-			live()
-			placeShopNames()
-			if scale == 0 or scale ~= scale then
-				layout()
-			end
+	eachFrame = function(dt: number)
+		stepZoom(dt)
+		slide(dt)
+		moveQuill()
+		live()
+		placeShopNames()
+		if scale == 0 or scale ~= scale then
+			layout()
 		end
-	end)
+	end
 
 	CollectionService:GetInstanceAddedSignal("MapKiosk"):Connect(attachKiosk)
 	for _, inst in CollectionService:GetTagged("MapKiosk") do

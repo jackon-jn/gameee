@@ -52,6 +52,9 @@ end
 table.insert(FORGE_WAY, FORGE)
 local targetGround: Vector3? = nil
 local nextRay = 0
+local nextPlace = 0
+local placeCard = function() end -- set by buildTracker
+local frames: RBXScriptConnection? = nil
 
 local function step(): number
 	return Quest.clamp(player:GetAttribute("StoryStep"))
@@ -110,8 +113,8 @@ local function buildTracker()
 	hint.Position = UDim2.fromOffset(10, 28)
 	hint.Size = UDim2.new(1, -20, 0, 30)
 	hint.TextScaled = true -- shrinks a little on a small phone, where the text would need a third line
-	-- Every frame, not on TextBounds changing: a font that loads under the menu changes it with no signal.
-	RunService.RenderStepped:Connect(place)
+	hint:GetPropertyChangedSignal("TextBounds"):Connect(place)
+	placeCard = place
 	panel, titleLabel, hintLabel, distanceLabel = box, title, hint, distance
 	place()
 end
@@ -223,7 +226,15 @@ local function update()
 	local n = if player:GetAttribute("ForgeHint") then 0 else step() -- 0: a new player's first errand, the forge
 	local point = if n == 0 then FORGE else HubLayout.STORY[n]
 	if not point and not lit and shownMetres == -1 then
-		return -- the story is over and nothing is left to put out
+		if frames then -- the story is over and nothing is left to put out
+			frames:Disconnect()
+			frames = nil
+		end
+		return
+	end
+	if os.clock() >= nextPlace then -- besides TextBounds changing: a font that loads under the menu changes it with no signal
+		nextPlace = os.clock() + 0.5
+		placeCard()
 	end
 	if not folder or not root or not root:IsA("BasePart") or not point then
 		hideLight()
@@ -283,12 +294,15 @@ end
 function StoryQuest.start()
 	buildTracker()
 	buildLight()
-	refresh()
-	player:GetAttributeChangedSignal("StoryStep"):Connect(refresh)
+	local function retarget()
+		refresh()
+		frames = frames or RunService.RenderStepped:Connect(update)
+	end
+	player:GetAttributeChangedSignal("StoryStep"):Connect(retarget)
 	player:GetAttributeChangedSignal("StoryHits"):Connect(refresh)
 	player:GetAttributeChangedSignal("CardsAside"):Connect(refresh)
-	player:GetAttributeChangedSignal("ForgeHint"):Connect(refresh)
-	RunService.RenderStepped:Connect(update)
+	player:GetAttributeChangedSignal("ForgeHint"):Connect(retarget)
+	retarget()
 	Net.onClient("StoryQuest.Done", function(n: any, gold: any)
 		local data = if type(n) == "number" then Quest.STEPS[n] else nil
 		if data and type(gold) == "number" then

@@ -3,7 +3,6 @@
 -- (top-right on phones) with the time of day and the weather, and the next weather's countdown under it.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 
 local CardsAside = require(ReplicatedStorage.Shared.CardsAside)
@@ -569,13 +568,9 @@ function Banners.start()
 		end)
 	end
 
-	local lastSecond = -1
-	RunService.Heartbeat:Connect(function()
+	while true do -- once a second, on the second: the countdown's step
+		task.wait(1 - workspace:GetServerTimeNow() % 1)
 		local now = workspace:GetServerTimeNow()
-		if math.floor(now) == lastSecond then -- chip text changes once a second
-			return
-		end
-		lastSecond = math.floor(now)
 		local cycleStart = workspace:GetAttribute("CycleStart")
 		if type(cycleStart) == "number" then
 			local clockTime, isNight = WorldClock.phaseAt(now - cycleStart)
@@ -607,7 +602,7 @@ function Banners.start()
 			chip.Visible = told
 		end
 		nextLabel.Visible = told and nextLabel.Text ~= "" and chipTop ~= nil -- on a phone the menu row and the quest card leave no room for it
-	end)
+	end
 end
 
 return Banners
