@@ -346,6 +346,20 @@ return function(Kit: any): string
 		door(frame, depth, height >= 12)
 		ROOFS[kind](frame, width, depth, height, rise)
 	end
+	-- Oak on a bare wall `width` wide, from `low` up to `high` on its face `cf`: two braces, and a post between them
+	-- unless `open` leaves the middle to a window.
+	local function oak(cf: CFrame, width: number, low: number, high: number, open: boolean?)
+		local up = high - low
+		if not open then
+			box("WallPost", Vector3.new(0.7, up, 0.4), cf * CFrame.new(0, low + up / 2, 0), TIMBER, false)
+		end
+		for _, s in { -1, 1 } do
+			local out = width / 2 - 1
+			local brace = CFrame.new(s * out * 0.76, low + up / 2, 0)
+				* CFrame.Angles(0, 0, s * math.atan2(out * 0.4, up))
+			box("BackBrace", Vector3.new(0.6, up * 1.02, 0.35), cf * brace, TIMBER, false)
+		end
+	end
 	local function chimney(frame: CFrame, x: number, z: number, height: number)
 		box("Chimney", Vector3.new(2.4, height, 2.4), frame * CFrame.new(x, height / 2, z), STONE)
 		box("ChimneyCap", Vector3.new(3.1, 0.8, 3.1), frame * CFrame.new(x, height - 1, z), FOOTING, false)
@@ -556,6 +570,8 @@ return function(Kit: any): string
 	into = Kit.slot(folder, "MillbrookBakery", bakery)
 	house(bakery, 18, 14, 11, 10.5, "Gable", 1)
 	chimney(bakery, -5, 3, 25)
+	local side = bakery * CFrame.new(-9.1, 0, 0) * QUARTER -- the wall over the oven, seen from the square
+	oak(side, 14, 1, 10.6)
 	for i = -2.5, 2.5 do -- a striped awning over the whole front, with a cut edge
 		local cf = bakery * CFrame.new(i * 3, 9.1, -9) * CFrame.Angles(-0.3, 0, 0)
 		local stripe = if i % 2 == 0.5 then CLOTH else CREAM
@@ -619,13 +635,12 @@ return function(Kit: any): string
 	for _, s in { -1, 1 } do -- its back is seen from the square
 		window(inn * CFrame.new(s * 6.4, 13.6 + s * 0.4, 8.1) * TURN, 2.6, 3, true)
 	end
-	box(
-		"BackBrace",
-		Vector3.new(0.7, 9.4, 0.4),
-		inn * CFrame.new(-1, 14.4, 8.1) * CFrame.Angles(0, 0, 0.42),
-		TIMBER,
-		false
-	)
+	oak(inn * CFrame.new(0, 0, 8.1) * TURN, 10, 10, 18.8)
+	-- and so is its east wall, above the stalls: oak on both floors and a flower window under the gable
+	local east = inn * CFrame.new(12.1, 0, 0) * CFrame.Angles(0, -math.pi / 2, 0)
+	oak(east, 16, 1.2, 9)
+	oak(east, 16, 10, 18.8, true)
+	window(east * CFrame.new(0, 14.2, 0), 2.8, 3.4, true, true)
 	chimney(inn, 8, 4, 33)
 	box("SignArm", Vector3.new(0.5, 0.5, 5), inn * CFrame.new(7, 9, -10.5), TIMBER, false)
 	local mug = inn * CFrame.new(7, 6.9, -11.2) -- the sign: a tankard with foam and a handle

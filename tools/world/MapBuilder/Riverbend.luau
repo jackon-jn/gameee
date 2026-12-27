@@ -138,7 +138,6 @@ return function(Kit: any): string
 	local CREAM: Finish = { look = "CreamCanvas", tones = { rgb(234, 224, 198) } }
 	local FISH: Finish = { look = "Cloth", tones = { rgb(158, 172, 178), rgb(186, 160, 134), rgb(138, 154, 164) } }
 	local STEM: Finish = { look = "Cloth", tones = { rgb(128, 150, 74), rgb(160, 164, 88), rgb(104, 132, 66) } }
-	local STONE: Finish = { look = "HRock", tones = { rgb(176, 164, 140) } }
 	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
 	local FOAM: Finish = { look = "Cloth", tones = { rgb(232, 243, 244) } }
 	local PAINTS: { Finish } = {

@@ -28,17 +28,20 @@ return function(Kit: any): string
 	local rgb = Color3.fromRGB
 	local STONE: Finish =
 		{ look = "HStone", plain = true, tones = { rgb(198, 186, 168), rgb(186, 174, 158), rgb(210, 198, 178) } }
+	-- light enough that the great stack does not read black from the shaded side
 	local DARK: Finish =
-		{ look = "DarkStone", plain = true, tones = { rgb(142, 134, 126), rgb(130, 124, 120), rgb(154, 144, 134) } }
+		{ look = "DarkStone", plain = true, tones = { rgb(172, 158, 142), rgb(160, 148, 134), rgb(184, 170, 152) } }
 	local ROCK: Finish = { look = "HRock", plain = true, tones = { rgb(174, 170, 152), rgb(160, 158, 144) } }
 	local TURF: Finish = { look = "Moss", plain = true, tones = { rgb(120, 138, 76), rgb(108, 128, 70) } }
 	local SLATE: Finish =
-		{ look = "DarkStone", plain = true, tones = { rgb(124, 132, 146), rgb(112, 120, 136), rgb(136, 142, 154) } }
+		{ look = "DarkStone", plain = true, tones = { rgb(144, 146, 152), rgb(132, 136, 144), rgb(156, 158, 162) } }
 	local TIMBER: Finish = { look = "Timber", plain = true, tones = { rgb(190, 158, 128), rgb(172, 142, 116) } }
 	local COPPER: Finish =
 		{ look = "Iron", plain = true, tones = { rgb(184, 112, 66), rgb(166, 100, 60), rgb(200, 122, 68) } }
 	local IRON: Finish = { look = "Iron", tones = { rgb(74, 72, 74) } }
 	local CLOTH: Finish = { look = "Cloth", tones = { rgb(158, 84, 44) } }
+	local AWNING: Finish = { look = "Cloth", tones = { rgb(212, 124, 60), rgb(198, 108, 52) } }
+	local RUST: Finish = { look = "Timber", plain = true, tones = { rgb(156, 80, 50), rgb(144, 72, 46) } }
 	local COAL: Finish = { look = "Basalt", tones = { rgb(46, 43, 44), rgb(58, 54, 54) } }
 	local PANE: Finish = { look = "Glass", tones = { Glow.DAY_GLASS.color } }
 	local EMBER: Finish = { look = "Glow", tones = { Glow.FLAME } }
@@ -164,7 +167,7 @@ return function(Kit: any): string
 		end
 	end
 
-	-- The village's one shape: a heavy stone gable of two slab courses a side, a dark line under the eaves and a row
+	-- The village's one shape: a heavy stone gable of two slab courses a side, a copper gutter under the eaves and a row
 	-- of uneven ridge stones. `frame` stands on the ground in the middle of the walls, the ridge along its Z.
 	local function gable(frame: CFrame, w: number, d: number, y: number, pitch: number, finish: Finish): number
 		local slope = math.rad(pitch)
@@ -184,7 +187,7 @@ return function(Kit: any): string
 				box(frame, "RoofSlab", Vector3.new(long * 0.58, course[3], d + course[4]), at, finish, turn)
 			end
 			local eave = Vector3.new(s * (w / 2 + 0.35), y - 0.55, 0)
-			box(frame, "EaveLine", Vector3.new(0.9, 1, d + 1), eave, DARK, nil, false).CastShadow = false
+			box(frame, "EaveLine", Vector3.new(0.9, 1, d + 1), eave, COPPER, nil, false).CastShadow = false
 		end
 		local stones = math.floor(d / 4.4)
 		local each = (d + 3) / stones
@@ -267,8 +270,8 @@ return function(Kit: any): string
 			trim(frame, "CornerStone", Vector3.new(2.4, 2.3, 1.2), Vector3.new(s * (w / 2 - 1), h - 2.2, 2.4), DARK)
 			local foot = w / 2 - 5.4
 			trim(frame, "Footing", Vector3.new(foot, 1.8, 1), Vector3.new(s * (5.6 + foot / 2), 0.7, 2.3), DARK)
-			-- the door frame steps out: a tall jamb, then a low block that the lamp stands on
-			trim(frame, "DoorJamb", Vector3.new(2.2, 7.4, 2), Vector3.new(s * 3.3, 3.7, 1.7), DARK)
+			-- the door frame steps out: a tall rust-red jamb, then a low block that the lamp stands on
+			trim(frame, "DoorJamb", Vector3.new(2.2, 7.4, 2), Vector3.new(s * 3.3, 3.7, 1.7), RUST)
 			trim(frame, "DoorStepStone", Vector3.new(1.5, 4.6, 2.4), Vector3.new(s * 5.1, 2.3, 1.5), STONE)
 		end
 		wedge(frame, "Bank", Vector3.new(w, rise, 5), Vector3.new(0, rise / 2, 2.5 + d + 2.5), math.pi, heap)
@@ -290,6 +293,12 @@ return function(Kit: any): string
 		)
 		for _, o in windows do
 			window(frame, o[1], o[2], 2.5, o[3], o[4])
+		end
+		if i ~= 5 then -- a warm awning over the wider window; the half-buried house has its hearth there
+			local o = windows[1]
+			local at = Vector3.new(o[1], o[2] + o[4] / 2 + 0.95, 0.9)
+			trim(frame, "Awning", Vector3.new(o[3] + 2.4, 0.3, 3.5), at, AWNING, CFrame.Angles(-0.33, 0, 0))
+			trim(frame, "AwningEdge", Vector3.new(o[3] + 2.4, 0.8, 0.2), at - Vector3.new(0, 0.9, 1.6), CLOTH)
 		end
 		lantern(frame, Vector3.new(lampSide * 5, 5.4, 1.2), 1.1)
 		for _, o in yard do
@@ -383,15 +392,21 @@ return function(Kit: any): string
 		local turn = CFrame.Angles(0.3, k * 2, 0.2)
 		trim(forge, "Coal", Vector3.new(2.2, 1.2, 1.8), Vector3.new(x, 6.9, 3.6 - k * 0.7), COAL, turn)
 	end
+	-- the fire mouth in its front, so the forge glows across the square
+	box(forge, "HearthMouth", Vector3.new(6.4, 3, 0.3), Vector3.new(-0.4, 2.7, 0.45), EMBER, nil, false)
+	trim(forge, "HearthArch", Vector3.new(8.6, 0.9, 0.9), Vector3.new(-0.4, 4.6, 0.3), COPPER)
+	for _, s in { -1, 1 } do
+		trim(forge, "HearthArch", Vector3.new(1, 4.2, 0.8), Vector3.new(s * 3.7 - 0.4, 2.1, 0.3), COPPER)
+	end
 	wedge(forge, "HearthHood", Vector3.new(13, 6, 5), Vector3.new(0, 14.2, 3), 0, COPPER, false)
 	-- a wide stepped stack in dark stone up to 102, and a shorter second one
 	box(forge, "Stack", Vector3.new(19, 22, 15), Vector3.new(0, 30, 6), DARK)
 	box(forge, "Stack", Vector3.new(14.5, 32, 12), Vector3.new(0, 57, 6), DARK)
 	box(forge, "Stack", Vector3.new(10.5, 29, 9), Vector3.new(0, 87.5, 6), DARK)
-	for k, step in { { 21, 41 }, { 16.5, 73 }, { 14, 103.5 } } do
+	for _, step in { { 21, 41 }, { 16.5, 73 }, { 14, 103.5 } } do
 		box(forge, "StackStep", Vector3.new(step[1], 3, step[1] - 2), Vector3.new(0, step[2], 6), SLATE)
 		local band = Vector3.new(step[1] + 0.5, 0.8, step[1] - 1.5)
-		box(forge, "StackBand", band, Vector3.new(0, step[2] - 0.6, 6), if k == 3 then COPPER else STONE, nil, false)
+		box(forge, "StackBand", band, Vector3.new(0, step[2] - 0.6, 6), COPPER, nil, false)
 	end
 	box(forge, "SideStack", Vector3.new(7.5, 43, 7.5), Vector3.new(-12.5, 39.5, 6), DARK)
 	mouth(forge, Vector3.new(-12.5, 64, 6), 7.5, 3)
@@ -572,12 +587,12 @@ return function(Kit: any): string
 	-- Kit.furnish names its pieces by a grey: 128 stall counters (solid) and benches, 90 posts, 205 the board
 	Kit.furnish(V, ground, function(size: Vector3, cf: CFrame, grey: number, collide: boolean)
 		if grey == 128 and collide then
-			-- a slab on two posts over the smith's counter, wares on top; the keeper stands behind at +Z
+			-- an awning on two posts over the smith's counter, wares on top; the keeper stands behind at +Z
 			for _, s in { -1, 1 } do
 				trim(cf, "StallPost", Vector3.new(0.8, 7.4, 0.8), Vector3.new(s * 3.7, 2.2, 2), TIMBER)
 			end
 			local tilt = CFrame.Angles(0.12, 0, 0.02)
-			box(cf, "StallRoof", Vector3.new(9, 0.9, 6), Vector3.new(0, 6.1, 1.6), SLATE, tilt, false)
+			box(cf, "StallRoof", Vector3.new(9, 0.5, 6), Vector3.new(0, 6, 1.6), AWNING, tilt, false)
 			trim(cf, "StallEdge", Vector3.new(8, 1, 0.3), Vector3.new(0, 1.1, -1.1), COPPER)
 			for k, x in { -2.4, -0.4, 1.9 } do
 				local ware = Vector3.new(1.5 - k * 0.2, 0.7, 1.1)
