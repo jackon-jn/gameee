@@ -11,7 +11,6 @@ local HubLayout = require(ReplicatedStorage.Shared.HubLayout)
 local Kingdoms = require(ReplicatedStorage.Shared.Kingdoms)
 local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
-local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 
 local BOSS_SECONDS = 0.5 -- how often the bosses are looked for
@@ -96,7 +95,7 @@ function Music.step(folder: Instance, night: boolean, tavern: boolean, gain: num
 		bossAt = os.clock() + BOSS_SECONDS
 		fought = livingBossNear(at)
 	end
-	local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, at)
+	local zone = AudioMix.heardAt(at)
 	local realm = Kingdoms.realmAt(WorldLayout.ZONES, at)
 	local key = AudioMix.regionKey(if zone then zone.id else nil, realm, at)
 	local eclipse = workspace:GetAttribute("Eclipse")

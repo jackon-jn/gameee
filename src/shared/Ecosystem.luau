@@ -106,7 +106,7 @@ Eco.SPECIES = {
 	},
 	Knight = {
 		id = "Knight",
-		groups = 8, -- patrols; skirmish knights come from Eco.SKIRMISH
+		groups = 10, -- patrols; skirmish knights come from Eco.SKIRMISH
 		size = 1,
 		zones = {},
 		minOrigin = 0,
@@ -148,8 +148,8 @@ Eco.FACTION_COLOR = {
 	Solarian = Color3.fromRGB(230, 190, 80),
 } :: { [string]: Color3 }
 
--- Roads walked by patrol knights (indexes into WorldLayout.ROADS), eight patrols spread over them.
-Eco.PATROL_ROADS = { 1, 2, 3, 4, 5, 7, 8, 9 }
+-- Roads walked by patrol knights (indexes into WorldLayout.ROADS), one patrol on each.
+Eco.PATROL_ROADS = { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10 }
 
 -- Client ambience.
 export type Flyer = {

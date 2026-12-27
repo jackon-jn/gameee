@@ -1,6 +1,7 @@
 --!strict
 -- Text pages for Readable world props (books, boards, shrine, racks) and the player attributes they may grant.
 local Frontier = require(script.Parent.Frontier)
+local WorldLayout = require(script.Parent.WorldLayout)
 
 local Readables = {}
 
@@ -194,11 +195,21 @@ Readables.PAGES = {
 	},
 } :: { [string]: Page }
 
--- The World Map kiosk lists the regions from the Frontier data, so it stays right when a week opens one.
-local function worldMapLines(): { string }
+-- The World Map kiosk lists the regions from the Frontier data, so it stays right when a week opens one. A region keeps
+-- its name to itself until the reader has a zone of it in `found` (ZonesDiscovered), as on the map.
+function Readables.worldMapLines(found: { [string]: boolean }): { string }
+	local seen = { cyber = true } -- the plateau has no zone to find; its name stands on the signs at its own border
+	for _, zone in WorldLayout.ZONES do
+		if found[zone.id] then
+			seen[Frontier.regionAt((zone.min.X + zone.max.X) / 2, (zone.min.Z + zone.max.Z) / 2).id] = true
+		end
+	end
 	local open, soon, sealed = {}, {}, {}
+	local blank = false
 	for _, region in Frontier.REGIONS do
-		if Frontier.isOpen(region, Frontier.CURRENT_WEEK) then
+		if not seen[region.id] then
+			blank = true
+		elseif Frontier.isOpen(region, Frontier.CURRENT_WEEK) then
 			table.insert(open, region.name)
 		elseif region.opensWeek then
 			table.insert(soon, `{region.name} (week {region.opensWeek})`)
@@ -215,6 +226,9 @@ local function worldMapLines(): { string }
 	add("Open now: ", open)
 	add("Opening soon: ", soon)
 	add("Still sealed: ", sealed)
+	if blank then
+		table.insert(lines, "The rest of the paper is blank until you have walked there.")
+	end
 	return lines
 end
 Readables.PAGES.LoreHalcyon = {
@@ -263,6 +277,6 @@ Readables.PAGES.HillSignpost = {
 		"Someone has scratched underneath: it is farther than it looks.",
 	},
 }
-Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = worldMapLines() }
+Readables.PAGES.WorldMap = { action = "View Map", title = "World Map", lines = Readables.worldMapLines({}) }
 
 return Readables

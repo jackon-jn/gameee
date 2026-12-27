@@ -18,7 +18,6 @@ local PlateauLayout = require(ReplicatedStorage.Shared.PlateauLayout)
 local Realms = require(ReplicatedStorage.Shared.Realms)
 local WeatherConfig = require(ReplicatedStorage.Shared.WeatherConfig)
 local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
-local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Sounds = require(script.Parent.Parent.Sounds)
 local Bell = require(script.Bell)
 local Music = require(script.Music)
@@ -208,10 +207,11 @@ local function moveShore(at: Vector3)
 		shore.coast.Position = Vector3.new(x, WorldLayout.SEA_Y, z)
 	end
 	local here = Vector2.new(at.X, at.Z)
-	local nearest = WorldLayout.FALLS[1].bottom
+	local nearest = WorldLayout.FALLS[1].heard or WorldLayout.FALLS[1].bottom
 	for _, fall in WorldLayout.FALLS do
-		if (fall.bottom - here).Magnitude < (nearest - here).Magnitude then
-			nearest = fall.bottom
+		local foot = fall.heard or fall.bottom
+		if (foot - here).Magnitude < (nearest - here).Magnitude then
+			nearest = foot
 		end
 	end
 	if shore.fall then
@@ -331,7 +331,7 @@ local function oneShots()
 			continue
 		end
 		local position = camera.CFrame.Position
-		local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, position)
+		local zone = AudioMix.heardAt(position)
 		local realm = Kingdoms.realmAt(WorldLayout.ZONES, position)
 		local key = AudioMix.regionKey(if zone then zone.id else nil, realm, position)
 		local shots = AudioMix.REGIONS[key].shots
@@ -385,7 +385,7 @@ function Soundscape.start()
 		local camera = workspace.CurrentCamera
 		local position = if camera then camera.CFrame.Position else nil
 		local realm = if position then Kingdoms.realmAt(WorldLayout.ZONES, position) else nil
-		local zone = if position then ZoneDiscovery.zoneAt(WorldLayout.ZONES, position) else nil
+		local zone = if position then AudioMix.heardAt(position) else nil
 		local study = inTome()
 		local under = study or (zone ~= nil and zone.layer ~= "Overworld")
 		outdoors += math.clamp((if under then 0 else 1) - outdoors, -blend, blend)

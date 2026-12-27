@@ -4,8 +4,6 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local AudioMix = require(ReplicatedStorage.Shared.AudioMix)
-local WorldLayout = require(ReplicatedStorage.Shared.WorldLayout)
-local ZoneDiscovery = require(ReplicatedStorage.Shared.ZoneDiscovery)
 local Underwater = require(script.Parent.Parent.Underwater)
 local Sounds = require(script.Parent.Parent.Parent.Sounds)
 
@@ -76,7 +74,7 @@ local function apply(c: Chain, s: AudioMix.Space)
 end
 
 local function nameAt(position: Vector3): string
-	local zone = ZoneDiscovery.zoneAt(WorldLayout.ZONES, position)
+	local zone = AudioMix.heardAt(position)
 	local cave = zone ~= nil and zone.layer ~= "Overworld"
 	local plaza = zone ~= nil and zone.id == "Hub" and Vector3.new(position.X, 0, position.Z).Magnitude < PLAZA_RADIUS
 	return AudioMix.spaceName(Underwater.share() > 0.5, cave, plaza)

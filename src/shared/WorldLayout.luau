@@ -27,7 +27,7 @@ local NOCTIS = V2(-2900, 300) -- the Noctis cathedral precinct
 W.POI = {
 	hilltopShrine = V2(760, -760), -- stays out of the hub square and the hub mountain's skirt
 	castle = CASTLE, -- the White Royal Castle on its cliff, NE in the Solarian lands
-	greatWaterfall = CASTLE + V2(-140, -180),
+	greatWaterfall = V2(2048, -2531), -- the water gate in the citadel's outer wall, where its river comes out
 	cinderhold = V2(-2200, -2200), -- NW Ashfall caldera keep (Draconic)
 	worldTree = V2(2300, 2000), -- the Golden World Tree (Sylvana, SE), 1,200+ tall
 	wellHouse = V2(-450, 1900), -- in the south forest; its elevator drops to the Starlight Abyss
@@ -266,8 +266,9 @@ do
 end
 
 -- Places with a name card and a narrator line of their own but no zone: only client ZoneDiscovery reads them
--- (ShotRules.placeAt), so the map, the moods, the saves, the tiers and the shards for a new place never see them. Smaller
--- places come first. The spec checks the tower against HubLayout and the halls against OpenWorld.DELVES.
+-- (ShotRules.placeAt), and AudioMix.heardAt for the ones with a sound of their own, so the map, the moods, the saves, the
+-- tiers and the shards for a new place never see them. Smaller places come first. The spec checks the tower against
+-- HubLayout and the halls against OpenWorld.DELVES.
 -- shortcut: each is new once per session, card and line, because only zones are saved; save the ids if that gets old.
 local DELVE_LOW, DELVE_HIGH = -1000, -700 -- the halls stand at Y -900 under their doors (WorldPortals)
 W.PLACES = {
@@ -276,12 +277,18 @@ W.PLACES = {
 	zone("SunVault", "The Sun Vault", "Underground", V2(2025, -1615), 40, DELVE_LOW, DELVE_HIGH, false),
 	zone("DragonForge", "The Dragon Forge", "Underground", V2(-2201, -2208), 40, DELVE_LOW, DELVE_HIGH, false),
 	zone("BookTower", "The Book Tower", "Overworld", V2(0, -260), 90, -60, 1400, false),
+	-- the camp in the hollow under the northern ridge: below the snow line, so the Snow Heights never name it
+	zone("SnowCamp", "Snowfield Camp", "Overworld", V2(-900, -3265), 80, -100, 400, false),
 	zone("TrapRuinsWest", "The West Ruins", "Overworld", P.trapRuinsWest, 80, -100, 400, false),
 	zone("TrapRuinsEast", "The East Ruins", "Overworld", P.trapRuinsEast, 80, -100, 400, false),
 	zone("GreatWaterfall", "The Great Waterfall", "Overworld", P.greatWaterfall, 130, -100, 400, false),
 	zone("EmbermawGate", "The Embermaw Gate", "Overworld", V2(-2100, -3168), 120, -100, 300, false), -- the way down
+	zone("EmberLanding", "The Ember Landing", "Overworld", V2(-3850, -1450), 120, -100, 200, false),
+	zone("HarbourReach", "Harbour Reach", "Overworld", V2(-2894, 2926), 130, -100, 400, false),
+	zone("TwinEnclave", "Astral & Abyssal Enclave", "Overworld", V2(-404, 2898), 130, -100, 400, false),
 	zone("MirrorTarn", "Mirror Tarn", "Overworld", V2(1050, 1600), 140, -100, 300, false),
 	zone("SilverMouth", "The Silvermouth", "Overworld", V2(3050, -1800), 270, -100, 300, false),
+	zone("SkyArchipelago", "The Sky Archipelago", "Overworld", V2(3800, -801), 300, 850, 1300, false), -- up in the air
 	zone("MossHead", "Mosshead Water", "Overworld", V2(-3250, -700), 200, -100, 300, false),
 	-- the ravines from inside: each box ends below the rims
 	zone("MistfallRavine", "Mistfall Ravine", "Overworld", V2(1580, 1170), 180, -140, 25, false),
@@ -451,8 +458,9 @@ W.RAVINES = {
 	},
 } :: { Ravine }
 
--- Waterfalls: a sheet from `top` (a cliff rim) down to `bottom` (its foot), built by WorldTerrain "dress".
-export type Fall = { id: string, top: Vector2, bottom: Vector2, width: number }
+-- Waterfalls: a sheet from `top` (a cliff rim) down to `bottom` (its foot), built by WorldTerrain "dress". `heard`: where
+-- its water comes down now, when a later builder has moved it (client Soundscape).
+export type Fall = { id: string, top: Vector2, bottom: Vector2, width: number, heard: Vector2? }
 local function wallFall(id: string, ravine: Ravine, seg: number, u: number, side: number): Fall
 	local a, b = ravine.points[seg], ravine.points[seg + 1]
 	local dir = (b - a).Unit
@@ -461,9 +469,16 @@ local function wallFall(id: string, ravine: Ravine, seg: number, u: number, side
 	return { id = id, top = p + n * (ravine.width / 2 + 6), bottom = p + n * (ravine.width * 0.12), width = 26 }
 end
 do
-	local fallDir = (W.POI.greatWaterfall - CASTLE).Unit
+	-- the old cliff, inside the citadel's first terrace since the citadel stands there; the water leaves by the gate
+	local fallDir = V2(-140, -180).Unit
 	W.FALLS = {
-		{ id = "GreatWaterfall", top = CASTLE + fallDir * 188, bottom = CASTLE + fallDir * 290, width = 34 },
+		{
+			id = "GreatWaterfall",
+			top = CASTLE + fallDir * 188,
+			bottom = CASTLE + fallDir * 290,
+			width = 34,
+			heard = W.POI.greatWaterfall + V2(-13, -31), -- the pool at the foot of the gate
+		},
 		wallFall("MistfallCascade", W.RAVINES[2], 3, 0.55, -1),
 		wallFall("HollowmereFalls", W.RAVINES[3], 3, 0.5, 1),
 	} :: { Fall }
