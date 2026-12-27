@@ -93,8 +93,10 @@ return function(Kit: any, only: string?): string
 	local function level(site: any): number
 		local key = `{site.id}PadY`
 		local kept = root:GetAttribute(key)
-		if type(kept) == "number" and math.abs(ground(V3(site.at.X, 0, site.at.Y)) - kept) <= 3 then
-			return kept
+		local now = ground(V3(site.at.X, 0, site.at.Y))
+		if type(kept) == "number" and math.abs(now - kept) <= 3 then
+			root:SetAttribute(key, now)
+			return now
 		end
 		local ring = {}
 		for k = 0, 15 do
@@ -127,6 +129,9 @@ return function(Kit: any, only: string?): string
 				Kit.flush(60)
 			end
 		end
+		-- a filled block's flat top reads about 2 studs above the height asked for, and a ray sees it one step later
+		task.wait()
+		h = ground(V3(site.at.X, 0, site.at.Y))
 		root:SetAttribute(key, h)
 		return h
 	end
