@@ -26,6 +26,8 @@ type Caster = {
 	charging: { [number]: { since: number, id: number } },
 	out: Out?,
 	last: number,
+	power: number, -- see `imbue`
+	imbued: number, -- until when
 	aim: Vector3?, -- last one sent while a key is held
 }
 
@@ -33,6 +35,7 @@ local Abilities = {}
 
 local GAP = 0.08 -- least seconds between two casts
 local SWAP = 2 -- seconds before a newly equipped ability can be cast
+local IMBUE = 5 -- seconds the weapon keeps the element of the last cast
 local EARLY = 0.05 -- the effect leaves this much before the hands arrive, to hide the trip to the server
 
 local AWAY = 0.4 -- least seconds between putting an ability away and taking it out again
@@ -47,18 +50,21 @@ Net.declare("Abilities.Fx")
 Net.declare("Abilities.Slot")
 Net.declare("Abilities.Loadout")
 
--- Three abilities of one type make the weapon burn with it too (see Types/Fire): the attribute `Element` says which.
-local function setElement(player: Player, loadout: { string })
-	local count: { [string]: number } = {}
-	local element: string? = nil
-	for _, name in loadout do
-		local kind = List.BY_NAME[name].type
-		count[kind] = (count[kind] or 0) + 1
-		if count[kind] >= 3 then
-			element = kind
+-- The weapon takes the element of the last ability its owner cast, for IMBUE seconds (attribute `Element`; Types/<Type>
+-- says what its blows then do). Casting the same element again before that makes it stronger (`ElementPower`, 1 to 3).
+local function imbue(player: Player, state: Caster, name: string)
+	local kind = List.BY_NAME[name].type
+	local power = if player:GetAttribute("Element") == kind then math.min(3, state.power + 1) else 1
+	local ends = os.clock() + IMBUE
+	state.power, state.imbued = power, ends
+	player:SetAttribute("Element", kind)
+	player:SetAttribute("ElementPower", power)
+	task.delay(IMBUE, function()
+		if state.imbued == ends then
+			player:SetAttribute("Element", nil)
+			player:SetAttribute("ElementPower", nil)
 		end
-	end
-	player:SetAttribute("Element", element)
+	end)
 end
 
 local function stateOf(player: Player): Caster
@@ -73,10 +79,11 @@ local function stateOf(player: Player): Caster
 			charging = {},
 			out = nil,
 			last = 0,
+			power = 0,
+			imbued = 0,
 			aim = nil,
 		}
 		casters[player] = state
-		setElement(player, List.loadout(nil))
 	end
 	return state
 end
@@ -306,6 +313,7 @@ local function throw(player: Player, slot: number, how: string, aim: Vector3)
 	state.out = nil
 	state.last = now
 	Mana.trySpend(player, cost)
+	imbue(player, state, out.name)
 	cool(player, out.name, ability.cooldown)
 	local c = Cast.new(caster, out.name, reach(root, aim, rangeOf(ability.move, out.weapon)))
 	local way = if ability.move.channel then "raise" else how
@@ -358,6 +366,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 	if again and again.ends > now then
 		state.recast[name] = nil
 		state.last = now
+		imbue(player, state, name)
 		local c = Cast.new(caster, name, point)
 		c.slot = slot
 		c:tell("again", { aim = point })
@@ -387,6 +396,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 		return
 	end
 	Mana.trySpend(player, cost)
+	imbue(player, state, name)
 	Status.speed(caster, "cast", 0.55, math.min(move.root or 0.25, List.LOCK))
 	cool(player, name, ability.cooldown)
 	if move.charge then
@@ -436,7 +446,6 @@ local function equip(player: Player, names: any, save: boolean)
 	end
 	table.clear(state.charging)
 	state.loadout = List.loadout(names)
-	setElement(player, state.loadout)
 	if player.Character then
 		World.clear(player.Character)
 	end

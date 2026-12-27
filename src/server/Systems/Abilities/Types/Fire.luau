@@ -471,14 +471,18 @@ Fire["Devour"] = function(c)
 end
 
 -- The weapon burns too --------------------------------------------------------------------------------------------------
--- With three or more Fire abilities on the keys (attribute "Element"): each swing of a near weapon throws a sweep of fire
+-- For some seconds after a Fire ability (attribute "Element", set by the cast): each swing of a near weapon throws a sweep of fire
 -- past the blade, and whatever a far weapon throws sets fire to all around the one it hits.
 
 local far: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any -- its last swing was a throw
 
-local function isFire(character: Model): boolean
+-- How hard the fire in this weapon burns: nil without fire, 1 after one Fire ability, up to 1.5 after three in a row.
+local function fireIn(character: Model): number?
 	local player = Players:GetPlayerFromCharacter(character)
-	return player ~= nil and player:GetAttribute("Element") == "Fire"
+	if not player or player:GetAttribute("Element") ~= "Fire" then
+		return nil
+	end
+	return 0.75 + 0.25 * ((player:GetAttribute("ElementPower") :: number?) or 1)
 end
 
 local function wave(c: Cast, bodies: number)
@@ -498,7 +502,8 @@ end
 
 Harm.onSwing(function(character, ranged, step, at)
 	far[character] = ranged
-	if ranged or not isFire(character) then
+	local power = fireIn(character)
+	if ranged or not (power or swallowed[character]) then
 		return
 	end
 	task.wait(at)
@@ -513,6 +518,9 @@ Harm.onSwing(function(character, ranged, step, at)
 		wave(c, bodies)
 		return
 	end
+	if not power then
+		return
+	end
 	local heat = heatOf(character)
 	local arc = 100 + 48 * heat
 	c:tell(
@@ -521,7 +529,7 @@ Harm.onSwing(function(character, ranged, step, at)
 	)
 	local hits = c:cone({ range = 14, angle = arc, look = "" })
 	for _, target in hits do
-		burn(c, target, 45 + 6 * heat, 1, root.Position)
+		burn(c, target, (45 + 6 * heat) * power, 1, root.Position)
 	end
 	if #hits > 0 then
 		stoke(c, 1)
@@ -530,16 +538,21 @@ end)
 
 Harm.onDealt(function(attacker, target, _, kind)
 	local body = World.root(target)
-	if kind ~= "weapon" or not attacker or not far[attacker] or not body or not isFire(attacker) then
+	if kind ~= "weapon" or not attacker or not far[attacker] or not body then
+		return
+	end
+	local power = fireIn(attacker)
+	if not power then
 		return
 	end
 	local c = Cast.new(attacker, "Flicked Sun", body.Position)
 	local at = body.Position
-	c:tell("page", { at = at, radius = 8 })
-	for _, other in c:enemies(at, 8) do
-		burn(c, other, 30, 1, at)
+	local radius = 8 * power
+	c:tell("page", { at = at, radius = radius })
+	for _, other in c:enemies(at, radius) do
+		burn(c, other, 30 * power, 1, at)
 	end
-	lightSmoke(c, at, 8)
+	lightSmoke(c, at, radius)
 end)
 
 return Fire
