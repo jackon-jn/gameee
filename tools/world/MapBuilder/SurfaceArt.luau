@@ -3996,6 +3996,12 @@ return function(Kit: any, only: string?): string
 			folder:Destroy()
 			if not was then
 				giveBack(at)
+				if place.own then -- the snowfield's ground
+					snowBack()
+				end
+				if (place.own or place.art) and #under:GetChildren() == 0 then
+					under:Destroy()
+				end
 			end
 			error(`SurfaceArt: {name} is as it was: {why}`)
 		end
@@ -4003,13 +4009,16 @@ return function(Kit: any, only: string?): string
 			was:Destroy()
 		end
 		folder.Parent = under
-		for _, d in at:GetDescendants() do -- what the greybox keeps loses its photo texture, not its colour
-			if d:IsA("BasePart") and GRAIN[d.Material] then
-				smooth(d)
+		local finished, fault = pcall(function()
+			for _, d in at:GetDescendants() do -- what the greybox keeps loses its photo texture, not its colour
+				if d:IsA("BasePart") and GRAIN[d.Material] then
+					smooth(d)
+				end
 			end
-		end
-		farCopies(folder)
-		assert(tagsIn(at) == tags, `SurfaceArt: {name} had tags {tags}, now {tagsIn(at)}`)
+			farCopies(folder)
+			assert(tagsIn(at) == tags, `it had tags {tags}, now {tagsIn(at)}`)
+		end)
+		assert(finished, `SurfaceArt: {name} is drawn, but {fault}`)
 		table.insert(report, `{name}: {Kit.tally(folder)}`)
 		Kit.flush()
 	end
