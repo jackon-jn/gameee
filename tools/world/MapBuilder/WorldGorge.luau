@@ -2,6 +2,8 @@
 -- Stone viaducts where a road crosses one of WorldLayout's misty ravines, and the ravines' floor mist. Each viaduct
 -- is the landmark kit's arcade mesh (ServerStorage.LandmarkKit: the abyss aqueduct, or the Ashfall viaduct in
 -- Draconic ground) stretched from the ravine floor to the road, under the kit's matching deck at the road's height.
+-- The abyss arcade mesh holds only two thin courses (under the deck and 30 studs lower), no piers or arches, so this
+-- builder gives it a body: a spandrel wall under the deck on four piers, in one aged stone tone per ravine.
 -- Mist emitters every MIST_STEP studs along each ravine floor are tagged ValleyMist. Run after WorldTerrain; safe to
 -- re-run (rebuilds OpenWorld.Viaducts and OpenWorld.ValleyMist; removes the old OpenWorld.NoctisGorge).
 local CollectionService = game:GetService("CollectionService")
@@ -9,6 +11,107 @@ local CollectionService = game:GetService("CollectionService")
 local MIST_STEP = 120
 local EDGE = 24 -- the deck reaches this far past each rim onto the road
 local SINK = 8 -- the arcade's feet go this far under the ravine floor
+
+local STONE: { [string]: Color3 } = {
+	SunderGorge = Color3.fromRGB(148, 142, 134), -- the warm grey of SurfaceArt's broken bridge beside it
+	Mistfall = Color3.fromRGB(116, 128, 112),
+	Hollowmere = Color3.fromRGB(118, 128, 144),
+}
+-- {along from the middle as a share of the arcade's half length, length}: the two inner pairs of edges cover the
+-- ends of the mesh's courses, so no course stops in mid air
+local PIERS = { { -0.59, 8 }, { -0.29, 10 }, { 0.17, 11 }, { 0.47, 8 } }
+-- {side, from, to (shares of the deck's half length), height}: coping on the deck's own kerbs, worn through in places
+local PARAPETS = {
+	{ 1, -0.94, -0.58, 1.8 },
+	{ 1, -0.47, -0.08, 1.5 },
+	{ 1, 0.02, 0.44, 1.9 },
+	{ 1, 0.58, 0.94, 1.6 },
+	{ -1, -0.94, -0.7, 1.5 },
+	{ -1, -0.6, -0.17, 1.9 },
+	{ -1, -0.06, 0.28, 1.6 },
+	{ -1, 0.41, 0.94, 1.8 },
+}
+
+local function paint(p: BasePart, color: Color3, k: number)
+	p.Material, p.MaterialVariant = Enum.Material.SmoothPlastic, ""
+	p.Color = Color3.new(math.min(color.R * k, 1), math.min(color.G * k, 1), math.min(color.B * k, 1))
+end
+
+-- The body round the mesh arcade. ea and eb are the ends of the deck's walking line, ground the terrain height.
+local function dress(
+	Kit: any,
+	model: Model,
+	arc: BasePart,
+	ea: Vector3,
+	eb: Vector3,
+	stone: Color3,
+	ground: any,
+	floorY: number
+)
+	local run = Vector3.new(eb.X - ea.X, 0, eb.Z - ea.Z)
+	local mid, dir = (ea + eb) / 2, run.Unit
+	local slope = (eb.Y - ea.Y) / run.Magnitude
+	local frame = CFrame.lookAt(Vector3.new(mid.X, 0, mid.Z), Vector3.new(mid.X + dir.X, 0, mid.Z + dir.Z))
+	local line = CFrame.lookAt(mid, eb) -- y = 0 is the walking surface, -Z runs toward eb
+	local half = math.max(arc.Size.X, arc.Size.Z) / 2
+	-- the mesh is 77.3 tall with its upper course from 70.2 up
+	local course = arc.CFrame.Y + (70.2 - 38.35) * arc.Size.Y / 77.3
+	local top = mid.Y - 1.5 -- just inside the deck slab, under the walking surface
+	local bottom = course - 1 - math.abs(slope) * half
+
+	local function piece(name: string, size: Vector3, cf: CFrame, k: number, hit: boolean, wedge: boolean?): BasePart
+		local make = if wedge then Kit.wedge else Kit.part
+		local p = make(model, name, size, cf, "HStone", hit)
+		paint(p, stone, k)
+		p.CastShadow = math.min(size.X, size.Y, size.Z) > 2.5
+		return p
+	end
+
+	piece(
+		"Spandrel",
+		Vector3.new(18, top - bottom, half * 2),
+		line * CFrame.new(0, (top + bottom) / 2 - mid.Y, 0),
+		1,
+		true
+	)
+	piece("StringCourse", Vector3.new(20.4, 1.5, half * 2), line * CFrame.new(0, -2.4, 0), 1.16, false)
+
+	for _, pier in PIERS do
+		local s, long = pier[1] * half, pier[2]
+		local head = bottom + slope * s + 1 -- the spandrel's underside here, overlapped by a stud
+		local low = math.huge
+		for _, a in { -long / 2 - 2, long / 2 + 2 } do
+			for _, x in { -12, 12 } do
+				local q = frame * Vector3.new(x, 0, -s - a)
+				low = math.min(low, (ground(q.X, q.Z))) -- parentheses: sample returns more than the height
+			end
+		end
+		local foot = low - 3
+		local function upright(name: string, x: number, y0: number, y1: number, z: number, k: number, hit: boolean)
+			piece(name, Vector3.new(x, y1 - y0, z), frame * CFrame.new(0, (y0 + y1) / 2, -s), k, hit)
+		end
+		upright("Pier", 20, foot, head, long, 0.95, true)
+		if low <= floorY + 12 then -- a pier up on the ravine wall runs into the rock and has no foot to show
+			upright("Plinth", 23.6, foot, low + 8, long + 3.6, 0.78, true)
+			upright("WetBand", 24.4, foot, low + 2.6, long + 4.4, 0.52, false)
+		end
+		upright("Impost", 21.4, head - 2.2, head - 0.4, long + 2, 1.16, false)
+		-- a stepped shoulder each way under the spandrel, so the bays read as arches
+		for _, way in { -1, 1 } do
+			local wide, high = math.min(long * 0.7, 6.5), 9
+			local at = frame * Vector3.new(0, head - 2.2 - high / 2, -s - way * (long + wide) / 2)
+			local facing = CFrame.lookAt(at, at + dir * way) * CFrame.Angles(0, 0, math.pi)
+			piece("Shoulder", Vector3.new(18, high, wide), facing, 0.9, false, true)
+		end
+	end
+
+	local deckHalf = run.Magnitude / 2
+	for _, p in PARAPETS do
+		local side, from, to, high = p[1], p[2] * deckHalf, p[3] * deckHalf, p[4]
+		local cf = line * CFrame.new(side * 13.1, 1.95 + high / 2, -(from + to) / 2) -- the kerb's top is 2.25 up
+		piece("Parapet", Vector3.new(1.7, high, to - from), cf, 1.16, false)
+	end
+end
 
 local function cross(
 	ax: number,
@@ -105,6 +208,12 @@ return function(Kit: any): string
 					arc.CFrame = frame * (if alongX then CFrame.Angles(0, math.pi / 2, 0) else CFrame.identity)
 						+ Vector3.new(0, (top + bottom) / 2, 0)
 					arc.Parent = model
+					local stone = STONE[rv.id]
+					if stone and body == kit.abyss.AbyAqueduct_Stone then -- the other realms' meshes have their own piers
+						paint(arc, stone, 1)
+						paint(d, stone, 1.1)
+						dress(Kit, model, arc, ea, eb, stone, H.sample, floorY)
+					end
 					model:SetAttribute("Road", k)
 					model:SetAttribute("Ravine", rv.id)
 					table.insert(
@@ -163,5 +272,5 @@ return function(Kit: any): string
 			mists += 1
 		end
 	end
-	return `{#built} viaducts ({table.concat(built, ", ")}); {mists} ValleyMist emitters`
+	return `{#built} viaducts ({table.concat(built, ", ")}), {Kit.tally(viaducts)}; {mists} ValleyMist emitters`
 end
