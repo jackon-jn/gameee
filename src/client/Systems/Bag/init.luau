@@ -614,6 +614,7 @@ local function fill()
 		local glows = entry ~= nil and (rarityRank[entry.rarity] or 1) > 1
 		cell.glow.Enabled = glows
 		cell.rank.Visible = glows
+		cell.icon.Position = UDim2.fromScale(if glows then 0.62 else 0.5, 0.5) -- clear of the letter
 		cell.button.BackgroundColor3 = if glows then WHITE else Theme.GLASS_LIFT -- a gradient multiplies its ground
 		if entry then
 			setIcon(cell.icon, entry)

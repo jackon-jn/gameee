@@ -263,10 +263,14 @@ Theme.MOTION = {
 	drain = TweenInfo.new(0.45, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), -- the pale part of a lost bar
 }
 
--- Whether the pointer or the selection is still on a button that works and can be seen. A window closed by a key sends its buttons
+-- Whether the pointer or the selection is still on a button that has something to press and can be seen. A window closed by a key sends its buttons
 -- no MouseLeave, so a lit button asks this itself.
 local function hovered(button: GuiButton): boolean
-	if not button.Active or (button.GuiState == Enum.GuiState.Idle and GuiService.SelectedObject ~= button) then
+	if
+		not button.Active
+		or not button.Selectable
+		or (button.GuiState == Enum.GuiState.Idle and GuiService.SelectedObject ~= button)
+	then
 		return false
 	end
 	local node: Instance? = button
@@ -281,7 +285,8 @@ end
 
 -- A faint gold glow and a rustle of paper while the pointer or a gamepad's selection rests on a button, and a short
 -- flash of the same glow when it is pressed. The glow is a shadow of its own, so a screen can still restyle the button's
--- stroke. A finger does not hover: it only gets the flash.
+-- stroke. A finger does not hover: it only gets the flash. A button that is not `Selectable` (an empty Bag cell, a tab
+-- that is off) has nothing to press and stays dark and silent.
 local lastRustle = 0
 function Theme.hover(button: GuiButton)
 	local glow: UIShadow? = nil
@@ -298,7 +303,14 @@ function Theme.hover(button: GuiButton)
 		return shadow
 	end
 	local function show(on: boolean)
-		if on and (not button.Active or UserInputService.PreferredInput == Enum.PreferredInput.Touch) then
+		if
+			on
+			and (
+				not button.Active
+				or not button.Selectable
+				or UserInputService.PreferredInput == Enum.PreferredInput.Touch
+			)
+		then
 			return
 		end
 		if not on and not glow then
@@ -333,6 +345,9 @@ function Theme.hover(button: GuiButton)
 	button.MouseLeave:Connect(leave)
 	button.SelectionLost:Connect(leave)
 	button.Activated:Connect(function()
+		if not button.Selectable then
+			return
+		end
 		local shadow = glow or makeGlow()
 		shadow.Transparency = 0.1
 		TweenService:Create(shadow, Theme.MOTION.settle, { Transparency = if lit then 0.45 else 1 }):Play()

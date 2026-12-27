@@ -118,7 +118,7 @@ local function makeCell(parent: Instance, index: number): Cell
 	local rank = Theme.label(button, "", { size = 12, bold = true })
 	rank.Name = "Rank"
 	rank.AnchorPoint = Vector2.new(0, 1)
-	rank.Position = UDim2.new(0, 3, 1, -13) -- between the "New" badge and the count
+	rank.Position = UDim2.new(0, 2, 1, -13) -- between the "New" badge and the count
 	rank.Size = UDim2.fromOffset(14, 14)
 	rank.Visible = false
 	local locked = icon(button, "Lock", Theme.GOLD)
