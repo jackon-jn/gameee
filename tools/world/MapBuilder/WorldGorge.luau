@@ -3,7 +3,7 @@
 -- is the landmark kit's arcade mesh (ServerStorage.LandmarkKit: the abyss aqueduct, or the Ashfall viaduct in
 -- Draconic ground) stretched from the ravine floor to the road, under the kit's matching deck at the road's height.
 -- The abyss arcade mesh holds only two thin courses (under the deck and 30 studs lower), no piers or arches, so this
--- builder gives it a body: a spandrel wall under the deck on four piers, in one aged stone tone per ravine.
+-- builder gives it a body: a spandrel wall under the deck, stepped piers and round arches, each ravine to its own STYLE.
 -- Mist emitters every MIST_STEP studs along each ravine floor are tagged ValleyMist. Run after WorldTerrain; safe to
 -- re-run (rebuilds OpenWorld.Viaducts and OpenWorld.ValleyMist; removes the old OpenWorld.NoctisGorge).
 local CollectionService = game:GetService("CollectionService")
@@ -12,25 +12,68 @@ local MIST_STEP = 120
 local EDGE = 24 -- the deck reaches this far past each rim onto the road
 local SINK = 8 -- the arcade's feet go this far under the ravine floor
 
-local STONE: { [string]: Color3 } = {
-	SunderGorge = Color3.fromRGB(148, 142, 134), -- the warm grey of SurfaceArt's broken bridge beside it
-	Mistfall = Color3.fromRGB(116, 128, 112),
-	Hollowmere = Color3.fromRGB(118, 128, 144),
+type Style = {
+	stone: Color3,
+	moss: Color3?, -- grows on the ledges and the parapets
+	rise: number, -- how far under the spandrel the arches spring
+	batter: number?, -- how far the buttresses of the piers on the floor stand out over the plinth
+	piers: { { number } },
+	parapets: { { number } },
 }
--- {along from the middle as a share of the arcade's half length, length}: the two inner pairs of edges cover the
--- ends of the mesh's courses, so no course stops in mid air
-local PIERS = { { -0.59, 8 }, { -0.29, 10 }, { 0.17, 11 }, { 0.47, 8 } }
--- {side, from, to (shares of the deck's half length), height}: coping on the deck's own kerbs, worn through in places
-local PARAPETS = {
-	{ 1, -0.94, -0.58, 1.8 },
-	{ 1, -0.47, -0.08, 1.5 },
-	{ 1, 0.02, 0.44, 1.9 },
-	{ 1, 0.58, 0.94, 1.6 },
-	{ -1, -0.94, -0.7, 1.5 },
-	{ -1, -0.6, -0.17, 1.9 },
-	{ -1, -0.06, 0.28, 1.6 },
-	{ -1, 0.41, 0.94, 1.8 },
+-- piers: {along from the middle as a share of the arcade's half length, length}. Whatever the rhythm, piers cover the
+-- shares -0.56, -0.33, 0.2 and 0.43, where the mesh's courses stop, so none stops in mid air.
+-- parapets: {side, from, to (shares of the deck's half length), height}, coping on the deck's own kerbs, worn through
+-- in places
+local STYLE: { [string]: Style } = {
+	SunderGorge = { -- heavy: buttressed piers and one wide round arch between the middle two
+		stone = Color3.fromRGB(148, 142, 134), -- the warm grey of SurfaceArt's broken bridge beside it
+		rise = 11,
+		batter = 4.5,
+		piers = { { -0.6, 8 }, { -0.28, 11 }, { 0.16, 12 }, { 0.475, 8 } },
+		parapets = {
+			{ 1, -0.94, -0.58, 1.8 },
+			{ 1, -0.47, -0.08, 1.5 },
+			{ 1, 0.02, 0.44, 1.9 },
+			{ 1, 0.58, 0.94, 1.6 },
+			{ -1, -0.94, -0.7, 1.5 },
+			{ -1, -0.6, -0.17, 1.9 },
+			{ -1, -0.06, 0.28, 1.6 },
+			{ -1, 0.41, 0.94, 1.8 },
+		},
+	},
+	Mistfall = { -- slender: five thin piers, narrow tall arches, moss on every ledge
+		stone = Color3.fromRGB(130, 132, 122),
+		moss = Color3.fromRGB(98, 118, 66),
+		rise = 10,
+		piers = { { -0.6, 7 }, { -0.3, 8 }, { -0.065, 6 }, { 0.175, 8 }, { 0.47, 8 } },
+		parapets = {
+			{ 1, -0.9, -0.3, 1.5 },
+			{ 1, -0.2, 0.06, 1.9 },
+			{ 1, 0.5, 0.94, 1.6 },
+			{ -1, -0.94, -0.66, 1.9 },
+			{ -1, -0.36, 0.3, 1.5 },
+			{ -1, 0.38, 0.8, 1.8 },
+		},
+	},
+	Hollowmere = { -- grand: a pair of piers, then one great arch; tall posts end the parapets
+		stone = Color3.fromRGB(118, 128, 144),
+		rise = 14,
+		batter = 3,
+		piers = { { -0.55, 7 }, { -0.34, 8 }, { 0.2, 9 }, { 0.47, 7 } },
+		parapets = {
+			{ 1, -0.92, -0.38, 1.6 },
+			{ 1, -0.4, -0.36, 3 },
+			{ 1, 0.18, 0.22, 3 },
+			{ 1, 0.2, 0.92, 1.8 },
+			{ -1, -0.92, -0.62, 1.8 },
+			{ -1, -0.36, -0.32, 3 },
+			{ -1, -0.34, 0.12, 1.6 },
+			{ -1, 0.3, 0.88, 1.7 },
+		},
+	},
 }
+-- half an arch as wedges {share of its reach, share of its rise}: a steep one and a shallow one leave a round opening
+local HAUNCH = { { 0.36, 1 }, { 0.85, 0.45 } }
 
 local function paint(p: BasePart, color: Color3, k: number)
 	p.Material, p.MaterialVariant = Enum.Material.SmoothPlastic, ""
@@ -44,7 +87,7 @@ local function dress(
 	arc: BasePart,
 	ea: Vector3,
 	eb: Vector3,
-	stone: Color3,
+	style: Style,
 	ground: any,
 	floorY: number
 )
@@ -54,17 +97,31 @@ local function dress(
 	local frame = CFrame.lookAt(Vector3.new(mid.X, 0, mid.Z), Vector3.new(mid.X + dir.X, 0, mid.Z + dir.Z))
 	local line = CFrame.lookAt(mid, eb) -- y = 0 is the walking surface, -Z runs toward eb
 	local half = math.max(arc.Size.X, arc.Size.Z) / 2
-	-- the mesh is 77.3 tall with its upper course from 70.2 up
-	local course = arc.CFrame.Y + (70.2 - 38.35) * arc.Size.Y / 77.3
+	-- the mesh is 77.3 tall with its upper course from 70.2 up and its lower one from 44.4 to 46.8
+	local scale = arc.Size.Y / 77.3
+	local course = arc.CFrame.Y + (70.2 - 38.35) * scale
+	local tie, bar = arc.CFrame.Y + (46.8 - 38.35) * scale, 2.4 * scale
 	local top = mid.Y - 1.5 -- just inside the deck slab, under the walking surface
 	local bottom = course - 1 - math.abs(slope) * half
 
-	local function piece(name: string, size: Vector3, cf: CFrame, k: number, hit: boolean, wedge: boolean?): BasePart
+	local function piece(
+		name: string,
+		size: Vector3,
+		cf: CFrame,
+		k: number,
+		hit: boolean,
+		wedge: boolean?,
+		color: Color3?
+	): BasePart
 		local make = if wedge then Kit.wedge else Kit.part
 		local p = make(model, name, size, cf, "HStone", hit)
-		paint(p, stone, k)
+		paint(p, color or style.stone, k)
 		p.CastShadow = math.min(size.X, size.Y, size.Z) > 2.5
 		return p
+	end
+	local function rock(s: number, x: number): number
+		local q = frame * Vector3.new(x, 0, -s)
+		return (ground(q.X, q.Z)) -- parentheses: sample returns more than the height
 	end
 
 	piece(
@@ -76,40 +133,120 @@ local function dress(
 	)
 	piece("StringCourse", Vector3.new(20.4, 1.5, half * 2), line * CFrame.new(0, -2.4, 0), 1.16, false)
 
-	for _, pier in PIERS do
+	for i, pier in style.piers do
 		local s, long = pier[1] * half, pier[2]
-		local head = bottom + slope * s + 1 -- the spandrel's underside here, overlapped by a stud
-		local low = math.huge
+		local head = bottom + slope * s -- the spandrel's underside here
+		local base = 24 + 2 * (style.batter or 0) -- the plinth's width; it carries the buttresses
+		local corners = {}
 		for _, a in { -long / 2 - 2, long / 2 + 2 } do
-			for _, x in { -12, 12 } do
-				local q = frame * Vector3.new(x, 0, -s - a)
-				low = math.min(low, (ground(q.X, q.Z))) -- parentheses: sample returns more than the height
+			for _, x in { -base / 2, base / 2 } do
+				table.insert(corners, rock(s + a, x))
 			end
 		end
+		table.sort(corners)
+		local low = corners[1]
 		local foot = low - 3
-		local function upright(name: string, x: number, y0: number, y1: number, z: number, k: number, hit: boolean)
-			piece(name, Vector3.new(x, y1 - y0, z), frame * CFrame.new(0, (y0 + y1) / 2, -s), k, hit)
+		-- a ledge goes only where three corners of the pier are clear of the rock: pressed into the cliff it is a shard
+		local function clear(y: number): boolean
+			return corners[3] < y
 		end
-		upright("Pier", 20, foot, head, long, 0.95, true)
-		if low <= floorY + 12 then -- a pier up on the ravine wall runs into the rock and has no foot to show
-			upright("Plinth", 23.6, foot, low + 8, long + 3.6, 0.78, true)
-			upright("WetBand", 24.4, foot, low + 2.6, long + 4.4, 0.52, false)
+		local function upright(
+			name: string,
+			x: number,
+			y0: number,
+			y1: number,
+			z: number,
+			k: number,
+			hit: boolean,
+			color: Color3?
+		)
+			piece(name, Vector3.new(x, y1 - y0, z), frame * CFrame.new(0, (y0 + y1) / 2, -s), k, hit, false, color)
 		end
-		upright("Impost", 21.4, head - 2.2, head - 0.4, long + 2, 1.16, false)
-		-- a stepped shoulder each way under the spandrel, so the bays read as arches
+		local function moss(x: number, y: number, z: number) -- hangs over the ledge's edge, so it shows from the floor
+			if style.moss then
+				local cf = frame * CFrame.new(0, y - 0.3, -s + (if i % 2 == 0 then 1 else -1) * z * 0.12)
+				piece("Moss", Vector3.new(x + 0.8, 1.6, z * 0.8), cf, 1, false, false, style.moss)
+			end
+		end
+
+		-- a wide shaft up to the mesh's lower course, a narrower one on up the spandrel's face to the string course
+		local waist = if clear(tie - bar) then tie else foot
+		upright("Pier", 19.6, waist - 1, mid.Y + slope * s - 2.4, long, 0.94, true)
+		if waist > foot then
+			upright("Shaft", 22, foot, tie, long + 2.4, 0.86, true)
+			upright("TieBand", 23.6, tie - bar - 0.2, tie + 0.2, long + 4, 1.16, false)
+			moss(23.6, tie + 0.2, long + 4)
+		end
+		if low <= floorY + 12 and clear(low + 8) then
+			local ledge = low + 8
+			local knee = ledge + (tie - ledge) * 0.4 -- a second step
+			upright("Shaft", 23.2, foot, knee, long + 3.8, 0.8, true)
+			upright("Plinth", base, foot, ledge, long + 5.4, 0.7, true)
+			upright("WetBand", base + 0.8, foot, low + 2.6, long + 6.2, 0.52, false, style.moss)
+			moss(base, ledge, long + 5.4)
+			if style.batter then
+				upright("Course", 24, knee - 0.7, knee + 0.5, long + 4.6, 1.08, false)
+				local deep, high = style.batter + 1, tie - bar - ledge + 1
+				for _, side in { -1, 1 } do
+					local at = frame * Vector3.new(side * (10 + deep / 2), tie - bar - high / 2, -s)
+					local cf = CFrame.lookAt(at, at + frame.RightVector * side)
+					piece("Buttress", Vector3.new(long * 0.6, high, deep), cf, 0.92, true, true)
+				end
+			end
+		end
+		if clear(head - style.rise) then
+			upright("Impost", 21, head - style.rise - 1.4, head - style.rise + 0.4, long + 1.6, 1.16, false)
+		end
+
+		-- half an arch each way: to the middle of the bay, or at the ends to where the rock meets the spandrel
 		for _, way in { -1, 1 } do
-			local wide, high = math.min(long * 0.7, 6.5), 9
-			local at = frame * Vector3.new(0, head - 2.2 - high / 2, -s - way * (long + wide) / 2)
-			local facing = CFrame.lookAt(at, at + dir * way) * CFrame.Angles(0, 0, math.pi)
-			piece("Shoulder", Vector3.new(18, high, wide), facing, 0.9, false, true)
+			local edge = s + way * long / 2
+			local beside = style.piers[i + way]
+			local reach = 0
+			if beside then
+				reach = (math.abs(beside[1] * half - s) - (long + beside[2]) / 2) / 2
+			else
+				while reach < 30 do
+					local at = edge + way * reach
+					if math.min(rock(at, -9), rock(at, 9)) > bottom + slope * at then
+						break
+					end
+					reach += 1
+				end
+			end
+			if reach < 2 then
+				continue
+			end
+			local rise = math.min(style.rise, reach * 1.8)
+			local facing = CFrame.Angles(0, if way == 1 then 0 else math.pi, 0) * CFrame.Angles(0, 0, math.pi)
+			for j, cut in HAUNCH do
+				-- backs and tops half a stud inside the pier and the spandrel; the slope keeps its share of the rise
+				local free = cut[1] * reach
+				local wide = free + 0.5
+				local high = cut[2] * rise * wide / free + 0.5
+				local y = bottom - mid.Y + 0.5 - high / 2
+				-- the pier is upright and the spandrel leans with the road: find the pier's face along the lean
+				local face = line:PointToObjectSpace(frame * Vector3.new(0, mid.Y + y + slope * edge, -edge)).Z
+				local at = line * CFrame.new(0, y, face - way * (free - 0.5) / 2)
+				piece("Haunch", Vector3.new(18.6 - 0.2 * j, high, wide), at * facing, 1, false, true)
+			end
+			if beside and way == 1 and reach > 10 then
+				local at = line * CFrame.new(0, bottom - mid.Y + 0.8, -edge - reach)
+				piece("Keystone", Vector3.new(20.4, 3.6, 3), at, 1.16, false)
+			end
 		end
 	end
 
+	-- solid, like the deck they stand on; 12.25 from the middle, so clear of the road's 10
 	local deckHalf = run.Magnitude / 2
-	for _, p in PARAPETS do
+	for i, p in style.parapets do
 		local side, from, to, high = p[1], p[2] * deckHalf, p[3] * deckHalf, p[4]
 		local cf = line * CFrame.new(side * 13.1, 1.95 + high / 2, -(from + to) / 2) -- the kerb's top is 2.25 up
-		piece("Parapet", Vector3.new(1.7, high, to - from), cf, 1.16, false)
+		piece("Parapet", Vector3.new(1.7, high, to - from), cf, 1.16, true)
+		if style.moss and i % 2 == 1 then
+			local cap = cf * CFrame.new(0, high / 2 + 0.1, (to - from) * 0.1 * side)
+			piece("Moss", Vector3.new(2, 0.5, (to - from) * 0.7), cap, 1, false, false, style.moss)
+		end
 	end
 end
 
@@ -208,11 +345,11 @@ return function(Kit: any): string
 					arc.CFrame = frame * (if alongX then CFrame.Angles(0, math.pi / 2, 0) else CFrame.identity)
 						+ Vector3.new(0, (top + bottom) / 2, 0)
 					arc.Parent = model
-					local stone = STONE[rv.id]
-					if stone and body == kit.abyss.AbyAqueduct_Stone then -- the other realms' meshes have their own piers
-						paint(arc, stone, 1)
-						paint(d, stone, 1.1)
-						dress(Kit, model, arc, ea, eb, stone, H.sample, floorY)
+					local style = STYLE[rv.id]
+					if style and body == kit.abyss.AbyAqueduct_Stone then -- the other realms' meshes have their own piers
+						paint(arc, style.stone, 1)
+						paint(d, style.stone, 1.1)
+						dress(Kit, model, arc, ea, eb, style, H.sample, floorY)
 					end
 					model:SetAttribute("Road", k)
 					model:SetAttribute("Ravine", rv.id)
