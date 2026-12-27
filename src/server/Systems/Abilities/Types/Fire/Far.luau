@@ -244,9 +244,27 @@ Fire["Let It Loose"] = function(c)
 			end
 		end
 		local move = dir * (23 + eaten) * dt
-		-- it may leave the black ground it was born on, never enter it
-		local edge = black(c.caster, beast.at + dir * size * 0.6) and not black(c.caster, beast.at)
-		if edge or World.ray(beast.at + UP * 3, dir * (3 + move.Magnitude)) then
+		-- it may leave the black ground it was born on, never enter it: it runs round it
+		local function blocked(way: Vector3): boolean
+			return black(c.caster, beast.at + way * size * 0.6)
+		end
+		if blocked(dir) and not black(c.caster, beast.at) then
+			local round: Vector3? = nil
+			for _, turn in { 30, -30, 60, -60, 90, -90, 120, -120, 150, -150, 180 } do
+				local way = CFrame.Angles(0, math.rad(turn), 0) * dir
+				if not blocked(way) then
+					round = way
+					break
+				end
+			end
+			if not round then
+				c:stop(beast)
+				return true
+			end
+			dir = round
+			move = dir * move.Magnitude
+		end
+		if World.ray(beast.at + UP * 3, dir * (3 + move.Magnitude)) then
 			c:stop(beast)
 			return true
 		end

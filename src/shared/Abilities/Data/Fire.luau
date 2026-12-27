@@ -50,7 +50,7 @@ return {
 			role = "Battle mage",
 			rarity = "1",
 			text = "You let the fire go. It eats its way through enemies and grows with each one. When nobody is left, it comes home for you.",
-			versus = "It turns slowly, and it cannot cross black ground or a wall.",
+			versus = "It turns slowly. It must run round black ground, and a wall stops it.",
 			earn = "Prototype: free to try",
 			myth = "",
 			cooldown = 12,
