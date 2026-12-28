@@ -60,6 +60,7 @@ end
 export type List = { [any]: (...any) -> () }
 Kit.blows = {} :: List -- (attacker, target, kind): a weapon or an ability meets a body, also one that blocks
 Kit.hurts = {} :: List -- (attacker?, target, damage, kind): damage that got through
+Kit.wounds = {} :: List -- (target, damage): every damage, also of fire that burns on
 Kit.swings = {} :: List -- (character, ranged): a weapon is swung or thrown
 Kit.lands = {} :: List -- (character, from, at, targets): a weapon's shot ends
 Kit.dashes = {} :: List -- (character): a player's own dash
@@ -110,13 +111,11 @@ Harm.filter(function(attacker, target, damage, kind)
 	if kind == "tick" or not attacker or attacker == target or damage <= 0 then
 		return damage
 	end
-	if kind == "weapon" and attacker:GetAttribute("Disarmed") then -- White Hot: the weapon lies on the ground
-		return 0
-	end
 	fire(Kit.blows, attacker, target, kind)
 	return damage * (Kit.power[attacker] or 1)
 end)
 Harm.onDealt(function(attacker, target, damage, kind)
+	fire(Kit.wounds, target, damage)
 	if kind ~= "tick" then
 		fire(Kit.hurts, attacker, target, damage, kind)
 	end
@@ -246,6 +245,96 @@ end
 function Kit.running(c: Cast): Vector3
 	local move = c.root.AssemblyLinearVelocity * Kit.FLAT
 	return if move.Magnitude > 3 then move.Unit else Vector3.zero
+end
+
+-- ---------------------------------------------------------------- burning ground
+
+-- A round patch of ground that a mage set on fire. Several patches of one mage never hurt a body twice in one beat.
+export type Patch = { at: Vector3, radius: number, ends: number }
+local grounds: { [Model]: { Patch } } = {}
+
+-- The patches of this mage that still burn.
+function Kit.patches(caster: Model): { Patch }
+	local now, left = os.clock(), {}
+	for _, patch in grounds[caster] or {} do
+		if patch.ends > now then
+			table.insert(left, patch)
+		end
+	end
+	return left
+end
+
+local function onPatch(patch: Patch, at: Vector3): boolean
+	return ((at - patch.at) * Kit.FLAT).Magnitude <= patch.radius and math.abs(at.Y - patch.at.Y) < 9
+end
+
+-- Does this mage stand on ground that they set on fire?
+function Kit.onOwnFire(caster: Model): boolean
+	local root = World.root(caster)
+	for _, patch in Kit.patches(caster) do
+		if root and onPatch(patch, root.Position) then
+			return true
+		end
+	end
+	return false
+end
+
+-- Sets a round patch of ground on fire: a quarter of a blow each half second, and everyone in it burns.
+function Kit.scorch(c: Cast, at: Vector3, radius: number, time: number)
+	local caster = c.caster
+	local list, now = Kit.patches(caster), os.clock()
+	local running = #list > 0
+	for _, patch in list do
+		local gap = ((at - patch.at) * Kit.FLAT).Magnitude
+		if gap < radius * 0.4 and patch.radius >= radius * 0.8 then -- burns here already: it burns longer
+			if patch.ends < now + time - 1 then
+				patch.ends = now + time
+				c:tell("ground", { at = patch.at, radius = patch.radius, time = time })
+			end
+			return
+		end
+	end
+	table.insert(list, { at = at, radius = radius, ends = now + time })
+	grounds[caster] = list
+	c:tell("ground", { at = at, radius = radius, time = time })
+	if running then
+		return
+	end
+	task.spawn(function()
+		while caster.Parent do
+			task.wait(0.5)
+			local left = Kit.patches(caster)
+			grounds[caster] = left
+			if #left == 0 then
+				break
+			end
+			local met: { [Model]: boolean } = {}
+			for _, patch in left do
+				for _, enemy in c:enemies(patch.at, patch.radius + 3) do
+					if not met[enemy] and onPatch(patch, c:at(enemy) - Kit.UP * 3) then
+						met[enemy] = true
+						Kit.blow(c, enemy, 0.25, true, nil, "")
+					end
+				end
+			end
+		end
+		grounds[caster] = nil
+	end)
+end
+
+-- Takes the fire out of the ground of this mage near `at`; returns where it burned.
+function Kit.lift(c: Cast, at: Vector3, radius: number): { Patch }
+	local taken = {}
+	for _, patch in Kit.patches(c.caster) do
+		if ((patch.at - at) * Kit.FLAT).Magnitude < radius + patch.radius then
+			patch.ends = 0
+			table.insert(taken, patch)
+		end
+	end
+	if #taken > 0 then
+		c:tell("out", { at = at, radius = radius })
+	end
+	return taken
 end
 
 return Kit
