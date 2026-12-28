@@ -37,7 +37,7 @@ Kit.on(Kit.swings, function(character: Model, ranged: boolean)
 	local power = fireIn(character)
 	if power and root and not ranged then
 		local look = root.CFrame.LookVector
-		local c = Cast.new(character, "Up in Flames", root.Position + look * 20)
+		local c = Cast.new(character, "Fire Dance", root.Position + look * 20)
 		c:tell("sweep", { at = root.Position, dir = look, radius = 8 * power, arc = 100, step = 1, heat = 0 })
 	end
 end)

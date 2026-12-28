@@ -256,7 +256,7 @@ local grounds: { [Model]: { Patch } } = {}
 -- The patches of this mage that still burn.
 function Kit.patches(caster: Model): { Patch }
 	local now, left = os.clock(), {}
-	for _, patch in grounds[caster] or {} do
+	for _, patch in (grounds[caster] or {}) :: { Patch } do
 		if patch.ends > now then
 			table.insert(left, patch)
 		end
@@ -335,6 +335,19 @@ function Kit.lift(c: Cast, at: Vector3, radius: number): { Patch }
 		c:tell("out", { at = at, radius = radius })
 	end
 	return taken
+end
+
+-- Each body at most once every `gap` seconds.
+function Kit.pace(gap: number): (Model) -> boolean
+	local last: { [Model]: number } = {}
+	return function(body)
+		local now = os.clock()
+		if now - (last[body] or -9) < gap then
+			return false
+		end
+		last[body] = now
+		return true
+	end
 end
 
 return Kit

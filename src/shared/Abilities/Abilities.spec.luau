@@ -56,7 +56,7 @@ return function()
 
 	-- A loadout from a client is never trusted.
 	assert(#Abilities.loadout(nil) == Abilities.SLOTS, "nothing sent must give the start set")
-	assert(#Abilities.loadout({ "nope", 5, {}, "White Hot" } :: { any }) == Abilities.SLOTS, "junk must be filled up")
-	local mixed: { string } = Abilities.loadout({ "Campfire", "Campfire", "White Hot" })
-	assert(mixed[1] == "Campfire" and mixed[2] == "White Hot" and #mixed == Abilities.SLOTS, "a repeat must be dropped")
+	assert(#Abilities.loadout({ "nope", 5, {}, "Dry Wood" } :: { any }) == Abilities.SLOTS, "junk must be filled up")
+	local mixed: { string } = Abilities.loadout({ "The Giant", "The Giant", "Dry Wood" })
+	assert(mixed[1] == "The Giant" and mixed[2] == "Dry Wood" and #mixed == Abilities.SLOTS, "a repeat must be dropped")
 end

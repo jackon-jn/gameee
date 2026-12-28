@@ -14,19 +14,6 @@ local UP, FLAT = Kit.UP, Kit.FLAT
 local blow = Kit.blow
 local Fire: { [string]: (c: Cast) -> () } = {}
 
--- Each body at most once every `gap` seconds.
-local function pace(gap: number): (Model) -> boolean
-	local last: { [Model]: number } = {}
-	return function(body)
-		local now = os.clock()
-		if now - (last[body] or -9) < gap then
-			return false
-		end
-		last[body] = now
-		return true
-	end
-end
-
 -- Burst mage ----------------------------------------------------------------------------------------------------------
 
 -- A fireball: as big as a head in the hand, as big as a house after 100 studs.
@@ -199,7 +186,7 @@ end
 -- For 5 s every step you take bursts open.
 Fire["Every Step Burns"] = function(c)
 	c:buff({ time = 5, speed = 1.33, look = "" })
-	local fresh = pace(0.5)
+	local fresh = Kit.pace(0.5)
 	local last: Vector3? = nil
 	Kit.loop(c, 5, 0.05, function()
 		local at = c.root.Position
@@ -257,7 +244,7 @@ end
 Fire["Sparks Fly"] = function(c)
 	c:buff({ time = 7, speed = 1.2, look = "" })
 	c:tell("sparkling", { time = 7 })
-	local fresh = pace(0.5)
+	local fresh = Kit.pace(0.5)
 	local off = Kit.on(Kit.hurts, function(attacker, target, _, kind)
 		if attacker ~= c.caster or kind ~= "weapon" then
 			return
@@ -304,7 +291,7 @@ Fire["The Burning House"] = function(c)
 			blow(c, enemy, 2)
 		end
 	end
-	local fresh = pace(0.5)
+	local fresh = Kit.pace(0.5)
 	Kit.loop(c, time, 0.1, function(gone)
 		local half = math.max(5, wide * (1 - gone / time))
 		for enemy in table.clone(inside) do
@@ -407,7 +394,7 @@ end
 Fire["Out of the Ash"] = function(c)
 	local time, most, sight = 20, 8, 60
 	local start, flying = os.clock(), 0
-	local fresh = pace(1)
+	local fresh = Kit.pace(1)
 	c:tell("ashfall", { time = time })
 	local function bird(at: Vector3, big: boolean)
 		if flying >= most then
@@ -466,7 +453,7 @@ end
 -- Gone in Ash: the first enemy who hits you hits only ash.
 local ready: { [Model]: { at: number, guard: any } } = setmetatable({}, { __mode = "k" }) :: any
 local function ash(character: Model, root: BasePart)
-	local mine = ready[character] or { at = 0, guard = nil }
+	local mine: any = ready[character] or { at = 0, guard = nil }
 	ready[character] = mine
 	if mine.guard or os.clock() < mine.at then
 		return
@@ -509,7 +496,7 @@ end
 local hunger: { [Model]: { grown: number, last: number } } = setmetatable({}, { __mode = "k" }) :: any
 Kit.on(Kit.hurts, function(attacker, target, _, kind)
 	if kind == "weapon" and attacker and passive(attacker) == "Hungry" and Kit.burning(target) then
-		local mine = hunger[attacker] or { grown = 0, last = 0 }
+		local mine: any = hunger[attacker] or { grown = 0, last = 0 }
 		hunger[attacker] = mine
 		if os.clock() - mine.last > 0.25 then
 			mine.grown = math.min(4, (if os.clock() - mine.last > 5 then 0 else mine.grown) + 1)
