@@ -17,9 +17,9 @@ local MoveFx = {}
 -- Free Creator Store audio, each checked in Studio (IsReady, TimeLength). Added to Sounds.IDS only when the name is
 -- free, so the owner of Sounds can take them over.
 local IDS: { [string]: string } = {
-	Crouch = "rbxassetid://3746956704", -- the pack's crouch sound
+	Crouch = "rbxassetid://9113819689", -- ProSoundEffects "Cloth Flap 12 (SFX)", 0.59 s
 	GetUp = "rbxassetid://9113468907", -- ProSoundEffects "Body Bag Movement 4 (SFX)", 1.20 s
-	HeartBeat = "rbxassetid://72495845036245", -- ghostfox_storm "heartbeat-sound", 5.04 s; out of stamina
+	HeartBeat = "rbxassetid://9114555699", -- ProSoundEffects "Gasp Trouble Breathing 3 (SFX)"; out of stamina
 	MoveBodyFall = "rbxassetid://9113469292", -- ProSoundEffects "Body Fall 1 (SFX)", 1.74 s
 	MoveCloth1 = "rbxassetid://9113819689", -- ProSoundEffects "Cloth Flap 12 (SFX)", 0.59 s
 	MoveCloth2 = "rbxassetid://9113820124", -- ProSoundEffects "Cloth Flap 20 (SFX)", 0.61 s
@@ -188,9 +188,9 @@ local function near(root: BasePart): boolean
 	return cam ~= nil and (cam.CFrame.Position - root.Position).Magnitude <= FX_RANGE
 end
 
-local function play(char: Model, name: string, at: Vector3, volume: number, speed: number?)
+local function play(char: Model, name: string, at: Vector3, volume: number, speed: number?, start: number?)
 	local mine = char == player.Character
-	Sounds.play(name, at, volume * (if mine then 1 else OTHER_VOLUME), SOUND_RANGE, speed)
+	Sounds.play(name, at, volume * (if mine then 1 else OTHER_VOLUME), SOUND_RANGE, speed, start)
 end
 
 -- One sound of `kind` for the floor, with the deep layer under your own character's.
@@ -203,8 +203,11 @@ local function floorSound(
 	pitch: number
 )
 	local ids = StepSounds.ids(kind, material.Name)
-	play(char, `Floor{ids[math.random(#ids)]}`, at, kind.volume * pace * LOUDNESS, kind.pitch * pitch)
-	if char == player.Character then
+	local id = ids[math.random(#ids)]
+	local clip = StepSounds.CLIPS[id]
+	local gain = if clip then clip.gain else 1
+	play(char, `Floor{id}`, at, kind.volume * pace * LOUDNESS * gain, kind.pitch * pitch, clip and clip.skip)
+	if char == player.Character and StepSounds.THUD[StepSounds.set(material.Name)] then
 		local bass = kind.sounds.Bass
 		play(char, `Floor{bass[math.random(#bass)]}`, at, kind.bass * math.max(pace - 0.5, 0.2) * LOUDNESS)
 	end
