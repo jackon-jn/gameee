@@ -12,7 +12,8 @@ local Stage = require(script.Parent.Stage)
 
 local Throw = {}
 
-export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> () }
+-- `where`: the place it is drawn at, off the line of the shot
+export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> (), where: () -> Vector3 }
 
 local JOIN = 0.12 -- seconds until a card from the hand is on the real line of the shot
 local STICK = 0.12
@@ -92,8 +93,9 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 	local grown = 0
 	local comet = Light.comet((if first then 0.5 else 0.8) * size, TAIL, where)
 	local shed = 0
+	local shown = start
 	local function draw(age: number)
-		local shown = where(age)
+		shown = where(age)
 		-- larger the further it is from the eye, and as large as what it is thrown at asks for
 		local eye = (shown - workspace.CurrentCamera.CFrame.Position).Magnitude
 		grown = size
@@ -114,6 +116,9 @@ function Throw.card(name: string, start: Vector3, from: Vector3, way: Vector3, s
 		draw(os.clock() - born)
 	end)
 	return {
+		where = function()
+			return shown
+		end,
 		move = function(at)
 			local age = os.clock() - born
 			if age > clocks[#clocks] + 0.001 then

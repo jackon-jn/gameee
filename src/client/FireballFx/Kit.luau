@@ -109,7 +109,7 @@ local SOUNDS: { [string]: { Variant } } = {
 		{ 106851677311535, 0.38, 0.92, 1, 1.25, 0.12 },
 	},
 	soul_rip = { -- the pull that grows until the slam, 1.2 s in
-		{ 75004553935201, 0.3, 1, 1, 2.3, 0.3 },
+		{ 75004553935201, 0.3, 1, 1, 1.6, 0.3 }, -- never past 1.9 s: a voice speaks from 2.0 s on
 	},
 	soul_summon = { { 84776922377730, 0.45, 0.96, 1, 1.6, 0.05 } },
 	-- the sand staff: air, loose sand and stone; nothing rings

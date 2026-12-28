@@ -181,12 +181,16 @@ local function wound(
 )
 	local step, burst = blow.step, blow.full and last
 	local push = if step == data.hits and last then data.push else data.nudge
+	local hurt: { [Model]: boolean } = {}
+	for _, target in targets do
+		hurt[target] = true
+	end
 	for _, target in targets do
 		local damage = blow.deal or (data.damage[step] + (if burst then WeaponPowers.burstDamage(weapon) else 0))
 		damage *= Powers.scale(character, weapon, target) * Limbs.weaponMultiplier(character) -- a broken right arm hits softer
 		local done = strike(character, target, damage, weapon, step, reached(target, frame, size), away, push)
 		if done > 0 then
-			Powers.struck(character, target, weapon, damage, done, blow.full and not last)
+			Powers.struck(character, target, weapon, damage, done, blow.full and not last, hurt)
 			if data.pull and step < data.hits then
 				drag(character, target, data.pull)
 			end
@@ -444,8 +448,10 @@ local function throw(
 	if blow.full then
 		Powers.count(key, weapon, true) -- the power is spent when it leaves
 	end
+	local from = root.Position
 	Shots.fly(character, shot, way, true, {
 		done = function(at, targets)
+			Harm.landed(character, from, at, targets)
 			local first = not blow.struck
 			local raised = if blow.full and last then WeaponPowers.DATA[weapon].burst.storm else nil
 			if raised then
@@ -488,6 +494,7 @@ local function swing(character: Model, expected: Instance)
 		announce(character, name, step)
 		local strokes = Weapons.strokes(data, step, Weapons.pace(data, full, speed))
 		local blow: Blow = { step = step, full = full, struck = false }
+		Harm.swung(character, data.shots ~= nil, step, strokes[1])
 		if full then
 			blow.hold = strokes[#strokes] - strokes[1] + HOLD_MARGIN -- it hangs on the blade until the last cut lands
 		end

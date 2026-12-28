@@ -1,5 +1,6 @@
 --!strict
--- The four ability keys (Q E R F, the shoulder and top buttons of a gamepad, or the HUD's circles by touch): reads them,
+-- The three ability keys (Q E R, the shoulder and top buttons of a gamepad, or the HUD's circles by touch) and the swap
+-- key (V, L3) that puts the second set of three on them: reads them,
 -- finds the aim point, shows the player's own cast at once and asks the server for it. The server decides what happens
 -- and answers with Abilities.Fx (drawn by AbilityFx), Abilities.Slot (the HUD) and Abilities.Loadout.
 local Players = game:GetService("Players")
@@ -40,6 +41,7 @@ type Slot = {
 	ready: number, -- os.clock() at which its cooldown is over
 	again: number, -- until when a second press does the ability's second part
 	down: boolean,
+	track: number, -- until when the last cast follows the mouse
 	held: boolean, -- a charge or a channel runs while the key (after `ready`: the attack button) is down
 }
 
@@ -48,8 +50,9 @@ local player = Players.LocalPlayer
 local loadout: { string } = {}
 local slots: { Slot } = {}
 for i = 1, Abilities.SLOTS do
-	slots[i] = { ready = 0, again = 0, down = false, held = false }
+	slots[i] = { ready = 0, again = 0, track = 0, down = false, held = false }
 end
+local set = 1 -- the set of abilities on the keys, 1 or 2
 local last = 0
 local waiting: { slot: number, untilTime: number }? = nil -- the newest press that came too early
 local sinceAim = 0
@@ -298,6 +301,9 @@ local function try(slot: number): boolean
 	-- what stays in hand keeps its pose when the key comes up
 	state.held = not again and not move.ready and (move.charge ~= nil or move.channel ~= nil)
 	Body.play(char, name, state.held)
+	if move.track and not again then
+		state.track = now + move.track
+	end
 	if again then
 		state.again = 0
 	elseif move.ready then
@@ -419,10 +425,24 @@ end
 
 -- The circle of an ability that is placed: on the aim while in hand; once it runs, as fast as the server moves the real one.
 local placed: Vector3? = nil
+local grownSince: number? = nil -- when the growing circle of a held `area` ability began
 local function stepPlace(dt: number)
 	local body, char = root(), player.Character
 	for slot, state in slots do
 		local ability = Abilities.BY_NAME[loadout[slot]]
+		local wide = ability and ability.move.area
+		local spot = if wide and state.held then aimFor(slot) else nil
+		if wide and spot and body and able() then
+			local since = grownSince or os.clock()
+			grownSince = since
+			local share = math.clamp((os.clock() - since) / (ability.move.charge or 1), 0.15, 1)
+			local way = spot - body.Position
+			local most = ability.move.range or Abilities.RANGE
+			local at = body.Position + (if way.Magnitude > most then way.Unit * most else way)
+			placed = at
+			Forge.circle(Kit.ground(at + Vector3.yAxis * 3), wide + (ability.move.grow or 0) * share)
+			return
+		end
 		local radius = ability and ability.move.place
 		local inHand = out ~= nil and out.slot == slot
 		local aim = if (state.held or inHand) and radius then aimFor(slot) else nil
@@ -441,6 +461,7 @@ local function stepPlace(dt: number)
 			return
 		end
 	end
+	grownSince = nil
 	if placed then
 		placed = nil
 		Forge.circle(nil)
@@ -525,10 +546,10 @@ local function step(dt: number)
 	sinceAim += dt
 	if sinceAim >= AIM_EVERY then
 		for slot, state in slots do
-			local aim = if state.held then aimFor(slot) else nil
+			local aim = if state.held or state.track > os.clock() then aimFor(slot) else nil
 			if aim then
 				sinceAim = 0
-				if not Abilities.BY_NAME[loadout[slot]].move.place then -- a circle needs no facing: walk on as you like
+				if state.held and not Abilities.BY_NAME[loadout[slot]].move.place then -- a circle needs no facing: walk on as you like
 					face(aim)
 				end
 				Net.fireServer("Abilities.Aim", aim)
@@ -538,15 +559,24 @@ local function step(dt: number)
 	end
 end
 
+-- Only the keys change: cooldowns, a held cast and the ability in hand all go on.
+local function swap()
+	if player:GetAttribute("KeysTaken") or player:GetAttribute("Riding") or Map.isOpen() then
+		return
+	end
+	set = 3 - set
+	CombatHud.showSet(set)
+end
+
 local function makeInput()
 	local context = Instance.new("InputContext")
 	context.Name = "Abilities"
-	for slot = 1, Abilities.SLOTS do
+	local function bound(id: string): InputAction
 		local action = Instance.new("InputAction")
-		action.Name = hudId(slot)
+		action.Name = id
 		action.Type = Enum.InputActionType.Bool
 		for _, def in CombatUIConfig.SLOTS do
-			if def.id == hudId(slot) then
+			if def.id == id then
 				for _, code in { def.key, `Button{def.pad}` } do
 					local binding = Instance.new("InputBinding")
 					binding.KeyCode = (Enum.KeyCode :: any)[code]
@@ -554,15 +584,23 @@ local function makeInput()
 				end
 			end
 		end
+		action.Parent = context
+		return action
+	end
+	for key = 1, Abilities.KEYS do
+		local action = bound(hudId(key))
+		local slot = key -- kept until the key is lifted: a swap in between must not end another ability
 		action.Pressed:Connect(function()
+			slot = key + (set - 1) * Abilities.KEYS
 			press(slot)
 		end)
 		action.Released:Connect(function()
 			Client.lift(slot)
 		end)
-		action.Parent = context
 	end
+	bound("Swap").Pressed:Connect(swap)
 	local triggers: { [string]: Enum.KeyCode } = { throw = Enum.KeyCode.ButtonR2, lob = Enum.KeyCode.ButtonL2 }
+	local keyboard: { [string]: Enum.KeyCode } = { lob = Enum.KeyCode.F } -- the block key
 	for how, code in triggers do
 		local action = Instance.new("InputAction")
 		action.Name = how
@@ -570,6 +608,11 @@ local function makeInput()
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = code
 		binding.Parent = action
+		if keyboard[how] then
+			local key = Instance.new("InputBinding")
+			key.KeyCode = keyboard[how]
+			key.Parent = action
+		end
 		action.Pressed:Connect(function()
 			click(how)
 		end)
@@ -587,8 +630,6 @@ local function makeInput()
 			return
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			click("throw")
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-			click("lob")
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
@@ -605,7 +646,11 @@ local function makeInput()
 		end
 	end)
 	CombatHud.onAbility(function(slot, down)
-		if down then
+		if slot == 0 then
+			if down then
+				swap()
+			end
+		elseif down then
 			press(slot)
 		else
 			Client.lift(slot)
@@ -616,6 +661,8 @@ end
 local function showLoadout(names: { string })
 	dropOut()
 	loadout = names
+	set = 1
+	CombatHud.showSet(set)
 	for slot, name in names do
 		local ability = Abilities.BY_NAME[name]
 		if ability then

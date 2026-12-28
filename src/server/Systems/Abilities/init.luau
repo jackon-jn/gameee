@@ -1,5 +1,5 @@
 --!strict
--- Casting: players press Q E R F, the server checks key, cooldown and mana, waits for the hands, then runs the ability
+-- Casting: players press Q E R (V swaps the set), the server checks key, cooldown and mana, waits for the hands, then runs the ability
 -- from Types/<Type>. Monsters and practice rivals cast through Abilities.cast. Client half: client Systems/Abilities.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -12,7 +12,6 @@ local ManaRules = require(ReplicatedStorage.Shared.Mana)
 local PlayerData = require(script.Parent.PlayerData)
 local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local Cast = require(script.Cast)
-local Reactions = require(script.Reactions)
 local Status = require(script.Status)
 local World = require(script.World)
 
@@ -23,9 +22,12 @@ type Caster = {
 	ready: { [string]: number }, -- ability to the time it is ready again
 	recast: { [string]: Recast },
 	held: { [number]: any }, -- slot to its running cast (charge or channel)
+	tracks: { [string]: { cast: any, ends: number } }, -- casts that follow the mouse for a while (`track`)
 	charging: { [number]: { since: number, id: number } },
 	out: Out?,
 	last: number,
+	power: number, -- see `imbue`
+	imbued: number, -- until when
 	aim: Vector3?, -- last one sent while a key is held
 }
 
@@ -33,6 +35,7 @@ local Abilities = {}
 
 local GAP = 0.08 -- least seconds between two casts
 local SWAP = 2 -- seconds before a newly equipped ability can be cast
+local IMBUE = 5 -- seconds the weapon keeps the element of the last cast
 local EARLY = 0.05 -- the effect leaves this much before the hands arrive, to hide the trip to the server
 
 local AWAY = 0.4 -- least seconds between putting an ability away and taking it out again
@@ -47,6 +50,26 @@ Net.declare("Abilities.Fx")
 Net.declare("Abilities.Slot")
 Net.declare("Abilities.Loadout")
 
+-- The weapon takes the element of the last ability its owner cast, for IMBUE seconds (attribute `Element`; Types/<Type>
+-- says what its blows then do). Casting the same element again before that makes it stronger (`ElementPower`, 1 to 3).
+local function fan(player: Player, state: Caster, kind: string, power: number, seconds: number)
+	local ends = os.clock() + seconds
+	state.power, state.imbued = power, ends
+	player:SetAttribute("Element", kind)
+	player:SetAttribute("ElementPower", power)
+	task.delay(seconds, function()
+		if state.imbued == ends then
+			player:SetAttribute("Element", nil)
+			player:SetAttribute("ElementPower", nil)
+		end
+	end)
+end
+
+local function imbue(player: Player, state: Caster, name: string)
+	local kind = List.BY_NAME[name].type
+	fan(player, state, kind, if player:GetAttribute("Element") == kind then math.min(3, state.power + 1) else 1, IMBUE)
+end
+
 local function stateOf(player: Player): Caster
 	local state = casters[player]
 	if not state then
@@ -55,9 +78,12 @@ local function stateOf(player: Player): Caster
 			ready = {},
 			recast = {},
 			held = {},
+			tracks = {},
 			charging = {},
 			out = nil,
 			last = 0,
+			power = 0,
+			imbued = 0,
 			aim = nil,
 		}
 		casters[player] = state
@@ -151,15 +177,6 @@ local function go(c: any)
 	local fn = runs[c.name]
 	if fn then
 		run(c, fn)
-	end
-	if c.kind == "Sound" and fn and Reactions.echo(c.caster) then
-		task.wait(0.6)
-		if c:alive() then
-			local again = Cast.like(c, c.name)
-			again.power = c.power / 3
-			again.charge = c.charge
-			run(again, fn)
-		end
 	end
 end
 
@@ -299,6 +316,7 @@ local function throw(player: Player, slot: number, how: string, aim: Vector3)
 	state.out = nil
 	state.last = now
 	Mana.trySpend(player, cost)
+	imbue(player, state, out.name)
 	cool(player, out.name, ability.cooldown)
 	local c = Cast.new(caster, out.name, reach(root, aim, rangeOf(ability.move, out.weapon)))
 	local way = if ability.move.channel then "raise" else how
@@ -351,6 +369,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 	if again and again.ends > now then
 		state.recast[name] = nil
 		state.last = now
+		imbue(player, state, name)
 		local c = Cast.new(caster, name, point)
 		c.slot = slot
 		c:tell("again", { aim = point })
@@ -380,6 +399,7 @@ local function press(player: Player, slot: number, aim: Vector3)
 		return
 	end
 	Mana.trySpend(player, cost)
+	imbue(player, state, name)
 	Status.speed(caster, "cast", 0.55, math.min(move.root or 0.25, List.LOCK))
 	cool(player, name, ability.cooldown)
 	if move.charge then
@@ -398,6 +418,9 @@ local function press(player: Player, slot: number, aim: Vector3)
 	c.slot = slot
 	local hit = hitOf(move, weapon)
 	c:tell("cast", { aim = point, time = hit })
+	if move.track then
+		state.tracks[name] = { cast = c, ends = now + move.track }
+	end
 	if move.channel then
 		hold(player, state, slot, c, hit + move.channel)
 	end
@@ -428,6 +451,8 @@ local function equip(player: Player, names: any, save: boolean)
 	state.loadout = List.loadout(names)
 	if player.Character then
 		World.clear(player.Character)
+		-- what still lasts from the old set ends with it (Kit.loop)
+		player.Character:SetAttribute("KitNumber", (player.Character:GetAttribute("KitNumber") :: number? or 0) + 1)
 	end
 	for name in state.recast do
 		if not slotOf(state, name) then
@@ -449,6 +474,8 @@ local function equip(player: Player, names: any, save: boolean)
 		data.Abilities.loadout = table.clone(state.loadout)
 	end
 end
+
+Abilities.equip = equip -- the test place switches between sets
 
 local function slotOk(slot: any): boolean
 	return type(slot) == "number" and slot % 1 == 0 and slot >= 1 and slot <= List.SLOTS
@@ -501,6 +528,23 @@ function Abilities.start()
 			cool(c.player, c.name, seconds)
 		end
 	end
+	Cast.onFan = function(player, kind, seconds) -- a weapon that holds an element keeps it
+		fan(player, stateOf(player), (player:GetAttribute("Element") :: string?) or kind, 3, seconds)
+	end
+	Cast.onSooner = function(player, kind, seconds)
+		local state = stateOf(player)
+		local now = os.clock()
+		for name, ends in state.ready do
+			if ends > now and List.BY_NAME[name].type == kind then
+				local left = math.max(0, ends - now - seconds)
+				state.ready[name] = now + left
+				local slot = slotOf(state, name)
+				if slot and not state.recast[name] then
+					tellSlot(player, slot, "cooldown", left)
+				end
+			end
+		end
+	end
 	Cast.onMana = function(player, amount)
 		setMana(player, ManaRules.of(player) + amount)
 	end
@@ -515,7 +559,6 @@ function Abilities.start()
 	end
 	Status.start()
 	Cast.start()
-	Reactions.start()
 
 	Net.on("Abilities.Cast", {
 		check = function(_, slot, action, aim)
@@ -545,6 +588,13 @@ function Abilities.start()
 		if root then
 			for _, c in state.held do
 				c.aim = reach(root, aim, rangeOf(List.BY_NAME[c.name].move, c.weapon))
+			end
+			for name, track in state.tracks do
+				if track.ends < os.clock() then
+					state.tracks[name] = nil
+				else
+					track.cast.aim = reach(root, aim, rangeOf(List.BY_NAME[name].move, track.cast.weapon))
+				end
 			end
 		end
 	end)

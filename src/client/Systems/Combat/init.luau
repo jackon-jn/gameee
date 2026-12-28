@@ -4,7 +4,7 @@
 -- Combat.pose after its movement pose. The local player's clicks play at once (the same combo rule the server runs);
 -- other players' clips start from their `Attack` attribute. The server owns every hit: Combat.Hit brings the sparks.
 -- With no Tool in hand a click punches (Combat.Punch tells the server). Bare hands (FistStyle) pose the whole body
--- through Combat.fistPose instead. While the right mouse button (gamepad: L2) is held the weapon blocks.
+-- through Combat.fistPose instead. While F (gamepad: L2) is held the weapon blocks.
 -- A weapon that is put away turns to light and is gone (nothing hangs on the back); a click has it back at once.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -27,6 +27,7 @@ local Weapons = require(ReplicatedStorage.Shared.Weapons)
 local CombatHud = require(script.Parent.CombatHud)
 local Parkour = require(script.Parent.Parkour)
 local Body = require(script.Parent.Parent.AbilityFx.Body)
+local Burn = require(script.Parent.Parent.AbilityFx.Burn)
 local Feel = require(script.Parent.Parent.Feel)
 local Kit = require(script.Parent.Parent.FireballFx.Kit)
 local ViewAngle = require(script.Parent.Parent.ViewAngle)
@@ -273,6 +274,21 @@ local function packOf(char: Model): (WeaponPacks.Pack?, WeaponPacks.Held?)
 		return nil, nil
 	end
 	return pack, { char = char, root = s.look.root, left = s.look.left, scale = tierScale() }
+end
+
+-- The head of the far weapon in hand, where what is thrown with it leaves; nil for a close weapon or none.
+function Combat.head(char: Model): Vector3?
+	local s = states[char]
+	local name = s and s.name
+	if not (s and s.look and name and Weapons.DATA[name] and Weapons.DATA[name].shots) then
+		return nil
+	end
+	local pack, held = packOf(char)
+	if pack and held then
+		local hand = held.left or held.root
+		return hand.CFrame * (pack.head or Vector3.new(0, WeaponStyles.DATA[name].reach, 0))
+	end
+	return s.look.root.CFrame * WeaponFx.bolt.HEAD
 end
 
 local function setTrails(s: CharState, on: boolean)
@@ -990,7 +1006,7 @@ function Combat.pose(char: Model, rig: Rig, info: Info)
 		s.used = os.clock()
 	end
 	s.last, s.clipW = row, clipW
-	stow(s, set, char, info.move > 0.3, info.special > 0.5, Body.phaseOf(char) ~= nil, info.dt)
+	stow(s, set, char, info.move > 0.3, info.special > 0.5, Body.casting(char) ~= nil, info.dt)
 	local armW = (1 - info.special) * (1 - info.flip) * s.out
 	if armW <= 0 then
 		return
@@ -1409,9 +1425,19 @@ local function throw(char: Model, name: string, step: number, way: Vector3, full
 		local head = if staff then staff.CFrame * WeaponFx.bolt.HEAD else from + way * 2
 		bolt = WeaponFx.bolt.throw(name, head, from, way, shot)
 	end
+	local fire, quench = Burn.shot(char, char == player.Character and ViewAngle.first())
+	if fire then
+		fire.CFrame = CFrame.new(from)
+	end
 	Shots.fly(char, shot, way, true, {
-		moved = bolt.move,
+		moved = function(at)
+			bolt.move(at)
+			if fire then
+				fire.CFrame = CFrame.new(if bolt.where then bolt.where() else at)
+			end
+		end,
 		done = function(at, targets, met)
+			quench()
 			bolt.stop(at, met)
 			if full and WeaponPowers.DATA[name].burst.storm then
 				storm(char, name, step, at)
@@ -1637,9 +1663,9 @@ local function makeInput()
 		act.Parent = context
 		return act
 	end
-	local block = action("Block", { Enum.KeyCode.ButtonL2 })
+	local block = action("Block", { Enum.KeyCode.F, Enum.KeyCode.ButtonL2 })
 	block.Pressed:Connect(function()
-		blockHeld = not player:GetAttribute("HandsFull")
+		blockHeld = not player:GetAttribute("HandsFull") and not player:GetAttribute("KeysTaken")
 	end)
 	block.Released:Connect(function()
 		blockHeld = false
@@ -1650,17 +1676,6 @@ local function makeInput()
 	UserInputService.InputBegan:Connect(function(input, onInterface)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not onInterface then
 			punch()
-		elseif
-			input.UserInputType == Enum.UserInputType.MouseButton2
-			and not onInterface
-			and not player:GetAttribute("HandsFull")
-		then
-			blockHeld = true -- only listened to, so dragging still turns the camera
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton2 then
-			blockHeld = false
 		end
 	end)
 	UserInputService.TouchTapInWorld:Connect(function(_position, onInterface)

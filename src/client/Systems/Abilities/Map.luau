@@ -101,7 +101,8 @@ local function keyName(slot: number): string
 	local gamepad = UserInputService.PreferredInput == Enum.PreferredInput.Gamepad
 	for _, def in CombatUIConfig.SLOTS do
 		if def.id == `Ability{slot}` then
-			return if gamepad then def.pad else def.key
+			local key = if gamepad then def.pad else def.key
+			return if slot > Abilities.KEYS then `{if gamepad then "L3" else "V"} {key}` else key
 		end
 	end
 	return tostring(slot)
@@ -137,7 +138,9 @@ local function showDetail()
 	end
 	line(detail, 4, ability.text, 15)
 	line(detail, 5, `Against players: {ability.versus}`, 14)
-	line(detail, 6, `Myth: {ability.myth}`, 14)
+	if ability.myth ~= "" then
+		line(detail, 6, `Myth: {ability.myth}`, 14)
+	end
 	line(detail, 7, `How to earn it: {ability.earn}`, 14)
 end
 
@@ -330,9 +333,9 @@ local function build()
 	place(detail, left + middle + GAP, top, side, bottom - top)
 	stack(detail)
 
-	-- the four keys, then the ready set
+	-- both sets of keys, then the ready set
 	local setWidth = 150
-	local slotWidth = (width - GAP * 2 - setWidth - 4 * 6) / Abilities.SLOTS
+	local slotWidth = (width - GAP * 2 - setWidth - Abilities.SLOTS * 6) / Abilities.SLOTS
 	table.clear(slotButtons)
 	for slot = 1, Abilities.SLOTS do
 		local button = Theme.button(panel, "", 16)

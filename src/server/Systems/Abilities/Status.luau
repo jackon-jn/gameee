@@ -1,6 +1,6 @@
 --!strict
--- What magic leaves on a body: layers of each type's status (up to 5), slows, roots, stuns, silence, hiding, and the
--- reactions of two types that meet. Attribute `Layers` ("Fire=3,Ice=1") tells every client; `Stunned`, `Silenced`,
+-- What magic leaves on a body: layers of each type's status (up to 5), slows, roots, stuns, silence and hiding.
+-- Attribute `Layers` ("Fire=3,Ice=1") tells every client; `Stunned`, `Silenced`,
 -- `Hidden` say what the body can not do or can not be seen doing.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Players = game:GetService("Players")
@@ -10,11 +10,10 @@ local Harm = require(script.Parent.Parent.Combat.Harm)
 local Pace = require(script.Parent.Parent.Combat.Pace)
 local World = require(script.Parent.World)
 
-type Layer = { n: number, ends: number, by: Model }
+type Layer = { n: number, ends: number, by: Model, since: number }
 type Body = {
 	layers: { [string]: Layer },
 	timed: { [string]: number }, -- effect name to its end
-	reacted: { [string]: number },
 	immune: number, -- no stun or root before this time
 	quiet: number, -- no silence before this time
 	bad: { [string]: boolean }, -- slows put here by somebody else; cleansing ends them
@@ -24,7 +23,6 @@ type Body = {
 local Status = {}
 
 Status.TICK = 0.5
-Status.reactions = {} :: { [string]: (target: Model, by: Model, layers: number) -> () } -- filled by Reactions
 Status.onLayer = {} :: { [string]: (target: Model, by: Model, n: number) -> () } -- a type's own rule for a new layer
 
 local bodies: { [Model]: Body } = {}
@@ -32,7 +30,7 @@ local bodies: { [Model]: Body } = {}
 local function bodyOf(target: Model): Body
 	local body = bodies[target]
 	if not body then
-		body = { layers = {}, timed = {}, reacted = {}, immune = 0, quiet = 0, bad = {} }
+		body = { layers = {}, timed = {}, immune = 0, quiet = 0, bad = {} }
 		bodies[target] = body
 	end
 	return body
@@ -93,22 +91,7 @@ function Status.take(target: Model, kind: string, n: number?): number
 	return gone
 end
 
-local function react(target: Model, body: Body, kind: string, by: Model)
-	for other, layer in body.layers do
-		local name = if other ~= kind then Abilities.pair(kind, other) else nil
-		local run = name and Status.reactions[name]
-		if name and run and (body.reacted[name] or 0) < os.clock() then
-			body.reacted[name] = os.clock() + 4
-			local n = layer.n + (if body.layers[kind] then body.layers[kind].n else 0)
-			Status.take(target, kind)
-			Status.take(target, other)
-			run(target, by, n)
-			return
-		end
-	end
-end
-
--- Adds layers of a type and lets it react with what is already there. Returns the layers now on the target.
+-- Adds layers of a type. Returns the layers now on the target.
 function Status.add(target: Model, kind: string, by: Model, n: number?): number
 	if not World.living(target) or target:GetAttribute("Proof") == kind then
 		return 0
@@ -116,10 +99,10 @@ function Status.add(target: Model, kind: string, by: Model, n: number?): number
 	local body = bodyOf(target)
 	local layer = body.layers[kind]
 	if not layer then
-		layer = { n = 0, ends = 0, by = by }
+		layer = { n = 0, ends = 0, by = by, since = os.clock() }
 		body.layers[kind] = layer
 	end
-	layer.n = math.min(Abilities.LAYERS, layer.n + (n or 1))
+	layer.n = math.min(if kind == "Fire" then 1 else Abilities.LAYERS, layer.n + (n or 1)) -- fire has one size
 	layer.ends = os.clock() + Abilities.LAYER_TIME
 	layer.by = by
 	show(target, body)
@@ -129,7 +112,6 @@ function Status.add(target: Model, kind: string, by: Model, n: number?): number
 	if rule then
 		task.spawn(rule, target, by, count)
 	end
-	react(target, body, kind, by)
 	return count
 end
 
@@ -150,6 +132,25 @@ local function timed(target: Model, name: string, time: number, attribute: strin
 			end
 		end
 	end)
+end
+
+-- How long the target has carried layers of this type without a break, in seconds.
+function Status.age(target: Model, kind: string): number
+	local body = bodies[target]
+	local layer = body and body.layers[kind]
+	return if layer and layer.ends > os.clock() then os.clock() - layer.since else 0
+end
+
+-- Who put the layer there.
+function Status.by(target: Model, kind: string): Model?
+	local body = bodies[target]
+	local layer = body and body.layers[kind]
+	return if layer then layer.by else nil
+end
+
+-- Cannot see: clients darken the screen, monsters lose their prey (attribute `Blinded`).
+function Status.blind(target: Model, time: number)
+	timed(target, "blind", time, "Blinded")
 end
 
 function Status.has(target: Model, name: string): boolean
@@ -310,6 +311,11 @@ function Status.reveal(target: Model)
 	target:SetAttribute("Hidden", nil)
 end
 
+-- What one "blow" of an ability takes from this body.
+function Status.blow(target: Model): number
+	return Abilities.BLOW * (if Harm.isPlayer(target) then 1 else Abilities.MONSTER)
+end
+
 local function tick(target: Model, body: Body)
 	local now = os.clock()
 	local changed = false
@@ -322,7 +328,7 @@ local function tick(target: Model, body: Body)
 				Harm.deal(layer.by, target, 6 * layer.n, "ability")
 			end
 		elseif kind == "Fire" then
-			Harm.deal(layer.by, target, 0.4 + 0.45 * layer.n, "tick")
+			Harm.deal(layer.by, target, Status.blow(target) / 2 * Status.TICK, "tick") -- half a blow each second
 		end
 	end
 	if Status.has(target, "poisoned") then
@@ -389,6 +395,10 @@ function Status.start()
 		end
 		if kind ~= "tick" and target:GetAttribute("Hidden") then
 			Status.reveal(target)
+		end
+		local layer = if kind ~= "tick" and bodies[target] then bodies[target].layers.Fire else nil
+		if layer then -- every blow by anyone keeps a fire alive
+			layer.ends = os.clock() + Abilities.LAYER_TIME
 		end
 	end)
 	task.spawn(function()

@@ -43,7 +43,8 @@ SPRAY.spread, SPRAY.accel = 55, Vector3.new(0, -50, 0)
 
 SandBolt.GRAIN, SandBolt.SPRAY = GRAIN, SPRAY
 
-export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> () }
+-- `where`: the place it is drawn at, for a shot that swings out of its line
+export type Bolt = { move: (at: Vector3) -> (), stop: (at: Vector3, met: boolean) -> (), where: (() -> Vector3)? }
 
 local function crash(at: Vector3, way: Vector3, shot: Weapons.Shot, glow: Color3)
 	local size = shot.size

@@ -14,15 +14,20 @@ return function()
 			keys ..= slot.key
 		end
 	end
-	assert(keys == "QERF", "four abilities on Q E R F")
-	-- no two slots touch
+	assert(keys == "QERQER", "two sets of three abilities on Q E R")
+	-- no two slots touch, but the two sets take turns on the same places
 	local sizes = CombatUIConfig.SIZES
-	local sizeOf = { attack = sizes.attack, ability = sizes.ability, move = sizes.small, item = sizes.small }
+	local sizeOf =
+		{ attack = sizes.attack, ability = sizes.ability, move = sizes.small, item = sizes.small, swap = sizes.small }
 	for i, a in CombatUIConfig.SLOTS do
 		for j = i + 1, #CombatUIConfig.SLOTS do
 			local b = CombatUIConfig.SLOTS[j]
 			local from, to = CombatUIConfig.OFFSETS[a.id], CombatUIConfig.OFFSETS[b.id]
 			local apart = math.sqrt((from.x - to.x) ^ 2 + (from.y - to.y) ^ 2)
+			if a.kind == "ability" and b.kind == "ability" and a.key == b.key then
+				assert(apart == 0, `{b.id} is not on {a.id}`)
+				continue
+			end
 			assert(apart >= (sizeOf[a.kind] + sizeOf[b.kind]) / 2 + 3, `{a.id} touches {b.id}`)
 		end
 	end

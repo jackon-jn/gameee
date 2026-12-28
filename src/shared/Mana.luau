@@ -3,7 +3,7 @@
 -- It refills by itself, so nothing has to tick and every client can draw the bar from the player attribute alone.
 local Mana = {}
 
-Mana.MAX = 100
+Mana.MAX = 200
 Mana.REGEN = 7 -- a second
 Mana.ATTRIBUTE = "ManaFullAt" -- on the Player, written by the server only; nil = never spent, so full
 

@@ -10,9 +10,12 @@ export type Move = {
 	range: number?, -- studs the aim point may be away (default 90)
 	charge: number?, -- hold the key up to this many seconds; let go to cast
 	channel: number?, -- keeps working while the key is held, up to this many seconds
+	track: number?, -- seconds after the press in which the ability still follows the mouse
 	hold: number?, -- charging or channelling: the clip waits at this time until the key is let go
 	ready: number?, -- stays in hand this many seconds: click to throw or lob, same key to put away (see Casting). With `channel`: it works while the attack button is held
 	place: number?, -- in hand and while held, a ground circle of this radius follows the aim
+	area: number?, -- while a `charge` is held, a ground circle of this radius shows on the aim ...
+	grow: number?, -- ... and grows by this many studs until the charge is full
 	dive: number?, -- the caster shoots up, looks round in first person and falls where they look, at most this many studs from the start
 	root: number?, -- seconds the feet are slowed at the start (never above 0.4)
 	cooldown: number?,
@@ -32,6 +35,14 @@ export type Ability = {
 	mana: number,
 	move: Move,
 }
+-- What a player reads about a passive: what it does, and one line for each state it can be in. `on` has a line per level.
+export type Passive = {
+	name: string,
+	text: string,
+	ready: string,
+	on: { string },
+	wait: string,
+}
 export type Type = {
 	name: string,
 	color: Color3,
@@ -39,55 +50,35 @@ export type Type = {
 	rule: string,
 	weakness: string,
 	same: string,
+	passives: { Passive },
 	abilities: { Ability },
 }
 
 local Abilities = {}
 
-Abilities.TYPES = {
-	"Fire",
-	"Water",
-	"Ice",
-	"Lightning",
-	"Wind",
-	"Earth",
-	"Nature",
-	"Light",
-	"Shadow",
-	"Time",
-	"Space",
-	"Stars",
-	"Spirit",
-	"Blood",
-	"Sound",
-	"Illusion",
-	"Mirrors",
-	"Ink",
-	"Threads",
-	"Metal",
-	"Poison",
+Abilities.TYPES = { "Fire" }
+Abilities.STYLES = {
+	"Burst mage",
+	"Battle mage",
+	"Shooter",
+	"Controller",
+	"Assassin",
+	"Duelist",
+	"Bruiser",
+	"Tank",
+	"Support",
+	"Trickster",
+	"Summoner",
 }
-Abilities.STYLES = { "Damage", "Warrior", "Mage", "Tank", "Trickster", "Support" }
-Abilities.SLOTS = 4
+Abilities.KEYS = 3 -- ability keys: Q E R
+Abilities.SLOTS = 6 -- two sets of KEYS; the swap key changes between them
+Abilities.BLOW = 12 -- ability damage counts in these "blows"
+Abilities.MONSTER = 3 -- times that against monsters: weapons hit for 25 to 180 there, a player has 100 health
 Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90
 Abilities.LOCK = 0.4 -- longest time a cast may hold the feet back
-Abilities.START = { "Ember Bolt", "Kettle Kick", "Obsidian Crust", "Kiln of the Sky" }
-
--- Two types on one target react; the pair is written in alphabetical order.
-Abilities.REACTIONS = {
-	["Fire+Water"] = "Steam",
-	["Earth+Ice"] = "Shatter",
-	["Lightning+Water"] = "Live Water",
-	["Fire+Wind"] = "Wildfire",
-	["Nature+Water"] = "Overgrowth",
-	["Light+Shadow"] = "Eclipse",
-	["Lightning+Time"] = "Late Thunder",
-	["Sound+Spirit"] = "Haunted Song",
-	["Space+Stars"] = "Falling Sky",
-	["Illusion+Shadow"] = "Bad Dream",
-}
+Abilities.START = { "Flicked Sun", "Breathe Out", "Running Fire", "Lift the Field", "The Burning House", "Flicker" }
 
 -- Used by an ability whose own move is not written yet: one hand forward.
 Abilities.PLAIN = {
@@ -102,6 +93,7 @@ Abilities.PLAIN = {
 
 Abilities.BY_TYPE = {} :: { [string]: Type }
 Abilities.BY_NAME = {} :: { [string]: Ability }
+Abilities.PASSIVES = {} :: { [string]: Passive }
 
 for _, kind in Abilities.TYPES do
 	local data = require((script :: any).Data[kind]) :: any
@@ -114,11 +106,10 @@ for _, kind in Abilities.TYPES do
 		ability.mana = move.mana or ability.mana
 		Abilities.BY_NAME[ability.name] = ability
 	end
+	for _, passive in data.passives do
+		Abilities.PASSIVES[passive.name] = passive
+	end
 	Abilities.BY_TYPE[kind] = data
-end
-
-function Abilities.pair(a: string, b: string): string?
-	return Abilities.REACTIONS[if a < b then `{a}+{b}` else `{b}+{a}`]
 end
 
 -- A loadout from anywhere (a client, a save), made safe: known names, no repeats, exactly SLOTS of them.

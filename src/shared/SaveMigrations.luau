@@ -130,6 +130,14 @@ local STEPS: { Step } = {
 	-- 4 -> 5: nothing to rewrite. StoryQuest.step 5 meant "all done" and is now "cut timber", so an older server would cut
 	-- a finished 8 back to 5 and the new steps would pay again: the new version makes it refuse the save instead.
 	function() end,
+	-- 5 -> 6: every ability was replaced and a loadout holds two sets of three, so no saved name still exists. An empty
+	-- loadout becomes the starting set (Abilities.loadout).
+	function(data)
+		local own = data.Abilities
+		if type(own) == "table" then
+			own.loadout = {}
+		end
+	end,
 }
 
 SaveMigrations.VERSION = #STEPS + 1

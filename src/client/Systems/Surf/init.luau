@@ -60,7 +60,7 @@ type Ride = {
 
 local ride: Ride? = nil
 local button: TextButton? = nil
-local hinted = false -- the "press V" toast has shown this session
+local hinted = false -- the "press O" toast has shown this session
 local swordHinted = false -- the same, for the sword on a slope
 local lastNote = -math.huge
 local readyAt = 0 -- os.clock before which no ride starts (a crash's ragdoll and cooldown)
@@ -74,7 +74,7 @@ local function keyName(): string
 	elseif input == Enum.PreferredInput.Gamepad then
 		return "X"
 	end
-	return "V"
+	return "O"
 end
 
 local function note(text: string)
@@ -328,7 +328,7 @@ local function swordStep(r: Ride, dt: number)
 	end
 	local hit = groundUnder(root, r.offset)
 	if hit and hit.Material == Enum.Material.Water then
-		note("Swords sink: press V out at sea for a page")
+		note("Swords sink: press O out at sea for a page")
 		return endRide(true)
 	end
 	local normal = if hit then hit.Normal else Vector3.yAxis
@@ -551,7 +551,7 @@ local function makeInput()
 	act.Name = "SurfToggle"
 	act.Type = Enum.InputActionType.Bool
 	act.Parent = context
-	for _, code in { Enum.KeyCode.V, Enum.KeyCode.ButtonX } do
+	for _, code in { Enum.KeyCode.O, Enum.KeyCode.ButtonX } do
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = code
 		binding.Parent = act

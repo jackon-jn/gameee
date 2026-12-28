@@ -179,6 +179,21 @@ Paint.PUFF = {
 		shades = { 0.6, 0.1, -0.4 },
 		alpha = { 0, 0.1, 1 },
 	}),
+	-- fire that flies: tumbling bursts that melt into one body (`fire` stands like a candle and breaks into teardrops)
+	jet = soft({
+		texture = T.fireBurst,
+		size = { 0.7, 2.6, 4 },
+		life = { 0.35, 0.55 },
+		speed = { 8, 14 },
+		drag = 1,
+		rot = { 0, 360 },
+		rotSpeed = { -160, 160 },
+		spread = 10,
+		emission = 0.7,
+		brightness = 2.2,
+		shades = { 0.65, 0, -0.55 },
+		alpha = { 0.05, 0.2, 1 },
+	}),
 	fire = soft({
 		texture = T.flameLoop,
 		size = { 0.8, 1.8, 0.6 },

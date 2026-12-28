@@ -1,6 +1,6 @@
 --!strict
 -- Combat HUD shell (display only, binds no ability keys): the skills bottom-right as round medallions (with a mouse or
--- gamepad a row, Q E R F; on touch a cluster with Attack and Quick item), chat window placement, and the vitals and the
+-- gamepad a row, Q E R, with the other set small above it; on touch a cluster with Attack and Quick item), chat window placement, and the vitals and the
 -- system menu from the helper modules (the hotbar is the Hotbar system). Hook API for Combat and Abilities: setSlot,
 -- setCooldown, setCount, pressSlot, poor, onAbility, quickItem (see MVP-SPEC).
 local GuiService = game:GetService("GuiService")
@@ -16,15 +16,17 @@ local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
 local Menu = require(script.Menu)
+local Passive = require(script.Passive)
 local Vitals = require(script.Vitals)
 
 local EDGE = 16 -- the skill row's distance from the right and bottom screen edges
-local ROW = { "Ability1", "Ability2", "Ability3", "Ability4" } -- left to right: Q E R F
+local KEYS = 3 -- abilities in a set, left to right: Q E R
+local WAITING = 12 -- the set that waits stands this far above the one in use
 local NAME_ICONS = { Attack = "Attack" } -- bag-sheet icons for slots that bring none
 local player = Players.LocalPlayer
 
 local quickEvent = Instance.new("BindableEvent")
-local abilityEvent = Instance.new("BindableEvent") -- index, down
+local abilityEvent = Instance.new("BindableEvent") -- index (0: the swap button), down
 
 local CombatHud = {}
 CombatHud.quickItem = quickEvent.Event -- fires when Z is tapped (Minimap decides tap versus hold-to-zoom)
@@ -45,7 +47,7 @@ type SlotView = {
 	flash: Frame,
 	rim: UIStroke,
 	press: UIScale,
-	touch: TextButton?, -- abilities only
+	touch: TextButton?, -- abilities and Swap only
 	diameter: number,
 	locked: boolean,
 	mana: number?,
@@ -58,6 +60,7 @@ local screen: ScreenGui
 local cooling: { [string]: number } = {} -- slot id -> os.clock() when its cooldown ends
 local coolingLoop = false
 local started = false
+local set = 1 -- the set of abilities on the keys, 1 or 2
 local pendingSlots: { [string]: SlotInfo } = {} -- setSlot calls that came before start() built the views
 
 local function diameterOf(kind: string): number
@@ -89,7 +92,7 @@ end
 
 -- Width of the skill row.
 local function rowWidth(): number
-	return #ROW * (CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap) - CombatUIConfig.HOTBAR.gap
+	return KEYS * (CombatUIConfig.SIZES.skill + CombatUIConfig.HOTBAR.gap) - CombatUIConfig.HOTBAR.gap
 end
 
 local function circle(frame: GuiObject)
@@ -199,7 +202,7 @@ local function buildSlot(def: CombatUIConfig.Slot): SlotView
 	count.Visible = false
 	Theme.corner(count, 8)
 
-	local index = tonumber(string.match(def.id, "^Ability(%d)$"))
+	local index = if def.kind == "swap" then 0 else tonumber(string.match(def.id, "^Ability(%d)$"))
 	return {
 		def = def,
 		frame = frame,
@@ -246,15 +249,23 @@ local function layout()
 			view.touch.Visible = touch -- a mouse click on the slot is an attack like any other
 		end
 		if not touch then
-			local at = table.find(ROW, id)
-			view.frame.Visible = at ~= nil and not riding -- Attack, Dash and Quick keep their keys but need no button
-			if at then
+			local index = if id == "Swap" then 0 else tonumber(string.match(id, "^Ability(%d)$"))
+			view.frame.Visible = index ~= nil and not riding -- Attack, Dash and Quick keep their keys but need no button
+			if index then
+				local active = math.ceil(index / KEYS) == set
+				local at = if index == 0 then 0 else (index - 1) % KEYS + 1 -- Swap stands left of the set that waits
 				local x = -EDGE - rowWidth() + (at - 1) * (across + bar.gap) + across / 2
-				view.frame.Size = UDim2.fromOffset(across, across)
-				view.frame.Position = UDim2.new(1, x, 1, -rowUp - across / 2)
-				view.count.Position = view.frame.Position + UDim2.fromOffset(0, -across * 0.48)
+				local size = if active then across else CombatUIConfig.SIZES.small
+				local up = if active then across / 2 else across + WAITING + size / 2
+				view.frame.Size = UDim2.fromOffset(size, size)
+				view.frame.Position = UDim2.new(1, x, 1, -rowUp - up)
+				view.count.Position = view.frame.Position + UDim2.fromOffset(0, -size * 0.48)
+				view.key.Visible = active or index == 0
+				view.cost.Visible = active
+				view.countdown.TextSize = if active then 16 else 12
 			elseif id == "Attack" then -- no button, but the hits to the weapon's power still show, over the row
-				view.count.Position = UDim2.new(1, -EDGE - across / 2, 1, -rowUp - across - 22)
+				view.count.Position =
+					UDim2.new(1, -EDGE - across / 2, 1, -rowUp - across - WAITING - CombatUIConfig.SIZES.small - 22)
 			end
 			continue
 		end
@@ -263,9 +274,14 @@ local function layout()
 		view.frame.Size = UDim2.fromOffset(size, size)
 		view.frame.Position = UDim2.new(1, -ax + off.x * scale, 1, -ay + off.y * scale)
 		view.count.Position = view.frame.Position + UDim2.fromOffset(0, -size * 0.48) -- centred: a word must not reach the next slot
-		view.frame.Visible = id ~= "Dash" and not (riding and view.def.kind == "ability") -- touch dashes with the Movement button in the thumb row
+		local index = tonumber(string.match(id, "^Ability(%d)$"))
+		local hidden = if index then riding or math.ceil(index / KEYS) ~= set else riding and id == "Swap"
+		view.cost.Visible, view.countdown.TextSize = true, 16
+		view.count.Visible = view.count.Visible and not hidden
+		view.frame.Visible = id ~= "Dash" and not hidden -- touch dashes with the Movement button in the thumb row
 	end
 	Vitals.layout(touch)
+	Passive.layout(touch, width)
 	Menu.layout(touch)
 end
 
@@ -443,7 +459,16 @@ function CombatHud.setCount(slotId: string, text: string?)
 	end
 end
 
--- Calls back when a finger goes down on ability slot `index` (1 to 4) and when it lifts.
+-- Puts set 1 or 2 of the abilities on the keys: large, and the other one small above it (on touch hidden).
+function CombatHud.showSet(which: number)
+	set = which
+	if started then
+		layout()
+		CombatHud.pressSlot("Swap")
+	end
+end
+
+-- Calls back when a finger goes down on ability slot `index` (1 to 6, 0 is the swap button) and when it lifts.
 function CombatHud.onAbility(callback: (index: number, down: boolean) -> ())
 	abilityEvent.Event:Connect(callback)
 end
@@ -472,7 +497,8 @@ function CombatHud.start()
 	CombatHud.setSlot("Attack", { name = "Attack" })
 	CombatHud.setSlot("Dash", { name = "Dash" })
 	CombatHud.setSlot("Quick", { name = "Item", locked = true })
-	for i = 1, 4 do
+	CombatHud.setSlot("Swap", { name = "Swap" })
+	for i = 1, KEYS * 2 do
 		CombatHud.setSlot(`Ability{i}`, { locked = true })
 	end
 	player:GetAttributeChangedSignal(Mana.ATTRIBUTE):Connect(checkMana)
@@ -483,6 +509,7 @@ function CombatHud.start()
 	table.clear(pendingSlots)
 
 	Vitals.build(screen)
+	Passive.build(screen)
 	Menu.build(screen)
 	layout()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)

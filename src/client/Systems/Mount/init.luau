@@ -397,7 +397,7 @@ local function makeInput()
 	end)
 	bind(rideKeys, "Rear", { Enum.KeyCode.E, Enum.KeyCode.ButtonY }, onPress(rear))
 	bind(rideKeys, "Dive", { Enum.KeyCode.C, Enum.KeyCode.ButtonX }, dive) -- on land only kept from crouching and Surf
-	bind(rideKeys, "NoSurf", { Enum.KeyCode.V }, function() end) -- only kept from Surf
+	bind(rideKeys, "NoSurf", { Enum.KeyCode.O }, function() end) -- only kept from Surf
 	rideKeys.Parent = ReplicatedStorage
 end
 

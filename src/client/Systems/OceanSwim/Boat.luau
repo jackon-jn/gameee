@@ -13,7 +13,7 @@ local BRAKE = 60 -- studs a second, each second, when the way is not clear
 local PROBE_UP = 4 -- the depth probe starts this far above the sea
 local LIFT, MAX_LIFT = 8, 30 -- how fast the hull is drawn back onto the wave
 local FORCE_G = 6 -- the strongest push, in multiples of the boat's weight
-local SWALLOWED = { Enum.KeyCode.V, Enum.KeyCode.ButtonX, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB }
+local SWALLOWED = { Enum.KeyCode.O, Enum.KeyCode.ButtonX, Enum.KeyCode.LeftShift, Enum.KeyCode.ButtonB }
 
 local Boat = {}
 

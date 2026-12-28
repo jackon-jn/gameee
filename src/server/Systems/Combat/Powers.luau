@@ -113,8 +113,17 @@ local function hurry(character: Model, share: number, time: number)
 end
 
 -- The passives that follow a blow of `damage` on `target`, of which `done` came through (player share, block, shield);
--- `drain` = the stab of a full weapon, which also heals.
-function Powers.struck(character: Model, target: Model, weapon: string, damage: number, done: number, drain: boolean)
+-- `drain` = the stab of a full weapon, which also heals. `reached` = whom this stroke has hurt or will: splash leaves them
+-- out and adds its own, or a stroke through a crowd would hurt everyone once for every neighbour.
+function Powers.struck(
+	character: Model,
+	target: Model,
+	weapon: string,
+	damage: number,
+	done: number,
+	drain: boolean,
+	reached: { [Model]: boolean }
+)
 	local powers = WeaponPowers.DATA[weapon]
 	if not powers then
 		return -- a plain weapon
@@ -138,7 +147,8 @@ function Powers.struck(character: Model, target: Model, weapon: string, damage: 
 		elseif p.kind == "splash" then
 			local frame = CFrame.new(target:GetPivot().Position)
 			for _, other in Harm.only(character, Weapons.inBox(character, frame, SPLASH, true)) do
-				if other ~= target then
+				if not reached[other] then
+					reached[other] = true
 					Harm.deal(character, other, damage * p.share, "tick")
 				end
 			end

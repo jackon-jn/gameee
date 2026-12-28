@@ -16,6 +16,7 @@ local Body = require(script.Body)
 local Flames = require(script.Flames)
 local Forge = require(script.Forge)
 local SkyAim = require(script.SkyAim)
+local Burn = require(script.Burn)
 local Fade = require(script.Fade)
 local Creatures = require(script.Creatures)
 local Default = require(script.Default)
@@ -39,11 +40,6 @@ local function kindOf(name: string): string
 	return if ability then ability.type else name
 end
 
-for pair, name in Abilities.REACTIONS :: { [string]: string } do
-	local first, second = string.match(pair, "^(%a+)%+(%a+)$")
-	local a, b = Paint.colors(first or ""), Paint.colors(second or "")
-	Paint.PALETTE[name] = { core = a.core, main = a.main:Lerp(b.main, 0.35), deep = b.deep, accent = b.main }
-end
 Paint.PALETTE.Guard = Paint.PALETTE.Light
 
 local function lookOf(name: string, look: string, base: string?): Look?
@@ -169,7 +165,7 @@ local function flourish(fx: Paint.Fx, look: string)
 		local size = 6 + math.min(ability.mana, 50) * 0.12
 		fx:sigil({ size = size, from = 0.15, time = 0.75, fadeIn = 0.08, fadeOut = 0.45, spin = 150 })
 		fx:ring({ from = 1, to = size * 0.6, time = 0.3, thick = 0.12, color = fx.c.accent })
-	elseif fx.data.base == "hit" and fx.target then
+	elseif fx.data.base == "hit" and fx.target and fx.kind ~= "Fire" then -- fire burns: no spikes and no ring, its own looks show the hit
 		local now, damage = os.clock(), fx.data.damage or 0
 		local small = damage < 8
 		if damage <= 0 or now - (struck[fx.target] or 0) < (if small then 0.5 else 0.12) then
@@ -325,7 +321,7 @@ local function onEvent(caster: Model?, name: string, look: string, id: number, d
 	elseif look == "steer" then
 		local fx = live[data.thing]
 		if fx then
-			fx.data.goal = data.at
+			fx.data.goal, fx.data.size = data.at, data.size
 		end
 		return
 	elseif look == "shotEnd" then
@@ -386,6 +382,7 @@ function AbilityFx.start()
 	Forge.start()
 	SkyAim.start()
 	Fade.start()
+	Burn.start()
 	for _, file in script.Looks:GetChildren() do
 		if file:IsA("ModuleScript") then
 			local ok, all = pcall(require :: any, file)
