@@ -804,7 +804,7 @@ Owner's answer (2026-12-21, stage 3 of the sword-surf reference pass): the giver
 
 - 21 types of magic with 20 abilities each (2026-12-23, omivie's request). One item will be one ability; how each is earned is written in its data (`earn`) but nothing hands them out yet: **all are unlocked**. No levels.
 - A player carries four at a time, of any types, on Q E R F. The Powers map (K, or the menu button) shows every type and ability, filters by playstyle (`STYLES`: damage, tank, trickster, mage, warrior, support) and sets the keys. The four names are saved (`Abilities.loadout`).
-- Costs: a cooldown each, and mana (`MANA` 100, `MANA_REGEN` 7 a second, Player attribute `Mana`).
+- Costs: a cooldown each, and mana (`MANA` 200, `MANA_REGEN` 7 a second, Player attribute `Mana`).
 - Data: `Data/<Type>` (texts and numbers, generated from the designs), `Moves/<Type>` (the R6 body move, hand-written). Behaviour: server `Types/<Type>`, one function per ability, written with the `Cast` toolkit. Picture and sound: client `Looks/<Type>`; a look nobody wrote falls back to `Default`. `Abilities.spec` checks that each ability has all parts and that each type holds two or more of every playstyle.
 - Trust: the client sends a slot, an action (`down`, `up`, `throw`, `lob`, `away`) and an aim point. The server owns loadout, cooldown, mana, range, timing, targets and damage (through `Harm.deal`).
 - Hands-on casting (2026-12-23, omivie's request), three fields of a `Move`:
