@@ -310,8 +310,8 @@ local FIGURE: { Piece } = {
 	{ at = CFrame.new(0, 1.9, 0), size = Vector3.one * 1.3, color = GOLD, round = true },
 }
 
--- Where the giant stands, seen from its owner: left and a little ahead.
-local GIANT = CFrame.new(-17, -3, -22)
+-- Where the giant stands, seen from its owner: left, behind the enemies; any nearer and its head is above the screen.
+local GIANT = CFrame.new(-16, -3, -42)
 
 local LOOKS: { [string]: Look } = {
 	lit = function(fx)
@@ -595,7 +595,7 @@ local LOOKS: { [string]: Look } = {
 			local out = round(i, 4, 1)
 			local face = CFrame.lookAlong(Vector3.zero, out)
 			local wall, stop = burning(Vector3.new(half * 2, 2, 1), 4, 90, "fire")
-			wall.Material, wall.Color, wall.Transparency = Enum.Material.Neon, ORANGE, 0.65
+			wall.Material, wall.Color, wall.Transparency = Enum.Material.CrackedLava, EMBER, 0.6
 			fx:each(fx.time, function(k, _, age): boolean?
 				local now = math.max(5, half * (1 - k))
 				local tall = height * math.min(1, age / 0.25)
@@ -823,16 +823,16 @@ local LOOKS: { [string]: Look } = {
 	giant = function(fx)
 		local root = fx.caster.PrimaryPart
 		local started = os.clock()
-		-- it climbs out of the ground beside you, where your own camera can see it
+		-- it climbs out of the ground ahead of you, where your own camera can see it
 		local function place(): (CFrame?, number?)
 			local up = math.min(1, (os.clock() - started) * 2.5)
 			return root and root.CFrame * GIANT * CFrame.new(0, (up - 1) * 16, 0), 1
 		end
 		local parts = model(fx, {
-			{ at = CFrame.new(0, 17, 0), size = Vector3.new(4, 4, 4), color = RED, dull = true },
-			{ at = CFrame.new(0, 10.5, 0), size = Vector3.new(8, 8, 4), color = RED, dull = true },
-			{ at = CFrame.new(6, 10.5, 0), size = Vector3.new(3.6, 9, 3.6), color = RED, dull = true },
-			{ at = CFrame.new(-6, 10.5, 0), size = Vector3.new(3.6, 9, 3.6), color = RED, dull = true },
+			{ at = CFrame.new(0, 17, 0), size = Vector3.new(4, 4, 4), color = EMBER, dull = true },
+			{ at = CFrame.new(0, 10.5, 0), size = Vector3.new(8, 8, 4), color = EMBER, dull = true },
+			{ at = CFrame.new(6, 10.5, 0), size = Vector3.new(3.6, 9, 3.6), color = EMBER, dull = true },
+			{ at = CFrame.new(-6, 10.5, 0), size = Vector3.new(3.6, 9, 3.6), color = EMBER, dull = true },
 			{ at = CFrame.new(2.1, 3.2, 0), size = Vector3.new(3.6, 6.5, 3.6), color = COAL, dull = true },
 			{ at = CFrame.new(-2.1, 3.2, 0), size = Vector3.new(3.6, 6.5, 3.6), color = COAL, dull = true },
 		}, place, fx.time)
@@ -843,7 +843,7 @@ local LOOKS: { [string]: Look } = {
 			rider(fx, function()
 				local cf = place()
 				return cf and cf:PointToWorldSpace(spot)
-			end, if i == 2 then Vector3.new(8, 8, 4) else Vector3.new(4, 5, 4), 3.4, 16, fx.time, "fire")
+			end, if i == 2 then Vector3.new(8, 8, 4) else Vector3.new(4, 6, 4), 5.5, 34, fx.time, "fire")
 		end
 		fx:light({ on = parts[2] :: BasePart, range = 60, time = fx.time })
 		fx:shake(0.4, fx.at)
