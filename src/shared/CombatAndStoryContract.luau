@@ -11,10 +11,10 @@ export type SaveKey = { key: string, owner: string, fields: { [string]: string }
 -- Payload types are listed in argument order; a trailing "?" marks an optional argument.
 Contract.REMOTES = {
 	{ name = "Abilities.Aim", direction = "toServer", payload = { "Vector3" } }, -- aim point while a key is held
-	{ name = "Abilities.Cast", direction = "toServer", payload = { "number", "string", "Vector3" } }, -- slot 1-4, "down" | "up" | "throw" | "lob" | "away", aim point
-	{ name = "Abilities.Equip", direction = "toServer", payload = { "table" } }, -- four ability names
+	{ name = "Abilities.Cast", direction = "toServer", payload = { "number", "string", "Vector3" } }, -- slot 1-6, "down" | "up" | "throw" | "lob" | "away", aim point
+	{ name = "Abilities.Equip", direction = "toServer", payload = { "table" } }, -- six ability names
 	{ name = "Abilities.Fx", direction = "toAll", payload = { "Instance", "string", "string", "number", "table" } }, -- caster, ability, look, id, data
-	{ name = "Abilities.Loadout", direction = "toClient", payload = { "table" } }, -- the four names in use
+	{ name = "Abilities.Loadout", direction = "toClient", payload = { "table" } }, -- the six names in use
 	{ name = "Abilities.Slot", direction = "toClient", payload = { "number", "string", "any" } }, -- slot, "cooldown" | "again" | "count" | "poor" | "stop", value
 	{ name = "BossPhases.Telegraph", direction = "toAll", payload = { "Vector3", "number", "number" } }, -- position, radius, delay
 	{ name = "Appearance.Set", direction = "toServer", payload = { "table" } }, -- the whole look: Looks.KINDS to ids, replaced by Looks.clean on the server
