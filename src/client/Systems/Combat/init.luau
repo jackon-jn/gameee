@@ -4,7 +4,7 @@
 -- Combat.pose after its movement pose. The local player's clicks play at once (the same combo rule the server runs);
 -- other players' clips start from their `Attack` attribute. The server owns every hit: Combat.Hit brings the sparks.
 -- With no Tool in hand a click punches (Combat.Punch tells the server). Bare hands (FistStyle) pose the whole body
--- through Combat.fistPose instead. While the right mouse button (gamepad: L2) is held the weapon blocks.
+-- through Combat.fistPose instead. While F (gamepad: L2) is held the weapon blocks.
 -- A weapon that is put away turns to light and is gone (nothing hangs on the back); a click has it back at once.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -1663,9 +1663,9 @@ local function makeInput()
 		act.Parent = context
 		return act
 	end
-	local block = action("Block", { Enum.KeyCode.ButtonL2 })
+	local block = action("Block", { Enum.KeyCode.F, Enum.KeyCode.ButtonL2 })
 	block.Pressed:Connect(function()
-		blockHeld = not player:GetAttribute("HandsFull")
+		blockHeld = not player:GetAttribute("HandsFull") and not player:GetAttribute("KeysTaken")
 	end)
 	block.Released:Connect(function()
 		blockHeld = false
@@ -1676,17 +1676,6 @@ local function makeInput()
 	UserInputService.InputBegan:Connect(function(input, onInterface)
 		if input.UserInputType == Enum.UserInputType.MouseButton1 and not onInterface then
 			punch()
-		elseif
-			input.UserInputType == Enum.UserInputType.MouseButton2
-			and not onInterface
-			and not player:GetAttribute("HandsFull")
-		then
-			blockHeld = true -- only listened to, so dragging still turns the camera
-		end
-	end)
-	UserInputService.InputEnded:Connect(function(input)
-		if input.UserInputType == Enum.UserInputType.MouseButton2 then
-			blockHeld = false
 		end
 	end)
 	UserInputService.TouchTapInWorld:Connect(function(_position, onInterface)

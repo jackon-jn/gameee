@@ -61,14 +61,15 @@ Abilities.STYLES = {
 	"Trickster",
 	"Summoner",
 }
-Abilities.SLOTS = 4
+Abilities.KEYS = 3 -- ability keys: Q E R
+Abilities.SLOTS = 6 -- two sets of KEYS; the swap key changes between them
 Abilities.BLOW = 12 -- ability damage counts in these "blows"
 Abilities.MONSTER = 3 -- times that against monsters: weapons hit for 25 to 180 there, a player has 100 health
 Abilities.LAYERS = 5 -- most layers of one type's status on a target
 Abilities.LAYER_TIME = 6 -- seconds a status stays after the last hit of its type
 Abilities.RANGE = 90
 Abilities.LOCK = 0.4 -- longest time a cast may hold the feet back
-Abilities.START = { "Flicked Sun", "Breathe Out", "Running Fire", "Lift the Field" }
+Abilities.START = { "Flicked Sun", "Breathe Out", "Running Fire", "Lift the Field", "The Burning House", "Flicker" }
 
 -- Used by an ability whose own move is not written yet: one hand forward.
 Abilities.PLAIN = {

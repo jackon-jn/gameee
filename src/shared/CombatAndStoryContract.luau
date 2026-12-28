@@ -173,7 +173,7 @@ Contract.REMOTES = {
 -- One top-level key per system, written only by its owner. PlayerData itself owns "PlayerData".
 Contract.SAVE = {
 	{ key = "PlayerData", owner = "PlayerData", fields = { version = "number" } },
-	{ key = "Abilities", owner = "Abilities", fields = { loadout = "{ string }" } }, -- the four abilities on Q E R F
+	{ key = "Abilities", owner = "Abilities", fields = { loadout = "{ string }" } }, -- two sets of three on Q E R
 	{
 		key = "Appearance",
 		owner = "Appearance",

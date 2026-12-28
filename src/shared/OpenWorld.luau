@@ -8,7 +8,7 @@ local OpenWorld = {}
 OpenWorld.RETURN = {
 	deepY = -200, -- below this a player is in a cave, a pocket hall or a trap pit: the button shows
 	farFromStone = 700, -- studs from every attuned surface stone: the button shows too
-	key = "H", -- Enum.KeyCode name; Z, B, T, M, G, R, X, F are taken
+	key = "H", -- Enum.KeyCode name; Z, B, T, M, G, R, X, F, V, O are taken
 }
 
 -- Guide trail (client WayGuide): near an attuned stone, motes run toward the nearest stone not yet attuned in an

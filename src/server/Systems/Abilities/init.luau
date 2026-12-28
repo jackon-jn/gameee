@@ -1,5 +1,5 @@
 --!strict
--- Casting: players press Q E R F, the server checks key, cooldown and mana, waits for the hands, then runs the ability
+-- Casting: players press Q E R (V swaps the set), the server checks key, cooldown and mana, waits for the hands, then runs the ability
 -- from Types/<Type>. Monsters and practice rivals cast through Abilities.cast. Client half: client Systems/Abilities.
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

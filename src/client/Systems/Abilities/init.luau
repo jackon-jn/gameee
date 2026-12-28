@@ -1,5 +1,6 @@
 --!strict
--- The four ability keys (Q E R F, the shoulder and top buttons of a gamepad, or the HUD's circles by touch): reads them,
+-- The three ability keys (Q E R, the shoulder and top buttons of a gamepad, or the HUD's circles by touch) and the swap
+-- key (V, L3) that puts the second set of three on them: reads them,
 -- finds the aim point, shows the player's own cast at once and asks the server for it. The server decides what happens
 -- and answers with Abilities.Fx (drawn by AbilityFx), Abilities.Slot (the HUD) and Abilities.Loadout.
 local Players = game:GetService("Players")
@@ -51,6 +52,7 @@ local slots: { Slot } = {}
 for i = 1, Abilities.SLOTS do
 	slots[i] = { ready = 0, again = 0, track = 0, down = false, held = false }
 end
+local set = 1 -- the set of abilities on the keys, 1 or 2
 local last = 0
 local waiting: { slot: number, untilTime: number }? = nil -- the newest press that came too early
 local sinceAim = 0
@@ -557,15 +559,24 @@ local function step(dt: number)
 	end
 end
 
+-- Only the keys change: cooldowns, a held cast and the ability in hand all go on.
+local function swap()
+	if player:GetAttribute("KeysTaken") or player:GetAttribute("Riding") or Map.isOpen() then
+		return
+	end
+	set = 3 - set
+	CombatHud.showSet(set)
+end
+
 local function makeInput()
 	local context = Instance.new("InputContext")
 	context.Name = "Abilities"
-	for slot = 1, Abilities.SLOTS do
+	local function bound(id: string): InputAction
 		local action = Instance.new("InputAction")
-		action.Name = hudId(slot)
+		action.Name = id
 		action.Type = Enum.InputActionType.Bool
 		for _, def in CombatUIConfig.SLOTS do
-			if def.id == hudId(slot) then
+			if def.id == id then
 				for _, code in { def.key, `Button{def.pad}` } do
 					local binding = Instance.new("InputBinding")
 					binding.KeyCode = (Enum.KeyCode :: any)[code]
@@ -573,15 +584,23 @@ local function makeInput()
 				end
 			end
 		end
+		action.Parent = context
+		return action
+	end
+	for key = 1, Abilities.KEYS do
+		local action = bound(hudId(key))
+		local slot = key -- kept until the key is lifted: a swap in between must not end another ability
 		action.Pressed:Connect(function()
+			slot = key + (set - 1) * Abilities.KEYS
 			press(slot)
 		end)
 		action.Released:Connect(function()
 			Client.lift(slot)
 		end)
-		action.Parent = context
 	end
+	bound("Swap").Pressed:Connect(swap)
 	local triggers: { [string]: Enum.KeyCode } = { throw = Enum.KeyCode.ButtonR2, lob = Enum.KeyCode.ButtonL2 }
+	local keyboard: { [string]: Enum.KeyCode } = { lob = Enum.KeyCode.F } -- the block key
 	for how, code in triggers do
 		local action = Instance.new("InputAction")
 		action.Name = how
@@ -589,6 +608,11 @@ local function makeInput()
 		local binding = Instance.new("InputBinding")
 		binding.KeyCode = code
 		binding.Parent = action
+		if keyboard[how] then
+			local key = Instance.new("InputBinding")
+			key.KeyCode = keyboard[how]
+			key.Parent = action
+		end
 		action.Pressed:Connect(function()
 			click(how)
 		end)
@@ -606,8 +630,6 @@ local function makeInput()
 			return
 		elseif input.UserInputType == Enum.UserInputType.MouseButton1 then
 			click("throw")
-		elseif input.UserInputType == Enum.UserInputType.MouseButton2 then
-			click("lob")
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input)
@@ -624,7 +646,11 @@ local function makeInput()
 		end
 	end)
 	CombatHud.onAbility(function(slot, down)
-		if down then
+		if slot == 0 then
+			if down then
+				swap()
+			end
+		elseif down then
 			press(slot)
 		else
 			Client.lift(slot)
@@ -635,6 +661,8 @@ end
 local function showLoadout(names: { string })
 	dropOut()
 	loadout = names
+	set = 1
+	CombatHud.showSet(set)
 	for slot, name in names do
 		local ability = Abilities.BY_NAME[name]
 		if ability then
