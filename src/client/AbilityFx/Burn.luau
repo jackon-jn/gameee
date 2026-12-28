@@ -97,7 +97,7 @@ local STATES: { [string]: (body: Model, part: BasePart, value: any) -> { Instanc
 	end,
 	-- the bruiser's hunger, 1 to 4: every step is one more flame on the back
 	Hunger = function(_, part, grown)
-		return { cloud(part, "jet", FIRE, 0.35 + grown * 0.2, 5 + grown * 7), lamp(part, 6 + grown * 5, FIRE) }
+		return { cloud(part, "jet", FIRE, 0.25 + grown * 0.09, 5 + grown * 4), lamp(part, 6 + grown * 5, FIRE) }
 	end,
 	Aflame = function(_, part)
 		return { cloud(part, "fire", FIRE, 1.1, 14), lamp(part, 25, FIRE) }

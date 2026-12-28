@@ -444,7 +444,8 @@ end
 
 -- Passives ------------------------------------------------------------------------------------------------------------
 
--- Each main class of a type has one. Until the real choice exists, the player attribute `FirePassive` says which.
+-- A player has one free slot for a passive, beside the six abilities. Each belongs to a type and works with any mix of
+-- abilities, best with its own type. Until the real choice exists, the player attribute `FirePassive` says which is on.
 local function passive(character: Model): string?
 	local player = Players:GetPlayerFromCharacter(character)
 	return player and player:GetAttribute("FirePassive") :: string?
@@ -483,23 +484,40 @@ local function ash(character: Model, root: BasePart)
 	})
 end
 
--- At Home in the Fire: your own burning ground heals you.
+-- At Home in the Fire: you heal on your own ground, of whatever type it is, and twice as fast where it is on fire.
+local function onOwnGround(character: Model, at: Vector3): boolean
+	for _, thing in World.find(nil, at, 0, character) do
+		if thing.tag ~= "wall" and thing.tag ~= "minion" then
+			return true
+		end
+	end
+	return false
+end
+
 local function home(character: Model, root: BasePart)
 	local humanoid = World.living(character)
-	if humanoid and Kit.onOwnFire(character) and not character:GetAttribute("LostControl") then
-		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + 1.5)
+	if not humanoid or character:GetAttribute("LostControl") then
+		return
+	end
+	local heal = if Kit.onOwnFire(character) then 1.5 elseif onOwnGround(character, root.Position) then 0.75 else 0
+	if heal > 0 then
+		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
 		Cast.new(character, "Fire Dance", root.Position):tell("hair", { time = 0.8 })
 	end
 end
 
--- Hungry: each blow at something that burns grows the flames on your back, and your swings throw them.
+-- Hungry: each blow of your weapon grows the flames on your back, twice as fast on something that burns, and your swings
+-- throw them.
 local hunger: { [Model]: { grown: number, last: number } } = setmetatable({}, { __mode = "k" }) :: any
 Kit.on(Kit.hurts, function(attacker, target, _, kind)
-	if kind == "weapon" and attacker and passive(attacker) == "Hungry" and Kit.burning(target) then
+	if kind == "weapon" and attacker and passive(attacker) == "Hungry" then
 		local mine: any = hunger[attacker] or { grown = 0, last = 0 }
 		hunger[attacker] = mine
 		if os.clock() - mine.last > 0.25 then
-			mine.grown = math.min(4, (if os.clock() - mine.last > 5 then 0 else mine.grown) + 1)
+			mine.grown = math.min(
+				4,
+				(if os.clock() - mine.last > 5 then 0 else mine.grown) + (if Kit.burning(target) then 2 else 1)
+			)
 			mine.last = os.clock()
 			attacker:SetAttribute("Hunger", mine.grown)
 		end
