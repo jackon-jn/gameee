@@ -11,6 +11,11 @@ return function()
 	for _, kind in Abilities.TYPES do
 		local data = Abilities.BY_TYPE[kind]
 		assert(#data.abilities >= 4, `{kind} has {#data.abilities} abilities`)
+		for _, passive in data.passives do
+			local name = `{kind} passive {passive.name}`
+			assert(#passive.text > 20 and #passive.text <= 170, `{name}: the text has {#passive.text} letters`)
+			assert(#passive.on >= 1 and passive.wait ~= "", `{name} has a state without words`)
+		end
 		local styles: { [string]: number } = {}
 		for _, ability in data.abilities do
 			local name = `{kind}: {ability.name}`

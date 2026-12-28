@@ -451,14 +451,32 @@ local function passive(character: Model): string?
 	return player and player:GetAttribute("FirePassive") :: string?
 end
 
+-- Tells the player's own screen (client CombatHud Passive) how the passive stands: "ready", "on" with its level, or "wait",
+-- and how many seconds that still lasts if it ends by itself.
+local function tellState(character: Model, state: string, left: number?, level: number?)
+	local player = Players:GetPlayerFromCharacter(character)
+	if player then
+		player:SetAttribute("PassiveLevel", level or 1)
+		player:SetAttribute("PassiveEnds", if left then workspace:GetServerTimeNow() + left else nil)
+		player:SetAttribute("PassiveState", state)
+	end
+end
+
 -- Gone in Ash: the first enemy who hits you hits only ash.
+local ASH_TIME, ASH_WAIT = 2, 20
 local ready: { [Model]: { at: number, guard: any } } = setmetatable({}, { __mode = "k" }) :: any
 local function ash(character: Model, root: BasePart)
 	local mine: any = ready[character] or { at = 0, guard = nil }
 	ready[character] = mine
-	if mine.guard or os.clock() < mine.at then
+	if mine.guard and mine.guard.alive then
+		return
+	elseif os.clock() < mine.at then
+		if mine.at - os.clock() <= ASH_WAIT - ASH_TIME then
+			tellState(character, "wait", mine.at - os.clock())
+		end
 		return
 	end
+	tellState(character, "ready")
 	local c = Cast.new(character, "Breathe Out", root.Position + root.CFrame.LookVector * 20)
 	c:tell("drift", { on = true })
 	mine.guard = c:guard({
@@ -466,13 +484,14 @@ local function ash(character: Model, root: BasePart)
 		look = "",
 		once = true,
 		onBlock = function()
-			mine.at = os.clock() + 20
+			mine.at = os.clock() + ASH_WAIT
 			mine.guard = nil
+			tellState(character, "on", ASH_TIME)
 			local at = c.root.Position
 			c:tell("drift", { on = false })
 			c:tell("fog", { at = at, radius = 18, time = 3 })
-			c:hide(2)
-			c:buff({ time = 2, speed = 1.33, look = "" })
+			c:hide(ASH_TIME)
+			c:buff({ time = ASH_TIME, speed = 1.33, look = "" })
 			for i = 0, 5 do
 				c:after(i * 0.5, function()
 					for _, enemy in c:enemies(at, 18) do
@@ -497,9 +516,11 @@ end
 local function home(character: Model, root: BasePart)
 	local humanoid = World.living(character)
 	if not humanoid or character:GetAttribute("LostControl") then
+		tellState(character, "wait")
 		return
 	end
 	local heal = if Kit.onOwnFire(character) then 1.5 elseif onOwnGround(character, root.Position) then 0.75 else 0
+	tellState(character, if heal > 0 then "on" else "wait", nil, if heal > 1 then 2 else 1)
 	if heal > 0 then
 		humanoid.Health = math.min(humanoid.MaxHealth, humanoid.Health + heal)
 		Cast.new(character, "Fire Dance", root.Position):tell("hair", { time = 0.8 })
@@ -520,6 +541,7 @@ Kit.on(Kit.hurts, function(attacker, target, _, kind)
 			)
 			mine.last = os.clock()
 			attacker:SetAttribute("Hunger", mine.grown)
+			tellState(attacker, "on", 5, mine.grown)
 		end
 	end
 end)
@@ -552,6 +574,9 @@ task.spawn(function()
 			local kind = passive(character)
 			local mine = ready[character]
 			if kind == "Gone in Ash" then
+				if mine and mine.guard and mine.guard.alive then
+					tellState(character, "ready") -- again after another passive was tried
+				end
 				ash(character, root)
 			elseif mine and mine.guard then
 				mine.guard.stop()
@@ -565,6 +590,9 @@ task.spawn(function()
 			if eaten and (kind ~= "Hungry" or os.clock() - eaten.last > 5) then
 				hunger[character] = nil
 				character:SetAttribute("Hunger", nil)
+			end
+			if kind == "Hungry" and not hunger[character] then
+				tellState(character, "wait")
 			end
 		end
 	end

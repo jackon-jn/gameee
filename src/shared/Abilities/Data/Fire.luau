@@ -7,6 +7,29 @@ return {
 	rule = "Fire burns: half a blow each second for 6 seconds, and every hit starts it again. After a Fire ability your weapon burns for 5 seconds and lights whoever it hits.",
 	weakness = "A dash puts the flames out. Fire that finds nothing to burn dies, or comes back to its owner.",
 	same = "One flame, one size: a new hit starts the 6 seconds again.",
+	passives = {
+		{
+			name = "Gone in Ash",
+			text = "The first enemy who hits you hits only ash. No damage, you cannot be seen for 2 seconds, and enemies near you are blind.",
+			ready = "Ready: waits for a hit",
+			on = { "You are ash: run!" },
+			wait = "Comes back",
+		},
+		{
+			name = "Hungry",
+			text = "Hit with your weapon to feed the flames on your back, twice as fast if the enemy burns. Your swings throw them. 5 seconds without a hit and they go out.",
+			ready = "",
+			on = { "Flames 1 of 4", "Flames 2 of 4", "Flames 3 of 4", "Flames 4 of 4" },
+			wait = "Out: hit an enemy",
+		},
+		{
+			name = "At Home in the Fire",
+			text = "You heal while you stand on ground you made with an ability, twice as fast where it is on fire.",
+			ready = "",
+			on = { "Healing", "Healing fast: on fire" },
+			wait = "Off: stand on your own ground",
+		},
+	},
 	abilities = {
 		{
 			name = "Flicked Sun",

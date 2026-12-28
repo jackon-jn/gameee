@@ -35,6 +35,14 @@ export type Ability = {
 	mana: number,
 	move: Move,
 }
+-- What a player reads about a passive: what it does, and one line for each state it can be in. `on` has a line per level.
+export type Passive = {
+	name: string,
+	text: string,
+	ready: string,
+	on: { string },
+	wait: string,
+}
 export type Type = {
 	name: string,
 	color: Color3,
@@ -42,6 +50,7 @@ export type Type = {
 	rule: string,
 	weakness: string,
 	same: string,
+	passives: { Passive },
 	abilities: { Ability },
 }
 
@@ -84,6 +93,7 @@ Abilities.PLAIN = {
 
 Abilities.BY_TYPE = {} :: { [string]: Type }
 Abilities.BY_NAME = {} :: { [string]: Ability }
+Abilities.PASSIVES = {} :: { [string]: Passive }
 
 for _, kind in Abilities.TYPES do
 	local data = require((script :: any).Data[kind]) :: any
@@ -95,6 +105,9 @@ for _, kind in Abilities.TYPES do
 		ability.cooldown = move.cooldown or ability.cooldown
 		ability.mana = move.mana or ability.mana
 		Abilities.BY_NAME[ability.name] = ability
+	end
+	for _, passive in data.passives do
+		Abilities.PASSIVES[passive.name] = passive
 	end
 	Abilities.BY_TYPE[kind] = data
 end

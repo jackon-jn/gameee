@@ -16,6 +16,7 @@ local Icons = require(script.Parent.Parent.Icons)
 local Minimap = require(script.Parent.Minimap)
 local Theme = require(script.Parent.Parent.Theme)
 local Menu = require(script.Menu)
+local Passive = require(script.Passive)
 local Vitals = require(script.Vitals)
 
 local EDGE = 16 -- the skill row's distance from the right and bottom screen edges
@@ -280,6 +281,7 @@ local function layout()
 		view.frame.Visible = id ~= "Dash" and not hidden -- touch dashes with the Movement button in the thumb row
 	end
 	Vitals.layout(touch)
+	Passive.layout(touch, width)
 	Menu.layout(touch)
 end
 
@@ -507,6 +509,7 @@ function CombatHud.start()
 	table.clear(pendingSlots)
 
 	Vitals.build(screen)
+	Passive.build(screen)
 	Menu.build(screen)
 	layout()
 	UserInputService:GetPropertyChangedSignal("PreferredInput"):Connect(layout)

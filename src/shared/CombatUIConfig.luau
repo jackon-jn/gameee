@@ -24,6 +24,8 @@ CombatUIConfig.SLOTS = {
 CombatUIConfig.HOTBAR = { slots = 6, slot = 48, touchSlot = 44, gap = 8, bottom = 16, touchBottom = 82 }
 -- The vitals (CombatHud Vitals): a row of text, the health line, then the stamina and the mana line, `gap` px apart.
 CombatUIConfig.VITALS = { width = 328, touchWidth = 262, text = 16, health = 8, line = 5, gap = 4, tall = 46 }
+-- The card of the chosen passive (CombatHud Passive), left of the hotbar. On touch it is `short` until it is tapped.
+CombatUIConfig.PASSIVE = { width = 268, tall = 96, short = 46 }
 -- The system menu's buttons (CombatHud Menu): under the minimap, or in a row along the top on touch.
 CombatUIConfig.MENU = { size = 32, touchSize = 44, gap = 6 }
 CombatUIConfig.METRES_PER_STUD = 0.28
