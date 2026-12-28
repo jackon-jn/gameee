@@ -37,7 +37,7 @@ local filling = false -- the line grows while the player waits, and drains while
 
 local function drawTime()
 	local left = if ends then math.max(ends - workspace:GetServerTimeNow(), 0) else 0
-	status.Text = if ends then `{words} {math.ceil(left)} s` else words
+	status.Text = if ends then `{words} · {math.ceil(left)} s` else words
 	local share = if ends then math.clamp(left / whole, 0, 1) else 0
 	fill.Size = UDim2.new(if filling then 1 - share else share, 0, 0, LINE)
 end
