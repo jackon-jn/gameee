@@ -95,6 +95,10 @@ local STATES: { [string]: (body: Model, part: BasePart, value: any) -> { Instanc
 		local own = body == Players.LocalPlayer.Character
 		return { cloud(part, "fire", FIRE, if own then 0.6 else 1.2, if own then 6 else 22) }
 	end,
+	-- the bruiser's hunger, 1 to 4: every step is one more flame on the back
+	Hunger = function(_, part, grown)
+		return { cloud(part, "jet", FIRE, 0.35 + grown * 0.2, 5 + grown * 7), lamp(part, 6 + grown * 5, FIRE) }
+	end,
 	Aflame = function(_, part)
 		return { cloud(part, "fire", FIRE, 1.1, 14), lamp(part, 25, FIRE) }
 	end,

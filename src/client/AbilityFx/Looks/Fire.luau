@@ -202,7 +202,7 @@ local function circle(fx: Fx, at: Vector3, r: number, tall: number, time: number
 	end
 end
 
-local WING: Piece = { at = CFrame.new(1.1, 0, 0.2), size = Vector3.new(2.2, 0.16, 1.1), color = ORANGE }
+local WING: Piece = { at = CFrame.new(1.1, 0, 0.2), size = Vector3.new(2.2, 0.16, 1.1), color = RED }
 
 -- A bird of ash and fire: body, beak and two wings that beat. `at` says where it is and which way it looks.
 local function bird(fx: Fx, size: number, time: number, at: (number) -> CFrame, color: Color3)
@@ -216,12 +216,12 @@ local function bird(fx: Fx, size: number, time: number, at: (number) -> CFrame, 
 		end
 	end
 	model(fx, {
-		{ at = CFrame.new(), size = Vector3.new(0.8, 0.7, 1.9), color = color, round = false },
-		{ at = CFrame.new(0, 0.3, -1.1), size = Vector3.new(0.5, 0.5, 0.6), color = GOLD },
-		{ at = CFrame.new(0, 0, 1.4), size = Vector3.new(1, 0.12, 1.2), color = EMBER },
+		{ at = CFrame.new(), size = Vector3.new(0.8, 0.7, 1.9), color = color, dull = true },
+		{ at = CFrame.new(0, 0.3, -1.1), size = Vector3.new(0.5, 0.5, 0.6), color = color, dull = true },
+		{ at = CFrame.new(0, 0, 1.4), size = Vector3.new(1, 0.12, 1.2), color = RED },
 	}, place(0), time)
 	model(fx, { WING }, place(1), time)
-	model(fx, { { at = CFrame.new(1.1, 0, -0.2), size = WING.size, color = ORANGE } }, place(-1), time)
+	model(fx, { { at = CFrame.new(1.1, 0, -0.2), size = WING.size, color = RED } }, place(-1), time)
 	local part, out = burning(Vector3.new(size, 0.4, size), 0.4 + size * 0.25, 50, "jet")
 	fx:each(time, function(k): boolean?
 		part.CFrame = at(k)
@@ -307,6 +307,9 @@ local FIGURE: { Piece } = {
 	{ at = CFrame.new(-1.5, 0.2, 0), size = Vector3.new(0.8, 2, 0.8), color = EMBER },
 	{ at = CFrame.new(0, 1.9, 0), size = Vector3.one * 1.3, color = GOLD, round = true },
 }
+
+-- Where the giant stands, seen from its owner: left and a little ahead.
+local GIANT = CFrame.new(-15, -3, -8)
 
 local LOOKS: { [string]: Look } = {
 	lit = function(fx)
@@ -456,15 +459,8 @@ local LOOKS: { [string]: Look } = {
 	-- Lift the Field: the ground glows first, then everything stands up
 	glow = function(fx)
 		for _, spot in fx.data.spots or {} do
-			fx:solid({
-				at = Paint.ground(spot.at),
-				size = Vector3.new(spot.radius * 2, 0.4, spot.radius * 2),
-				column = true,
-				material = Enum.Material.Neon,
-				color = GOLD,
-				alpha = 0.45,
-				time = fx.time,
-			})
+			local at = Paint.ground(spot.at)
+			fx:puff("jet", { at = at, area = spot.radius, amount = 12, scale = spot.radius * 0.12, speed = { 2, 6 } })
 			fx:puff("ember", { at = Paint.ground(spot.at), area = spot.radius, amount = 14, life = { 0.4, 0.8 } })
 		end
 		fx:sound("ember_swing", { volume = 0.5, pitch = 0.5 })
@@ -472,19 +468,22 @@ local LOOKS: { [string]: Look } = {
 	towers = function(fx)
 		for _, spot in fx.data.spots or {} do
 			local at, r = Paint.ground(spot.at), spot.radius
-			for i, color in { ORANGE, GOLD } do
-				local wide = r * (if i == 1 then 1.6 else 0.9)
-				fx:solid({
-					at = at,
-					size = Vector3.new(wide, r * (1.5 + i * 0.5), wide),
-					column = true,
-					material = Enum.Material.Neon,
-					color = color,
-					alpha = 0.75 - i * 0.25,
-					rise = 0.12,
-					time = 0.3,
-					sink = 0.25,
-				})
+			fx:solid({
+				at = at,
+				size = Vector3.new(r * 0.7, r * 2.6, r * 0.7),
+				column = true,
+				material = Enum.Material.Neon,
+				color = RED,
+				alpha = 0.45,
+				rise = 0.12,
+				time = 0.3,
+				sink = 0.25,
+			})
+			for i = 1, 3 do
+				fx:puff(
+					"jet",
+					{ at = at + UP * r * 0.8 * i, area = r * 0.35, amount = 7, scale = r * 0.26, speed = { 14, 30 } }
+				)
 			end
 			fx:puff("jet", { at = at + UP * 2, area = r * 0.8, amount = 16, scale = r * 0.28, speed = { 10, 26 } })
 			fx:puff("fire", { at = at + UP, area = r, amount = 18, scale = r * 0.25 })
@@ -569,7 +568,7 @@ local LOOKS: { [string]: Look } = {
 
 	-- Lose Control
 	wild = function(fx)
-		rider(fx, middle(fx), Vector3.new(3, 4, 3), 1.7, 60, fx.time)
+		rider(fx, middle(fx), Vector3.new(3, 4, 3), 1.1, 30, fx.time)
 		fx:light({ on = fx.caster.PrimaryPart, range = 40, time = fx.time })
 	end,
 	outbreak = function(fx)
@@ -577,7 +576,7 @@ local LOOKS: { [string]: Look } = {
 		for _, goal in fx.data.goals or {} do
 			tongue(fx, from, function()
 				return goal
-			end, 0.3, 5, 1.6)
+			end, 0.3, 5, 1.1)
 		end
 		fx:shake(0.12, from)
 		fx:sound("fire_big", { volume = 0.4, pitch = 1.1 })
@@ -777,7 +776,7 @@ local LOOKS: { [string]: Look } = {
 		local root = fx.caster.PrimaryPart
 		local side = fx.dir:Cross(UP)
 		for i = -2, 2 do
-			local part, out = burning(Vector3.new(1, 2, 1), 2.2 - math.abs(i) * 0.3, 90, "jet")
+			local part, out = burning(Vector3.new(1, 2, 1), 1.4 - math.abs(i) * 0.2, 45, "jet")
 			fx:each(fx.time, function(): boolean?
 				if root then
 					part.CFrame =
@@ -822,50 +821,47 @@ local LOOKS: { [string]: Look } = {
 	giant = function(fx)
 		local root = fx.caster.PrimaryPart
 		local started = os.clock()
-		for _, part in
-			model(fx, {
-				{ at = CFrame.new(0, 17, 0), size = Vector3.one * 5, color = GOLD, round = true },
-				{ at = CFrame.new(0, 12.5, 0), size = Vector3.new(15, 4.5, 4.5), color = ORANGE },
-				{ at = CFrame.new(8.5, 7.5, 0), size = Vector3.new(3.4, 9, 3.4), color = EMBER },
-				{ at = CFrame.new(-8.5, 7.5, 0), size = Vector3.new(3.4, 9, 3.4), color = EMBER },
-			}, function()
-				return root and root.CFrame, math.min(1, 0.3 + (os.clock() - started) * 2.5)
-			end, fx.time)
-		do
-			part.Transparency = 0.5
+		-- it climbs out of the ground beside you, where your own camera can see it
+		local function place(): (CFrame?, number?)
+			local up = math.min(1, (os.clock() - started) * 2.5)
+			return root and root.CFrame * GIANT * CFrame.new(0, (up - 1) * 16, 0), 1
 		end
-		for _, spot in
-			{
-				Vector3.new(0, 19, 0),
-				Vector3.new(5, 14, 0),
-				Vector3.new(-5, 14, 0),
-				Vector3.new(8.5, 5, 0),
-				Vector3.new(-8.5, 5, 0),
-			}
-		do
+		local parts = model(fx, {
+			{ at = CFrame.new(0, 17, 0), size = Vector3.new(4, 4, 4), color = RED, dull = true },
+			{ at = CFrame.new(0, 10.5, 0), size = Vector3.new(8, 8, 4), color = RED, dull = true },
+			{ at = CFrame.new(6, 10.5, 0), size = Vector3.new(3.6, 9, 3.6), color = RED, dull = true },
+			{ at = CFrame.new(-6, 10.5, 0), size = Vector3.new(3.6, 9, 3.6), color = RED, dull = true },
+			{ at = CFrame.new(2.1, 3.2, 0), size = Vector3.new(3.6, 6.5, 3.6), color = COAL, dull = true },
+			{ at = CFrame.new(-2.1, 3.2, 0), size = Vector3.new(3.6, 6.5, 3.6), color = COAL, dull = true },
+		}, place, fx.time)
+		for _, part in parts do
+			part.Material = Enum.Material.CrackedLava
+		end
+		for i, spot in { Vector3.new(0, 18, 0), Vector3.new(0, 12, 0), Vector3.new(6, 12, 0), Vector3.new(-6, 12, 0) } do
 			rider(fx, function()
-				return root and root.CFrame:PointToWorldSpace(spot)
-			end, Vector3.new(4, 2, 3), 3, 22, fx.time)
+				local cf = place()
+				return cf and cf:PointToWorldSpace(spot)
+			end, if i == 2 then Vector3.new(8, 8, 4) else Vector3.new(4, 5, 4), 3.4, 16, fx.time, "fire")
 		end
-		fx:light({ on = root, range = 60, time = fx.time })
+		fx:light({ on = parts[2] :: BasePart, range = 60, time = fx.time })
 		fx:shake(0.4, fx.at)
 		fx:sound("fire_big", { volume = 0.8, pitch = 0.5 })
 	end,
 	fist = function(fx)
 		local at, r = Paint.ground(fx.at), fx.radius
 		local root = fx.caster.PrimaryPart
-		local from = (if root then root.CFrame:PointToWorldSpace(Vector3.new(8, 20, 4)) else at + UP * 22)
+		local from = (if root then (root.CFrame * GIANT):PointToWorldSpace(Vector3.new(6, 16, -3)) else at + UP * 22)
 		local started = os.clock()
 		for _, part in
 			model(fx, {
-				{ at = CFrame.new(0, 3.5, 0), size = Vector3.new(8, 7, 8), color = GOLD },
-				{ at = CFrame.new(0, 13, 0), size = Vector3.new(4.5, 13, 4.5), color = ORANGE },
+				{ at = CFrame.new(0, 3.5, 0), size = Vector3.new(7, 6, 7), color = RED, dull = true },
+				{ at = CFrame.new(0, 13, 0), size = Vector3.new(4, 13, 4), color = RED, dull = true },
 			}, function()
 				local k = math.min(1, (os.clock() - started) / math.max(fx.time, 0.1))
 				return CFrame.new(from:Lerp(at, k ^ 2))
 			end, fx.time + 0.15)
 		do
-			part.Transparency = 0.25
+			part.Material = Enum.Material.CrackedLava
 		end
 		fx:after(fx.time, function()
 			blaze(fx, at, r, 8)
