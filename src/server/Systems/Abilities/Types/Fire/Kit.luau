@@ -157,7 +157,8 @@ end)
 -- Returns true when `fn` ended it.
 function Kit.loop(c: Cast, time: number, every: number, fn: (gone: number, dt: number) -> ...any): boolean
 	local start, last = os.clock(), os.clock()
-	while c:alive() and os.clock() - start < time do
+	local set = c.caster:GetAttribute("KitNumber") -- another set of abilities ends what still lasts
+	while c:alive() and os.clock() - start < time and c.caster:GetAttribute("KitNumber") == set do
 		local now = os.clock()
 		if fn(now - start, now - last) then
 			return true

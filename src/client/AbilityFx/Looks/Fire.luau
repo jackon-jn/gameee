@@ -202,7 +202,7 @@ local function circle(fx: Fx, at: Vector3, r: number, tall: number, time: number
 	end
 end
 
-local WING: Piece = { at = CFrame.new(1.1, 0, 0.2), size = Vector3.new(2.2, 0.16, 1.1), color = RED }
+local WING: Piece = { at = CFrame.new(1.1, 0, 0.2), size = Vector3.new(2.2, 0.16, 1.1), color = RED, dull = true }
 
 -- A bird of ash and fire: body, beak and two wings that beat. `at` says where it is and which way it looks.
 local function bird(fx: Fx, size: number, time: number, at: (number) -> CFrame, color: Color3)
@@ -218,10 +218,12 @@ local function bird(fx: Fx, size: number, time: number, at: (number) -> CFrame, 
 	model(fx, {
 		{ at = CFrame.new(), size = Vector3.new(0.8, 0.7, 1.9), color = color, dull = true },
 		{ at = CFrame.new(0, 0.3, -1.1), size = Vector3.new(0.5, 0.5, 0.6), color = color, dull = true },
-		{ at = CFrame.new(0, 0, 1.4), size = Vector3.new(1, 0.12, 1.2), color = RED },
+		{ at = CFrame.new(0, 0, 1.4), size = Vector3.new(1, 0.12, 1.2), color = RED, dull = true },
 	}, place(0), time)
-	model(fx, { WING }, place(1), time)
-	model(fx, { { at = CFrame.new(1.1, 0, -0.2), size = WING.size, color = RED } }, place(-1), time)
+	local far: Piece = { at = CFrame.new(1.1, 0, -0.2), size = WING.size, color = RED, dull = true }
+	for _, wing in { model(fx, { WING }, place(1), time), model(fx, { far }, place(-1), time) } do
+		wing[1].Material = Enum.Material.CrackedLava
+	end
 	local part, out = burning(Vector3.new(size, 0.4, size), 0.4 + size * 0.25, 50, "jet")
 	fx:each(time, function(k): boolean?
 		part.CFrame = at(k)
@@ -912,13 +914,13 @@ local LOOKS: { [string]: Look } = {
 	melt = function(fx)
 		local root, r = fx.caster.PrimaryPart, fx.radius
 		local disc = Kit.part("Molten")
-		disc.Shape, disc.Material, disc.Color = Enum.PartType.Cylinder, Enum.Material.Neon, ORANGE
+		disc.Shape, disc.Material, disc.Color = Enum.PartType.Cylinder, Enum.Material.CrackedLava, EMBER
 		fx:each(fx.time, function(_, _, age): boolean?
 			if root then
 				local wide = r * 2 * math.min(1, age / 0.3)
 				disc.Size = Vector3.new(0.3, wide, wide)
 				disc.CFrame = CFrame.new(Paint.ground(root.Position)) * CFrame.Angles(0, 0, math.pi / 2)
-				disc.Transparency = 0.55 + 0.1 * math.sin(age * 5)
+				disc.Transparency = 0.1
 			end
 			return nil
 		end, function()

@@ -451,6 +451,8 @@ local function equip(player: Player, names: any, save: boolean)
 	state.loadout = List.loadout(names)
 	if player.Character then
 		World.clear(player.Character)
+		-- what still lasts from the old set ends with it (Kit.loop)
+		player.Character:SetAttribute("KitNumber", (player.Character:GetAttribute("KitNumber") :: number? or 0) + 1)
 	end
 	for name in state.recast do
 		if not slotOf(state, name) then
