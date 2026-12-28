@@ -246,10 +246,10 @@ local function sun(fx: Fx, place: () -> (Vector3?, number), time: number?)
 		return if at then CFrame.new(at) else nil, wide
 	end
 	local parts = model(fx, {
-		{ at = CFrame.new(), size = Vector3.one * 0.7, color = GOLD, round = true },
-		{ at = CFrame.new(), size = Vector3.one, color = ORANGE, round = true },
+		{ at = CFrame.new(), size = Vector3.one * 0.85, color = ORANGE, round = true, dull = true },
+		{ at = CFrame.new(), size = Vector3.one, color = EMBER, round = true },
 	}, frame, time)
-	parts[2].Transparency = 0.45
+	parts[1].Material, parts[2].Transparency = Enum.Material.CrackedLava, 0.65
 	local shed = 0
 	fx:each(time, function(_, _, age): boolean?
 		local at, wide = place()
@@ -309,7 +309,7 @@ local FIGURE: { Piece } = {
 }
 
 -- Where the giant stands, seen from its owner: left and a little ahead.
-local GIANT = CFrame.new(-15, -3, -8)
+local GIANT = CFrame.new(-17, -3, -22)
 
 local LOOKS: { [string]: Look } = {
 	lit = function(fx)
@@ -381,13 +381,13 @@ local LOOKS: { [string]: Look } = {
 		local ground = Paint.ground(at)
 		local started = os.clock()
 		local parts = model(fx, {
-			{ at = CFrame.new(), size = Vector3.one * 2, color = GOLD, round = true },
-			{ at = CFrame.new(), size = Vector3.one * 2.4, color = ORANGE, round = true },
+			{ at = CFrame.new(), size = Vector3.one * 2, color = ORANGE, round = true },
+			{ at = CFrame.new(), size = Vector3.one * 2.4, color = EMBER, round = true },
 		}, function()
 			local k = math.min(1, (os.clock() - started) / 0.22)
 			return CFrame.new(ground + UP * 2), r * (0.35 + 0.45 * (1 - (1 - k) ^ 2))
 		end, 0.22)
-		parts[1].Transparency, parts[2].Transparency = 0.2, 0.5
+		parts[1].Transparency, parts[2].Transparency = 0.35, 0.6
 		for i = 1, 14 do
 			local out = round(i, 14, 1)
 			fx:puff(
